@@ -9,6 +9,7 @@ use soulkit::arguments;
 use soulkit::command::{Caller, Optional, Outcome, Sender, Setting, Switch};
 use soulkit::message::{Click, Message, Tone};
 
+use super::bypass::bypass_node;
 use super::kind::{Known, World};
 use super::{REGION, area, people};
 use crate::access::{self, On};
@@ -18,8 +19,6 @@ use crate::{Command, Effect, SoulGuard, look};
 /// Also what `/rg flags` needs.
 pub const NODE: &str = "soulguard.region.info";
 const SELECT: &str = "soulguard.region.select";
-/// Together with a world's name: regions hold nobody up who has it.
-pub const BYPASS: &str = "soulguard.region.bypass";
 
 /// People of one list that are shown.
 const SHOWN: usize = 50;
@@ -135,7 +134,7 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
     ));
     lines.push(line("region.info.flags", flags(caller, on)));
     if is_not_held_up(caller, on.world) {
-        let node = format!("{BYPASS}.{}", on.world.name);
+        let node = bypass_node(on.world);
         lines.push(look::hint(Message::new("region.info.bypass").arg(node)));
     }
     lines
@@ -191,8 +190,10 @@ fn flags(caller: &dyn Caller<SoulGuard>, on: &On<'_>) -> Message {
 
 /// Operators have all permissions and so notice no protection, which looks as if it did not work.
 fn is_not_held_up(caller: &dyn Caller<SoulGuard>, world: &Around) -> bool {
-    let world = world.name.to_ascii_lowercase();
-    matches!(caller.sender(), Sender::Player(_)) && caller.may(&format!("{BYPASS}.{world}"))
+    let Sender::Player(player) = caller.sender() else {
+        return false;
+    };
+    caller.own().server.bypass(player) && caller.may(&bypass_node(world))
 }
 
 #[cfg(test)]

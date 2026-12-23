@@ -5,17 +5,17 @@ use soulguard_core::view::World;
 use soulkit::message::{Click, Message, Tone};
 use soulkit::pos::BlockPos;
 
-use super::info::BYPASS;
+use super::bypass::bypass_node;
 use crate::{access, look};
 
 /// The regions at a block, those with the highest priority first, and whether the player may
-/// build there. `may` says which permissions the player has.
+/// build there. `passes` says whether regions do not hold the player up in this world.
 pub fn ask_block(
     world: &World,
     identity: &dyn Identity,
     player: u128,
     at: BlockPos,
-    may: impl Fn(&str) -> bool,
+    passes: bool,
 ) -> Vec<Message> {
     if !world.is_open {
         let closed = Message::new("region.closed").arg(&*world.name);
@@ -38,8 +38,8 @@ pub fn ask_block(
         look::warning(Message::new("region.wand.may-not-build"))
     };
     let mut lines = vec![regions, build];
-    let node = format!("{BYPASS}.{}", world.name);
-    if may(&node.to_ascii_lowercase()) {
+    if passes {
+        let node = bypass_node(world);
         lines.push(look::hint(Message::new("region.info.bypass").arg(node)));
     }
     lines
@@ -60,9 +60,9 @@ mod tests {
         for line in ["setpriority inn 1", "addmember inn Ben"] {
             lines(&format!("/rg {line}"), &town.anna());
         }
-        let ask = |player, at, may: bool| {
+        let ask = |player, at, passes| {
             let at = BlockPos::new(at, at, at);
-            town.look(|world| ask_block(world, &town, player, at, |_| may))
+            town.look(|world| ask_block(world, &town, player, at, passes))
                 .iter()
                 .map(|line| english().text(line))
                 .collect::<Vec<_>>()

@@ -44,6 +44,7 @@ struct State {
     view: View,
     selection: Option<String>,
     groups: Option<Vec<String>>,
+    bypass: bool,
 }
 
 impl Town {
@@ -58,6 +59,7 @@ impl Town {
             view,
             selection: None,
             groups: Some(vec!["staff".to_owned()]),
+            bypass: true,
         })))
     }
 
@@ -261,6 +263,14 @@ impl Server for Town {
 
     fn look_up_name(&self, player: u128) -> Option<String> {
         self.player_name(player)
+    }
+
+    fn bypass(&self, _: u128) -> bool {
+        self.state().bypass
+    }
+
+    fn set_bypass(&self, _: u128, is_on: bool) {
+        self.state().bypass = is_on;
     }
 
     fn groups(&self) -> Option<Vec<String>> {

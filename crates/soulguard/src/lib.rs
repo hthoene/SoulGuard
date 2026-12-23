@@ -3,6 +3,7 @@
 #![deny(unsafe_code)]
 
 mod around;
+mod bypass;
 mod identity;
 mod messages;
 mod names;

@@ -39,6 +39,12 @@ pub trait Server: Identity + Send + Sync {
     /// The same, but asks Mojang if the server does not know them: only for work off the tick.
     fn look_up_name(&self, player: u128) -> Option<String>;
 
+    /// Whether the player passes regions where they have the permission to.
+    fn bypass(&self, player: u128) -> bool;
+
+    /// Changes that until the player leaves.
+    fn set_bypass(&self, player: u128, is_on: bool);
+
     /// The permission groups there are; `None` if no plugin has any.
     fn groups(&self) -> Option<Vec<String>>;
 }

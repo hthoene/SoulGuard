@@ -53,9 +53,9 @@ fn click(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut InteractEvent<'_>) -> Re
     if is_first {
         let at = event.pos();
         let at = BlockPos::new(at.x, at.y, at.z);
-        let may = |node: &str| to.has_permission(node).unwrap_or(false);
         let player = player.to_u128();
-        let lines = ask_block(world, &plugin.known, player, at, may);
+        let passes = !plugin.bypass.is_held_up(player, world);
+        let lines = ask_block(world, &plugin.known, player, at, passes);
         plugin.kit.send(Sender::Player(player), lines);
     }
     Ok(())

@@ -26,6 +26,8 @@ pub const FILE: &str = "config.toml";
 /// The settings that exist only for the whole server. In the file of a world they are mistakes.
 pub const ONLY_SERVER: &[&str] = &[
     "commands.familiar-names",
+    "regions.disable-bypass-by-default",
+    "regions.announce-bypass-status",
     "colors.result",
     "colors.error",
     "colors.hint",
@@ -126,6 +128,12 @@ settings! {
         /// The item with which a right click on a block tells which regions are there. It needs the
         /// permission soulguard.region.wand. "air": none.
         wand: String = "minecraft:leather".to_owned() => Id,
+        /// Whether regions also hold up those who have the permission to pass them, such as operators,
+        /// until they type /rg bypass. Only here, not for single worlds.
+        disable_bypass_by_default: bool = false => Switch,
+        /// Whether those who may pass regions are told on joining if regions hold them up. Only here,
+        /// not for single worlds.
+        announce_bypass_status: bool = false => Switch,
         /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
         /// at each step of fire and fluids costs time as soon as a region has one of them.
         high_frequency_flags: bool = false => Switch,
