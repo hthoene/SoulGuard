@@ -155,7 +155,7 @@ impl RegionFile {
             return Ok(Saved::Conflict(CONFLICT.to_owned()));
         }
         // Without a backup it is still better to save than not to.
-        let backup = self.back_up(&path, now).err();
+        let backup = self.back_up(&path, now, HOUR).err();
         new.put(&path)?;
         let about = fs::metadata(&path).ok();
         self.known = Some(Stamp {
@@ -196,8 +196,13 @@ impl RegionFile {
         }
     }
 
-    /// Keeps the file as a backup if there is none of the last hour.
-    fn back_up(&self, path: &Path, now: SystemTime) -> io::Result<()> {
+    /// Keeps the file as it is now as a backup, before a change of many regions. Touches files.
+    pub fn keep(&self, now: SystemTime) -> io::Result<()> {
+        self.back_up(&self.path(), now, Duration::ZERO)
+    }
+
+    /// Keeps the file as a backup if there is none of the last `pause`.
+    fn back_up(&self, path: &Path, now: SystemTime, pause: Duration) -> io::Result<()> {
         if self.known.is_none() || !path.try_exists()? {
             return Ok(());
         }
@@ -211,12 +216,9 @@ impl RegionFile {
             }
         }
         // Names sort by time. Those from the future are from a clock that was wrong.
-        let hour_ago = backup_name(now.checked_sub(HOUR).unwrap_or(UNIX_EPOCH));
+        let last = backup_name(now.checked_sub(pause).unwrap_or(UNIX_EPOCH));
         let name = backup_name(now);
-        if names
-            .iter()
-            .any(|other| *other > hour_ago && *other <= name)
-        {
+        if names.iter().any(|other| *other > last && *other <= name) {
             return Ok(());
         }
         let to = folder.join(&name);
@@ -228,6 +230,7 @@ impl RegionFile {
         }
         names.push(name);
         names.sort_unstable();
+        names.dedup();
         let surplus = names.len().saturating_sub(BACKUPS);
         for name in names.iter().take(surplus) {
             fs::remove_file(folder.join(name))?;

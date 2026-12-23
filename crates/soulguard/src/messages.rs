@@ -29,24 +29,9 @@ pub struct Told<'a> {
 impl Told<'_> {
     /// An admin's text with its placeholders filled in; `what` was refused.
     pub fn fill(&self, text: &str, what: Option<&Message>) -> String {
-        let players = &self.known.kept().players;
         let value = |name: &str| match name {
             "what" => what.map(|what| self.texts.plain(what)),
-            "name" => players
-                .get(self.player)
-                .map(|online| online.name().to_owned()),
-            "world" => Some(self.world.to_owned()),
-            "online" => Some(players.count().to_string()),
-            "id" => Some(store::uuid(self.player)),
-            "health" => {
-                let health = self
-                    .ctx
-                    .player(Uuid::from_u128(self.player))
-                    .health()
-                    .ok()?;
-                Some(health.round().to_string())
-            }
-            _ => None,
+            _ => about(self.known, self.ctx, self.player, self.world, name),
         };
         say::fill(text, value)
     }
@@ -103,6 +88,29 @@ pub fn refused(
 /// What the staff reads about players who come and go.
 pub fn notice(text: Message) -> Message {
     text.tone(Tone::Quiet)
+}
+
+/// What stands in the texts of regions for a name between two `%`, about a player and the world
+/// they are in.
+pub fn about(
+    known: &Known,
+    ctx: &Ctx<'_>,
+    player: u128,
+    world: &str,
+    name: &str,
+) -> Option<String> {
+    let players = &known.kept().players;
+    match name {
+        "name" => players.get(player).map(|online| online.name().to_owned()),
+        "world" => Some(world.to_owned()),
+        "online" => Some(players.count().to_string()),
+        "id" => Some(store::uuid(player)),
+        "health" => {
+            let health = ctx.player(Uuid::from_u128(player)).health().ok()?;
+            Some(health.round().to_string())
+        }
+        _ => None,
+    }
 }
 
 /// Our own texts begin with a word in red, and the rest is grey.

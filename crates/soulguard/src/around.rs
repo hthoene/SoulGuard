@@ -1,21 +1,27 @@
 //! The server as the commands see it: worlds, players, and what other plugins know of them.
 
+use std::sync::Arc;
+
 use soulguard_commands::seen::{Edit, Location, NoPlayer};
 use soulguard_commands::{Server, as_selection};
 use soulguard_core::decide::Identity;
 use soulguard_core::region::Shape;
+use soulguard_core::say;
 use soulguard_core::view::WorldKey;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockBox;
 use soulkit::selection::Request;
+use soulkit_server::sdk::abi::game_mode;
 use soulkit_server::sdk::services::{self, Contract, Groups};
-use soulkit_server::sdk::{Ctx, Owner, Player, Result, Uuid, World, WorldHandle, raw, scheduler};
+use soulkit_server::sdk::{
+    self, Ctx, Owner, Player, Result, Uuid, Vec3, World, WorldHandle, raw, scheduler,
+};
 use soulkit_server::{Reply, worlds as server_worlds};
 
 use crate::bypass::Bypass;
 use crate::identity::Known;
-use crate::names;
 use crate::worlds::{Worlds, handle, key};
+use crate::{messages, names};
 
 /// The plugin that keeps selections.
 const EDITOR: &str = "souledit";
@@ -72,6 +78,28 @@ impl Server for Around {
             yaw: at.yaw,
             pitch: at.pitch,
         })
+    }
+
+    fn is_spectator(&self, player: u128) -> bool {
+        let about = Player::new(Uuid::from_u128(player)).info();
+        about.is_ok_and(|about| about.game_mode == game_mode::SPECTATOR)
+    }
+
+    fn heights(&self, world: WorldKey) -> Option<[i32; 2]> {
+        let mut heights = None;
+        let read = World(handle(world)).info(|about| {
+            let height = i32::try_from(about.height).unwrap_or(i32::MAX);
+            heights = Some([about.min_y, about.min_y.saturating_add(height - 1)]);
+        });
+        read.ok().and(heights)
+    }
+
+    fn back_up(&self, world: WorldKey) -> std::result::Result<(), Message> {
+        self.worlds.back_up(world)
+    }
+
+    fn warn(&self, what: Message) {
+        self.worlds.warn(what);
     }
 
     fn find_player(&self, name: &str) -> std::result::Result<u128, NoPlayer> {
@@ -152,4 +180,78 @@ pub fn select(ctx: &Ctx<'_>, event: u32, player: u128, world: WorldKey, shape: &
     let selection = as_selection(shape, &name.id);
     let request = Request { player, selection }.to_string();
     ctx.fire(event, request.as_bytes()).unwrap_or(false)
+}
+
+/// Ticks until a player who was sent somewhere has arrived, or somebody has refused it. The way to
+/// another world can take some.
+const WAY: u32 = 100;
+
+impl Around {
+    /// Takes a player somewhere and answers there. The server says to nobody that a handler has
+    /// refused it, so no answer comes then: whoever refuses tells the player why.
+    pub fn teleport(
+        &self,
+        player: u128,
+        to: Location,
+        line: Message,
+        text: Option<Arc<str>>,
+        reply: Reply,
+    ) -> Result<()> {
+        let [x, y, z] = to.at;
+        let target = sdk::Location {
+            world: handle(to.world),
+            pos: Vec3 { x, y, z },
+            yaw: to.yaw,
+            pitch: to.pitch,
+        };
+        if Player::new(Uuid::from_u128(player))
+            .move_to(&target)
+            .is_err()
+        {
+            let line = Message::new("region.teleport.failed").tone(Tone::Error);
+            reply.send(vec![line]);
+            return Ok(());
+        }
+        let known = self.known.clone();
+        let name = self.worlds.with(to.world, |world| Arc::clone(&world.name));
+        arrived(player, target, WAY, move |ctx| {
+            let line = match text {
+                None => Some(line),
+                Some(text) => (!text.is_empty()).then(|| {
+                    let world = name.as_deref().unwrap_or_default();
+                    let value = |name: &str| messages::about(&known, ctx, player, world, name);
+                    Message::markup(say::fill(&text, value))
+                }),
+            };
+            reply.send(line.into_iter().collect());
+        })
+    }
+}
+
+/// Runs `then` as soon as the player is at a place; never, if they are not within so many ticks.
+fn arrived(
+    player: u128,
+    place: sdk::Location,
+    ticks: u32,
+    then: impl FnOnce(&Ctx<'_>) + Send + 'static,
+) -> Result<()> {
+    let Some(left) = ticks.checked_sub(1) else {
+        return Ok(());
+    };
+    let uuid = Uuid::from_u128(player);
+    scheduler::run_on(Owner::of_entity(uuid), 1, move |ctx| {
+        let now = ctx.entity(uuid).location()?;
+        // They may have fallen or gone a little further by now.
+        let near = |a: f64, b: f64| (a - b).abs() < 2.0;
+        let is_there = World(now.world) == World(place.world)
+            && near(now.pos.x, place.pos.x)
+            && near(now.pos.y, place.pos.y)
+            && near(now.pos.z, place.pos.z);
+        if is_there {
+            then(ctx);
+            return Ok(());
+        }
+        arrived(player, place, left, then)
+    })?;
+    Ok(())
 }

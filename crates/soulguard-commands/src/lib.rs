@@ -16,6 +16,8 @@ mod similar;
 mod testing;
 mod value;
 
+use std::sync::Arc;
+
 use soulguard_core::region::Shape;
 use soulguard_core::view::WorldKey;
 use soulkit::command::{self, App, run};
@@ -23,8 +25,11 @@ use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
 pub use admin::may_any;
-pub use region::{Worlds, as_selection, ask_block, bypass_node, bypass_status, may_bypass};
-pub use seen::{Seen, Server};
+pub use region::{
+    Migrated, Worlds, as_selection, ask_block, bypass_node, bypass_status, may_bypass,
+    migrate_uuids,
+};
+pub use seen::{Location, Seen, Server};
 
 /// The plugin, as its commands and their argument types see it.
 #[derive(Clone, Copy, Debug)]
@@ -36,7 +41,7 @@ impl App for SoulGuard {
 }
 
 /// What a command can want besides an answer. The plugin does it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
     /// Reads regions from their files.
     Load {
@@ -65,6 +70,15 @@ pub enum Effect {
         shape: Shape,
         /// The answer.
         lines: Vec<Message>,
+    },
+    /// Takes the player somewhere. Others can refuse that, then there is no answer.
+    Teleport {
+        /// Where to.
+        to: Location,
+        /// The answer.
+        line: Message,
+        /// What the region says instead of it; empty for silence.
+        text: Option<Arc<str>>,
     },
 }
 

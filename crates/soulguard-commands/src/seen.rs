@@ -29,6 +29,19 @@ pub trait Server: Identity + Send + Sync {
     /// Where the player stands and looks.
     fn location(&self, player: u128) -> Option<Location>;
 
+    /// Whether the player is in spectator mode.
+    fn is_spectator(&self, player: u128) -> bool;
+
+    /// The lowest and the highest block of a world.
+    fn heights(&self, world: WorldKey) -> Option<[i32; 2]>;
+
+    /// Writes the regions of a world and keeps a copy of the file, before many of them change.
+    /// Touches files, so only for work off the tick.
+    fn back_up(&self, world: WorldKey) -> Result<(), Message>;
+
+    /// Tells the console that something is wrong with the settings.
+    fn warn(&self, what: Message);
+
     /// The UUID of the player with this name, online or not. Asks Mojang if the server does not
     /// know them, so only for work off the tick.
     fn find_player(&self, name: &str) -> Result<u128, NoPlayer>;

@@ -482,7 +482,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 | Topic | Events | Awake with | Package | Open |
 |---|---|---|---|---|
-| Blocks by players | BLOCK_BREAK, BLOCK_PLACE, PLAYER_BUCKET, BLOCK_FERTILIZE; CAULDRON_LEVEL_CHANGE and ENTITY_CHANGE_BLOCK for a burning player and brittle ice | a protecting region | G7 | names only one block, the half clicked or placed |
+| Blocks by players | BLOCK_BREAK, BLOCK_PLACE, PLAYER_BUCKET, BLOCK_FERTILIZE; CAULDRON_LEVEL_CHANGE and ENTITY_CHANGE_BLOCK for a burning player | a protecting region | G7 | names only one block, the half clicked or placed |
 | Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN for riders, LECTERN_TAKE, PLAYER_ITEM_FRAME_CHANGE, GAMEPLAY_ACTION for hanging things and placed beings | a protecting region | G7 | the client uses the item in its hand on its own after a refused click |
 | Spawn eggs on fluids | ENTITY_SPAWN | a protecting region with `strict.spawn-eggs-on-fluids` | G7 | names no player: the one whose click with an egg came just before on the same thread |
 | Copying a block | PLAYER_PICK_BLOCK | never in SoulGuard, nobody can forbid it | G7 | |
@@ -750,7 +750,14 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Who lit a TNT that explodes, also through other TNT | only in the TNT's NBT, not at all in a chain |
 | Blocks the ender dragon breaks; the End's exit portal | no event (L6) |
 | `may` telling containers, doors, animals, monsters and players apart | missing; it carries a position or a UUID. Our own handlers are not affected |
-| A copper golem moving items between chests; refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
+| A copper golem moving items between chests; a jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.copper-golems` and `strict.jukeboxes` wait for it |
+| Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
+| Placing a cushion | neither ENTITY_PLACE nor HANGING_PLACE; decided at PLAYER_INTERACT with the cushion in the hand |
+| Hitting a cushion | no HANGING_BREAK, only ENTITY_DAMAGE, which the handlers of fighting ask |
+| Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names nobody; the subject is unknown, so protected water stays, also for members |
+| Who cracks brittle ice | no event while it cracks, and BLOCK_FADE without the player when it breaks |
+| Who lit the TNT inside a sulfur cube | no TNT_PRIME, and ENTITY_EXPLODE names the cube only; the subject is unknown |
+| Refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
 | Resting handlers and asking for listeners in the SDK | there in `dev` (`Subscription::set_armed`, `has_handlers`), newer than the version SoulKit names (`v0.1.0-beta.37`) |
 
 What waits is handled as the specification says: a tree that could cross a border does not grow; flags without an event can be set and the answer says that they do nothing yet.
@@ -858,7 +865,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Files | `regions.yml`, settings, import | read what was written; random and damaged files: no panic, bounded memory, world closed; writing cut off after every step leaves a whole file |
 | Commands | each command | line, expected change and answer, as in SoulEdit |
 | Memory | | counting allocator: a question requests none; 50,000 regions stay below the target |
-| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle |
+| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle; the cases of [known tricks](known-tricks.md#3-cases-for-the-server-test) |
 
 ### 9.2 The early trial (G2)
 
@@ -973,9 +980,9 @@ Each of these packages has two halves that land together: the shared handlers wi
 
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
-| **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand | M1, G2 | O4 |
-| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics` | M1, G2 | O6, O11, O15 |
-| **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage` | M1, G2 | O1, O2, O12 |
+| **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand, `strict` for double chests, spawn eggs, trading and creepers | M1, G2 | O4 |
+| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading | M1, G2 | O6, O11, O15 |
+| **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage`, and `strict.pushing-vehicles` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
 **M2:** the first version to try on a real server. S4 to S6 measured.

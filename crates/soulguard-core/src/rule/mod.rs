@@ -84,6 +84,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::FertilizeGround
         | Action::ShearBlock
         | Action::PutOutCampfire
+        | Action::SpawnBeing
         | Action::FillCauldron => &using::ADD,
         Action::EmptyCauldron => &using::EMPTY_CAULDRON,
         Action::Rework | Action::FillComposter | Action::TurnStatue => &using::REWORK,
@@ -97,8 +98,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::Mount => &beings::MOUNT,
         Action::TurnFrame => &beings::TURN_FRAME,
         Action::PlaceVehicle => &beings::PLACE_VEHICLE,
-        Action::SpawnBeing
-        | Action::GiveToAllay
+        Action::GiveToAllay
         | Action::OpenMinecart
         | Action::ChangeArmorStand
         | Action::ChangeFrame
@@ -118,7 +118,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         // What the original does not ask unless a setting wants it.
         Action::JoinChest if settings.strict.double_chests => &blocks::PLACE,
         Action::SplitChest if settings.strict.double_chests => &blocks::BREAK,
-        Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &beings::ONLY_BUILDERS,
+        Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
         Action::Trade if settings.strict.trading => &beings::USE,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
         Action::UseWorkstation
@@ -284,6 +284,7 @@ mod tests {
             (Action::ShearBlock, "interact + block-place"),
             (Action::Fertilize, "interact + block-place"),
             (Action::FertilizeGround, "interact + block-place"),
+            (Action::SpawnBeing, "interact + block-place"),
             (Action::EmptyCauldron, "interact + block-break"),
             (Action::Rework, "interact + block-place + block-break"),
             (

@@ -28,19 +28,25 @@ pub fn wanted(
         (true, Some(_)) => Err(Message::new("region.area.both").into()),
         (true, None) => Ok(Shape::Nowhere),
         (false, Some(area)) => Ok(Shape::Box(area)),
-        (false, None) => selected(call, world.key).map_err(Into::into),
+        (false, None) => selection(call, world.key, true).map_err(Into::into),
     }
 }
 
 /// What the sender has selected in a world.
 pub fn selected(call: &Call<'_>, world: WorldKey) -> Result<Shape, Message> {
+    selection(call, world, false)
+}
+
+/// The same; with `or_corners` the answers name `-b` as another way.
+fn selection(call: &Call<'_>, world: WorldKey, or_corners: bool) -> Result<Shape, Message> {
+    let pick = |plain, corners| Message::new(if or_corners { corners } else { plain });
     let server = &call.own().server;
     let Sender::Player(player) = call.sender() else {
-        return Err(Message::new("region.area.console"));
+        return Err(pick("region.area.players", "region.area.console"));
     };
     let text = server.selection(player);
-    let text = text.ok_or_else(|| Message::new("region.area.no-selections"))?;
-    let none = || Message::new("region.area.nothing");
+    let text = text.ok_or_else(|| pick("region.area.no-plugin", "region.area.no-selections"))?;
+    let none = || pick("region.area.none", "region.area.nothing");
     let (id, area) = match selection::read(&text).ok().flatten() {
         Some(Selection::Area { world, area }) => (world, area),
         Some(Selection::Other(kind)) => return Err(Message::new("region.area.kind").arg(kind)),
@@ -106,7 +112,7 @@ pub fn overlaps(regions: &RegionSet, id: &RegionId) -> Option<Message> {
     let others = others
         .filter(|&other| other != number)
         .filter_map(|other| regions.get(other))
-        .filter(|other| other.shape.bounds().is_some_and(|area| shape.meets(&area)));
+        .filter(|other| shape.overlaps(&other.shape));
     let mut others: Vec<_> = others.map(|other| &other.id).collect();
     if others.is_empty() {
         return None;

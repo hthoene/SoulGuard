@@ -55,6 +55,7 @@ scripts/server.py test        # both builds on a real server
 - [Conventions](docs/CONVENTIONS.md): the rules for code, texts and changes
 - [Architecture](docs/architecture.md): crates, how a decision is made, how something new is added
 - [Specification](docs/specification.md): what every command, flag and setting does
+- [Known tricks](docs/known-tricks.md): how players got around protection, and what SoulGuard does about it
 
 | Crate | Holds |
 |---|---|

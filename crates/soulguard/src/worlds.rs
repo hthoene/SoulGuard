@@ -224,6 +224,18 @@ impl Worlds {
         Ok(())
     }
 
+    /// Writes the regions of a world and keeps a copy of the file. Touches files.
+    pub fn back_up(&self, world: WorldKey) -> std::result::Result<(), Message> {
+        let name = self.with(world, |world| Arc::clone(&world.name));
+        let name = name.ok_or_else(|| Message::new("region.no-world"))?;
+        self.shared.back_up(&name)
+    }
+
+    /// Tells the console that something is wrong with the settings.
+    pub fn warn(&self, what: Message) {
+        self.shared.log(&[Problem::of(settings::FILE, what)]);
+    }
+
     /// Reads regions again, in the background, and answers from there.
     pub fn load(&self, which: Which, force: bool, reply: Reply) -> Result<()> {
         self.of_each(which, reply, move |shared, name, lines| {
@@ -580,6 +592,18 @@ impl Shared {
                 lines.push(Message::new("region.no-world").tone(Tone::Error));
             }
         }
+    }
+
+    fn back_up(&self, name: &Arc<str>) -> std::result::Result<(), Message> {
+        let line = |key: &'static str| Message::new(key).arg(&**name);
+        let failed = |error: io::Error| line("region.save.failed").arg(error.to_string());
+        match self.save(name, false).map_err(failed)? {
+            Done::Beside(beside) => return Err(line("region.save.conflict").arg(beside)),
+            Done::Saved(_) | Done::Nothing => {}
+        }
+        let files = self.files(name);
+        let disk = lock(&files.disk);
+        disk.file.keep(SystemTime::now()).map_err(failed)
     }
 
     fn answer_save(&self, name: &Arc<str>, lines: &mut Vec<Message>) {
