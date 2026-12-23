@@ -961,28 +961,38 @@ Plugins known to build on WorldGuard, and what they use (from their public pages
 
 ### 17.1 Soulshale's protection contract
 
-SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no knowledge of SoulGuard.
+SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no knowledge of SoulGuard. [For developers](for-developers.md) describes this section for authors of plugins, and which edits of plugins regions cannot stop.
 
 | Question | SoulGuard's answer |
 |---|---|
 | `may` BREAK, PLACE | as `block-break`, `block-place` for this player (section 4) |
 | `may` INTERACT | as `use` with `interact`. The question does not say what the block is, so contents are protected only by our own handling |
 | `may` DAMAGE | as an attack on this being; SoulGuard knows players, everything else counts as a peaceful being, because the question does not say more |
-| `may_area` (agreed, not there yet) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
+| `may` ENTER | the flag `entry`; `exit` is not part of it, because the question does not say where the player comes from |
+| `may_area` (agreed, not there yet; the answer is ready) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
 
 - With bypass, `pvp` excepted: allowed.
-- Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked.
+- Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked. A region with `passthrough` decides nothing either.
+- Priority `High`. As "allowed" ends the question at the server, the highest priority stays free for plugins that only refuse.
+- Without any region SoulGuard is no provider, so whoever asks costs nothing.
 - Without a player (a machine, a plugin): abstains outside regions, refuses inside, like an unknown subject.
 - Refuses everything in a closed world (2.7).
 - Every answer is possible from any thread and sees a consistent state of the regions.
 
 ### 17.2 Placeholders
 
-`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones), each for the player asked. In the first version.
+`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones in this world), each for the player asked, at their place. Empty where there is nothing to say and for players who are offline. In the first version.
 
 ### 17.3 Events
 
-Custom Soulshale events: player enters or leaves a region (before and after); region made, changed, removed; PvP refused, which a listener may permit after all, as in the original [D-E].
+Custom Soulshale events with short text in lines `key=value`:
+
+| Event | When |
+|---|---|
+| `soulguard:region` | region made, changed, removed, with all its data; one event for the whole world after loading and after more than a hundred changes at once |
+| `soulguard:cross` | before a player comes into regions or out of them, once `entry` and `exit` permit it; whoever cancels it keeps the player back |
+| `soulguard:crossed` | afterwards; not on joining and leaving the server |
+| `soulguard:pvp` | PvP refused, which a listener may permit after all, as in the original [D-E] |
 
 Entering and leaving is told only with `regions.region-events = true`. A plugin cannot find out yet whether anybody listens to its events, and following every player without a listener would cost time for nothing. Once Soulshale can say so, the setting goes away.
 

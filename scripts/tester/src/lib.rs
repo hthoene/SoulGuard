@@ -1,0 +1,163 @@
+//! The other plugin on the server: it uses what `docs/for-developers.md` offers, and nothing else.
+//! It writes every event of SoulGuard to the console, as `heard <name>: <lines joined by |>`, and
+//! has a command for operators, whose answers begin with `neighbour: `:
+//!
+//! - `/neighbour may <player|nobody> <place|break|interact|enter|damage:player> <x> <y> <z>`
+//!   answers `true`
+//! - `/neighbour providers` answers the ids of those who are asked about protection
+//! - `/neighbour read <player|nobody> <text>` answers the text with its placeholders replaced
+//! - `/neighbour break <player> <x> <y> <z>`, `destroy <x> <y> <z>`: breaks a block as the player,
+//!   or by itself without asking anybody
+//! - `/neighbour explode <x> <y> <z>`
+//! - `/neighbour cancel <event>` cancels these events from now on; without an event, none
+//! - `/neighbour grant <player> <permission>`; it ends when the player leaves
+
+use std::sync::Mutex;
+
+use soulshale_plugin::Action as EntityAction;
+use soulshale_plugin::abi::{item_stack, worlds::explode_flag};
+use soulshale_plugin::prelude::*;
+use soulshale_plugin::services::{self, Action, Contract};
+use soulshale_plugin::{
+    BlockPos, Concurrent, Owner, Vec3, World, WorldHandle, info, raw, scheduler,
+};
+
+const EVENTS: [&str; 4] = [
+    "soulguard:region",
+    "soulguard:cross",
+    "soulguard:crossed",
+    "soulguard:pvp",
+];
+
+struct Neighbour {
+    /// The name of the event that is cancelled.
+    cancelled: Mutex<String>,
+}
+
+fn player(name: &str) -> Result<Option<Uuid>> {
+    if name == "nobody" {
+        return Ok(None);
+    }
+    Ok(Some(Player::find(name)?.uuid()))
+}
+
+fn overworld() -> Result<WorldHandle> {
+    raw::worlds::find("minecraft:overworld")
+}
+
+fn block(place: &str) -> BlockPos {
+    let mut numbers = place
+        .split(' ')
+        .map(|word| word.parse().unwrap_or_default());
+    let mut next = || numbers.next().unwrap_or_default();
+    BlockPos {
+        x: next(),
+        y: next(),
+        z: next(),
+    }
+}
+
+/// On the world's own thread, since the command can come from elsewhere.
+fn explode(at: BlockPos) -> Result<()> {
+    let world = overworld()?;
+    scheduler::run_on(Owner::World(world), 0, move |ctx| {
+        let [x, y, z] = [at.x, at.y, at.z].map(|c| f64::from(c) + 0.5);
+        let (blocks, nobody) = (explode_flag::BREAK_BLOCKS, Uuid::from_u128(0));
+        ctx.world(world)
+            .explode(Vec3 { x, y, z }, 3.0, blocks, nobody)
+    })?;
+    Ok(())
+}
+
+fn may(words: &[&str]) -> Result<String> {
+    let [who, what, x, y, z] = *words else {
+        return Ok("<player> <action> <x> <y> <z>".to_owned());
+    };
+    let action = match what {
+        "place" => Action::Place,
+        "break" => Action::Break,
+        "interact" => Action::Interact,
+        "enter" => Action::Enter,
+        _ => {
+            let victim = what.strip_prefix("damage:").unwrap_or_default();
+            Action::Damage(Player::find(victim)?.uuid())
+        }
+    };
+    let [x, y, z] = [x, y, z].map(|word| word.parse().unwrap_or_default());
+    let at = BlockPos { x, y, z };
+    let may = services::may(player(who)?, action, World(overworld()?), at)?;
+    Ok(may.to_string())
+}
+
+fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
+    let (what, rest) = line.split_once(' ').unwrap_or((line, ""));
+    let (first, second) = rest.split_once(' ').unwrap_or((rest, ""));
+    Ok(match what {
+        "may" => may(&rest.split(' ').collect::<Vec<_>>())?,
+        "providers" => {
+            let all = services::providers(Contract::Protection)?;
+            let all: Vec<_> = all.into_iter().map(|one| one.plugin).collect();
+            all.join(" ")
+        }
+        "read" => services::resolve_placeholders(player(first)?, second)?,
+        "break" => {
+            let (player, at) = (Player::find(first)?.uuid(), block(second));
+            scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
+                ctx.entity(player)
+                    .act(&EntityAction::break_block().pos(at))?;
+                Ok(())
+            })?;
+            "breaks".to_owned()
+        }
+        "destroy" => {
+            let (world, at) = (overworld()?, block(rest));
+            scheduler::run_on(Owner::World(world), 0, move |ctx| {
+                let nobody = Uuid::from_u128(0);
+                raw::blocks::destroy(ctx, world, at, item_stack::EMPTY, nobody, 0)?;
+                Ok(())
+            })?;
+            "destroys".to_owned()
+        }
+        "explode" => {
+            explode(block(rest))?;
+            "explodes".to_owned()
+        }
+        "cancel" => {
+            rest.clone_into(&mut neighbour.cancelled.lock().unwrap());
+            rest.to_owned()
+        }
+        "grant" => {
+            raw::commands::grant(Player::find(first)?.uuid(), second, true, 0)?;
+            second.to_owned()
+        }
+        _ => format!("unknown: {what}"),
+    })
+}
+
+impl ConcurrentPlugin for Neighbour {
+    fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
+        for name in EVENTS {
+            load.on_custom(name)?.handle(move |this, _, event| {
+                let text = String::from_utf8_lossy(event.data())
+                    .trim_end()
+                    .replace('\n', "|");
+                info!("heard {name}: {text}");
+                if *this.cancelled.lock().unwrap() == name {
+                    event.cancel();
+                }
+                Ok(())
+            })?;
+        }
+        let line = Command::argument("line", ArgType::GreedyString).executes(|this, _, given| {
+            let text = answer(this, given.string("line").unwrap_or_default())?;
+            given.reply(&Text::plain(format!("neighbour: {text}")))?;
+            Ok(1)
+        });
+        load.command(Command::literal("neighbour").requires_level(2).then(line))?;
+        Ok(Self {
+            cancelled: Mutex::default(),
+        })
+    }
+}
+
+soulshale_plugin::export_plugin!(concurrent Neighbour);

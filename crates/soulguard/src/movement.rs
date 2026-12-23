@@ -17,6 +17,7 @@ use soulkit_server::Texts;
 use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle, packets};
 
 use crate::bypass::Bypass;
+use crate::contract::events::Events;
 use crate::messages::{self, Told as Texted};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
@@ -32,6 +33,7 @@ pub struct Movement {
     pub bypass: Bypass,
     pub texts: Arc<Texts>,
     pub walks: Walks,
+    pub events: Events,
 }
 
 /// A place as the core names it; `None` in a world nobody knows.
@@ -39,6 +41,16 @@ fn at<'a>(view: &'a View, place: &Place) -> Option<At<'a>> {
     let world = view.world(key(place.world))?;
     let block = place.block;
     Some(At { world, block })
+}
+
+/// Whether other plugins are to hear of this step: they want to, and the regions are not the same.
+#[inline]
+fn is_told(from: Option<&At<'_>>, to: &At<'_>) -> bool {
+    let wants = |at: &At<'_>| at.world.settings.regions.region_events;
+    (wants(to) || from.is_some_and(wants))
+        && from.is_none_or(|from| {
+            from.world.key != to.world.key || !to.world.regions.is_alike(from.block, to.block)
+        })
 }
 
 impl Movement {
@@ -123,10 +135,10 @@ impl Follows for Movement {
     }
 
     #[inline]
-    fn enter(&self, player: u128, step: &Step) -> std::result::Result<(), Why> {
-        self.bypass.worlds.look(|view| {
+    fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step) -> std::result::Result<(), Why> {
+        let is_told = self.bypass.worlds.look(|view| {
             let Some(to) = at(view, &step.to) else {
-                return Ok(());
+                return Ok(false);
             };
             let from = step.from.and_then(|from| at(view, &from));
             let how = match step.way {
@@ -134,7 +146,7 @@ impl Follows for Movement {
                 Way::Teleport(Cause::Pearl) => How::Pearl,
                 Way::Teleport(Cause::Fruit) => How::Fruit,
                 Way::Teleport(_) => How::Teleport,
-                Way::Respawn => return Ok(()),
+                Way::Respawn => return Ok(false),
             };
             let acting = Acting::player(player, &self.bypass.known);
             movement::enter(from.as_ref(), &to, how, &acting).or_else(|refused| {
@@ -148,8 +160,13 @@ impl Follows for Movement {
                 } else {
                     Ok(())
                 }
-            })
-        })
+            })?;
+            Ok(is_told(from.as_ref(), &to))
+        })?;
+        if is_told && self.events.is_kept_back(ctx, &self.view(), player, step) {
+            return Err(Why::Plugin);
+        }
+        Ok(())
     }
 
     fn tells(&self, step: &Step, last: Option<Told<Why>>) -> bool {
@@ -204,6 +221,9 @@ impl Follows for Movement {
             return;
         };
         let from = step.from.and_then(|from| at(&view, &from));
+        if is_told(from.as_ref(), &to) {
+            self.events.crossed(ctx, &view, player, step);
+        }
         let acting = Acting::player(player, &self.bypass.known);
         let said = movement::said(from.as_ref(), &to, &acting);
         if said == Said::default() {

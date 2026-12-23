@@ -3,6 +3,7 @@
 //! | Module | For |
 //! |---|---|
 //! | `regions` | [`RegionSet`]: the regions, their parents, changing them |
+//! | `changes` | what is different between two states |
 //! | `grid` | finding the regions at a place |
 //! | `names` | finding a region by its name |
 //!
@@ -23,10 +24,12 @@
 //! assert_eq!((empty.len(), one.find(&id)), (0, Some(town)));
 //! ```
 
+mod changes;
 mod grid;
 mod names;
 mod regions;
 
+pub use changes::Change;
 pub(crate) use grid::Entry;
 pub(crate) use regions::Node;
 pub use regions::{Children, MAX_REGIONS, Refused, RegionNo, RegionSet};

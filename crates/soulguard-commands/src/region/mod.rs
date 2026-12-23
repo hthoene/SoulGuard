@@ -22,7 +22,6 @@ soulkit::area! {
     load, save, migrateheights, migrateuuid,
 }
 
-pub use area::as_selection;
 pub use bypass::{bypass_node, bypass_status, may_bypass};
 pub use migrateuuid::{Migrated, migrate_uuids};
 pub use wand::ask_block;

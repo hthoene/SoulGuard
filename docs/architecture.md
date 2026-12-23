@@ -86,6 +86,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`) |
 | `settings` | the list of all settings and their values per world |
+| `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
 | `import` | data of the original |
 
@@ -108,7 +109,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `worlds` | names of worlds, reading and saving their files |
 | `messages` | the texts of refusals, and the placeholders in texts of admins |
 | `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
-| `contract` | `may_area`, placeholders, our own events |
+| `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
 | `wand` | the region wand |
@@ -134,7 +135,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
 | `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk (5.3) |
-| `contract` | registering at Soulshale's protection contract, translating `may` |
+| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` |
 
 **Settings live in the core,** unlike in SoulEdit, because the rules read them.
 
@@ -251,6 +252,9 @@ pub trait Spot {
     type Why: Copy;
     /// All places together: one refusal refuses.
     fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Self::Why>;
+    /// The same for one place and somebody who also asks others. `None`: no opinion.
+    /// By default there is always one.
+    fn answer(&self, case: &Case, place: BlockPos) -> Option<Result<(), Self::Why>>;
     /// Each place on its own: `stay` gets the index of what has to stay. An error refuses all of it.
     fn sift(&self, case: &Case, places: &[BlockPos], stay: impl FnMut(usize)) -> Result<(), Self::Why>;
 }
@@ -274,6 +278,8 @@ pub trait Protects: Send + Sync + 'static {
     fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Self::Ground<'_>) -> R) -> Option<R>;
     /// Only after a refusal and only for players: bypass, or another plugin that permits it.
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Self::Why>) -> bool;
+    /// Whether another plugin lets a refused hit on a player happen. By default nobody is asked.
+    fn is_let(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>) -> bool;
     /// After every refusal: side effects such as a hopper that breaks. By default nothing.
     fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>);
     /// Whether a falling block that may not land drops as an item (the default) or disappears.
@@ -298,7 +304,7 @@ pub trait Follows: Clone + Send + Sync + 'static {
     /// Whether the same holds at both blocks for everybody: then nothing is compared.
     fn is_same(&self, world: WorldHandle, from: BlockPos, to: BlockPos) -> bool;
     /// Whether the player may take this step. `Step`: from, to, and how (walk, ride, teleport, respawn).
-    fn enter(&self, player: u128, step: &Step) -> Result<(), Why>;
+    fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step) -> Result<(), Why>;
     fn tells(&self, step: &Step, last: Option<Told<Why>>) -> bool;
     fn tell(&self, ctx: &Ctx<'_>, player: u128, step: &Step, why: Why);
     /// Game mode, time, weather, healing and feeding that hold for the player there.
@@ -306,6 +312,19 @@ pub trait Follows: Clone + Send + Sync + 'static {
     /// The player has reached a place that is not the same: greetings and the like.
     fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step);
 }
+
+/// What answers other plugins that ask the server. A handle as well, because the server asks from
+/// any thread. `Contract::new(answers, priority, yes)` holds it and registers it with `wake`.
+pub trait Answers: Clone + Send + Sync + 'static {
+    type Plugin: Protects;
+    fn kept(&self) -> &Kept<Self::Plugin>;
+    fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Ground<'_>) -> R) -> Option<R>;
+    fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool;
+    /// Whether a player may come to a place, from wherever. By default nobody is kept out.
+    fn may_enter(&self, player: u128, world: WorldHandle, at: BlockPos) -> bool;
+}
+/// What it means when a plugin has nothing against something.
+pub enum Yes { Allowed, NoOpinion }
 
 /// Something that may not happen.
 pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub places: &'a [BlockPos], pub why: W }
@@ -321,7 +340,8 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 | `may` for a piston, hopper, fluid | is the place a member of the target | is it the same plot |
 | `sift` | bits per set of regions (3.4); an error for the explosion's flag at its centre and for the strict creepers | flag `explosion`, then the plot it started in |
 | `Why` | number of the region and of the flag | which right is missing |
-| `overrule` | `soulguard.region.bypass.<world>`; the event for `pvp` | `soulplots.admin.…` for this kind of action and place |
+| `answer` | no opinion where no region decides | the default |
+| `overrule` | `soulguard.region.bypass.<world>` | `soulplots.admin.…` for this kind of action and place |
 | `refused` | a hopper breaks | nothing |
 | `tells`, `tell` | after `refusals.repeat-after-ms`; message and smoke | the same text after 5 seconds, another one at once; message |
 | `is_same` | the same regions at both blocks | the same plot, or none |
@@ -783,7 +803,7 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Need | State |
 |---|---|
 | Resting handlers, contracts, groups, placeholders, own events, origin of beings | there |
-| `may_area` with `protection_area_register` | agreed with Soulshale; we write it. The answer exists from G9 on, because explosions need `near`; G12 connects it. |
+| `may_area` with `protection_area_register` | agreed with Soulshale; we write it. The answer is ready since G12 (`Protection::area` in the core: one answer for a box, or the parts that differ); it is connected as soon as SoulKit names an SDK that has the call. |
 | All blocks of a growing tree and of bone meal, to take single ones out | missing; STRUCTURE_GROW and BLOCK_FERTILIZE name one block (L4) |
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
@@ -819,7 +839,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 
 | | Today | Use case | Proposal |
 |---|---|---|---|
-| **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, G12 uses it; until then `regions.region-events` (off by default) switches our movement events on. |
+| **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, we use it; until then `regions.region-events` (off by default) switches our movement events on. |
 | **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Needed for L2, not before. |
 | **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins, but `hostname` of PLAYER_LOGIN has the address on both. | Host keys compare exactly this address. | **Nothing is missing:** host keys use `hostname`; tried on beta.38, native and WASM. |
 
@@ -849,9 +869,9 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 ### 7.3 Other plugins
 
-- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides. New actions, once `may` can tell containers from doors, are one line each. `may_area` is SoulGuard's own (3.4).
-- **Placeholders:** a list like the flags; answers come from the `View` and the player table, from any thread, without waiting.
-- **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described in the documentation.
+- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. `may_area` is SoulGuard's own (3.4).
+- **Placeholders:** a list like the flags (`outside::placeholder` in the core); answers come from the `View` and the player table, from any thread, without waiting.
+- **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described for authors of plugins in [for-developers.md](for-developers.md).
 - **Table of functions for native plugins** (L7) comes later. Prepared for it: flags have numbers only in memory and names in files, and there are 256 places, about 150 of them free for flags of others.
 
 ### 7.4 Native and WASM
@@ -864,7 +884,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
 | Cost per event | a few hundred ns, more with lists; native a call |
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
-| Protection contract | needs the grant `services.provide` |
+| Protection contract, placeholders | need the grant `services.provide`; without it SoulGuard says once that others get no answer. A placeholder without a player is not passed on to the plugin |
 | `blocked-cmds`, `allowed-cmds`, `block-in-game-op-command`, suggestions off the tick | need the grant `commands.watch`; without it the handlers are never called. SoulGuard does not demand it, since the layer would then not load the plugin at all; the layer names the missing grant at each start |
 | Taking operator rights | needs the grant `server.access`; SoulGuard says so when the setting is on |
 | Host keys | work: PLAYER_LOGIN names the address (N3) |
@@ -890,7 +910,7 @@ Both from the same code, the shared protection included; the only difference is 
 | **Action** | one word in `Action`, one line in the `match` of `core/rule/<topic>.rs`; the compiler asks for it | its blocks in the catalog |
 | **Effect on a player** | one file in `messages/`, one word in the list; shared only if SoulPlots has it, too | the change from old to new value |
 | **Block or being of an existing kind** | one line in the shared `catalog` | nothing |
-| **Placeholder** | one line in `contract/placeholders.rs` | nothing |
+| **Placeholder** | one line in `core/outside/placeholder.rs` | nothing |
 
 **What comes for free**
 

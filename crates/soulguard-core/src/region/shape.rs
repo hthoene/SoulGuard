@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use soulkit::polygon::{Polygon, Row};
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit::selection::{Area, Selection};
 
 /// The shape of a region.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,6 +62,23 @@ impl Prism {
 }
 
 impl Shape {
+    /// The shape as other plugins read it, in the world with this id at the server; `None`
+    /// without a place.
+    pub fn selection(&self, world: &str) -> Option<Selection> {
+        let area = match self {
+            Self::Box(area) => Area::Cuboid([area.min(), area.max()]),
+            Self::Prism(prism) => Area::Polygon {
+                heights: prism.heights(),
+                corners: prism.outline().corners().to_vec(),
+            },
+            Self::Nowhere => return None,
+        };
+        Some(Selection::Area {
+            world: world.to_owned(),
+            area,
+        })
+    }
+
     /// The box around it; `None` without a place.
     pub fn bounds(&self) -> Option<BlockBox> {
         match self {

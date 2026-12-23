@@ -13,6 +13,8 @@ SoulGuard needs Soulshale 0.1.0-beta.37 or newer. Install **one** of the two bui
 | `soulguard.soul` (native, the fast one) | `plugins/` | the system it was built on |
 | `soulguard.wasm` (WebAssembly, in a sandbox) | `plugins/wasm/` | every system |
 
+The WASM build answers other plugins, such as SoulEdit, only with a grant in `plugins/wasm/permissions.toml`: `soulguard = ["services.provide", "commands.watch"]` below `[grants]`.
+
 | Command | Permission | Default | What it does |
 |---|---|---|---|
 | `/soulguard version` (`/worldguard`, `/wg`) | `soulguard.version` or any other of SoulGuard | operators | shows version, build and server |
@@ -55,6 +57,7 @@ scripts/server.py test        # both builds on a real server
 - [Conventions](docs/CONVENTIONS.md): the rules for code, texts and changes
 - [Architecture](docs/architecture.md): crates, how a decision is made, how something new is added
 - [Specification](docs/specification.md): what every command, flag and setting does
+- [For other plugins](docs/for-developers.md): asking regions, placeholders, events, and which edits of plugins regions cannot stop
 - [Known tricks](docs/known-tricks.md): how players got around protection, and what SoulGuard does about it
 
 | Crate | Holds |

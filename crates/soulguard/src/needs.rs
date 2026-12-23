@@ -1,6 +1,7 @@
 //! Which handlers the regions and settings in use need.
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
     EXP_DROPS, FALL_DAMAGE, Flag, INVINCIBLE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN,
@@ -10,8 +11,9 @@ use soulguard_core::rule::{chat, weather};
 use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
 use soulguard_core::view::{Needs, View};
 use soulkit_protect::{Action, Follow, Origin};
-use soulkit_protect_server::{Wake, handler, movement};
+use soulkit_protect_server::{Contract, Wake, handler, movement};
 
+use crate::contract::Answering;
 use crate::handler::Topic;
 use crate::movement::Movement;
 
@@ -45,6 +47,10 @@ pub struct Handlers {
     wake: Wake<Need>,
     /// Looks at the players when something else holds around them. Set once in `load`.
     movement: OnceLock<Movement>,
+    /// Answers other plugins as long as something is protected. Set once in `load`.
+    contract: OnceLock<Contract<Answering>>,
+    /// Counts the states so far.
+    changes: AtomicU64,
 }
 
 impl Handlers {
@@ -52,6 +58,8 @@ impl Handlers {
         Self {
             wake,
             movement: OnceLock::new(),
+            contract: OnceLock::new(),
+            changes: AtomicU64::new(0),
         }
     }
 
@@ -59,21 +67,48 @@ impl Handlers {
     pub fn follow_with(&self, movement: Movement) {
         self.movement.get_or_init(|| movement);
     }
+
+    /// Who answers other plugins from now on.
+    pub fn answer_with(&self, contract: Contract<Answering>) {
+        self.contract.get_or_init(|| contract);
+    }
+
+    /// Another number than before once the state is another one.
+    pub fn changes(&self) -> u64 {
+        self.changes.load(Ordering::Acquire)
+    }
 }
 
 impl Follow<View> for Handlers {
     fn before(&self, next: &View) {
         let needs = next.needs();
         self.wake.wake(|need| wants(next, &needs, need));
+        if is_protected(next)
+            && let Some(contract) = self.contract.get()
+        {
+            contract.wake();
+        }
     }
 
     fn after(&self, now: &View) {
+        self.changes.fetch_add(1, Ordering::Release);
+        if !is_protected(now)
+            && let Some(contract) = self.contract.get()
+        {
+            contract.rest();
+        }
         let needs = now.needs();
         self.wake.rest(|need| wants(now, &needs, need));
         if let Some(movement) = self.movement.get() {
             movement::look(movement, needs.moves.follows);
         }
     }
+}
+
+/// Whether other plugins have something to ask for: some region, or a world whose regions nobody
+/// knows.
+fn is_protected(view: &View) -> bool {
+    view.asks(Action::Break)
 }
 
 /// Whether handlers for this have something to do.

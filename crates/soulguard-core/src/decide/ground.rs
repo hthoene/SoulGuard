@@ -21,11 +21,11 @@ pub struct Protection<'a> {
 
 /// The regions around some places, for one action.
 pub struct Near<'a> {
-    protection: Protection<'a>,
+    pub(super) protection: Protection<'a>,
     rule: &'static Rule,
     forbidden: Forbidden<'a>,
     within: BlockBox,
-    entries: Few<Entry, 16>,
+    pub(super) entries: Few<Entry, 16>,
 }
 
 impl<'a> Protection<'a> {
@@ -33,6 +33,10 @@ impl<'a> Protection<'a> {
     #[inline]
     pub const fn new(world: &'a World, identity: &'a dyn Identity) -> Self {
         Self { world, identity }
+    }
+
+    pub(super) const fn world(&self) -> &'a World {
+        self.world
     }
 
     /// Whether the player has the right to build at a place, whatever the flags about single
@@ -199,7 +203,7 @@ impl Near<'_> {
 
     /// Prepares the subject and asks where the action comes from.
     #[inline]
-    fn begin(&self, case: &Case) -> Result<Acting<'_>, Why> {
+    pub(super) fn begin(&self, case: &Case) -> Result<Acting<'_>, Why> {
         if self.forbidden.has(case.what, self.protection.identity) {
             return Err(Why::Setting);
         }
@@ -217,6 +221,30 @@ impl Near<'_> {
             }
             Ok(acting)
         })
+    }
+
+    /// The answer for one place; `None` if no region there has a say.
+    pub(super) fn judge(
+        &self,
+        (acting, what): (&Acting<'_>, What),
+        place: BlockPos,
+    ) -> Option<Result<(), Why>> {
+        let mut has_say = false;
+        let mut note = |step| {
+            has_say |= !matches!(
+                step,
+                Step::Unset(_) | Step::Passthrough(_) | Step::Unprotected
+            );
+        };
+        let answer = self.at(place, |here| {
+            let here = self.ranked(here);
+            here.decide(self.rule.questions, acting, &mut note)?;
+            let Self {
+                protection, rule, ..
+            } = self;
+            protection.is_named(rule, &here, what, &mut note)
+        });
+        (has_say || answer.is_err()).then_some(answer)
     }
 
     /// The answer for each place, one after the other, until `each` returns an error. Places in
@@ -273,6 +301,16 @@ impl Spot for Near<'_> {
     fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Why> {
         let acting = self.begin(case)?;
         self.answers((&acting, case.what), places, |_, answer| answer)
+    }
+
+    /// Where a region says nothing and holds nobody up, such as one with `passthrough`, others may
+    /// answer.
+    fn answer(&self, case: &Case, place: BlockPos) -> Option<Result<(), Why>> {
+        let acting = match self.begin(case) {
+            Ok(acting) => acting,
+            Err(why) => return Some(Err(why)),
+        };
+        self.judge((&acting, case.what), place)
     }
 
     #[inline]

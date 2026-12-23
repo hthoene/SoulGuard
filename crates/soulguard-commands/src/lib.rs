@@ -26,8 +26,7 @@ use soulkit::pos::BlockBox;
 
 pub use admin::may_any;
 pub use region::{
-    Migrated, Worlds, as_selection, ask_block, bypass_node, bypass_status, may_bypass,
-    migrate_uuids,
+    Migrated, Worlds, ask_block, bypass_node, bypass_status, may_bypass, migrate_uuids,
 };
 pub use seen::{Location, Seen, Server};
 

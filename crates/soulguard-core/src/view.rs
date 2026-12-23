@@ -112,13 +112,14 @@ impl World {
         };
         let is_heard = self.settings.use_player_move_event;
         let any = |of: &FlagSet| is_heard && flags.meets(of);
-        let refuses_steps = any(&movement::REFUSES);
+        let is_told = is_heard && self.settings.regions.region_events && self.regions.protects();
+        let refuses_steps = is_told || any(&movement::REFUSES);
         Needs {
             flags,
             moves: Moves {
                 refuses_steps,
                 refuses_teleports: refuses_steps || any(&movement::REFUSES_TELEPORTS),
-                follows: any(&movement::CHANGES),
+                follows: is_told || any(&movement::CHANGES),
             },
             takes_experience: self.settings.protection.disable_xp_orb_drops,
         }
@@ -255,5 +256,25 @@ mod tests {
         let global = Region::new(RegionId::global(), Shape::Nowhere);
         view.world_mut(KEY).unwrap().regions.insert(global).unwrap();
         assert_eq!(asks(&view), [true, true, false, false]);
+    }
+
+    #[test]
+    fn players_are_followed_for_others_only_where_there_are_regions() {
+        let mut world = World::closed(KEY, "world");
+        world.is_open = true;
+        let mut settings = Settings::default();
+        settings.regions.region_events = true;
+        world.settings = Arc::new(settings);
+        assert_eq!(world.needs().moves, Moves::default());
+        let global = Region::new(RegionId::global(), Shape::Nowhere);
+        world.regions.insert(global).unwrap();
+        let all = Moves {
+            refuses_steps: true,
+            refuses_teleports: true,
+            follows: true,
+        };
+        assert_eq!(world.needs().moves, all);
+        world.settings = Arc::default();
+        assert_eq!(world.needs().moves, Moves::default());
     }
 }
