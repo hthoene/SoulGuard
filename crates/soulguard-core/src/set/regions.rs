@@ -90,6 +90,17 @@ impl RegionNo {
         Self(entry.number())
     }
 
+    /// The number of a region from [`Self::get`].
+    #[inline]
+    pub(crate) const fn of(number: u32) -> Self {
+        Self(number)
+    }
+
+    #[inline]
+    pub(crate) const fn get(self) -> u32 {
+        self.0
+    }
+
     #[allow(clippy::cast_possible_truncation, reason = "at most 100,000 regions")]
     const fn at(block: usize, place: usize) -> Self {
         Self((block * BLOCK + place) as u32)

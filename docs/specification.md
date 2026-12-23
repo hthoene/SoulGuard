@@ -164,7 +164,7 @@ SoulGuard follows the chain back to the first cause: arrow → bow → player, p
 ### 4.3 Is the subject a member
 
 - **A player** is a member of a region if named as owner or member there or in one of its parents, or belongs to a named permission group.
-- **For a flag on a parent**, a member of one of its children at this place also counts as a member [PR], unless the parent has the higher priority: then the parent is asked first, and a member of the child alone is a non-member there [T].
+- **For a flag on a parent**, a member of one of its children at this place also counts as a member [PR], unless the parent has the higher priority: then the parent is asked first, and a member of the child alone is a non-member there [T]. The same holds for owners. A parent without a place, or one that does not lie here, is never asked first, so its priority plays no part **[A]**.
 - **A place** is a member of a region if it lies in it, or in one of its parents, or in a region that shares a name in `nonplayer-protection-domains` with it. A place counts as owner, too.
 - With `use-max-priority-association = true`, a place belongs only to the regions of the highest priority it lies in. The global region always works that way: a place inside any other region is not a member of the global region [G].
 - **An unknown subject** is a member of nothing.
@@ -194,7 +194,7 @@ So flags are exceptions to membership, in both directions, and `use allow` on `_
 ### 4.6 The value of a flag at a place
 
 1. Go through the levels from the highest priority down. A region counts for the flag if it has it, itself or from a parent, **and** the subject belongs to the flag's region group there.
-2. The first level with such a region decides. Regions whose child on this level also has a value **for this subject** are left out. So where the subject is not in the group of the child's flag, the parent's value holds [T].
+2. The first level with such a region decides. Regions whose child on this level also has a value **for this subject** are left out. So where the subject is not in the group of the child's flag, the parent's value holds [T]. That is also so if the parent does not lie here itself: for whom the group leaves out, the child's flag counts as not set, and the child takes over the parent's **[A]**.
 3. Several values on one level: for allow/deny flags one deny wins. For lists (`deny-spawn`, `blocked-cmds`, `allowed-cmds`) the lists are joined. For all others the region whose id comes first in the alphabet wins. The original calls the last two cases undefined [F]; ours is always the same.
 4. If no region has it, the flag's default holds (section 7).
 
