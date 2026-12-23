@@ -1,28 +1,39 @@
 //! The regions at a block, the values of flags there, and the decision.
 
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 use soulkit::pos::BlockPos;
 
 use super::Acting;
 use crate::few::Few;
-use crate::flag::{BUILD, Flag, Group, PASSTHROUGH, State, Value};
+use crate::flag::{BUILD, Flag, PASSTHROUGH, State, Value};
 use crate::rule::{Otherwise, Question};
 use crate::set::{Entry, Node, RegionNo, RegionSet};
 use crate::view::World;
 
-/// The regions a block belongs to, those with the highest priority first.
+/// The regions a block belongs to, and those that have a say there.
 #[derive(Clone, Debug)]
 pub struct Here<'a> {
-    set: &'a RegionSet,
     regions: Few<Entry, 16>,
+    ranked: Ranked<'a>,
 }
 
-/// The same with a list that lies elsewhere, so that a question copies nothing.
-#[derive(Clone, Copy, Debug)]
+/// The regions that have a say at a place, those with the highest priority first: the ones that
+/// lie there and all their parents, wherever these lie. Without that for the whole world.
+#[derive(Clone, Debug)]
 pub(super) struct Ranked<'a> {
     set: &'a RegionSet,
-    entries: &'a [Entry],
+    ranks: Few<Rank, 16>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Rank {
+    region: RegionNo,
+    priority: i32,
+    /// Whether a child with the same or a higher priority has a say as well. What the child does
+    /// not say itself, it has from this one, so this one need not be asked.
+    is_covered: bool,
 }
 
 /// Why something may not be.
@@ -34,7 +45,7 @@ pub enum Why {
     Flag {
         /// The flag.
         flag: Flag,
-        /// The region that has it, maybe a parent of the one at the place.
+        /// The region that has it, maybe a parent of the one that was asked.
         region: RegionNo,
     },
     /// Only members may, and the subject is none.
@@ -55,7 +66,7 @@ pub enum Step {
         flag: Flag,
         /// Its value.
         state: State,
-        /// The region at the place.
+        /// The region that was asked: one at the place, or a parent that stands above it.
         region: RegionNo,
         /// The region that has the flag: this one or one of its parents.
         from: RegionNo,
@@ -84,23 +95,26 @@ impl<'a> Here<'a> {
                 regions.push(entry);
             }
         });
-        sort(regions.as_mut_slice());
-        Self { set, regions }
+        let entries = regions.as_mut_slice();
+        entries.sort_unstable_by_key(|entry| Reverse(entry.priority()));
+        let ranked = Ranked::new(set, entries);
+        Self { regions, ranked }
     }
 
     #[inline]
-    pub(super) fn ranked(&self) -> Ranked<'_> {
-        Ranked::new(self.set, self.regions.as_slice())
+    pub(super) const fn ranked(&self) -> &Ranked<'a> {
+        &self.ranked
     }
 
-    /// The regions, those with the highest priority first; without that for the whole world.
+    /// The regions the block lies in, those with the highest priority first; without that for the
+    /// whole world.
     pub fn regions(&self) -> impl ExactSizeIterator<Item = RegionNo> {
         self.regions.as_slice().iter().map(RegionNo::from_entry)
     }
 
     /// The value of a state flag; `None` if no region says anything, so that its default holds.
     pub fn state(&self, flag: Flag, acting: &Acting<'_>) -> Option<State> {
-        self.ranked().find_state(flag, acting).map(|found| found.0)
+        self.ranked.find_state(flag, acting).map(|found| found.0)
     }
 
     /// Whether the flag permits it: its value, or its default. A flag whose default is the right
@@ -114,30 +128,30 @@ impl<'a> Here<'a> {
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
     /// priority the first one in the alphabet counts.
     pub fn value(&self, flag: Flag, acting: &Acting<'_>) -> Option<&'a Value> {
-        if !self.set.used().has(flag) {
+        let set = self.ranked.set;
+        if !set.used().has(flag) {
             return None;
         }
-        let ranked = self.ranked();
-        let holders = ranked.holders(flag, acting);
+        let holders = self.ranked.holders(flag, acting);
         let first = holders
             .as_slice()
             .iter()
             .copied()
             .flatten()
-            .min_by_key(|holder| self.set.get(holder.region).map(|region| &region.id));
-        self.set.get(first?.from)?.flags.value(flag)
+            .min_by_key(|holder| set.get(holder.region).map(|region| &region.id));
+        set.get(first?.from)?.flags.value(flag)
     }
 
     /// Hands over the entries of a list flag, those of all regions with the same priority, maybe
     /// some of them twice. `false` if no region sets it.
     pub fn list(&self, flag: Flag, acting: &Acting<'_>, mut each: impl FnMut(&Arc<str>)) -> bool {
-        if !self.set.used().has(flag) {
+        let set = self.ranked.set;
+        if !set.used().has(flag) {
             return false;
         }
-        let ranked = self.ranked();
-        let holders = ranked.holders(flag, acting);
+        let holders = self.ranked.holders(flag, acting);
         for holder in holders.as_slice().iter().flatten() {
-            let region = self.set.get(holder.from);
+            let region = set.get(holder.from);
             if let Some(Value::List(list)) = region.and_then(|region| region.flags.value(flag)) {
                 list.iter().for_each(&mut each);
             }
@@ -147,15 +161,39 @@ impl<'a> Here<'a> {
 }
 
 impl<'a> Ranked<'a> {
-    /// These entries, which are in the right order.
+    /// Those that have a say where these entries lie.
     #[inline]
-    pub(super) const fn new(set: &'a RegionSet, entries: &'a [Entry]) -> Self {
-        Self { set, entries }
-    }
-
-    #[inline]
-    pub(super) const fn entries(&self) -> &'a [Entry] {
-        self.entries
+    pub(super) fn new(set: &'a RegionSet, entries: &[Entry]) -> Self {
+        let mut ranks = Few::<Rank, 16>::new();
+        for entry in entries {
+            ranks.push(Rank {
+                region: RegionNo::from_entry(entry),
+                priority: entry.priority(),
+                is_covered: false,
+            });
+        }
+        for entry in entries {
+            // The highest priority on the way up to a parent.
+            let mut highest = entry.priority();
+            for (region, node) in set.nodes(RegionNo::from_entry(entry)).skip(1) {
+                let priority = node.region.priority;
+                let is_covered = priority <= highest;
+                highest = highest.max(priority);
+                let mut known = ranks.as_mut_slice().iter_mut();
+                if let Some(rank) = known.find(|rank| rank.region == region) {
+                    rank.is_covered |= is_covered;
+                } else {
+                    ranks.push(Rank {
+                        region,
+                        priority,
+                        is_covered,
+                    });
+                }
+            }
+        }
+        let in_order = ranks.as_mut_slice();
+        in_order.sort_unstable_by_key(|rank| Reverse(rank.priority));
+        Self { set, ranks }
     }
 
     /// Whether these questions all permit it, by section 4.5 of the specification.
@@ -202,35 +240,35 @@ impl<'a> Ranked<'a> {
             let own = self.own_if(has_passthrough, region, PASSTHROUGH, acting);
             own.is_some_and(|(state, _)| state == State::Allow)
         };
+        let is_open = |region| build(region).is_none() && passes(region);
         for level in self.levels() {
-            let mut remaining = None;
+            let mut member = None;
             let mut stranger = None;
             let mut allowed = None;
-            for region in level.iter().map(RegionNo::from_entry) {
-                if let Some((state, holder)) = build(region) {
-                    remaining = Some(region);
-                    if !self.is_above(region, level) {
-                        if state == State::Deny {
-                            note(holder.step(BUILD, state));
-                            return Err(holder.why(BUILD));
-                        }
-                        allowed = Some(holder);
-                    }
-                } else if passes(region) {
+            for &Rank {
+                region, is_covered, ..
+            } in level
+            {
+                let own = build(region);
+                if own.is_none() && passes(region) {
                     note(Step::Passthrough(region));
-                } else {
-                    remaining = Some(region);
-                    // Whoever may build in the child need not be a member of the parent.
-                    let stands_for = |child: &Entry| {
-                        let child = RegionNo::from_entry(child);
-                        self.descends(child, region) && !passes(child)
-                    };
-                    if stranger.is_none()
-                        && !acting.is_member(self.set, region)
-                        && !(self.has_children(region) && level.iter().any(stands_for))
-                    {
-                        stranger = Some(region);
+                    continue;
+                }
+                // A child that protects nothing leaves that to its parent.
+                let stands_for =
+                    |child: &Rank| self.descends(child.region, region) && !is_open(child.region);
+                if is_covered && (!has_passthrough || level.iter().any(stands_for)) {
+                    continue;
+                }
+                match own {
+                    Some((State::Deny, holder)) => {
+                        note(holder.step(BUILD, State::Deny));
+                        return Err(holder.why(BUILD));
                     }
+                    Some((State::Allow, holder)) => allowed = Some(holder),
+                    None if stranger.is_some() => {}
+                    None if acting.is_member(self.set, region) => member = Some(region),
+                    None => stranger = Some(region),
                 }
             }
             if let Some(holder) = allowed {
@@ -241,7 +279,7 @@ impl<'a> Ranked<'a> {
                 note(Step::NotMember(region));
                 return Err(Why::NotMember { region });
             }
-            if let Some(region) = remaining {
+            if let Some(region) = member {
                 note(Step::Member(region));
                 return Ok(());
             }
@@ -283,22 +321,19 @@ impl<'a> Ranked<'a> {
 
     /// The regions, one priority after the other.
     #[inline]
-    fn levels(&self) -> impl Iterator<Item = &[Entry]> {
-        self.entries
-            .chunk_by(|one, other| one.priority() == other.priority())
+    fn levels(&self) -> impl Iterator<Item = &[Rank]> {
+        let ranks = self.ranks.as_slice();
+        ranks.chunk_by(|one, other| one.priority == other.priority)
     }
 
     /// The value of a state flag and where it comes from, by section 4.6 of the specification.
     fn find_state(&self, flag: Flag, acting: &Acting<'_>) -> Option<(State, Holder)> {
         for level in self.levels() {
             let mut found = None;
-            for region in level.iter().map(RegionNo::from_entry) {
-                let Some(own) = self.own_state(region, flag, acting) else {
+            for rank in level.iter().filter(|rank| !rank.is_covered) {
+                let Some(own) = self.own_state(rank.region, flag, acting) else {
                     continue;
                 };
-                if self.is_above(region, level) {
-                    continue;
-                }
                 if own.0 == State::Deny {
                     return Some(own);
                 }
@@ -315,10 +350,8 @@ impl<'a> Ranked<'a> {
     fn holders(&self, flag: Flag, acting: &Acting<'_>) -> Few<Option<Holder>, 16> {
         let mut holders = Few::new();
         for level in self.levels() {
-            for region in level.iter().map(RegionNo::from_entry) {
-                if let Some((holder, _)) = self.own(region, flag, acting)
-                    && !self.is_above(region, level)
-                {
+            for rank in level.iter().filter(|rank| !rank.is_covered) {
+                if let Some((holder, _)) = self.own(rank.region, flag, acting) {
                     holders.push(Some(holder));
                 }
             }
@@ -333,15 +366,15 @@ impl<'a> Ranked<'a> {
         holders
     }
 
-    /// Who has the value of a flag that a region at this place gives the subject: itself or the
-    /// first of its parents that has one for the subject.
+    /// Who has the value of a flag that a region gives the subject: itself or the first of its
+    /// parents that has one for the subject. Whether the subject is in a parent's group is asked
+    /// of the region itself: its own members belong to its parents.
     #[inline]
     fn own(&self, region: RegionNo, flag: Flag, acting: &Acting<'_>) -> Option<(Holder, &'a Node)> {
-        let (from, node) = self.set.nodes(region).find(|&(number, node)| {
+        let (from, node) = self.set.nodes(region).find(|(_, node)| {
             let flags = &node.region.flags;
-            flags.has(flag)
-                && (!flags.is_grouped(flag)
-                    || self.is_in_group(flags.group(flag), number, node, acting))
+            let is_meant = || flags.group(flag).holds(acting.standing(self.set, region));
+            flags.has(flag) && (!flags.is_grouped(flag) || is_meant())
         })?;
         Some((Holder { region, from }, node))
     }
@@ -372,49 +405,7 @@ impl<'a> Ranked<'a> {
         }
     }
 
-    /// Whether the subject belongs to the group of a flag on this region. Whoever belongs to a
-    /// child at this place belongs to the parent as well, unless the parent stands above it.
-    fn is_in_group(
-        &self,
-        group: Group,
-        region: RegionNo,
-        node: &Node,
-        acting: &Acting<'_>,
-    ) -> bool {
-        let mut standing = acting.standing(self.set, region);
-        if node.children > 0 {
-            let is_here = self
-                .entries
-                .iter()
-                .any(|here| RegionNo::from_entry(here) == region);
-            for entry in self.entries {
-                let child = RegionNo::from_entry(entry);
-                if (!is_here || entry.priority() >= node.region.priority)
-                    && self.descends(child, region)
-                {
-                    standing = standing.max(acting.standing(self.set, child));
-                }
-            }
-        }
-        group.holds(standing)
-    }
-
-    /// Whether a region is the parent of another one of these, directly or through others. What
-    /// the child does not say itself, it has from the parent, so the parent need not be asked.
-    #[inline]
-    fn is_above(&self, region: RegionNo, level: &[Entry]) -> bool {
-        level.len() > 1
-            && self.has_children(region)
-            && level
-                .iter()
-                .any(|child| self.descends(RegionNo::from_entry(child), region))
-    }
-
-    #[inline]
-    fn has_children(&self, region: RegionNo) -> bool {
-        self.set.node(region).is_some_and(|node| node.children > 0)
-    }
-
+    /// Whether a region is the parent of another one, directly or through others.
     #[inline]
     fn descends(&self, child: RegionNo, parent: RegionNo) -> bool {
         let mut above = self.set.nodes(child).skip(1);
@@ -422,16 +413,10 @@ impl<'a> Ranked<'a> {
     }
 }
 
-/// Puts entries in the order of [`Here`].
-#[inline]
-pub(super) fn sort(entries: &mut [Entry]) {
-    entries.sort_unstable_by_key(|entry| std::cmp::Reverse(entry.priority()));
-}
-
 /// Where the value of a flag comes from.
 #[derive(Clone, Copy, Debug)]
 struct Holder {
-    /// The region at the place.
+    /// The region that was asked.
     region: RegionNo,
     /// This one or one of its parents.
     from: RegionNo,

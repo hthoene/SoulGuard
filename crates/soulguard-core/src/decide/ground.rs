@@ -5,7 +5,7 @@ use std::fmt;
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Action, Case, Ground, Spot};
 
-use super::here::{Ranked, silent, sort};
+use super::here::{Ranked, silent};
 use super::{Acting, Here, Identity, Step, Why};
 use crate::few::Few;
 use crate::rule::{self, Rule};
@@ -24,7 +24,6 @@ pub struct Near<'a> {
     protection: Protection<'a>,
     rule: &'static Rule,
     within: BlockBox,
-    /// In the order of [`Here`].
     entries: Few<Entry, 16>,
 }
 
@@ -95,7 +94,6 @@ impl Ground for Protection<'_> {
         if entries.is_empty() && self.world.is_open && !self.is_global_asked(rule) {
             return None;
         }
-        sort(entries.as_mut_slice());
         Some(Near {
             protection: *self,
             rule,
@@ -108,18 +106,23 @@ impl Ground for Protection<'_> {
 impl Near<'_> {
     /// Hands over the regions at a place, which lies in the box they were looked for in.
     #[inline]
-    fn at<R>(&self, at: BlockPos, then: impl FnOnce(Ranked<'_>) -> R) -> R {
+    fn at<R>(&self, at: BlockPos, then: impl FnOnce(&[Entry]) -> R) -> R {
         let set = &self.protection.world.regions;
         let entries = self.entries.as_slice();
         let is_here = |entry: &Entry| entry.contains(at) && set.is_in(entry, at);
         if entries.iter().all(is_here) {
-            return then(Ranked::new(set, entries));
+            return then(entries);
         }
         let mut here = Few::<Entry, 16>::new();
         for entry in entries.iter().filter(|entry| is_here(entry)) {
             here.push(*entry);
         }
-        then(Ranked::new(set, here.as_slice()))
+        then(here.as_slice())
+    }
+
+    #[inline]
+    fn ranked(&self, here: &[Entry]) -> Ranked<'_> {
+        Ranked::new(&self.protection.world.regions, here)
     }
 
     /// Which of the regions a place belongs to, as bits; for at most 64 of them.
@@ -148,8 +151,11 @@ impl Near<'_> {
             return Ok(self.acting(case, None));
         };
         self.at(from, |here| {
-            let acting = self.acting(case, Some((here.entries(), from)));
-            here.decide(self.rule.source, &acting, &mut silent)?;
+            let acting = self.acting(case, Some((here, from)));
+            if !self.rule.source.is_empty() {
+                self.ranked(here)
+                    .decide(self.rule.source, &acting, &mut silent)?;
+            }
             Ok(acting)
         })
     }
@@ -165,7 +171,8 @@ impl Near<'_> {
     ) -> Result<(), Why> {
         let decide = |at| {
             self.at(at, |here| {
-                here.decide(self.rule.questions, acting, &mut silent)
+                self.ranked(here)
+                    .decide(self.rule.questions, acting, &mut silent)
             })
         };
         if let [only] = places {

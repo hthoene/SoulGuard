@@ -142,6 +142,25 @@ fn the_examples_of_the_specification() {
     let covered = world(regions(&["town 0..15 p5", "market 5..10 +3 <town"]));
     assert!(!may(&covered, BREAK, player(KIM), 7));
 
+    let afar = world(regions(&["template p5", "plot 0..15 *3 <template"]));
+    assert!(!may(&afar, BREAK, player(KIM), 7) && !may(&afar, PUSH, thing(6), 7));
+    let breaking = world(regions(&[
+        "template p5 block-break=allow:members",
+        "plot 0..15 *3 <template",
+    ]));
+    assert!(may(&breaking, BREAK, player(KIM), 7) && !may(&breaking, PLACE, player(KIM), 7));
+    let open = world(regions(&[
+        "template *4",
+        "plot 0..15 *3 <template passthrough=allow",
+    ]));
+    assert!(!may(&open, BREAK, player(KIM), 7) && may(&open, BREAK, player(LEE), 7));
+    let twins = world(regions(&[
+        "template use=deny:nonmembers",
+        "east 0..15 +3 <template",
+        "west 0..15 p-1 <template",
+    ]));
+    assert_eq!(state(&twins, "use", player(KIM), 7), Some(State::Deny));
+
     let apart = world(regions(&[
         "town 0..15 pvp=deny:nonmembers",
         "market 5..10 p1 +3",
@@ -294,6 +313,103 @@ fn the_explanation_names_every_step() {
         explain(PLACE, 20),
         (vec![step], Err(Why::Flag { flag, region }))
     );
+}
+
+#[test]
+fn the_explanation_names_the_parent_that_decided_from_afar() {
+    let world = world(regions(&[
+        "template p5 block-place=deny",
+        "plot 0..15 *3 <template passthrough=allow",
+    ]));
+    let [template, plot] = ["template", "plot"].map(|name| world.regions.find(&id(name)).unwrap());
+    let ground = Protection::new(&world, &Nobody);
+    let explain = |action| {
+        let mut case = Case::new(action, What::Nothing);
+        case.subject = player(KIM);
+        ground.explain(&case, at(7))
+    };
+    let unset = Step::Unset(flag::BLOCK_BREAK);
+    let refused = Err(Why::NotMember { region: template });
+    let steps = vec![unset, Step::NotMember(template)];
+    assert_eq!(explain(BREAK), (steps, refused));
+    let (flag, region) = (flag::BLOCK_PLACE, template);
+    let step = Step::Flag {
+        flag,
+        state: State::Deny,
+        region,
+        from: region,
+    };
+    assert_eq!(
+        explain(PLACE),
+        (vec![step], Err(Why::Flag { flag, region }))
+    );
+
+    let mut world = world;
+    let lower = |region: &mut Region| region.priority = 0;
+    world.regions.change(template, lower).unwrap();
+    let case = Case::new(BREAK, What::Nothing);
+    let (steps, answer) = Protection::new(&world, &Nobody).explain(&case, at(7));
+    assert_eq!(answer, refused);
+    assert_eq!(steps.len(), 3);
+    assert!(steps.contains(&Step::Passthrough(plot)));
+    assert_eq!(steps.last(), Some(&Step::NotMember(template)));
+}
+
+/// What the original answered where a region has a parent. The file says how to read it.
+#[test]
+fn parents_count_as_the_original_was_seen_to_count_them() {
+    let mut seen = 0;
+    let lines = include_str!("parents_seen.txt").lines();
+    for line in lines.filter(|line| !line.starts_with('#')) {
+        let mut words = line.split_whitespace();
+        let [answers, places, priorities] = [(); 3].map(|()| words.next().unwrap());
+        let mut child = "child 0..15 *1 +2".to_owned();
+        let (mut above, mut parent_flags) = (" <parent", String::new());
+        let mut others = Vec::new();
+        for word in words {
+            if let Some((who, flag)) = word.split_once(':') {
+                let flags = match flag.strip_prefix("act=") {
+                    Some(value) => format!(" block-break={value} block-place={value}"),
+                    None => format!(" {flag}"),
+                };
+                match who {
+                    "child" => child += &flags,
+                    _ => parent_flags += &flags,
+                }
+            } else if let Some(priority) = word.strip_prefix("beside=") {
+                others.push(format!("beside 0..15 p{priority} <parent"));
+            } else if word == "between" {
+                above = " <between";
+                others.push("between <parent".to_owned());
+            } else {
+                assert_eq!(word, "alone");
+                above = "";
+            }
+        }
+        others.push(child + above);
+        for (place, priority) in places
+            .chars()
+            .flat_map(|place| priorities.split(',').map(move |priority| (place, priority)))
+        {
+            let place = match place {
+                'T' => "",
+                'E' => " 50..60",
+                _ => " 0..15",
+            };
+            let parent = format!("parent{place} p{priority} *3 +4{parent_flags}");
+            let mut all = vec![parent.as_str()];
+            all.extend(others.iter().map(String::as_str));
+            let world = world(regions(&all));
+            for (who, answer) in (1..).zip(answers.chars()) {
+                for action in [BREAK, PLACE] {
+                    let may = may(&world, action, player(who), 7);
+                    assert_eq!(may, answer == 'y', "{action:?} by {who} in {all:?}");
+                }
+            }
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 540);
 }
 
 #[test]
@@ -461,53 +577,53 @@ impl Slow<'_> {
         }
     }
 
-    /// What a region says about a flag to this subject.
+    /// 4.6: what a region says about a flag to this subject.
     fn value(&self, number: RegionNo, flag: Flag) -> Option<State> {
-        let here = self.at(self.place);
-        self.line(number).into_iter().find_map(|number| {
-            let region = self.region(number);
-            let mut standing = self.standing(number);
-            for &child in here.iter().filter(|&&child| self.is_child(child, number)) {
-                let is_above = region.priority > self.region(child).priority;
-                if !(here.contains(&number) && is_above) {
-                    standing = standing.max(self.standing(child));
-                }
-            }
-            let state = region.flags.state(flag)?;
-            region.flags.group(flag).holds(standing).then_some(state)
+        self.line(number).into_iter().find_map(|above| {
+            let flags = &self.region(above).flags;
+            let state = flags.state(flag)?;
+            flags
+                .group(flag)
+                .holds(self.standing(number))
+                .then_some(state)
         })
     }
 
-    /// The regions with each priority, the highest first, then that for the whole world.
-    fn levels(&self) -> Vec<Vec<RegionNo>> {
+    /// 4.2: the regions at the place and all their parents, and that for the whole world.
+    fn counted(&self) -> Vec<RegionNo> {
         let here = self.at(self.place);
-        let mut priorities: Vec<_> = here.iter().map(|&n| self.region(n).priority).collect();
-        priorities.sort_unstable();
-        priorities.dedup();
-        let level = |&priority: &i32| {
-            let same = here
-                .iter()
-                .filter(|&&n| self.region(n).priority == priority);
-            same.copied().collect()
-        };
-        let global = self.world.regions.global().map(|number| vec![number]);
-        priorities.iter().rev().map(level).chain(global).collect()
+        let mut all: Vec<_> = here.iter().flat_map(|&number| self.line(number)).collect();
+        all.extend(self.world.regions.global());
+        all.sort_unstable();
+        all.dedup();
+        all
     }
 
-    /// 4.6: the values of a flag that count on a level.
-    fn values(&self, level: &[RegionNo], flag: Flag) -> Vec<State> {
-        let has_child = |&number: &RegionNo| {
-            let mut others = level.iter();
-            others.any(|&o| self.is_child(o, number) && self.value(o, flag).is_some())
+    /// Those of these regions that no child among them covers, with the highest priority first,
+    /// those with the same one together.
+    fn levels(&self, counted: &[RegionNo]) -> Vec<Vec<RegionNo>> {
+        let rank = |number| {
+            let region = self.region(number);
+            (!region.id.is_global(), region.priority)
         };
-        let left = level.iter().filter(|number| !has_child(number));
-        left.filter_map(|&number| self.value(number, flag))
-            .collect()
+        let is_covered = |&number: &RegionNo| {
+            let mut others = counted.iter();
+            others.any(|&other| self.is_child(other, number) && rank(other) >= rank(number))
+        };
+        let mut levels = std::collections::BTreeMap::<_, Vec<_>>::new();
+        for &number in counted.iter().filter(|number| !is_covered(number)) {
+            levels.entry(rank(number)).or_default().push(number);
+        }
+        levels.into_values().rev().collect()
     }
 
+    /// 4.6
     fn flag(&self, flag: Flag) -> Option<State> {
-        let levels = self.levels();
-        let mut values = levels.iter().map(|level| self.values(level, flag));
+        let levels = self.levels(&self.counted());
+        let mut values = levels.iter().map(|level| {
+            let values = level.iter().filter_map(|&number| self.value(number, flag));
+            values.collect::<Vec<_>>()
+        });
         let values = values.find(|values| !values.is_empty())?;
         let is_denied = values.contains(&State::Deny);
         Some(if is_denied { State::Deny } else { State::Allow })
@@ -515,36 +631,33 @@ impl Slow<'_> {
 
     /// 4.4 and 3.4
     fn build(&self) -> bool {
-        for level in self.levels() {
-            let is_global = |number| self.region(number).id.is_global();
-            let build = |number| {
-                let value = self.value(number, flag::BUILD);
-                value.filter(|&value| !(is_global(number) && value == State::Allow))
-            };
-            let passes = |number| {
-                let region = self.region(number);
-                let is_plain = region.owners.is_empty() && region.members.is_empty();
-                let value = self.value(number, flag::PASSTHROUGH);
-                value.map_or(is_global(number) && is_plain, |state| state == State::Allow)
-            };
-            let mut remaining = level.clone();
-            remaining.retain(|&number| !passes(number) || build(number).is_some());
-            let mut values = self.values(&remaining, flag::BUILD);
-            values.retain(|_| {
-                remaining
-                    .iter()
-                    .all(|&n| !is_global(n) || build(n).is_some())
-            });
-            if !values.is_empty() {
-                return !values.contains(&State::Deny);
-            }
-            if !remaining.is_empty() {
-                let is_parent = |number| remaining.iter().any(|&o| self.is_child(o, number));
-                let mut asked = remaining.iter().filter(|&&number| !is_parent(number));
-                return asked.all(|&number| self.standing(number) != Standing::Stranger);
-            }
+        let build = |number| {
+            let is_global = self.region(number).id.is_global();
+            let value = self.value(number, flag::BUILD);
+            value.filter(|&value| !(is_global && value == State::Allow))
+        };
+        let passes = |number| {
+            let region = self.region(number);
+            let is_plain = region.owners.is_empty() && region.members.is_empty();
+            let value = self.value(number, flag::PASSTHROUGH);
+            value.map_or(region.id.is_global() && is_plain, |state| {
+                state == State::Allow
+            })
+        };
+        let mut remaining = self.counted();
+        remaining.retain(|&number| !passes(number) || build(number).is_some());
+        // The first level decides, whatever it says.
+        let levels = self.levels(&remaining);
+        let Some(level) = levels.first() else {
+            return true;
+        };
+        let values: Vec<_> = level.iter().filter_map(|&number| build(number)).collect();
+        if values.is_empty() {
+            let mut level = level.iter();
+            level.all(|&number| self.standing(number) != Standing::Stranger)
+        } else {
+            !values.contains(&State::Deny)
         }
-        true
     }
 
     /// 4.5

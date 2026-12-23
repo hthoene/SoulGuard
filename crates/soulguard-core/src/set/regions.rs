@@ -20,7 +20,7 @@ const BLOCK: usize = 64;
 
 /// A region of one [`RegionSet`], as a number. It stays the same as long as the region exists,
 /// and later belongs to another one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RegionNo(u32);
 
 /// All regions of a world in one consistent state. Copies are cheap and independent.

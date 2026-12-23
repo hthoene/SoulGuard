@@ -381,7 +381,7 @@ A **grid with several cell sizes**: 16, 64, 256, 1024 … blocks. A region is en
 The function follows section 4 of the specification literally:
 
 1. World closed: refused. No region here and nothing set on the global region: permitted.
-2. Add the parents that do not lie here but have a say (below), and order all by priority, insertion sort on the stack.
+2. Add the parents, also those that do not lie here (below), and order all by priority, insertion sort on the stack.
 3. For each flag of the action: find its value level by level.
 4. No flag decided: the `build` answer.
 5. Refused, and the subject is a player: only now ask for bypass and, for `pvp`, other plugins.
@@ -395,11 +395,11 @@ What makes it quick:
 - **The explanation** is the same function with something that writes down its steps; everybody else passes nothing, which the compiler removes.
 - **Permissions are asked last.** `soulguard.region.bypass.<world>` is only asked when the answer would be "no". Whoever may build costs no permission question, and no permission is cached, so a change by a permission plugin counts at once.
 
-**A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal, no flag of the action is used and no parent from elsewhere was added in step 2: a place in the child does not belong to such a parent [O15].
+**A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal, no flag of the action is used and no parent from elsewhere stands above its children: a place in the child does not belong to such a parent [O15].
 
 **Nature** (leaves, snow, spreading): only the flags are asked, never `build`.
 
-**Parents in step 2 [O14]:** a parent counts with its own priority, wherever it lies. Most of the time a child covers it, and then it is not needed: everything it says is found by the walk from the child upwards. It is added only if its priority is higher than that of every child here, or, for the `build` answer, if the children that would cover it have `passthrough allow`. So a region without a parent costs nothing more, one with a parent a comparison of priorities per step, and the second case is only looked at in worlds that use `passthrough`. Parents have no entry in the grid's cell, so the list for the decision holds number and priority only. Adding depends on nothing but the regions found; "same regions, same answer" (3.4) stays true.
+**Parents in step 2 [O14]:** a parent counts with its own priority, wherever it lies. The list for the decision holds number, priority and one mark for each region found and for all their parents: whether a child with the same or a higher priority covers it. Whoever is marked is passed over, because everything it says is found by the walk from the child upwards. The marks are made once, before the first flag, by one walk up from each region found. Only the `build` answer looks again at a marked parent, in worlds that use `passthrough`: a child with `passthrough allow` does not cover it. So a region without a parent costs nothing more, one with a parent a comparison of priorities per step. The list depends on nothing but the regions found; "same regions, same answer" (3.4) stays true.
 
 **Groups in step 3 [O5], [O6], [O14]:** the group of a flag is asked of the region whose turn it is, also if the flag comes from one of its parents. There is no search for children in which the subject might be a member.
 
