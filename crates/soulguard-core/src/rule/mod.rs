@@ -6,6 +6,7 @@
 //! An action asks one or several [`Question`]s, and each has to be permitted. In section 5 of the
 //! specification a comma separates the flags of one question and a plus the questions.
 
+mod beings;
 mod blocks;
 mod explosions;
 mod machines;
@@ -55,17 +56,41 @@ pub fn of(action: Action) -> &'static Rule {
         Action::Operate | Action::PressPlate | Action::CrossTripwire | Action::SetOffSensor => {
             &using::OPERATE
         }
-        Action::UseWorkstation => &using::USE_WORKSTATION,
-        Action::OpenContainer => &using::OPEN_CONTAINER,
+        Action::UseWorkstation | Action::CopyBlock => &using::FREE,
+        Action::OpenContainer | Action::TakeBook => &using::OPEN_CONTAINER,
         Action::UseAnvil => &using::USE_ANVIL_BLOCK,
         Action::AdjustBlock | Action::PutOutCandle | Action::EditSign => &using::ADJUST,
-        Action::TurnStatue => &using::TURN_STATUE,
+        Action::Light => &using::LIGHT,
+        Action::LightTnt => &using::LIGHT_TNT,
+        Action::LightCandle => &using::LIGHT_CANDLE,
+        Action::DyeSign => &using::DYE_SIGN,
+        Action::PutBook => &using::PUT_BOOK,
+        Action::Fertilize
+        | Action::FertilizeGround
+        | Action::ShearBlock
+        | Action::PutOutCampfire
+        | Action::FillCauldron => &using::ADD,
+        Action::EmptyCauldron => &using::EMPTY_CAULDRON,
+        Action::Rework | Action::FillComposter | Action::TurnStatue => &using::REWORK,
+        Action::FillPortalFrame | Action::LightOre => &using::REPLACE,
         Action::Sleep => &using::SLEEP_IN_BED,
         Action::UseAnchor => &using::USE_ANCHOR,
         Action::UseBlock => &using::USE_BLOCK,
         Action::TiltDripleaf => &using::TILT_DRIPLEAF,
-        Action::LightOre => &using::LIGHT_ORE,
         Action::Trample => &using::TRAMPLE,
+        Action::UseBeing | Action::UseInteraction => &beings::USE,
+        Action::Mount => &beings::MOUNT,
+        Action::TurnFrame => &beings::TURN_FRAME,
+        Action::PlaceVehicle => &beings::PLACE_VEHICLE,
+        Action::SpawnBeing
+        | Action::GiveToAllay
+        | Action::OpenMinecart
+        | Action::ChangeArmorStand
+        | Action::ChangeFrame
+        | Action::UseKnot
+        | Action::BreakHanging
+        | Action::PlaceThing => &beings::ONLY_BUILDERS,
+        Action::Trade | Action::LightCreeper => &beings::FREE,
         Action::PushBlock => &machines::PUSH_BLOCK,
         Action::Explode => &explosions::EXPLODE,
     }
@@ -143,28 +168,64 @@ mod tests {
     }
 
     #[test]
-    fn using_blocks_asks_the_flags_of_the_specification() {
+    fn using_asks_the_flags_of_the_specification() {
         for (action, flags) in [
             (Action::Operate, "interact, use"),
             (Action::PressPlate, "interact, use"),
             (Action::CrossTripwire, "interact, use"),
             (Action::SetOffSensor, "interact, use"),
             (Action::OpenContainer, "chest-access"),
+            (Action::TakeBook, "chest-access"),
             (Action::UseAnvil, "use-anvil"),
             (Action::AdjustBlock, ""),
             (Action::PutOutCandle, ""),
             (Action::EditSign, ""),
+            (Action::DyeSign, " + block-place"),
+            (Action::LightCandle, " + block-place, lighter"),
+            (Action::Light, "block-place, lighter"),
+            (Action::LightTnt, "interact, tnt"),
+            (Action::PutBook, "interact, use + block-place"),
+            (Action::PutOutCampfire, "interact + block-place"),
+            (Action::FillCauldron, "interact + block-place"),
+            (Action::ShearBlock, "interact + block-place"),
+            (Action::Fertilize, "interact + block-place"),
+            (Action::FertilizeGround, "interact + block-place"),
+            (Action::EmptyCauldron, "interact + block-break"),
+            (Action::Rework, "interact + block-place + block-break"),
+            (
+                Action::FillComposter,
+                "interact + block-place + block-break",
+            ),
             (Action::TurnStatue, "interact + block-place + block-break"),
+            (Action::FillPortalFrame, "block-place + block-break"),
+            (Action::LightOre, "block-place + block-break"),
             (Action::Sleep, "interact, sleep"),
             (Action::UseAnchor, "interact, respawn-anchors"),
             (Action::UseBlock, "interact"),
             (Action::TiltDripleaf, "use-dripleaf"),
-            (Action::LightOre, "block-place + block-break"),
             (Action::Trample, "block-trampling"),
+            (Action::UseBeing, "interact"),
+            (Action::UseInteraction, "interact"),
+            (Action::Mount, "interact, ride"),
+            (Action::TurnFrame, "item-frame-rotation"),
+            (Action::PlaceVehicle, "vehicle-place"),
+            (Action::OpenMinecart, ""),
+            (Action::ChangeFrame, ""),
+            (Action::BreakHanging, ""),
+            (Action::ChangeArmorStand, ""),
+            (Action::PlaceThing, ""),
+            (Action::GiveToAllay, ""),
         ] {
             assert_eq!(written(action), flags, "{action:?}");
             assert!(of(action).asks_build, "{action:?}");
         }
-        assert!(of(Action::UseWorkstation).questions.is_empty());
+        for action in [
+            Action::UseWorkstation,
+            Action::Trade,
+            Action::LightCreeper,
+            Action::CopyBlock,
+        ] {
+            assert!(of(action).is_free(), "{action:?}");
+        }
     }
 }

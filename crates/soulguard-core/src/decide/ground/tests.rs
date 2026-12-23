@@ -541,7 +541,33 @@ fn using() {
             "yes".to_owned(),
         ),
         ("a player uses a crafting table next door", "yes".to_owned()),
-        ("a player steps on a plate next door", no),
+        ("a player steps on a plate next door", no.clone()),
+        ("a player presses a button next door", no.clone()),
+        ("a player walks through a tripwire next door", no.clone()),
+        ("a player sets off a sensor next door", no.clone()),
+        ("a player lights a candle next door", no.clone()),
+        ("a player puts out a candle next door", no.clone()),
+        ("a player lights a campfire next door", no.clone()),
+        ("a player puts out a campfire next door", no.clone()),
+        ("a player uses bone meal on wheat next door", no.clone()),
+        ("a player uses bone meal on grass next door", no.clone()),
+        ("a player tills next door", no.clone()),
+        ("a player writes on a sign next door", no.clone()),
+        ("a player dyes a sign next door", no.clone()),
+        ("a player takes the book of a lectern next door", no.clone()),
+        (
+            "a player copies a chest with its contents next door",
+            "yes".to_owned(),
+        ),
+        ("a player turns what is in a frame next door", no.clone()),
+        ("a player breaks a frame next door", no.clone()),
+        ("a player takes a lead off its knot next door", no.clone()),
+        ("a player clicks an interaction next door", no.clone()),
+        ("a player trades next door", "yes".to_owned()),
+        ("a player mounts a horse next door", no.clone()),
+        ("a player dresses an armour stand next door", no.clone()),
+        ("a player places an armour stand next door", no.clone()),
+        ("a player places a boat next door", no.clone()),
     ];
     assert_eq!(answers(&Protection::new(&world, &Nobody), USING), expected);
 
@@ -552,8 +578,15 @@ fn using() {
         .iter()
         .filter(|(_, answer)| answer == "yes")
         .collect();
-    assert_eq!(allowed.len(), 1);
-    assert_eq!(allowed[0].0, "a player uses a crafting table next door");
+    let names: Vec<_> = allowed.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "a player uses a crafting table next door",
+            "a player copies a chest with its contents next door",
+            "a player trades next door",
+        ]
+    );
 }
 
 /// Section 4 of the specification word for word: through all regions, without order or shortcut.

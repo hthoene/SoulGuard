@@ -14,6 +14,7 @@ use soulguard_core::region::{Region, RegionId, Shape};
 use soulguard_core::set::{Children, RegionNo};
 use soulguard_core::view::{View, World};
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit_protect::testing::Doors;
 use soulkit_protect::{Action, BlockState, Case, Catalog, State, Subject, What, ask};
 
 const REGIONS: u32 = 50_000;
@@ -53,14 +54,7 @@ fn questions(c: &mut Criterion) {
     }
 
     // S14: everything between an event and its answer. One block in eight has another half.
-    let doors = |number: u32| match number % 8 {
-        0 => "minecraft:oak_door[half=lower]",
-        _ => "minecraft:stone",
-    };
-    let (catalog, _) = Catalog::new((0..STATES).map(doors), |_| {
-        Some(vec!["minecraft:oak_door".to_owned()])
-    });
-    let catalog = State::new(catalog);
+    let catalog = State::new(Catalog::new(&Doors(STATES)).0);
     let mut number = 0;
     group.bench_function("whole_check_player", |b| {
         b.iter(|| {

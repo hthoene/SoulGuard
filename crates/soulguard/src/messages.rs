@@ -54,11 +54,35 @@ const fn what(action: Action) -> &'static str {
     match action {
         Action::Break => "refused.what.break",
         Action::Place => "refused.what.place",
-        Action::OpenContainer => "refused.what.open",
-        Action::EditSign => "refused.what.sign",
+        Action::OpenContainer | Action::OpenMinecart => "refused.what.open",
+        Action::EditSign | Action::DyeSign => "refused.what.sign",
         Action::Sleep => "refused.what.sleep",
         Action::UseAnchor => "refused.what.anchor",
-        Action::Operate
+        Action::Light | Action::LightTnt | Action::LightCandle => "refused.what.light",
+        Action::Fertilize | Action::FertilizeGround => "refused.what.fertilize",
+        Action::Rework | Action::ShearBlock | Action::ChangeFrame | Action::ChangeArmorStand => {
+            "refused.what.change"
+        }
+        Action::TurnFrame => "refused.what.turn",
+        Action::Mount => "refused.what.mount",
+        Action::BreakHanging | Action::UseKnot => "refused.what.break-thing",
+        Action::PlaceThing | Action::PlaceVehicle | Action::SpawnBeing => {
+            "refused.what.place-thing"
+        }
+        Action::PutOutCampfire
+        | Action::PutBook
+        | Action::TakeBook
+        | Action::FillCauldron
+        | Action::EmptyCauldron
+        | Action::FillComposter
+        | Action::FillPortalFrame
+        | Action::UseBeing
+        | Action::Trade
+        | Action::LightCreeper
+        | Action::GiveToAllay
+        | Action::UseInteraction
+        | Action::CopyBlock
+        | Action::Operate
         | Action::UseWorkstation
         | Action::UseAnvil
         | Action::AdjustBlock

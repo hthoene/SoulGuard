@@ -254,7 +254,7 @@ pub trait Spot {
 
 /// What happens, in terms neither regions nor plots appear in.
 pub struct Case {
-    pub action: Action,             // Break, OpenContainer, Till, PushBlock, HurtAnimal, Flow …
+    pub action: Action,             // Break, OpenContainer, Rework, PushBlock, HurtAnimal, Flow …
     pub what: What,                 // block state, item, or being with its class
     pub subject: Subject,           // Player(uuid), Place(block) or Unknown
     pub from: Option<BlockPos>,     // piston, hopper, source of a fluid, centre of an explosion
@@ -510,9 +510,17 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and, with the packages that need them, a small table for items and beings. A handler then finds the action with one look. The same byte says where the other half of a door, a bed, a tall plant or a double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both. Blocks and tags the server does not know are named on the console. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
+Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags, and with a property where only some states react, as in `campfire[lit=true]`. At the start and after a reload of data packs it becomes two bytes per block state (76 KB) and two small tables:
 
-**What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Till` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
+| Table | Says | Example |
+|---|---|---|
+| **blocks**, by state | what a right click, a click with a certain item, a left click and a step are; which tools make another block of it; where the other half of a door, bed, tall plant or double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both | a lectern with a book is `Operate`, one without a book and a book in the hand `PutBook` |
+| **hands** (`Held`), by item | what the item does to blocks and beings | flint and steel is a `Lighter`, a hoe on dirt is `Rework` |
+| **beings** (`Kind`), by type | what a click on it and placing it are | a horse is `Mount`, while sneaking `OpenContainer` |
+
+What strips, waxes and scrapes is not listed at all: Minecraft's names tell it (`oak_log` and `stripped_oak_log`), so new woods and metals need no work. A player who sneaks with something in a hand uses only the item and not the block; the server is asked about that only where it matters. Blocks, items, beings and tags the server does not know are named on the console.
+
+**What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Rework` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
 
 ### 4.3 Refusing and telling
 

@@ -4,10 +4,17 @@
   "soulguard.refused.here": "You are not allowed to %s here.",
   "soulguard.refused.what.anchor": "use respawn anchors",
   "soulguard.refused.what.break": "break blocks",
+  "soulguard.refused.what.break-thing": "break that",
+  "soulguard.refused.what.change": "change that",
+  "soulguard.refused.what.fertilize": "use bone meal",
+  "soulguard.refused.what.light": "light that",
+  "soulguard.refused.what.mount": "ride that",
   "soulguard.refused.what.open": "open containers",
   "soulguard.refused.what.other": "do that",
   "soulguard.refused.what.place": "place blocks",
+  "soulguard.refused.what.place-thing": "place that",
   "soulguard.refused.what.sign": "write on signs",
   "soulguard.refused.what.sleep": "sleep",
+  "soulguard.refused.what.turn": "turn that",
   "soulguard.refused.what.use": "use that"
 }
