@@ -2,7 +2,7 @@
 
 use soulguard_core::decide::{Here, Identity, Protection};
 use soulguard_core::view::World;
-use soulkit::message::{Click, Message, Tone};
+use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
 
 use super::bypass::bypass_node;
@@ -26,7 +26,7 @@ pub fn ask_block(
     let found = found.filter_map(|number| Some(&world.regions.get(number)?.id));
     let names = found.map(|id| {
         let info = access::typed_anywhere(world, &format!("info {id}"));
-        look::name(id.as_str()).click(Click::Run(info))
+        look::shows(look::name(id.as_str()), id.as_str(), info)
     });
     let regions = Message::new("region.info.line")
         .arg(look::label(Message::new("region.wand.regions")))

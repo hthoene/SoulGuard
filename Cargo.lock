@@ -13,8 +13,8 @@ dependencies = [
 
 [[package]]
 name = "alloc-counter"
-version = "0.1.9"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.9#bb30a3516aabde1333400dd6b390ed7aaa4e0e69"
+version = "0.1.14"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.14#b382c544dedb9ffbd25c4b25bce665885394e32d"
 
 [[package]]
 name = "alloca"
@@ -496,8 +496,8 @@ dependencies = [
 
 [[package]]
 name = "soulkit"
-version = "0.1.9"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.9#bb30a3516aabde1333400dd6b390ed7aaa4e0e69"
+version = "0.1.14"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.14#b382c544dedb9ffbd25c4b25bce665885394e32d"
 dependencies = [
  "serde_json",
  "toml",
@@ -524,8 +524,8 @@ dependencies = [
 
 [[package]]
 name = "soulkit-server"
-version = "0.1.9"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.9#bb30a3516aabde1333400dd6b390ed7aaa4e0e69"
+version = "0.1.14"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.14#b382c544dedb9ffbd25c4b25bce665885394e32d"
 dependencies = [
  "serde_json",
  "soulkit",

@@ -8,7 +8,7 @@ use soulkit::arguments;
 use soulkit::command::kind::PAGE;
 use soulkit::command::page::page;
 use soulkit::command::{Optional, Setting};
-use soulkit::message::{Click, Message};
+use soulkit::message::Message;
 
 use super::REGION;
 use super::info::NODE;
@@ -33,7 +33,7 @@ pub const COMMAND: Command = Command::new(&["flags"], NODE, |given, call| {
     let title = Message::new("region.flags.title").arg(look::said(id.as_str()));
     let again = typed(&format!("flags {id}"));
     let lines = page(title, &flags, input.page, &again, |&flag| {
-        let click = Click::Suggest(format!("{} ", typed(&format!("flag {id} {flag}"))));
+        let command = typed(&format!("flag {id} {flag}"));
         let told = on
             .number
             .and_then(|number| Some((number, Told::find(regions, number, flag)?)));
@@ -41,10 +41,10 @@ pub const COMMAND: Command = Command::new(&["flags"], NODE, |given, call| {
             Some((number, told)) => told.shown(regions, number),
             None => value::default(flag),
         };
-        Message::new("region.flags.line")
+        let line = Message::new("region.flags.line")
             .arg(look::name(flag.name()))
-            .arg(value)
-            .click(click)
+            .arg(value);
+        look::sets(line, flag.name(), &command)
     })?;
     Ok(lines.into())
 })

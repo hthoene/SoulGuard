@@ -1,7 +1,7 @@
 //! How the parts of an answer look. Commands say what a part is, never how it looks; this is the
 //! one place that ties the two together.
 
-use soulkit::message::{Message, Tone};
+use soulkit::message::{Click, Message, Tone};
 
 /// The title of a list.
 pub fn heading(title: Message) -> Message {
@@ -11,6 +11,19 @@ pub fn heading(title: Message) -> Message {
 /// The name of a region or a flag in a list.
 pub fn name(name: impl Into<Message>) -> Message {
     name.into().tone(Tone::Accent)
+}
+
+/// The name of a region that shows everything about it at a click; `info` is the command for that.
+pub fn shows(name: Message, id: &str, info: String) -> Message {
+    let explained = Message::new("region.info.show").arg(id);
+    name.click(Click::Run(info)).hover(explained)
+}
+
+/// A line about a flag of a region; a click writes `command`, which sets the flag.
+pub fn sets(line: Message, flag: &str, command: &str) -> Message {
+    let explained = Message::new("region.flags.change").arg(flag);
+    line.click(Click::Suggest(format!("{command} ")))
+        .hover(explained)
 }
 
 /// A name or a value inside a sentence, which the original does not make stand out.
