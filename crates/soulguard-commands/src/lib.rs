@@ -10,6 +10,8 @@ mod access;
 mod admin;
 mod look;
 mod player;
+#[cfg(test)]
+mod reference;
 mod region;
 mod running;
 pub mod seen;

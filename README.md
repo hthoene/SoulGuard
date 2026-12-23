@@ -1,19 +1,30 @@
 # SoulGuard
 
-Region protection for [Soulshale](https://soulshale.org) servers, as a native plugin written in Rust. It is meant to replace WorldGuard with the commands, flags and settings its users know; it is not connected to WorldGuard or EngineHub.
+Region protection for [Soulshale](https://soulshale.org) servers, as a native plugin written in Rust. It replaces WorldGuard with the commands, flags and settings its users know, and takes over existing regions. It is not connected to WorldGuard or EngineHub.
 
-**State:** at the beginning. Regions can be made, changed and saved. They protect against players **breaking and placing blocks, and against nothing else yet**: chests, doors, pistons, explosions and all the rest go on as without SoulGuard.
+- **Regions protect** against breaking and placing blocks, clicks on doors, chests and everything else, fighting, explosions, mobs, pistons, hoppers and dispensers, falling blocks, and other players' edits with SoulEdit.
+- **Flags** change that for each region and say more: who comes in and out, greetings, game mode, time and weather, healing, blocked commands, chat, fire, fluids, growth and more.
+- **Players can claim** regions of their own.
+- **Without a region and with the default settings** nothing is forbidden, and SoulGuard costs next to nothing.
+
+**Not there yet:** the blacklist, build permissions for each kind of block, `/locate` and `/stoplag`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
+
+**Java plugins that need WorldGuard,** such as ProtectionStones or AreaShop, do not find it with SoulGuard. More in [changing over from WorldGuard](docs/from-worldguard.md).
 
 ## Install
 
-SoulGuard needs Soulshale 0.1.0-beta.37 or newer. Install **one** of the two builds and restart the server:
+SoulGuard needs Soulshale 0.1.0-beta.38 or newer. Install **one** of the two builds and restart the server:
 
 | File | Copy it into | Runs on |
 |---|---|---|
-| `soulguard.soul` (native, the fast one) | `plugins/` | the system it was built on |
-| `soulguard.wasm` (WebAssembly, in a sandbox) | `plugins/wasm/` | every system |
+| `soulguard.soul` (native, the fast one) | `plugins/` | Linux and macOS on x86_64 and ARM64, Windows on x86_64 |
+| `soulguard.wasm` (WebAssembly, in a sandbox) | `plugins/wasm/` | the same systems |
 
-**Take the native build if you can.** Both decide the same, but the WASM build is slower, and after a crash it protects nothing until `/wasm reload soulguard`. Some of it also works only with a grant, given with `/wasm grant soulguard <grant>`; the console names each one that is needed:
+Soulshale's builds for 32-bit systems cannot run it.
+
+> **Take the native build.** Both decide the same, but **after a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`.** That holds for WebAssembly layer 0.1.3, the newest one and the one of Soulshale 0.1.0-beta.38. With a later layer that knows `cancel-on-crash`, breaking, placing, clicking and fighting stay refused until the plugin runs again. The WASM build is also slower.
+
+Some of the WASM build works only with a grant, given with `/wasm grant soulguard <grant>`. The console names each one that is needed:
 
 | Grant | Without it |
 |---|---|
@@ -21,34 +32,38 @@ SoulGuard needs Soulshale 0.1.0-beta.37 or newer. Install **one** of the two bui
 | `commands.watch` | the flags `blocked-cmds` and `allowed-cmds` and the setting `security.block-in-game-op-command` do nothing |
 | `server.access` | the setting `security.deop-everyone-on-join` does nothing |
 
-| Command | Permission | Default | What it does |
-|---|---|---|---|
-| `/soulguard version` (`/worldguard`, `/wg`) | `soulguard.version` or any other of SoulGuard | operators | shows version, build and server |
-| `/rg define <id> [owners…] [-g] [-n] [-b <corners>]` (`create`, `def`, `d`) | `soulguard.region.define` | operators | makes a region from the selection in SoulEdit or, with `-b x1,y1,z1,x2,y2,z2`, from two corners; `-g`: without a place, as a template |
-| `/rg redefine <id> [-g] [-b <corners>]` (`update`, `move`) | `soulguard.region.redefine.<region>` | operators | gives a region another place |
-| `/rg remove <id> [-f \| -u]` (`rem`, `delete`, `del`) | `soulguard.region.remove.<region>` | operators | removes a region, `-f` with its children, `-u` without them |
-| `/rg addowner`, `addmember`, `removeowner`, `removemember <id> <who…> [-n] [-a]` (`ao`, `am`, `ro`, `rm`) | `soulguard.region.addowner.<region>` and so on | operators | changes who belongs to a region: names, UUIDs or `g:<permission group>`; `-n` stores the name itself, `-a` removes all |
-| `/rg flag <id> <flag> [value] [-g <group>] [-e]` (`f`) | `soulguard.region.flag.<region>` | operators | sets a flag, or removes it without a value |
-| `/rg flags [id] [-p <page>]` | `soulguard.region.info.<region>` | operators | lists all flags with their values |
-| `/rg info [id] [-u] [-s]` (`i`) | `soulguard.region.info.<region>` | operators | shows everything about a region; `-s` selects it as well |
-| `/rg list [page] [-p <player>] [-i <text>] [-s]` | `soulguard.region.list`, `soulguard.region.list.own` | operators | lists the regions of a world |
-| `/rg setpriority <id> <number>` (`priority`, `pri`) | `soulguard.region.setpriority.<region>` | operators | where regions overlap, the highest number decides |
-| `/rg setparent <id> [parent]` (`parent`, `par`) | `soulguard.region.setparent.<region>` | operators | takes over people and flags from another region |
-| `/rg load [-w <world>] [-f]` (`/region`, `reload`) | `soulguard.region.load` | operators | reads the regions from the file again; `-f` also if changes are not saved yet |
-| `/rg save [-w <world>]` (`write`) | `soulguard.region.save` | operators | writes the regions to the file now |
+## First steps
 
-All `/rg` commands take `-w <world>` for another world than one's own. A permission for one region also exists as `.own.<region>` for its owners and `.member.<region>` for its members.
+1. **Mark a box** with [SoulEdit](https://github.com/hthoene/SoulEdit): `//wand`, then a left click on one corner and a right click on the other. Without SoulEdit, give both corners with `-b` in the next step.
+2. **Make a region:** `/rg define shop Anna`, or `/rg define shop Anna -b 10,60,10,40,90,40`. Anna owns it now; `/rg addmember shop Ben` lets Ben build there, too. Everybody else can only look.
+3. **Feel it yourself:** regions do not hold up operators. `/rg bypass` switches that off and on for you.
+4. **Allow or forbid something:** `/rg flag shop use allow` opens doors and buttons to everybody, `/rg flag shop greeting Welcome!` greets, `/rg flag shop pvp` without a value takes a flag away. `/rg flags shop` lists all of them to click on.
+5. **Look:** a right click with leather on a block tells which regions are there. `/rg info shop` shows everything about one, `/rg list` all of them.
+6. **Ask why:** `/soulguard why` explains for the block or being in the crosshairs what you may do and which region, flag and priority decide it; `/soulguard why Ben` does it for Ben.
 
-Settings are in `plugins/soulguard/config.toml`, each with its default and what it does; `plugins/soulguard/worlds/<world>/config.toml` holds only what differs in one world. To change a text or add a language, put it into `plugins/soulguard/lang/<language>.json`.
+Water and lava flow into regions from outside unless you change two settings, as in WorldGuard. That and more is in [stricter protection](docs/stricter.md).
 
-The regions of a world are in `plugins/soulguard/worlds/<world>/regions.yml`, in the format WorldGuard's users know. Edit the file and enter `/rg load`. A file that cannot be read is never written over: its world is closed until the file is repaired and loaded. The last five versions are in `backups` beside it.
+## Commands, permissions, flags, settings
+
+The [reference](docs/reference.md) lists all of them. In short: `/rg` for regions, `/soulguard` (`/worldguard`, `/wg`) for the plugin, `/god`, `/heal`, `/slay` and `/stack` for players, `/stopfire` when it burns. Only operators may use them until a permission says otherwise.
+
+- **Settings** are in `plugins/soulguard/config.toml`, each with its default and what it does; `plugins/soulguard/worlds/<world>/config.toml` holds only what differs in one world. `/soulguard reload` reads them again.
+- **Texts** are changed, and languages added, in `plugins/soulguard/lang/<language>.json`.
+- **Regions** of a world are in `plugins/soulguard/worlds/<world>/regions.yml`, in the format WorldGuard's users know. Edit the file and type `/rg load`. A file that cannot be read is never written over: everything regions could forbid is refused in its world until the file is repaired and loaded. The last five versions are in `backups` beside it.
+
+## Speed
+
+One question among 50,000 regions takes 0.06 µs where there is no region and about 0.3 µs where up to four overlap. The regions need 16 to 28 MB of memory. Handlers of events nobody needs are at rest. How this was measured, and what single events cost on a server: [architecture, section 9.3](docs/architecture.md#93-targets).
+
+<!-- Numbers from a whole server (players, machines, explosions) go here once they are measured. -->
 
 ## Build
 
 You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), git, bash and Python 3.11 or newer.
 
 ```sh
-scripts/package.sh            # dist/soulguard.soul and dist/soulguard.wasm
+scripts/package.sh            # dist/soulguard.soul for this system and dist/soulguard.wasm
+scripts/release.sh            # dist/release/: both for all systems, licences, checksums, notes (Linux)
 scripts/server.py run         # a test server with the plugin; add --wasm for the other build
 ```
 
@@ -73,7 +88,7 @@ scripts/server.py test        # both builds on a real server
 | `soulguard` | the plugin |
 | `soulkit-protect`, `soulkit-protect-server` | what every plugin that protects places needs; will move to [SoulKit](https://github.com/hthoene/SoulKit) |
 
-A new command is one file in `crates/soulguard-commands/src/<area>/`, its name in the `area!` list of that folder, and its texts in `lang/<area>/en_us.json`. Registration, permission, help and packaging follow from that.
+A new command is one file in `crates/soulguard-commands/src/<area>/`, its name in the `area!` list of that folder, and its texts in `lang/<area>/en_us.json`. Registration, permission, help and packaging follow from that. A new flag is one line in `crates/soulguard-core/src/flag/`, a new setting an entry in `crates/soulguard-core/src/settings/`. `UPDATE_REFERENCE=1 cargo test --package=soulguard-commands reference` writes `docs/reference.md` again; the check fails while it is out of date.
 
 ## Licence
 
