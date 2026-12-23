@@ -2,6 +2,7 @@
   "soulguard.refused.closed": "The regions of this world cannot be read right now, so everything here is protected. Please tell an admin.",
   "soulguard.refused.head": "Protected!",
   "soulguard.refused.here": "You are not allowed to %s here.",
+  "soulguard.refused.setting": "You are not allowed to %s in this world.",
   "soulguard.refused.what.anchor": "use respawn anchors",
   "soulguard.refused.what.break": "break blocks",
   "soulguard.refused.what.break-thing": "break that",

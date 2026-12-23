@@ -4,13 +4,21 @@
 //! A world can have a file of its own with what differs there, [`load_world`]. A setting that
 //! exists only for the whole server is named in [`ONLY_SERVER`] as well.
 
+mod blocks;
+mod mobs;
+mod nature;
+
 use std::path::Path;
 
-use soulkit::config::{self, ChatColor, Choice, Switch, Whole};
+use soulkit::config::{self, ChatColor, Choice, Id, Switch, Whole};
 use soulkit::files::Problem;
 use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette};
 use soulkit::settings;
+
+pub use blocks::{BlockSet, Blocks};
+pub use mobs::Mobs;
+pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
 
 /// The name of the file.
 pub const FILE: &str = "config.toml";
@@ -45,7 +53,14 @@ settings! {
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
+        event_handling: EventHandling,
+        physics: Physics,
+        ignition: Ignition,
+        fire: Fire,
+        mobs: Mobs,
+        dynamics: Dynamics,
         regions: Regions,
+        strict: Strict,
         colors: Colors,
     }
 }
@@ -94,7 +109,25 @@ settings! {
 }
 
 settings! {
+    /// What is allowed by default, as admins know it from elsewhere, although it gets around regions.
+    pub struct Strict {
+        /// Whether a chest beside one in a region is asked there as well, since both become a double
+        /// chest. Whoever breaks the half outside takes what is in it. The same for breaking a half.
+        double_chests: bool = false => Switch,
+        /// Whether a spawn egg aimed at water or lava needs the right to build there, as elsewhere.
+        spawn_eggs_on_fluids: bool = false => Switch,
+        /// Whether trading with villagers asks the flag interact.
+        trading: bool = false => Switch,
+        /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
+        lighting_creepers: bool = false => Switch,
+    }
+}
+
+settings! {
     pub struct Regions {
+        /// The item with which a right click on a block tells which regions are there. It needs the
+        /// permission soulguard.region.wand. "air": none.
+        wand: String = "minecraft:leather".to_owned() => Id,
         /// Whether regions also hold up those who have the permission to pass them, such as operators,
         /// until they type /rg bypass. Only here, not for single worlds.
         disable_bypass_by_default: bool = false => Switch,
@@ -104,6 +137,9 @@ settings! {
         /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
         /// at each step of fire and fluids costs time as soon as a region has one of them.
         high_frequency_flags: bool = false => Switch,
+        /// Whether water and lava flow into a region only from places that belong to it, as with
+        /// pistons. Works only together with high-frequency-flags.
+        protect_against_liquid_flow: bool = false => Switch,
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,

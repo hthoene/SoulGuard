@@ -47,8 +47,9 @@ pause-when-empty-seconds=-1
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "soulshale-plugin-tools"
 START_SECONDS = 120
 STOP_SECONDS = 60
-# How long a player waits for what must not come.
-PATIENCE_SECONDS = 0.6
+# How long a player waits for what must not come, after a click on a being and after steps. The
+# server says when it is done with a click on a block.
+PATIENCE_SECONDS = 0.25
 
 
 def server_program():
@@ -193,7 +194,7 @@ class Player:
         until = time.monotonic() + seconds
         while time.monotonic() < until:
             for line in self.heard[start:]:
-                if line.startswith(kind + " "):
+                if (line + " ").startswith(kind + " "):
                     return line[len(kind) + 1 :]
             time.sleep(0.02)
         sys.exit(f"{self.name} got no {kind!r} within {seconds} s; last: {self.heard[-10:]}")
@@ -203,8 +204,18 @@ class Player:
         start = len(self.heard)
         self.process.stdin.write(line + "\n")
         self.process.stdin.flush()
-        time.sleep(PATIENCE_SECONDS)
+        if line.split()[0] in ("click", "use", "break"):
+            self.wait_for("done", start)
+            # What the player is told can come a moment later.
+            time.sleep(0.1)
+        else:
+            time.sleep(PATIENCE_SECONDS)
         return self.heard[start:]
+
+    def told(self, line):
+        """Does it and answers what the player reads then."""
+        heard = self.do(line)
+        return [text[5:] for text in heard if text.startswith("chat ") and "chat.type.admin" not in text]
 
     def go(self, x, y, z):
         start = len(self.heard)
@@ -275,6 +286,15 @@ def protected():
 """
 
 
+# For the world where players try things, stricter than by default: refusals follow each other quickly, and every one is to
+# be heard. It is read at the start.
+WORLD_SETTINGS = """refusals.repeat-after-ms = 0
+event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
+strict.double-chests = true
+strict.spawn-eggs-on-fluids = true
+"""
+
+
 def test_players(server, worlds, ask, check):
     """What strangers and members may, with breaking and placing blocks."""
     ours = "Protected! You are not allowed to {} here."
@@ -282,7 +302,7 @@ def test_players(server, worlds, ask, check):
     for world in ("world", "world_nether"):
         (worlds / world / "regions.yml").write_text("regions: {}\n")
         server.ask(f"rg load -f -w {world}", rf"{world} is loaded\. Regions: 0\.")
-    server.wait_for(r"handlers that rest: \[Break, Place\]", 10)
+    server.wait_for(r"handlers that rest: \[Break, Place, .*Pass\]", 10)
     server.ask("forceload add 200 200 239 209", "force loaded")
     while "failed" in server.ask("execute if loaded 239 0 209", r"Test (passed|failed)"):
         time.sleep(0.1)
@@ -316,7 +336,7 @@ def test_players(server, worlds, ask, check):
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text(protected())
     ask("rg load -w world", r"world is loaded\. Regions: 3\.")
-    server.wait_for(r"handlers that wake: \[Break, Place\]", 10, start)
+    server.wait_for(r"handlers that wake: \[Break, Place, .*Pass\]", 10, start)
     tries(anna, 201, True)
     tries(ben, 203, False, ours)
     tries(anna, 211, True)
@@ -335,6 +355,8 @@ def test_players(server, worlds, ask, check):
     told = [text for line in ("break 2 0 0", "break 2 1 0") for text in ben.do(line)]
     check(len([text for text in told if text.startswith("chat ")]) == 2, "and Ben is told each time")
 
+    test_using(server, anna, ben, check)
+    test_whitelist(server, ben, check)
     server.ask("op Ben", "operator")
     tries(ben, 205, True)
     ben.do("/rg bypass")
@@ -346,13 +368,143 @@ def test_players(server, worlds, ask, check):
     ben = Player(server, "Ben")
     said = ben.wait_for("chat Regions")
     check(said.startswith("do not hold you up"), "Ben is told on joining that the bypass is on again")
+    test_wand(server, ben, check)
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text("regions: {}\n")
     server.ask("rg load -w world", r"world is loaded\. Regions: 0\.")
-    server.wait_for(r"handlers that rest: \[Break, Place\]", 10, start)
+    server.wait_for(r"handlers that rest: \[Break, Place, .*Pass\]", 10, start)
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
+
+
+def test_using(server, anna, ben, check):
+    """Ben and Anna do the same with the same things in Anna's region, first Ben, who may not."""
+    # They stand here and look south and down, at the ground two blocks away.
+    x, y, z = 205, -60, 203
+    for player in (anna, ben):
+        player.go(x + 0.5, y, z + 0.5)
+        player.do("look 0 45")
+    there = f"{x} {y} {z + 2}"
+    beings = "@e[distance=..9,type=!player,type=!item]"
+    around = f"positioned {there}"
+
+    def passes(condition):
+        return "passed" in server.ask(f"execute {around} {condition}", r"Test (passed|failed)")
+
+    # A plate refuses without a word.
+    server.say(f"setblock 207 {y} 206 stone_pressure_plate")
+    for player, may in ((ben, False), (anna, True)):
+        start = len(player.heard)
+        player.go(207.5, y, 206.5)
+        player.do("look 0 45")
+        is_down = "passed" in server.ask(f"execute if block 207 {y} 206 stone_pressure_plate[powered=true]", r"Test (passed|failed)")
+        said = [text for text in player.heard[start:] if "Protected!" in text]
+        check(is_down == may and not said, f"{player.name} may {'' if may else 'not '}press a plate")
+        player.go(x + 0.5, y, z + 0.5)
+    server.say(f"setblock 207 {y} 206 air")
+
+    def tries(name, before, item, line, after, what, alone=False):
+        """`before` are commands, `after` is what is so if it happened: a condition, or "screen"."""
+        for command in (f"kill {beings}", "fill ~-2 ~ ~ ~2 ~2 ~2 air", *before):
+            server.say(f"execute {around} run {command}")
+        for player, other, may in ((ben, anna, False), (anna, ben, True)):
+            if alone:
+                other.go(230.5, y, z + 0.5)
+                player.go(x + 0.5, y, z + 0.5)
+            server.ask(f"item replace entity {player.name} hotbar.0 with {item}", "Replaced")
+            if "being" in line:
+                time.sleep(0.15)
+                heard = [text for text in player.heard if text.startswith("being ")]
+                line = line.replace("being", heard[-1].split()[1])
+            start = len(player.heard)
+            told = player.told(line)
+            if after == "screen":
+                is_done = "screen" in player.heard[start:]
+            else:
+                is_done = passes(after)
+            ours = [text for text in told if text.startswith("Protected!")]
+            wanted = [] if may else [f"Protected! You are not allowed to {what} here."]
+            check(is_done == may and ours == wanted, f"{player.name} may {'' if may else 'not '}{name}: {told}")
+
+    click = "click main 0 0 2"
+    ground = "click main 0 -1 2"
+    tries("open a chest", ["setblock ~ ~ ~ chest"], "stone", click, "screen", "open containers")
+    door = ["setblock ~ ~ ~ oak_door[half=lower]", "setblock ~ ~1 ~ oak_door[half=upper]"]
+    tries("open a door", door, "stone", click, "if block ~ ~ ~ oak_door[open=true]", "use that")
+    button = ["setblock ~ ~ ~ stone_button[face=floor]"]
+    tries("press a button", button, "air", click, "if block ~ ~ ~ stone_button[powered=true]", "use that")
+    bed = ["time set 18000", "setblock ~ ~ ~ red_bed[part=foot,facing=south]", "setblock ~ ~ ~1 red_bed[part=head,facing=south]"]
+    tries("sleep", bed, "air", click, "if block ~ ~ ~1 red_bed[occupied=true]", "sleep")
+    anna.go(x + 0.5, y, z + 0.5)
+    server.say("time set day")
+    tries("empty a bucket", [], "water_bucket", "use main", "if block ~ ~ ~ water", "place blocks")
+    tries("fill a bucket", ["setblock ~ ~ ~ water"], "bucket", "use main", "if block ~ ~ ~ air", "break blocks")
+    wheat = ["setblock ~ ~-1 ~ farmland", "setblock ~ ~ ~ wheat"]
+    tries("use bone meal", wheat, "bone_meal", click, "unless block ~ ~ ~ wheat[age=0]", "use bone meal")
+    server.say(f"execute {around} run setblock ~ ~-1 ~ grass_block")
+    tries("write on a sign", ["setblock ~ ~ ~ oak_sign"], "air", click, "screen", "write on signs")
+    tries("strip a log", ["setblock ~ ~ ~ oak_log"], "iron_axe", click, "if block ~ ~ ~ stripped_oak_log", "change that")
+    frame = ["summon item_frame ~ ~ ~ {Facing:1b}"]
+    tries("place a frame", [], "item_frame", ground, "if entity @e[distance=..4,type=item_frame]", "place that")
+    tries("fill a frame", frame, "stone", "touch main being", "if data entity @e[type=item_frame,distance=..4,limit=1] Item", "change that")
+    full = ["summon item_frame ~ ~ ~ {Facing:1b,Item:{id:'minecraft:stone',count:1}}"]
+    tries("turn an item", full, "air", "touch main being", "if entity @e[type=item_frame,distance=..4,nbt={ItemRotation:1b}]", "turn that")
+    tries("break a frame", frame, "air", "hit being", "unless entity @e[type=item_frame,distance=..4]", "break that")
+    stands = "@e[type=armor_stand,distance=..4{}]"
+    tries("place an armour stand", [], "armor_stand", ground, f"if entity {stands.format('')}", "place that")
+    dressed = f"if entity {stands.format(',nbt={equipment:{head:{id:`minecraft:iron_helmet`}}}')}".replace("`", '"')
+    tries("dress an armour stand", ["summon armor_stand ~ ~ ~"], "iron_helmet", "touch main being", dressed, "change that")
+    # Nobody places a boat with somebody else before their eyes.
+    boat = "if entity @e[type=oak_boat,distance=..4]"
+    tries("place a boat", [], "oak_boat", "use main", boat, "place that", alone=True)
+    ben.go(x + 0.5, y, z + 0.5)
+    tries("place a cushion", [], "red_cushion", ground, "if entity @e[type=cushion,distance=..4]", "place that")
+    cow = "if entity @e[type=cow,distance=..4]"
+    tries("let a cow out", [], "cow_spawn_egg", ground, cow, "place that")
+    pond = ["fill ~-1 ~-1 ~ ~1 ~-1 ~2 water"]
+    tries("let a cow out into water", pond, "cow_spawn_egg", "use main", cow, "place that")
+    server.say(f"execute {around} run fill ~-1 ~-1 ~ ~1 ~-1 ~2 grass_block")
+    tries("open a barrel", ["setblock ~ ~ ~ barrel"], "stone", click, "screen", "open containers")
+    server.say(f"execute {around} run setblock ~ ~ ~ air")
+
+    # A chest beside one in the region would become one with it.
+    server.say(f"setblock 205 {y} 209 chest[facing=east]")
+    ben.go(207.5, y, 210.5)
+    ben.do("look 90 30")
+    server.ask("item replace entity Ben hotbar.0 with chest", "Replaced")
+    told = ben.told("click main -2 -1 0")
+    alone = "passed" in server.ask(f"execute if block 205 {y} 209 chest[type=single]", r"Test (passed|failed)")
+    check(alone and len(told) == 1, f"a chest outside does not join one inside: {told}")
+    server.say(f"setblock 205 {y} 209 air")
+
+
+def test_whitelist(server, ben, check):
+    """What everybody may use, also as a stranger."""
+    ben.go(205.5, -60, 203.5)
+    server.say("setblock 205 -60 205 lever[face=floor]")
+    server.ask("item replace entity Ben hotbar.0 with air", "Replaced")
+    told = ben.told("click main 0 0 2")
+    is_on = "passed" in server.ask("execute if block 205 -60 205 lever[powered=true]", r"Test (passed|failed)")
+    check(is_on and not told, f"Ben may use a lever, which is on the list: {told}")
+    told = ben.told("break 0 0 2")
+    check(len(told) == 1, "but not break it")
+    server.say("setblock 205 -60 205 air")
+
+
+def test_wand(server, ben, check):
+    """An operator asks a chest in Anna's region, and later as somebody else."""
+    ben.go(205.5, -60, 203.5)
+    server.say("setblock 205 -60 205 chest")
+    server.ask("item replace entity Ben hotbar.0 with leather", "Replaced")
+    start = len(ben.heard)
+    told = ben.told("click main 0 0 2")
+    is_right = told[:2] == ["Regions at this block: home", "You cannot build here."] and len(told) == 3
+    check(is_right and "screen" not in ben.heard[start:], f"the wand tells: {told}")
+    server.ask("deop Ben", "operator")
+    told = ben.told("click main 0 0 2")
+    check(len(told) == 1 and told[0].startswith("Protected!"), "nobody else has the wand")
+    server.say("setblock 205 -60 205 air")
 
 
 def test_build(wasm):
@@ -387,7 +539,7 @@ def test_build(wasm):
     for file, text in ((town, regions(3)), (nether, BROKEN)):
         file.parent.mkdir(parents=True)
         file.write_text(text)
-    (town.parent / "config.toml").write_text("commands.familiar-names = false\n")
+    (town.parent / "config.toml").write_text("commands.familiar-names = false\n" + WORLD_SETTINGS)
     server = Server(wasm, again=True)
     saw(r"world is loaded\. Regions: 3\.")
     saw(r"worlds/world/regions\.yml:2: fly: Unknown flag")

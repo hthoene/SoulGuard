@@ -20,6 +20,7 @@
   "soulguard.store.too-many": "A world can have %s regions.",
   "soulguard.store.too-many-repeats": "Too much is repeated by names (*).",
   "soulguard.store.twice": "This name is there twice.",
+  "soulguard.store.unknown-block": "This server has no block %s, so it does nothing in the list.",
   "soulguard.store.unknown-flag": "Unknown flag. It stays in the file but does nothing. Regions with it: %s.",
   "soulguard.store.unknown-part": "Nothing but regions: may stand here.",
   "soulguard.store.wrong-name": "Not a name for a region: letters, digits and _ , ' - + / are allowed.",

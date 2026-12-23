@@ -16,6 +16,7 @@ use crate::around::{self, Around};
 use crate::bypass::Bypass;
 use crate::identity::Known;
 use crate::needs::Handlers;
+use crate::wand;
 use crate::worlds::Worlds;
 
 /// The plugin while it is loaded.
@@ -95,6 +96,7 @@ impl ConcurrentPlugin for SoulGuard {
         kit.texts().use_palette(palette);
         kit.log(&problems);
         kit.load(load)?;
+        wand::register(load)?;
         // Flags have the colours admins know from elsewhere.
         kit.texts().read_markup_as(Markup::Legacy);
         worlds.tell(kit.texts());

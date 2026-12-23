@@ -10,6 +10,7 @@ mod names;
 mod needs;
 mod plugin;
 mod protects;
+mod wand;
 mod worlds;
 
 soulkit_server::sdk::export_plugin!(concurrent plugin::SoulGuard);
