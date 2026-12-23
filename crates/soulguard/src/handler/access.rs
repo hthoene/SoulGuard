@@ -3,7 +3,6 @@
 use soulguard_core::rule::access;
 use soulkit::command::Sender;
 use soulkit::message::Message;
-use soulkit_server::by_target;
 use soulkit_server::sdk::event::{Event as _, LoginEvent, PlayerCommand, PlayerJoin, PlayerLogin};
 use soulkit_server::sdk::{OfflinePlayer, Result, Text, error};
 
@@ -34,32 +33,6 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
             plugin.kit.send(to, vec![line]);
         }
     })
-}
-
-/// In a sandbox the server does this only if an admin has granted it. Said at the start, because
-/// nothing else would tell.
-pub fn ask_for_grants(plugin: &SoulGuard) {
-    if by_target(true, false) {
-        return;
-    }
-    let settings = &plugin.worlds.settings().security;
-    for (is_set, setting, grant) in [
-        (
-            settings.deop_everyone_on_join,
-            "security.deop-everyone-on-join",
-            "server.access",
-        ),
-        (
-            settings.block_in_game_op_command,
-            "security.block-in-game-op-command",
-            "commands.watch",
-        ),
-    ] {
-        if is_set {
-            let what = Message::new("admin.needs-grant").arg(setting).arg(grant);
-            plugin.worlds.warn(what);
-        }
-    }
 }
 
 fn log_in(plugin: &SoulGuard, event: &mut LoginEvent<'_>) {

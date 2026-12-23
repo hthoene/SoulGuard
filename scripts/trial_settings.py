@@ -68,8 +68,8 @@ class Trial:
         self.saw(r"config\.toml: This server has no effect minecraft:no_such_effect")
         self.saw(r"gameplay\.disable-conduit-effects does nothing yet")
         if self.wasm:
-            self.saw(r"security\.deop-everyone-on-join does nothing until .* server\.access")
-            self.saw(r"security\.block-in-game-op-command does nothing until .* commands\.watch")
+            self.saw(r"security\.deop-everyone-on-join needs the grant server\.access")
+            self.saw(r"security\.block-in-game-op-command needs the grant commands\.watch")
             self.server.stop()
             grants = f'[grants]\n{ID} = ["commands.watch", "server.access"]\n'
             (plugins / "wasm/permissions.toml").write_text(grants)

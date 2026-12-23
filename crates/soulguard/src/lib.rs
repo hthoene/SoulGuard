@@ -5,6 +5,9 @@
 mod around;
 mod bypass;
 mod contract;
+#[cfg(test)]
+mod crash;
+mod grants;
 mod handler;
 mod identity;
 mod messages;

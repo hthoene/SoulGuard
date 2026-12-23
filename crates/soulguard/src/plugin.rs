@@ -18,7 +18,7 @@ use crate::around::{self, Around};
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
-use crate::handler::{Causes, access};
+use crate::handler::Causes;
 use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
@@ -172,7 +172,6 @@ impl ConcurrentPlugin for SoulGuard {
         self.kit.enable()?;
         self.known.kept().enable()?;
         self.worlds.enable()?;
-        access::ask_for_grants(self);
         let settings = &self.worlds.settings().regions.uuid_migration;
         if settings.perform_on_next_start {
             self.migrate_uuids()?;
