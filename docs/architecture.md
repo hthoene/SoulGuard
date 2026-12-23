@@ -1,6 +1,6 @@
 # SoulGuard: architecture plan
 
-Basis: the [behaviour specification](specification.md) ("the specification") with the proposals of its section 24, and SoulEdit's architecture plan, conventions and code. The plan is approved except for the parts marked as proposals. State: 2026-12-23; Soulshale `dev` at `628c2a696`, its WASM layer at `ed7e217`, SoulEdit `main` at `25ac208`. Everything about Soulshale was read, nothing was built, run or measured.
+Basis: the [behaviour specification](specification.md) ("the specification") with the scope decided in its section 24, and SoulEdit's architecture plan, conventions and code. The plan is approved; only trying the original on a test server (T1) is still a proposal. State: 2026-12-23; Soulshale `dev` at `628c2a696`, its WASM layer at `ed7e217`, SoulEdit `main` at `25ac208`. Everything about Soulshale was read, nothing was built, run or measured.
 
 **Marks**
 
@@ -33,7 +33,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 ## 0. The plan in ten sentences
 
 1. Three crates as in SoulEdit: a core with regions, rules and files, the commands, and a thin plugin crate that alone knows Soulshale.
-2. What both plugins need moves into a library (*proposal:* in a repository of its own); SoulGuard starts on a copy, SoulEdit follows when it suits.
+2. What both plugins need moves into a library in a repository of its own, SoulKit. SoulGuard builds on it from the start, SoulEdit follows when it suits.
 3. All regions and settings form one unchangeable state. A question reads it without a lock; a change makes a new state that shares nearly everything with the old one.
 4. Regions are found through a grid with several cell sizes, so a question touches a handful of memory places, however many regions there are.
 5. There is one function that decides. Single blocks, explosions, whole areas and `/soulguard why` all go through it.
@@ -138,10 +138,12 @@ Two additions SoulGuard needs, both useful for SoulEdit: a sender kind "player, 
 
 ### 2.3 Where it lives
 
-***Proposal, not decided yet:* a repository of its own,** working name `SoulKit`, with the crates `soulkit` and `soulkit-server`. Plugins name a commit of it, as they do with Soulshale. If it is decided differently, the crates get another home or name; what they contain (2.1) and how they are split off (2.4) stays.
+**A repository of its own, `SoulKit`,** with the crates `soulkit` and `soulkit-server`. Plugins name a commit of it, as they do with Soulshale. It is written for future plugins too, not only for these two; its own design document goes into detail and takes precedence over this section.
+
+What spoke against the other ways:
 
 - *Inside SoulEdit's repository:* no new repository, but every build of SoulGuard fetches SoulEdit, and a change for SoulGuard has to pass SoulEdit's checks and queue.
-- *A copy in each repository:* what we do in step 1 below, on purpose only for a while; three copies drift apart.
+- *A copy in each repository:* what SoulEdit does until K2, on purpose only for a while; three copies drift apart.
 
 `soulkit-server` and the plugin must name the same commit of Soulshale's SDK, otherwise there are two SDKs in one build. `scripts/lint.py` already refuses that. A plugin that needs a newer SDK takes a newer commit of the library.
 
@@ -567,7 +569,7 @@ Code starts after SoulEdit's first trial version.
 
 | Package | Goal | Needs |
 |---|---|---|
-| **K1** Shared library (*proposal,* 2.3) | Section 2: repository with `soulkit` and `soulkit-server`, copied from SoulEdit, knot untied, lists, decimals and maps in the configuration, `files`, checks | the repository |
+| **K1** Shared library | Section 2 and the design in its repository: `soulkit` and `soulkit-server`, copied from SoulEdit, knot untied, lists, decimals and maps in the configuration, `files`, checks | its design |
 | **G1** Foundation | SoulGuard's repository like SoulEdit's: crates, conventions, scripts, packages of both kinds; the plugin loads and answers `/soulguard version`. Specification and plan go in with it. | scripts at once, the frame from K1 |
 | **G2** Trial of events | 9.2, as a throwaway plugin | nothing |
 | **E1** Selection for other plugins, in SoulEdit | 7.2 | nothing |
@@ -655,8 +657,9 @@ flowchart LR
 | 3 | G9 | G8 | G7 | G10 |
 | **M2** | | | | |
 | 4 | G12, G14 | G15, G16 | G13 | G11, G17 |
-| 5 | L1, L2 | help with G16 | K2 | G18 |
+| 5 | help with G18 | help with G16 | K2 | G18 |
 | **M3** after K2 and G18 | | | | |
+| 6 | L1 | L2 | | |
 
 With fewer developers the order within a step is A, B, C, D from left to right; K1 to G6 can also be done by one or two.
 
@@ -668,7 +671,7 @@ With fewer developers the order within a step is A, B, C, D from left to right; 
 
 ## 11. Blacklist and build permissions
 
-*Proposal, not decided yet:* both are built right after the first version. If they move into it, nothing here has to be rebuilt:
+Both are built right after the first release. The first version is prepared for them, so nothing has to be rebuilt:
 
 | | Fits in | What it adds |
 |---|---|---|
@@ -678,15 +681,15 @@ With fewer developers the order within a step is A, B, C, D from left to right; 
 | **Blacklist** | `core::kinds::blacklist`: reads the format, builds a table from block, item and event to the entries. An item without an entry costs one look into a table | INVENTORY_CLICK, EQUIPMENT_CHANGE, BLOCK_DISPENSE; the log written in the background |
 | **Build permissions** | `core::kinds::nodes`: names of nodes, made once per kind and action; answers kept per player and number | needs to know when permissions change (N2) |
 
-**Work packages they would add:**
+**Work packages:**
 
-| Package | Goal | Needs | Can run beside |
-|---|---|---|---|
-| **L1a** Blacklist: format and decision | reader, table, whitelist mode, tests, import | G3, G4 | G7 to G10 |
-| **L1b** Blacklist: actions | `notify`, `tell`, `kick`, `ban`, log files, taking up and equipping | L1a, G7 | G11 to G15 |
-| **L2** Build permissions | nodes, keeping answers, message | G7, G9; N2, otherwise answers are kept only a few seconds | G11 to G15 |
+| Package | Goal | Needs |
+|---|---|---|
+| **L1a** Blacklist: format and decision | reader, table, whitelist mode, tests, import | M3 |
+| **L1b** Blacklist: actions | `notify`, `tell`, `kick`, `ban`, log files, taking up and equipping | L1a |
+| **L2** Build permissions | nodes, keeping answers, message | M3; word from Soulshale when permissions change (N2), otherwise answers are kept only a few seconds |
 
-L1a joins step 3 as a fifth package or follows G8, L1b and L2 join step 4. M3 then waits for these three packages; M1 and M2 stay as they are.
+L1 and L2 do not depend on each other and can run side by side.
 
 ---
 

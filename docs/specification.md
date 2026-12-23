@@ -29,7 +29,7 @@ State of the original: version 7.0.22 of 2026-12-13 for Minecraft 26.4, the vers
 21. Where the public documentation is silent or contradicts itself
 22. The first version and what can come later
 23. Licence
-24. Proposals on the scope, not decided yet
+24. Decisions on the scope
 25. Commands and permissions at a glance
 26. Sources
 
@@ -45,7 +45,7 @@ Commands look like this:
 - **Importance:** `common` (most servers use it), `rare` (specialists).
 - **Sender:** `any` (also the console), `world` (the console too, if it names a world), `player` (needs a body).
 - **First version:** everything is meant for the first version unless it is marked *later*; section 22 gives the reasons.
-- ***Proposal*** marks what is not decided yet; section 24 lists these points. The text describes the proposed answer.
+- ***Proposal*** marks what is not decided yet. The text describes the proposed answer.
 - **[A]** marks an assumption: the public documentation is silent or unclear there. Section 21 collects the ones that should be tried on a test server with the original before the part is built. That is allowed, because we may watch what a program does.
 - Letters in brackets such as [F] name the public page, see section 26. `[RN 7.0.13]` is the release note of that version.
 
@@ -789,7 +789,7 @@ An import names each of them if it was changed, with the reason.
 
 ## 13. Blacklist
 
-*Proposal: second step, right after the first version (section 24).* `worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
+*Later, right after the first version.* `worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
 
 - A section starts with a list of blocks and items in brackets; below it events and options.
 - **Events:** `on-break`, `on-destroy-with`, `on-place`, `on-use`, `on-interact`, `on-drop`, `on-acquire`, `on-equip`, `on-dispense`.
@@ -806,7 +806,7 @@ An import names each of them if it was changed, with the reason.
 
 ## 14. Build permissions
 
-*Proposal: second step, right after the first version (section 24).* With `build-permission-nodes.enable`, everything needs a permission, independently of regions [BP]:
+*Later, right after the first version.* With `build-permission-nodes.enable`, everything needs a permission, independently of regions [BP]:
 
 - `soulguard.build.block.<place|remove|interact>.<block>`, `soulguard.build.entity.<place|remove|interact|damage>.<type>`, `soulguard.build.item.use.<item>`; also with action and name swapped (`soulguard.build.block.<block>.place`).
 - Without the permission the action is refused with `deny-message`.
@@ -852,7 +852,7 @@ The command
 
 ## 17. What SoulGuard offers other plugins
 
-Plugins known to build on WorldGuard, and what they use (from their public pages): ProtectionStones and AreaShop create, change and remove regions and set flags with groups; CombatLogX, Shopkeepers and WorldGuard Extra Flags Plus register flags of their own; map plugins such as Dynmap-WorldGuard read all regions with shape and flags; placeholder expansions show the region of a player; scripting add-ons ask for regions and react to entering; FastAsyncWorldEdit limits edits to own regions. These are Java plugins; they do not run with SoulGuard by themselves (section 24, question 6). But they show what is needed:
+Plugins known to build on WorldGuard, and what they use (from their public pages): ProtectionStones and AreaShop create, change and remove regions and set flags with groups; CombatLogX, Shopkeepers and WorldGuard Extra Flags Plus register flags of their own; map plugins such as Dynmap-WorldGuard read all regions with shape and flags; placeholder expansions show the region of a player; scripting add-ons ask for regions and react to entering; FastAsyncWorldEdit limits edits to own regions. These are Java plugins; they do not run with SoulGuard by themselves (section 24, point 6). But they show what is needed:
 
 ### 17.1 Soulshale's protection contract
 
@@ -984,9 +984,9 @@ Everything not listed here follows the original. What is only missing so far is 
 
 **First version:** regions with everything in sections 3 to 10, all flags whose event exists, the commands of section 11 except those marked, the settings marked "common" and "rare", host keys, storage, import, protection contract, placeholders, events.
 
-*Proposal, not decided yet:* what the first version could leave out. Everything marked *later* has its place: flags, settings and commands are one entry each in a list.
+**Not in the first version:** the following. Everything marked *later* has its place: flags, settings and commands are one entry each in a list.
 
-| What | Proposal | Why |
+| What | When | Why |
 |---|---|---|
 | Blacklist (13) | **later, right after the first version** | Large, but independent of regions; many servers do not use it. |
 | Build permissions (14) | **later, right after the first version** | The same; shares the kinds of actions with the blacklist. |
@@ -998,11 +998,11 @@ Everything not listed here follows the original. What is only missing so far is 
 | Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
 | `vine-like-rope-ladders`, `allow-portal-anywhere` | **later** | Rare, and both work against the game's own rules on every change of a neighbour, so they are costly. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **later, with a specification of its own** | Not part of the original, but widely used: about 50 flags. Our own design. |
-| Chest protection by signs `[Lock]` | **leave out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
-| Simulated sponges | **leave out** | Obsolete since Minecraft 1.8; the original will remove them. |
-| MySQL for regions and blacklist log | **leave out for good** | Section 20. |
-| `/wg profile`, `stopprofile`, upload of reports | **leave out for good** | Section 20. |
-| Infinite stacks, traces of unknown causes, pretended players, `emit-block-use-at-feet`, `use-creature-spawn-event`, statistics | **leave out for good** | Make no sense on Soulshale (12.12). |
+| Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
+| Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
+| MySQL for regions and blacklist log | **left out for good** | Section 20. |
+| `/wg profile`, `stopprofile`, upload of reports | **left out for good** | Section 20. |
+| Infinite stacks, traces of unknown causes, pretended players, `emit-block-use-at-feet`, `use-creature-spawn-event`, statistics | **left out for good** | Make no sense on Soulshale (12.12). |
 
 About the trees until Soulshale names their blocks: SoulGuard knows the sapling's kind and thus the largest box its tree can take. If this box touches a region the sapling's place is not a member of, the tree does not grow. That refuses some trees that would have fitted, but never lets one through. This is a stricter answer, not a workaround: it needs no knowledge about how Soulshale builds trees except the greatest size of each kind.
 
@@ -1013,17 +1013,16 @@ About the trees until Soulshale names their blocks: SoulGuard knows the sapling'
 - The name "WorldGuard" appears only where it is needed to say what SoulGuard replaces or imports. No logo; the page says that there is no connection to EngineHub.
 - This is our reading, not legal advice.
 
-## 24. Proposals on the scope, not decided yet
+## 24. Decisions on the scope
 
-Specification and plan assume the proposed answers. If one is decided differently, the sections named here change.
+1. **Permissions:** only `soulguard.*`, with a table for changing over, as in SoulEdit. `worldguard.*` is not read. (sections 20, 25)
+2. **Blacklist and build permissions** are not part of the first version; both follow right after it. (sections 12.2, 13, 14, 22)
+3. **Regions in MySQL** are imported only from the file, after WorldGuard's own command has written it. (sections 16.3, 20)
+4. **Chest protection by signs** is left out. (sections 12.12, 22)
+5. **Popular extra flags** of the add-on follow after the first version, with a specification of their own. (section 22)
+6. **Java plugins that need WorldGuard** (ProtectionStones, AreaShop …) do not find it with SoulGuard, and the page says so clearly. Such servers can go on running WorldGuard on Soulshale's layer for Java plugins. An imitation of WorldGuard's interface would be a project of its own.
 
-1. **Permissions:** keep `worldguard.*` for servers that change over? *Recommendation: no, only `soulguard.*` with a table, as in SoulEdit.* (sections 20, 25)
-2. **First version without blacklist and build permissions?** *Recommendation: yes, both right afterwards.* (sections 12.2, 13, 14, 22)
-3. **Regions in MySQL:** import only from the file, after WorldGuard's own command has written it? *Recommendation: yes.* (sections 16.3, 20)
-4. **Chest protection by signs:** leave out? *Recommendation: yes.* (sections 12.12, 22)
-5. **Popular extra flags** of the add-on: planned as a second step? *Recommendation: yes, with a specification of its own after the first version.* (section 22)
-6. **Java plugins that need WorldGuard** (ProtectionStones, AreaShop …) do not find it with SoulGuard. *Recommendation: leave it so and say it clearly on the page; such servers can go on running WorldGuard on Soulshale's layer for Java plugins. An imitation of WorldGuard's interface would be a project of its own.*
-7. **A test server with the original** for the list in section 21: may one of us set it up? *Recommendation: yes, before the first line of code.*
+*Proposal, not decided yet:* a test server with the original for the list in section 21, before the parts that depend on it are finished. Without it the assumptions stay as they are written.
 
 ## 25. Commands and permissions at a glance
 
