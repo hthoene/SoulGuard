@@ -2,8 +2,11 @@
 
 #![forbid(unsafe_code)]
 
+pub mod decide;
+mod few;
 pub mod flag;
 pub mod region;
+pub mod rule;
 pub mod set;
 pub mod settings;
 pub mod view;

@@ -18,12 +18,15 @@ soulguard-commands = { path = "crates/soulguard-commands" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2" }
+# Counts memory in tests and benchmarks.
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.2" }
 # Swaps a whole state while others read it, without a lock.
 arc-swap = "1.9.5"
 # Reads YAML piece by piece, each with its line, without a tree of the whole file.
 saphyr-parser = "0.4.1"
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
@@ -52,6 +55,10 @@ similar_names = "allow"
 
 [profile.dev]
 debug = "line-tables-only"
+
+# The tests spend their time in the core. Overflow checks and debug assertions stay on.
+[profile.dev.package.soulguard-core]
+opt-level = 1
 
 [profile.release]
 lto = "fat"

@@ -23,8 +23,8 @@ const BUCKETS_PER_ROW: usize = 4;
 #[derive(Clone, Debug, Default)]
 pub(super) struct Grid {
     parts: Arc<[Part]>,
-    /// All regions in it.
-    len: usize,
+    /// The levels in use, as bits.
+    levels: u32,
     /// Regions of each level.
     count: [u32; LEVELS],
 }
@@ -230,43 +230,37 @@ impl Grid {
     /// The grid of many regions at once.
     pub(super) fn of(entries: impl Iterator<Item = Entry>) -> Self {
         let mut parts = vec![Vec::new(); PARTS];
-        let mut count = [0; LEVELS];
+        let mut grid = Self::default();
         for entry in entries {
-            count[entry.level()] += 1;
+            grid.count(entry.level(), 1);
             for cell in entry.cells() {
                 parts[cell.place().0].push(entry);
             }
         }
-        if count == [0; LEVELS] {
-            return Self::default();
-        }
-        let parts = parts.into_iter().enumerate();
-        Self {
-            parts: parts
+        if !grid.is_empty() {
+            let parts = parts.into_iter().enumerate();
+            grid.parts = parts
                 .map(|(at, entries)| Part::build(at, entries))
-                .collect(),
-            len: count.iter().map(|&count| count as usize).sum(),
-            count,
+                .collect();
         }
+        grid
     }
 
     #[inline]
     pub(super) const fn is_empty(&self) -> bool {
-        self.len == 0
+        self.levels == 0
     }
 
     pub(super) fn insert(&mut self, entry: Entry) {
         self.edit(entry, |entries| entries.push(entry));
-        self.count[entry.level()] += 1;
-        self.len += 1;
+        self.count(entry.level(), 1);
     }
 
     pub(super) fn remove(&mut self, entry: Entry) {
         self.edit(entry, |entries| {
             entries.retain(|other| other.number() != entry.number());
         });
-        self.count[entry.level()] -= 1;
-        self.len -= 1;
+        self.count(entry.level(), -1);
     }
 
     /// Changes the parts in which the entry stands.
@@ -287,8 +281,25 @@ impl Grid {
 
     /// The levels in use.
     #[inline]
-    fn levels(&self) -> impl Iterator<Item = usize> {
-        (0..LEVELS).filter(|&level| self.count[level] > 0)
+    fn levels(&self) -> impl Iterator<Item = usize> + use<> {
+        let mut rest = self.levels;
+        std::iter::from_fn(move || {
+            let level = rest.trailing_zeros() as usize;
+            rest &= rest.wrapping_sub(1);
+            (level < LEVELS).then_some(level)
+        })
+    }
+
+    /// Notes that a level has a region more or less.
+    fn count(&mut self, level: usize, change: i32) {
+        let count = &mut self.count[level];
+        *count = count.saturating_add_signed(change);
+        let bit = 1 << level;
+        self.levels = if *count > 0 {
+            self.levels | bit
+        } else {
+            self.levels & !bit
+        };
     }
 
     #[inline]

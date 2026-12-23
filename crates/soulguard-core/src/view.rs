@@ -65,6 +65,12 @@ impl World {
         }
     }
 
+    /// Whether a place belongs only to the regions with the highest priority it lies in.
+    #[inline]
+    pub const fn max_priority_association(&self) -> bool {
+        self.max_priority_association
+    }
+
     /// What this world needs.
     pub fn needs(&self) -> Needs {
         Needs {

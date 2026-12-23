@@ -346,7 +346,7 @@ flowchart LR
 - A `View` holds for each world its regions, its settings, what they need, and whether the world is open. A handler takes it once per event and sees one consistent state to the end.
 - **Reading takes no lock** and does not write to memory that other threads read: the pointer is swapped with the crate `arc-swap` (MIT or Apache-2.0, used very widely). Worlds tick in parallel, and a normal read lock would make them fight for one cache line. *Alternative: our own unsafe code for the same.* No reason to.
 - **Worlds are found by the number of their handle,** an index into a short list, checked against the handle's generation.
-- **`State` of `soulkit-protect`** holds the pointer, the lock for writers and the order with waking handlers (4); what a `View` contains is SoulGuard's.
+- **`State` of `soulkit-protect`** holds the pointer, the lock for writers and the order with waking handlers (4); what a `View` contains is SoulGuard's. `State::change` takes a `Follow`, whose `before` runs ahead of the swap and whose `after` runs behind it, both without a lock. A change that comes while another thread is in there is taken along by that thread; only then does it count a moment after `change` has returned.
 - **Changing:** one change after the other per world, under a lock that only writers take: read the state, build the new one, swap. Two claims at the same moment are thus one after the other, and the second sees the first.
 - Old states disappear by themselves when the last reader is done.
 
@@ -354,13 +354,13 @@ flowchart LR
 
 A **grid with several cell sizes**: 16, 64, 256, 1024 … blocks. A region is entered at the smallest size whose cell is at least as wide as the region, so it touches at most 4 cells. A question looks into one cell per size in use, usually two or three.
 
-- A cell holds, for each region in it, the number of the region **and its box**. The exact test thus needs no jump to the region itself; only a hit does. Polygons test the box first, then the outline.
+- A cell holds, for each region in it, the number of the region, its priority **and its box**. The exact test thus needs no jump to the region itself; only a hit does. Polygons test the box first, then the outline.
 - Height is not part of the grid: regions above each other are rare enough for a plain test of boxes. **[A]**
 - `at(block)` and `near(box)` are the two ways in. `near` collects all regions of a box once; each block of an explosion or piston is then tested only against these. A list of up to 16 regions lies on the stack, only more need memory from the heap.
 
 *Alternatives:* a tree of boxes (R-tree) adapts better to odd shapes, but every step is a jump through memory and changing it without copying is more code. Lists per chunk are the fastest to read, but one region of 10,000 × 10,000 blocks would stand in 390,000 of them.
 
-**Changing one region among 50,000** must not copy everything. Regions lie in blocks of 64, cells and names in 1,024 parts by their hash. A change copies the blocks and parts it touches and the two short lists that point to them: some 10 to 50 µs **[A]**. A changed flag does not touch the grid at all.
+**Changing one region among 50,000** must not copy everything. Regions lie in blocks of 64, cells and names in 1,024 parts by their hash. A change copies the blocks and parts it touches and the short lists that point to them: 9 µs for a flag, 30 µs for a new region. A changed flag does not touch the grid at all.
 
 ### 3.3 Deciding
 
@@ -377,7 +377,8 @@ What makes it quick:
 - **Flags as bits.** Each region has one set of flags: bits for "is set" and "is deny" (256 places, about 100 used today), and a short sorted list for region groups other than the default and for values that are no state. Whether a region says anything about `chest-access` is one bit test. Equal sets are stored once.
 - **What nobody uses is not asked.** A world counts for each flag how many regions set it. If it is none, step 3 skips the flag; in most worlds only `build` remains.
 - **Parents are walked, not copied into the child.** A thousand plots often share one template; if each held the inherited flags, one change of the template would rebuild all of them. A step to a parent costs a few ns **[A]**, and chains are short.
-- **Membership:** UUIDs in a sorted list, a single owner stored in the region itself. Names and permission groups are looked up only if a region at this place has any.
+- **Membership:** UUIDs in a sorted list, a single owner stored in the region itself. Names and permission groups are looked up only if a region at this place has any; for them the plugin crate gives the core an `Identity`.
+- **The explanation** is the same function with something that writes down its steps; everybody else passes nothing, which the compiler removes.
 - **Permissions are asked last.** `soulguard.region.bypass.<world>` is only asked when the answer would be "no". Whoever may build costs no permission question, and no permission is cached, so a change by a permission plugin counts at once.
 
 **A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal and no flag of the action is used.
@@ -397,7 +398,7 @@ Subject and action are the same for all blocks of an explosion or an area. So th
 | **`may_area`** | The box is cut at the lower and upper ends of the regions along y and z; within such a slice every row looks the same, so the runs along x are found once and filled into all rows as whole words. Polygons add their edges row by row. |
 | `may_area` without bits | No region touches the box: "abstain" at once. One set of regions covers all of it: one decision. Otherwise "mixed", unless all answers are equal |
 
-More than 64 regions in one box: the box is halved. `may_area` asks for breaking and placing apart, as agreed; these are two calls and two decisions per set of regions.
+More than 64 regions in one box: each block is decided on its own, without bits. `may_area` asks for breaking and placing apart, as agreed; these are two calls and two decisions per set of regions.
 
 **Decision: one deciding function for all.** Working with whole bit sets per region would be a little faster for areas, but would be a second version of the rules that has to agree with the first in every special case.
 
@@ -414,13 +415,12 @@ More than 64 regions in one box: the box is halved. `may_area` asks for breaking
 
 Speed goes first: the boxes in the cells cost 60 bytes per region and save a jump through memory per test.
 
-| Per region with one owner and three flags | Bytes **[A]** |
+| 50,000 regions with one owner and three flags, measured | Bytes per region |
 |---|---|
-| Region: id, box, priority, parent, owner, pointers | 180 |
-| Entries in cells (2.25 on average) with their boxes, and the cells | 110 |
-| Table of names | 12 |
-| Flags | 0 to 100, stored once per different set |
-| **Sum** | **about 300 to 400; 50,000 regions: 15 to 20 MB** |
+| Flags in ten different sets, which are stored once each | 328, together 16 MB |
+| Each region greets with a text of its own, so no set is shared | 560, together 28 MB |
+
+Sets are shared when a file is read. A set that is changed later stands alone until the next start.
 
 | Bound | Value |
 |---|---|
@@ -722,6 +722,19 @@ The result goes into this plan as a table, one row per event: what is done, to w
 
 From section 19 of the specification, for the reference machine. All are goals **[A]** until G16 has measured them.
 
+**Measured so far** with `benches/decide.rs` on a build server (32 cores, load 3 to 5), 50,000 regions, random places:
+
+| | Result |
+|---|---|
+| S2 no region here | 0.06 µs, 340 instructions |
+| S3 up to four regions | 0.28 µs, 1,210 instructions |
+| S5 1,000 blocks, regions and decisions only | 9 µs |
+| S8 a flag; a new region | 9 µs; about 30 µs |
+| S9 building the state, without reading the file | 48 ms |
+| S10 | 16 MB; 28 MB if each region has a text of its own |
+| S12 | none |
+| S14 from reading the state to the answer, without catalog and handler: a player breaks; a piston pushes two blocks | 0.30 µs; 0.33 µs |
+
 | | Target | Measured by |
 |---|---|---|
 | S1 no regions, default settings | 0 handlers awake except joining, leaving and worlds; no task; not registered as protection plugin; tick time with and without SoulGuard equal within the noise | count of awake handlers in a test; server |
@@ -885,10 +898,10 @@ L1 and L2 do not depend on each other and can run side by side.
 | Assumption | Matters for | Confirmed by |
 |---|---|---|
 | An event with a handler costs well below 1 µs on native, a resting one nothing | S1, S4 | G2 |
-| The grid stays within S2 and S3 with crowded cells (many small plots, regions above each other) | 3.2 | G3; otherwise finer cells or height as part of the grid |
-| Copying parts of the state stays below 1 ms with 50,000 regions | S8 | G3 |
+| The grid stays within S2 and S3 with crowded cells (many small plots, regions above each other) | 3.2 | confirmed in G3 for towns with 100 plots each (9.3); many regions above each other are not measured |
+| Copying parts of the state stays below 1 ms with 50,000 regions | S8 | confirmed in G3: below 0.05 ms |
 | `saphyr-parser` reads at least 20 MB per second | S9 | G4; otherwise a quick path for the form SoulGuard writes itself |
-| 300 to 400 bytes per region | S10 | G3 |
+| 300 to 400 bytes per region | S10 | confirmed in G3 where sets of flags repeat; 560 if each region has a text of its own |
 | Refusing in the events behaves as the documentation says, without loss of items | all handlers | G2 |
 | `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | confirmed in G1: both also ran in the WASM build on a server |
 | `Priority::LOW` fits together with other plugins | 4.1 | G2, users |

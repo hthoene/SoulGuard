@@ -27,4 +27,6 @@ mod grid;
 mod names;
 mod regions;
 
+pub(crate) use grid::Entry;
+pub(crate) use regions::Node;
 pub use regions::{Children, MAX_REGIONS, Refused, RegionNo, RegionSet};
