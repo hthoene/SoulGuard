@@ -226,11 +226,14 @@ class Player:
             time.sleep(0.02)
         sys.exit(f"{self.name} got no {kind!r} within {seconds} s; last: {self.heard[-10:]}")
 
+    def send(self, line):
+        self.process.stdin.write(line + "\n")
+        self.process.stdin.flush()
+
     def do(self, line):
         """Does it and answers what the server sent since."""
         start = len(self.heard)
-        self.process.stdin.write(line + "\n")
-        self.process.stdin.flush()
+        self.send(line)
         if line.split()[0] in ("click", "use", "break"):
             self.wait_for("done", start)
             # What the player is told can come a moment later.
@@ -911,9 +914,24 @@ def try_tricks(builds, names):
             if not one["right"]:
                 wrong += 1
                 report("FAILED", build, one["case"], one["what"], one.get("why", ""))
+    if len(builds) == 2:
+        wrong += differences(found)
     report(sum(map(len, found.values())), "tried,", wrong, "not as expected")
     if wrong:
         sys.exit(1)
+
+
+def differences(found):
+    """How often the two builds decide differently about the same."""
+    seen = [{}, {}]
+    for (wasm, _), results in found.items():
+        for one in results:
+            key = one["case"], one.get("settings"), one["what"]
+            seen[wasm][key] = one.get("inside"), one.get("open")
+    apart = [key for key in {**seen[False], **seen[True]} if seen[False].get(key) != seen[True].get(key)]
+    for key in apart:
+        report("FAILED", *key, "native (inside, open):", seen[False].get(key), "WASM:", seen[True].get(key))
+    return len(apart)
 
 
 def try_topic(wasm, topic, settings, text, cases):
@@ -923,8 +941,9 @@ def try_topic(wasm, topic, settings, text, cases):
     for world in ("world", "world_nether", "world_the_end"):
         folder = config.parent / "worlds" / world
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "config.toml").write_text(tricks.ALWAYS + text)
-    (config.parent / "worlds/world/regions.yml").write_text(tricks.regions())
+        (folder / "config.toml").write_text(text)
+    (config.parent / "worlds/world/regions.yml").write_text(tricks.regions(settings))
+    trial_neighbour.install(server.folder / "plugins")
     server = Server(wasm, again=True, trial=f"-{topic}")
     anna, ben = Player(server, "Anna"), Player(server, "Ben")
     trial = tricks.Trial(server, anna, ben, "WASM" if wasm else "native", settings, sys.stdout)

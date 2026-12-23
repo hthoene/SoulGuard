@@ -31,7 +31,8 @@ def hoppers(t):
         f"setblock ~ ~1 ~ chest[type=right,facing=north]{DIAMONDS}",
     ]
     under = lambda s: s.run("setblock ~-1 ~ ~ hopper")
-    t.both("a hopper below the outer half", ["unless block ~ ~1 ~ chest" + DIAMONDS], joined, under)
+    # The refused hopper drops, and can roll over the border.
+    t.both("a hopper below the outer half", ["unless block ~ ~1 ~ chest" + DIAMONDS], joined, under, items=True)
     for name, block in (("dropper", f"dropper[facing=east]{DIAMONDS}"), ("crafter", "crafter[orientation=east_up]{Items:[{Slot:0b,id:'minecraft:oak_log',count:4}]}")):
         chest = [f"setblock ~-1 ~ ~ {block}", "setblock ~ ~ ~ chest"]
         full = "if data block ~ ~ ~ Items[0]"

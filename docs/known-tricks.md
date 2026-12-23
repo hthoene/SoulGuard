@@ -116,7 +116,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 66 | Shoot out of a safe zone | [R 1481], 2026 | Stopped, §5.1 |
 | 67 | Fire charges break minecarts and frames | [WG 922], 2014 | Stopped, §6 |
 | 68 | Potions or arrows of harming from a dispenser at the border | [WG 1020], 2014 | Stopped, §6. Soulshale does not name the place of snowballs, eggs and charges from a dispenser yet; until then the subject is unknown, which is stricter |
-| 69 | Push with a mace or, since 26.4, with snowballs | [Wiki 26.4] | Stopped, §5 |
+| 69 | Push with a mace or, since 26.4, with snowballs | [Wiki 26.4] | Snowballs: stopped, §5. The push of a mace beside the being it hits: open, Soulshale has no event for it |
 
 ### Growing and spreading
 
@@ -133,7 +133,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 |---|---|---|---|
 | 74 | Ride in: pig, horse, boat, minecart, happy ghast | [WG 646], 2013; [WG 1436], 1.12.2 | Stopped, §8.1. The rider of an animal is asked at each step |
 | 75 | Sit on something just behind the border, or get off there | [PS 3008], 2021 | Stopped, §8.1 |
-| 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them; flags `enderpearl`, `chorus-fruit-teleport` in addition |
+| 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them, a chorus fruit only with the player's next packet, which takes them back; flags `enderpearl`, `chorus-fruit-teleport` in addition |
 | 77 | Nether portal whose other side is built inside | [GP 1550], 2021 | Stopped, §6 |
 | 78 | Commands of other plugins (`/home`, `/back`, `/tpa`) | [PS 3782], 2022 | Stopped, §8.1, unless `use-player-teleports` is off |
 | 79 | Leave the game inside, be shut out, join again | [PS 3070], 2021 | Open, as in the original: the player may stay but take no step inside (§8.1) |
@@ -223,7 +223,9 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 51 | 88 | A second account with a member's former name, other UUID | is a stranger |
 | 52 | 90, 91 | The test plugin breaks a block inside as S; S runs `//set` over the border with SoulEdit | refused; only the outer part changes |
 
-Not testable yet, because Soulshale does not tell: 36, 38 and the border in 73. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
+**`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
+
+Not testable yet, because Soulshale does not tell: 36, 38 and the border in 73. What it expects to go wrong, marked "known gap" in its output: the pushes of wind and mace (28, 29), wooden buttons hit by an arrow (27, until Soulshale after beta.38), the pull of a sticky piston (16), brittle ice under a player (49), the blocks of the ender dragon. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
 
 [BB 2756]: https://github.com/BentoBoxWorld/BentoBox/issues/2756
 [BB 2798]: https://github.com/BentoBoxWorld/BentoBox/issues/2798

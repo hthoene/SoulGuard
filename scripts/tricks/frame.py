@@ -14,10 +14,16 @@ import uuid
 LOW, HIGH = (-20, 0, -12), (15, 11, 12)
 GROUND = 3
 
-# What closes the gaps that are open by default. The second server of a run has them.
+# Each refusal is to be heard.
+ALWAYS = """refusals.repeat-after-ms = 0
+refusals.repeat-entry-after-ms = 0
+"""
+
+# The settings of the world; each kind has a server of its own.
 SETTINGS = {
-    "default": "",
-    "strict": """regions.high-frequency-flags = true
+    "default": ALWAYS,
+    # What closes the gaps that are open by default.
+    "strict": ALWAYS + """regions.high-frequency-flags = true
 regions.protect-against-liquid-flow = true
 regions.use-entity-origin = true
 strict.double-chests = true
@@ -31,17 +37,16 @@ strict.lighting-creepers = true
 strict.limit-added-owners = true
 """,
     # What holds for a whole world, with or without regions.
-    "world": """fire.lava-spread-blocks = ["stone"]
+    "world": ALWAYS + """fire.lava-spread-blocks = ["stone"]
 dynamics.snow-fall-blocks = ["stone"]
 mobs.block-zombie-door-destruction = true
 mobs.block-above-ground-slimes = true
 """,
+    # As SoulGuard writes them, with pauses between refusals.
+    "untouched": "",
+    # The file of the regions is broken there.
+    "closed": ALWAYS,
 }
-# For every world: each refusal is to be heard.
-ALWAYS = """refusals.repeat-after-ms = 0
-refusals.repeat-entry-after-ms = 0
-"""
-
 CASES = []
 
 
@@ -144,8 +149,10 @@ class Stage:
         self.server.ask(f"item replace entity {player.name} {slot} with {item}", "Replaced")
 
 
-def regions():
+def regions(settings):
     """`home` with its border at x 0; `attic` begins above y 4, `cellar` ends at y 3."""
+    if settings == "closed":
+        return "regions:\n  gate: {type: cuboid, min: {x: 0, y: 0, z: 0}\n"
     x, y, z = HOME
     anna = offline("Anna")
 
@@ -204,6 +211,8 @@ class Trial:
             except (SystemExit, Exception) as end:
                 self.note(f"{act.__name__} ended early: {end!r}", None, None, None, False)
             self.ben.do("sneak off")
+            # Nobody shall stand in the way of the next case.
+            self.home.stand(self.ben, -8.5, 9.5)
             took = time.monotonic() - start
             print(f"    {self.build} {name}: {len(self.results) - before} tried in {took:.1f} s", file=self.log, flush=True)
 
@@ -231,6 +240,10 @@ class Trial:
             name = flag.replace("_", "-")
             value = "" if value is None else value
             self.server.ask(f"rg flag -w world {region} {name} {value}".rstrip(), rf"{name} of {region}|{region} has no")
+
+    def neighbour(self, line):
+        """What the other plugin on the server answers, scripts/tester/src/lib.rs."""
+        return self.server.ask(f"neighbour {line}", "neighbour:").split("neighbour:", 1)[1].strip()
 
     def mode(self, player, mode):
         self.server.say(f"gamemode {mode} {player.name}")

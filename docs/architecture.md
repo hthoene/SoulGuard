@@ -942,7 +942,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Files | `regions.yml`, settings, import | read what was written; random and damaged files: no panic, bounded memory, world closed; writing cut off after every step leaves a whole file |
 | Commands | each command | line, expected change and answer, as in SoulEdit |
 | Memory | | counting allocator: a question requests none; 50,000 regions stay below the target |
-| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle; the cases of [known tricks](known-tricks.md#3-cases-for-the-server-test) |
+| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle; `scripts/server.py tricks` with the cases of [known tricks](known-tricks.md#3-cases-for-the-server-test) |
 
 ### 9.2 The early trial (G2)
 

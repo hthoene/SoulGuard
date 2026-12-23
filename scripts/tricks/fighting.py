@@ -284,6 +284,19 @@ def rods(t):
     throw = lambda s: shoot(s, "snowball")
     pushed(t, "a snowball pushes a cow", cow, throw, 1.5)
 
+    def smash(stage):
+        id = stage.summon("cow", -2, 0, 0, STILL + ",Health:1f")
+        stage.stand(t.ben, -3.5, 0.5)
+        stage.hold(t.ben, "mace")
+        number = t.seen(t.ben, id)
+        t.ben.do(f"smash 6 {number}")
+
+    t.mode(t.ben, "survival")
+    near = f"summon cow ~0.5 ~ ~0.5 {{{STILL}}}"
+    pushed(t, "a mace pushes a cow beside the one it hits", near, smash, 0.5, inside=True,
+           why="(known gap: Soulshale has no event for the push)")
+    t.mode(t.ben, "creative")
+
 
 @case(30)
 def channelling(t):
@@ -412,6 +425,25 @@ def mobs(t, inside, flags):
             time.sleep(0.3)
 
     t.both(f"a wither skull from outside, {flags}", ["unless block ~2 ~1 ~ glass"], ["setblock ~2 ~1 ~ glass"], skull, inside=False, items=True)
+
+
+@case("50 enderman")
+def endermen(t):
+    t.flag(enderman_grief="deny")
+    # They stay only at night.
+    t.server.say("time set midnight")
+    earth = ["fill ~2 ~ ~-3 ~8 ~ ~3 dirt", "fill ~5 ~ ~ ~5 ~ ~ air"]
+    took = ["unless blocks ~2 ~ ~-3 ~8 ~ ~3 ~2 ~-3 ~-3 all"]
+
+    def come(stage):
+        stage.run("setblock ~5 ~-3 ~ air")
+        for _ in range(4):
+            id = stage.summon("enderman", -3, 0, 0, STILL)
+            stage.server.say(f"tp {id} {stage.x + 5.5} {stage.y} {stage.z + 0.5}")
+
+    t.both("an enderman takes blocks", took, earth, come, wait=15)
+    t.server.say("time set noon")
+    t.flag(enderman_grief=None)
 
 
 @case(50)

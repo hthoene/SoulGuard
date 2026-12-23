@@ -11,6 +11,8 @@
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
 //! - `sneak on|off`
+//! - `drop`: throws one of what the hand holds
+//! - `smash <blocks> <id>`: a left click on a being while falling from so far above
 //! - `fall <blocks>`: from so far above to the feet
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
@@ -159,6 +161,30 @@ impl Player {
                     shift: self.sneaks,
                     ..to::Input::default()
                 }))
+            }
+            ["drop"] => self.client.send(&to::PlayerActionPacket {
+                action: DigAction::DropItem,
+                pos: BlockPos { x: 0, y: 0, z: 0 },
+                direction: 0,
+                sequence,
+            }),
+            ["smash", height, id] => {
+                let [x, y, z] = self.at;
+                for up in [number(height), 0.5] {
+                    self.client.send(&to::MovePlayerPos {
+                        x,
+                        y: y + up,
+                        z,
+                        flags: MoveFlags {
+                            on_ground: false,
+                            horizontal_collision: false,
+                        },
+                    })?;
+                    self.client.send(&to::ClientTickEnd)?;
+                }
+                self.client.send(&to::Attack {
+                    entity_id: number(id),
+                })
             }
             ["fall", height] => {
                 let [x, y, z] = self.at;

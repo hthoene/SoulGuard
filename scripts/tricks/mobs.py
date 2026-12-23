@@ -93,3 +93,44 @@ def doors(t):
     is_broken = stage.is_so("unless block ~5 ~ ~ oak_door")
     t.note("a zombie breaks a door", is_broken, None, False, not is_broken)
     server.say("difficulty normal")
+
+
+def slimes(t, inside):
+    """A swamp at height 60, at night, with Anna 40 blocks below it so that mobs come. The last case here,
+    since it spoils the ground."""
+    server, (x, z) = t.server, (t.open.x, t.open.z - 12)
+    server.ask(f"fill {x} 59 {z} {x + 30} 59 {z + 24} grass_block", "filled")
+    server.say(f"fillbiome {x} 56 {z} {x + 30} 68 {z + 24} swamp")
+    server.say("time set midnight")
+    server.say(f"tp Anna {x + 15} 20 {z + 12}")
+    for rule in ("spawn_mobs", "spawn_monsters"):
+        server.say(f"gamerule {rule} true")
+    # On the ground nothing shall come: it would leave no room.
+    for west in (x - 140, x - 5):
+        for north in (z - 140, z - 5):
+            server.say(f"fill {west} -60 {north} {west + 134} -60 {north + 134} smooth_stone_slab")
+    came = False
+    for _ in range(20):
+        server.say("kill @e[type=!player,type=!slime]")
+        server.ask("tick sprint 400", "[Ss]print")
+        server.wait_for("Sprint completed", 30, len(server.lines) - 2)
+        came = "passed" in server.ask(f"execute if entity @e[type=slime,x={x},y=58,z={z},dx=30,dy=6,dz=24]", "Test (passed|failed)")
+        if came:
+            break
+    for rule in ("spawn_mobs", "spawn_monsters"):
+        server.say(f"gamerule {rule} false")
+    server.say("kill @e[type=!player]")
+    server.say("time set noon")
+    server.ask(f"fill {x} 59 {z} {x + 30} 59 {z + 24} air", "filled")
+    t.home.stand(t.anna, -8.5, 10.5)
+    t.note("slimes above height 60", came, None, inside, came == inside)
+
+
+@case("slimes")
+def slimes_come(t):
+    slimes(t, True)
+
+
+@case("slimes", "world")
+def slimes_stay_below(t):
+    slimes(t, False)

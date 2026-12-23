@@ -3,10 +3,12 @@
 `server.py tricks` runs them. Each case is a function below `tricks/`, with `@case(number)`.
 """
 
-from tricks import blocks, containers, fighting, machines, mobs, nature
-from tricks.frame import ALWAYS, SETTINGS, Trial, chosen, regions
+from tricks import blocks, containers, effects, entering, fighting, machines, mobs, nature, others
+from tricks.frame import SETTINGS, Trial, chosen, regions
 
 # One file each; they run side by side.
-TOPICS = [topic.__name__.split(".")[1] for topic in (blocks, containers, fighting, machines, mobs, nature)]
+TOPICS = [
+    topic.__name__.split(".")[1] for topic in (blocks, containers, effects, entering, fighting, machines, mobs, nature, others)
+]
 
-__all__ = ["ALWAYS", "SETTINGS", "TOPICS", "Trial", "chosen", "regions"]
+__all__ = ["SETTINGS", "TOPICS", "Trial", "chosen", "regions"]
