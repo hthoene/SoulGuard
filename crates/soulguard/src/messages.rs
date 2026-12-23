@@ -22,6 +22,9 @@ pub fn refused(
     if refusal.why == Why::Closed {
         return Some(ours(Message::new("refused.closed")));
     }
+    if refusal.why == Why::Setting {
+        return Some(ours(Message::new("refused.setting").arg(what)));
+    }
     let protection = Protection::new(world, &plugin.known);
     let Some(text) = protection.deny_message(refusal.case, refusal.places) else {
         return Some(ours(Message::new("refused.here").arg(what)));
@@ -52,21 +55,22 @@ fn ours(text: Message) -> Message {
 /// What was refused, as part of a sentence. Only actions players know of are ever told.
 const fn what(action: Action) -> &'static str {
     match action {
-        Action::Break => "refused.what.break",
-        Action::Place => "refused.what.place",
+        Action::Break | Action::SplitChest => "refused.what.break",
+        Action::Place | Action::JoinChest => "refused.what.place",
         Action::OpenContainer | Action::OpenMinecart => "refused.what.open",
         Action::EditSign | Action::DyeSign => "refused.what.sign",
         Action::Sleep => "refused.what.sleep",
         Action::UseAnchor => "refused.what.anchor",
         Action::Light | Action::LightTnt | Action::LightCandle => "refused.what.light",
-        Action::Fertilize | Action::FertilizeGround => "refused.what.fertilize",
+        // By a player only with bone meal.
+        Action::Fertilize | Action::FertilizeGround | Action::GrowTree => "refused.what.fertilize",
         Action::Rework | Action::ShearBlock | Action::ChangeFrame | Action::ChangeArmorStand => {
             "refused.what.change"
         }
         Action::TurnFrame => "refused.what.turn",
         Action::Mount => "refused.what.mount",
         Action::BreakHanging | Action::UseKnot => "refused.what.break-thing",
-        Action::PlaceThing | Action::PlaceVehicle | Action::SpawnBeing => {
+        Action::PlaceThing | Action::PlaceVehicle | Action::SpawnBeing | Action::SpawnInFluid => {
             "refused.what.place-thing"
         }
         Action::PutOutCampfire
@@ -97,6 +101,37 @@ const fn what(action: Action) -> &'static str {
         | Action::Trample
         | Action::PutOutSelf
         | Action::PushBlock
+        | Action::MoveItem
+        | Action::Land
+        | Action::BurstWind
+        | Action::FlowWater
+        | Action::FlowLava
+        | Action::HardenLava
+        | Action::HardenConcrete
+        | Action::SpreadFire
+        | Action::Burn
+        | Action::LightByLava
+        | Action::LightByLightning
+        | Action::GrowCrop
+        | Action::GrowKelp
+        | Action::GrowVine
+        | Action::GrowRock
+        | Action::SpreadGrass
+        | Action::SpreadMycelium
+        | Action::SpreadMushroom
+        | Action::SpreadSculk
+        | Action::SettleSnow
+        | Action::MeltSnow
+        | Action::FreezeWater
+        | Action::MeltIce
+        | Action::FreezeUnderfoot
+        | Action::MeltFrostedIce
+        | Action::TrailSnow
+        | Action::DecayLeaves
+        | Action::WeatherCopper
+        | Action::DryCoral
+        | Action::DryFarmland
+        | Action::MoistenFarmland
         | Action::Explode => "refused.what.other",
     }
 }

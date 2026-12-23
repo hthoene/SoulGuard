@@ -7,7 +7,7 @@ use soulguard_core::decide::{Protection, Why};
 use soulguard_core::rule;
 use soulguard_core::settings::{Settings, Show};
 use soulguard_core::view::World;
-use soulkit_protect::What;
+use soulkit_protect::{Action, What};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
 use soulkit_server::sdk::{Ctx, Key, Player, Uuid, Vec3, WorldHandle, raw};
 
@@ -16,6 +16,8 @@ use crate::messages;
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
+/// Whoever has it lights fires although `ignition.block-lighter` is set.
+const LIGHTER: &str = "soulguard.override.lighter";
 impl SoulGuard {
     /// Whether it only uses something from `event-handling.interaction-whitelist`.
     fn is_whitelisted(&self, refusal: &Refusal<'_, Why>) -> bool {
@@ -60,6 +62,12 @@ impl Protects for SoulGuard {
     }
 
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
+        let player = Player::new(Uuid::from_u128(player));
+        // What a setting forbids holds for admins as well.
+        if refusal.why == Why::Setting {
+            return refusal.case.action == Action::Light
+                && player.has_permission(LIGHTER).unwrap_or(false);
+        }
         if self.is_whitelisted(refusal) {
             return true;
         }
@@ -67,7 +75,6 @@ impl Protects for SoulGuard {
         let Some(node) = self.worlds.with(key(refusal.world), node) else {
             return false;
         };
-        let player = Player::new(Uuid::from_u128(player));
         player.has_permission(&node).unwrap_or(false)
     }
 

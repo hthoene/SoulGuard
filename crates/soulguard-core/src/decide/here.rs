@@ -4,9 +4,9 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 
 use soulkit::pos::BlockPos;
+use soulkit_protect::Few;
 
 use super::Acting;
-use crate::few::Few;
 use crate::flag::{BUILD, Flag, PASSTHROUGH, State, Value};
 use crate::rule::{Otherwise, Question};
 use crate::set::{Entry, Node, RegionNo, RegionSet};
@@ -41,6 +41,8 @@ struct Rank {
 pub enum Why {
     /// The world's regions are not known.
     Closed,
+    /// A setting forbids it in the whole world.
+    Setting,
     /// A flag says deny.
     Flag {
         /// The flag.
@@ -58,6 +60,8 @@ pub enum Why {
 /// One step on the way to a decision, for the explanation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
+    /// A setting forbids it in the whole world.
+    Setting,
     /// No region sets this flag for the subject.
     Unset(Flag),
     /// A flag has a value here.
@@ -205,10 +209,13 @@ impl<'a> Ranked<'a> {
         note: &mut impl FnMut(Step),
     ) -> Result<(), Why> {
         let used = self.set.used();
+        // Whoever is behind it, a flag for nature does not hold for some people only.
+        let nobody = Acting::nature();
         for question in questions {
             let mut is_allowed = false;
             for &flag in question.flags {
                 let found = if used.has(flag) {
+                    let acting = if flag.is_nature() { &nobody } else { acting };
                     self.find_state(flag, acting)
                 } else {
                     None

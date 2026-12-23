@@ -286,10 +286,12 @@ def protected():
 """
 
 
-# For the world where players try things: refusals follow each other quickly, and every one is to
+# For the world where players try things, stricter than by default: refusals follow each other quickly, and every one is to
 # be heard. It is read at the start.
 WORLD_SETTINGS = """refusals.repeat-after-ms = 0
 event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
+strict.double-chests = true
+strict.spawn-eggs-on-fluids = true
 """
 
 

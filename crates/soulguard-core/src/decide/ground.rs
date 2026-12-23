@@ -3,13 +3,12 @@
 use std::fmt;
 
 use soulkit::pos::{BlockBox, BlockPos};
-use soulkit_protect::{Action, Case, Ground, Spot};
+use soulkit_protect::{Action, Case, Few, Ground, Spot};
 
 use super::here::{Ranked, silent};
 use super::{Acting, Here, Identity, Step, Why};
-use crate::few::Few;
 use crate::flag::{self, Value};
-use crate::rule::{self, Question, Rule};
+use crate::rule::{self, Forbidden, Question, Rule};
 use crate::set::Entry;
 use crate::view::World;
 
@@ -24,6 +23,7 @@ pub struct Protection<'a> {
 pub struct Near<'a> {
     protection: Protection<'a>,
     rule: &'static Rule,
+    forbidden: Forbidden<'a>,
     within: BlockBox,
     entries: Few<Entry, 16>,
 }
@@ -50,7 +50,11 @@ impl<'a> Protection<'a> {
     /// from is asked first, if the case says so.
     pub fn explain(&self, case: &Case, place: BlockPos) -> (Vec<Step>, Result<(), Why>) {
         let mut steps = Vec::new();
-        let rule = rule::of(case.action);
+        let rule = rule::of(case.action, &self.world.settings);
+        if rule::forbidden(case.action, self.world).has(case.what) {
+            steps.push(Step::Setting);
+            return (steps, Err(Why::Setting));
+        }
         if rule.is_free() {
             return (steps, Ok(()));
         }
@@ -109,24 +113,29 @@ impl Ground for Protection<'_> {
 
     #[inline]
     fn spot(&self, action: Action, within: BlockBox) -> Option<Near<'_>> {
-        let rule = rule::of(action);
+        let rule = rule::of(action, &self.world.settings);
+        let forbidden = rule::forbidden(action, self.world);
         let set = &self.world.regions;
         let is_asked = rule.asks_build || set.used().meets(&rule.flags);
-        if self.world.is_open && !is_asked || rule.is_free() {
-            return None;
-        }
+        let is_asked = !rule.is_free() && (is_asked || !self.world.is_open);
         let mut entries = Few::new();
-        if within.min() == within.max() {
+        if !is_asked {
+            if forbidden == Forbidden::Nothing {
+                return None;
+            }
+        } else if within.min() == within.max() {
             set.at(within.min(), |entry| entries.push(entry));
         } else {
             set.near(&within, |entry| entries.push(entry));
         }
-        if entries.is_empty() && self.world.is_open && !self.is_global_asked(rule) {
+        let is_open = self.world.is_open && forbidden == Forbidden::Nothing;
+        if entries.is_empty() && is_open && !self.is_global_asked(rule) {
             return None;
         }
         Some(Near {
             protection: *self,
             rule,
+            forbidden,
             within,
             entries,
         })
@@ -174,7 +183,10 @@ impl Near<'_> {
     /// Prepares the subject and asks where the action comes from.
     #[inline]
     fn begin(&self, case: &Case) -> Result<Acting<'_>, Why> {
-        if !self.protection.world.is_open {
+        if self.forbidden.has(case.what) {
+            return Err(Why::Setting);
+        }
+        if !self.protection.world.is_open && !self.rule.is_free() {
             return Err(Why::Closed);
         }
         let Some(from) = case.from.filter(|&from| self.within.contains(from)) else {
@@ -250,6 +262,10 @@ impl Spot for Near<'_> {
         mut stay: impl FnMut(usize),
     ) -> Result<(), Why> {
         let acting = self.begin(case)?;
+        if self.forbidden == Forbidden::Blocks {
+            (0..places.len()).for_each(stay);
+            return Ok(());
+        }
         self.answers(&acting, places, |index, answer| {
             if answer.is_err() {
                 stay(index);
