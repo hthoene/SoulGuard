@@ -94,7 +94,9 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `region` | one file per subcommand of `/rg` |
 | `player` | `/god`, `/heal`, `/slay`, `/stack` |
 | `admin` | `/soulguard …`, `/stopfire`, `/allowfire` |
-| `access` | permission for a command on one region (`.own.`, `.member.`) |
+| `access` | which world and region a command is about, and permission for it (`.own.`, `.member.`) |
+| `seen` | what commands know of the server: the trait `Server`, which the plugin fills in and tests replace; the one way to change regions |
+| `look` | how the parts of an answer look; `value`: flags as they are typed and shown; `similar`: names that were perhaps meant |
 
 | `soulguard` | Holds |
 |---|---|
@@ -104,7 +106,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `worlds` | names of worlds, reading and saving their files |
 | `messages` | greetings, farewells, titles, notices, the texts of refusals |
 | `contract` | `may_area`, placeholders, our own events |
-| `selection` | asking SoulEdit |
+| `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
+| `names` | names to UUIDs and back, also of players who are offline |
 | `input` | commands, suggestions, wand |
 
 | `soulkit-protect` | Holds |
@@ -637,7 +640,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 
 Making and reading a text costs some µs, once per typed command. If nobody answers, SoulEdit is missing and the command names `-b`. A table of functions stays the plan for patterns, masks and brushes after SoulEdit 1.0, where speed matters.
 
-`soft-depends = ["souledit"]` loads SoulEdit first; nothing else ties the two together.
+SoulEdit is asked when a command needs it, so neither has to be loaded first and nothing else ties the two together.
 
 **Edits.** SoulEdit asks the protection contract. Until `may_area` exists it asks twice per changed block in the background: with our 0.1 to 0.3 µs about 2 to 6 seconds of computing for 10 million blocks **[A]**, spread over its workers, never on a tick. With `may_area` it is next to nothing.
 

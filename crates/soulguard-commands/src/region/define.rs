@@ -50,7 +50,7 @@ pub const COMMAND: Command = Command::new(
                     .map_err(|why| refused(why, id.as_str()))?;
                 Ok(area::overlaps(regions, &id))
             })?;
-            let name = look::name(id.as_str());
+            let name = look::said(id.as_str());
             let mut lines = vec![match shape {
                 Shape::Nowhere => Message::new("region.define.template").arg(name),
                 _ => Message::new("region.define.done")
@@ -60,7 +60,7 @@ pub const COMMAND: Command = Command::new(
             if !owners.is_empty() {
                 lines.push(
                     Message::new("region.addowner.done")
-                        .arg(look::name(id.as_str()))
+                        .arg(look::said(id.as_str()))
                         .arg(people::names(&owners)),
                 );
                 lines.extend(people::advice(caller, &id, &owners, Role::Owner, named));

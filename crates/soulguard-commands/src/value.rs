@@ -32,7 +32,7 @@ pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
     };
     Value::parse(kind, &text, world).map_err(|wrong| match wrong {
         Wrong::Form(kind) => Message::new("region.value.wrong")
-            .arg(look::name(flag.name()))
+            .arg(look::said(flag.name()))
             .arg(expected(kind)),
         Wrong::TooMany => {
             Message::new("region.value.too-many").arg(soulguard_core::flag::MAX_ENTRIES)

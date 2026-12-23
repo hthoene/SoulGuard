@@ -29,6 +29,7 @@ impl ConcurrentPlugin for SoulGuard {
         } else {
             Familiar::Without
         };
+        let palette = settings.colors.palette();
         let worlds = Worlds::new(folder, settings);
         let (own, performing) = (worlds.clone(), worlds.clone());
         let server: Arc<dyn Server> = Arc::new(Around {
@@ -73,6 +74,7 @@ impl ConcurrentPlugin for SoulGuard {
             },
         )
         .familiar(familiar);
+        kit.texts().use_palette(palette);
         kit.log(&problems);
         kit.load(load)?;
         worlds.tell(kit.texts());

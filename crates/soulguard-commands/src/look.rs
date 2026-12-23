@@ -8,19 +8,24 @@ pub fn heading(title: Message) -> Message {
     title.heading()
 }
 
-/// The name of a region, a flag or a player.
+/// The name of a region or a flag in a list.
 pub fn name(name: impl Into<Message>) -> Message {
     name.into().tone(Tone::Accent)
 }
 
-/// A value: a number, what a flag is set to.
+/// A name or a value inside a sentence, which the original does not make stand out.
+pub fn said(part: impl Into<Message>) -> Message {
+    part.into().tone(Tone::Saved)
+}
+
+/// A value in a list: a number, a player, where a corner is, what a flag is set to.
 pub fn value(value: impl Into<Message>) -> Message {
     value.into().tone(Tone::Value)
 }
 
-/// Where something is.
-pub fn place(place: impl Into<Message>) -> Message {
-    place.into().tone(Tone::Place)
+/// A parent of a region. The tone is that for places, which nothing else here has.
+pub fn parent(name: impl Into<Message>) -> Message {
+    name.into().tone(Tone::Place)
 }
 
 /// What a value belongs to.
@@ -33,7 +38,7 @@ pub fn hint(hint: Message) -> Message {
     hint.tone(Tone::Quiet)
 }
 
-/// Something that works, but perhaps not as meant.
+/// Something that works, but perhaps not as meant, or is not there.
 pub fn warning(warning: Message) -> Message {
     warning.tone(Tone::Error)
 }
@@ -48,7 +53,7 @@ pub fn list(parts: impl IntoIterator<Item = Message>, none: &'static str) -> Mes
         all.push(part);
     }
     if all.is_empty() {
-        return hint(Message::new(none));
+        return warning(Message::new(none));
     }
     Message::join(all)
 }

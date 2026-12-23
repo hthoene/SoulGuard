@@ -41,7 +41,7 @@ pub const COMMAND: Command = Command::new(&["redefine", "update", "move"], NODE,
             .map_err(|why| refused(why, id.as_str()))?;
         Ok(area::overlaps(regions, id))
     })?;
-    let name = look::name(id.as_str());
+    let name = look::said(id.as_str());
     let mut lines = vec![match shape {
         Shape::Nowhere => Message::new("region.redefine.template").arg(name),
         _ => Message::new("region.redefine.done")

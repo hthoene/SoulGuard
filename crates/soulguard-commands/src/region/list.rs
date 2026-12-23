@@ -144,8 +144,8 @@ impl Wanted {
             return Ok(Message::new("region.list.none").into());
         }
         let title = Message::new("region.list.title")
-            .arg(look::name(&*world.name))
-            .arg(look::value(ids.len()));
+            .arg(look::said(&*world.name))
+            .arg(look::said(ids.len()));
         let turn = |page| access::typed(caller, world, &format!("list {page}{}", self.flags));
         let lines = page_turned(title, &ids, self.page, turn, |id| {
             let info = access::typed(caller, world, &format!("info {id}"));

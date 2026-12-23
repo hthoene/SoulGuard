@@ -77,7 +77,7 @@ pub fn as_selection(shape: &Shape, world: &str) -> Option<Selection> {
 
 /// A block as it is typed.
 pub fn block(at: BlockPos) -> Message {
-    look::place(format!("{},{},{}", at.x, at.y, at.z))
+    look::value(format!("{},{},{}", at.x, at.y, at.z))
 }
 
 /// How large a region is, in one part of a line.

@@ -7,7 +7,7 @@ use soulguard_core::region::{People, Person, RegionId, Shape};
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
 use soulkit::command::{Caller, Optional, Outcome, Sender, Setting, Switch};
-use soulkit::message::{Click, Message};
+use soulkit::message::{Click, Message, Tone};
 
 use super::kind::{Known, World};
 use super::{REGION, area, people};
@@ -61,7 +61,7 @@ pub const COMMAND: Command = Command::new(&["info", "i"], NODE, |given, call| {
             return Err(access::no_permission(on.id()));
         }
         if on.region.shape == Shape::Nowhere {
-            let name = look::name(on.id().as_str());
+            let name = look::said(on.id().as_str());
             return Err(Message::new("region.info.no-place").arg(name).into());
         }
         return Ok(Outcome::Own(Effect::Select {
@@ -94,8 +94,9 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
         Message::new("region.info.line")
             .arg(look::label(Message::new(label)))
             .arg(value)
+            .tone(Tone::Neutral)
     };
-    let title = Message::new("region.info.title").arg(look::name(on.id().as_str()));
+    let title = Message::new("region.info.title").arg(look::value(on.id().as_str()));
     let mut lines = vec![look::heading(title)];
     let size = area::size(&region.shape);
     lines.push(line(
@@ -119,7 +120,7 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
         let parents = parents.map(|(_, parent)| {
             let id = parent.id.as_str();
             let info = access::typed(caller, on.world, &format!("info {id}"));
-            look::name(id).click(Click::Run(info))
+            look::parent(id).click(Click::Run(info))
         });
         let parents = look::list(parents, "region.nobody");
         lines.push(line("region.info.parents", parents));
@@ -145,7 +146,7 @@ fn list(caller: &dyn Caller<SoulGuard>, people: &People, names: Names) -> Messag
     let mut asked = 0;
     let shown = people.iter().take(SHOWN).map(|person| {
         let Person::Player(player) = person else {
-            return look::name(people::shown(caller, &person));
+            return look::value(people::shown(caller, &person));
         };
         let id = people::hyphened(player);
         let mut name = None;
@@ -156,7 +157,7 @@ fn list(caller: &dyn Caller<SoulGuard>, people: &People, names: Names) -> Messag
             asked += 1;
             name = server.look_up_name(player);
         }
-        look::name(name.unwrap_or_else(|| id.clone())).click(Click::Copy(id))
+        look::value(name.unwrap_or_else(|| id.clone())).click(Click::Copy(id))
     });
     let mut shown: Vec<_> = shown.collect();
     if let more @ 1.. = people.len().saturating_sub(SHOWN) {

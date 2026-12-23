@@ -42,13 +42,13 @@ pub const COMMAND: Command =
                 .remove(number, children)
                 .map_err(|why| refused(why, id.as_str()))
         })?;
-        let name = look::name(id.as_str());
+        let name = look::said(id.as_str());
         Ok(if id.is_global() {
             Message::new("region.remove.global").arg(name)
         } else if gone > 1 {
             Message::new("region.remove.children")
                 .arg(name)
-                .arg(look::value(gone - 1))
+                .arg(look::said(gone - 1))
         } else {
             Message::new("region.remove.done").arg(name)
         }

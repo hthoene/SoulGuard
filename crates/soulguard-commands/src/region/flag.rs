@@ -58,14 +58,14 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
     };
     if !may_set(call, &on, flag, after) {
         return Err(Message::new("region.flag.no-permission")
-            .arg(look::name(flag.name()))
-            .arg(look::name(id.as_str()))
+            .arg(look::said(flag.name()))
+            .arg(look::said(id.as_str()))
             .into());
     }
 
     if group.is_some() && !on.region.flags.clone().set_group(flag, group) {
         return Err(Message::new("region.flag.no-group")
-            .arg(look::name(flag.name()))
+            .arg(look::said(flag.name()))
             .into());
     }
     let change = |region: &mut Region| match &value {
@@ -86,17 +86,17 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
         Ok(regions.get(number).map(|region| region.flags.clone()))
     })?;
     let now = now.unwrap_or_default();
-    let (name, region) = (look::name(flag.name()), look::name(id.as_str()));
-    let whom = now.own_group(flag).map(|group| look::value(group.name()));
+    let (name, region) = (look::said(flag.name()), look::said(id.as_str()));
+    let whom = now.own_group(flag).map(|group| look::said(group.name()));
     let mut lines = vec![match (now.get(flag), whom) {
         (Some(value), None) => Message::new("region.flag.set")
             .arg(name)
             .arg(region)
-            .arg(value::shown(&value)),
+            .arg(look::said(value::shown(&value))),
         (Some(value), Some(whom)) => Message::new("region.flag.set-for")
             .arg(name)
             .arg(region)
-            .arg(value::shown(&value))
+            .arg(look::said(value::shown(&value)))
             .arg(whom),
         (None, Some(whom)) => Message::new("region.flag.only-group")
             .arg(name)
@@ -128,7 +128,7 @@ fn wanted(
             Kind::Text => Ok(Some(Value::Text("".into()))),
             Kind::List(_) => Ok(Some(Value::List([].into()))),
             _ => Err(Message::new("region.flag.not-empty")
-                .arg(look::name(flag.name()))
+                .arg(look::said(flag.name()))
                 .into()),
         };
     };
@@ -147,7 +147,7 @@ fn wanted(
         && !on.may(call.caller(), OUTSIDE)
     {
         return Err(Message::new("region.flag.outside")
-            .arg(look::name(on.id().as_str()))
+            .arg(look::said(on.id().as_str()))
             .into());
     }
     Ok(Some(value))
@@ -168,7 +168,7 @@ fn here(call: &Call<'_>, world: &Around) -> Result<Value, Failure> {
     let location = location.ok_or_else(|| Message::new("common.no-position"))?;
     if location.world != world.key {
         return Err(Message::new("region.flag.elsewhere")
-            .arg(look::name(&*world.name))
+            .arg(look::said(&*world.name))
             .into());
     }
     let short = |n: f64| (n * 100.0).round() / 100.0;

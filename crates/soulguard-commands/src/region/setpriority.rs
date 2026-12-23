@@ -41,8 +41,8 @@ pub const COMMAND: Command =
         })?;
         let mut lines = vec![
             Message::new("region.setpriority.done")
-                .arg(look::name(id.as_str()))
-                .arg(look::value(input.priority)),
+                .arg(look::said(id.as_str()))
+                .arg(look::said(input.priority)),
         ];
         lines.extend(covered);
         Ok(lines.into())
@@ -60,8 +60,8 @@ pub fn covered(regions: &RegionSet, child: RegionNo) -> Option<Message> {
     (parent.priority > child.priority).then(|| {
         look::warning(
             Message::new("region.setpriority.covered")
-                .arg(look::name(parent.id.as_str()))
-                .arg(look::name(child.id.as_str())),
+                .arg(look::said(parent.id.as_str()))
+                .arg(look::said(child.id.as_str())),
         )
     })
 }
