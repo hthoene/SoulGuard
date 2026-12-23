@@ -1,0 +1,9 @@
+# The package description of the native build. `scripts/package.sh` fills in the version.
+id = "soulguard"
+name = "SoulGuard"
+version = "@version@"
+api = "1.0"
+library = "soulguard"
+threading = "concurrent"
+description = "Protects regions of your worlds."
+website = "https://github.com/hthoene/SoulGuard"

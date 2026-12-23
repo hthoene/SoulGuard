@@ -227,7 +227,7 @@ Each plugin links its own copy. On a server with both, each hears an event for i
 
 ### 2.6 The interface
 
-The shapes below were compiled, native and for `wasm32-wasip2`, with a small region rule and a small plot rule behind the same handler. Names may still change in G1, the division does not. Shortened:
+The shapes below were compiled, native and for `wasm32-wasip2`, with a small region rule and a small plot rule behind the same handler. G1 built them for the first actions; what G6 to G10 need comes with them. Shortened:
 
 ```rust
 /// Where a plugin's rules hold: one world in one consistent state.
@@ -243,8 +243,8 @@ pub trait Spot {
     type Why: Copy;
     /// All places together: one refusal refuses.
     fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Self::Why>;
-    /// Each place on its own: marks what has to stay. An error refuses all of it.
-    fn sift(&self, case: &Case, places: &[BlockPos], stay: &mut Bits) -> Result<(), Self::Why>;
+    /// Each place on its own: `stay` gets the index of what has to stay. An error refuses all of it.
+    fn sift(&self, case: &Case, places: &[BlockPos], stay: impl FnMut(usize)) -> Result<(), Self::Why>;
 }
 
 /// What happens, in terms neither regions nor plots appear in.
@@ -263,7 +263,7 @@ pub trait Protects: Send + Sync + 'static {
     /// Runs `ask` on a world's ground. `None`: nothing is protected in this world.
     fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Self::Ground<'_>) -> R) -> Option<R>;
     /// Only after a refusal and only for players: bypass, or another plugin that permits it.
-    fn overrule(&self, player: Uuid, case: &Case, why: Self::Why) -> bool;
+    fn overrule(&self, player: u128, case: &Case, why: Self::Why) -> bool;
     /// After the refusal has been carried out: message, side effects.
     fn refused(&self, ctx: &Ctx<'_>, case: &Case, places: &[BlockPos], why: Self::Why);
     // Movement: `here` (is this another place than before?), `enter` (may the player?),
@@ -293,7 +293,7 @@ pub trait Protects: Send + Sync + 'static {
 - **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action neither plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
 - **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
 - **A plugin adds handlers of its own** in the same form (event, function, number for resting) and has them put to rest with the shared ones.
-- **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the plugins' names and for `region` and `plot`.
+- **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the plugins' names, `scripts/lint_protect.py` for `region` and `plot`.
 
 ### 2.7 What it costs
 
@@ -890,7 +890,7 @@ L1 and L2 do not depend on each other and can run side by side.
 | `saphyr-parser` reads at least 20 MB per second | S9 | G4; otherwise a quick path for the form SoulGuard writes itself |
 | 300 to 400 bytes per region | S10 | G3 |
 | Refusing in the events behaves as the documentation says, without loss of items | all handlers | G2 |
-| `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | G1 |
+| `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | confirmed in G1: both also ran in the WASM build on a server |
 | `Priority::LOW` fits together with other plugins | 4.1 | G2, users |
 | Names `world_nether` and `world_the_end` for the default world | import, permissions | G4 |
 | Reading in `load` is allowed to take a second | 6.2 | G4 |
