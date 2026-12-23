@@ -142,7 +142,6 @@ op-permissions: true
             "WorldGuard/config.yml:16 dynamics.disable-leaf-decay import.why.wrong",
             "WorldGuard/config.yml:18 build-permission-nodes.enable import.why.later",
             "WorldGuard/config.yml:20 somebody-elses import.why.unknown",
-            "WorldGuard/config.yml:22 regions.enable import.why.later",
         ]
     );
     assert_eq!(plan.settings.len(), 1);
@@ -153,6 +152,7 @@ op-permissions: true
     assert_eq!(plan.settings[0].write().unwrap(), Vec::<String>::new());
     let new = server.settings();
     let mut expected = Settings::default();
+    expected.regions.enable = false;
     expected.regions.high_frequency_flags = true;
     expected.regions.max_claim_volume = 5000;
     expected.regions.wand = "minecraft:stick".to_owned();

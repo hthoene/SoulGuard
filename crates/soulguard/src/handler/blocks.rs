@@ -3,20 +3,17 @@
 use soulguard_core::settings::{BlockSet, Blocks};
 use soulkit_protect::catalog::Kind;
 use soulkit_protect::{Action, BlockState};
-use soulkit_protect_server::{Protects as _, Wake};
+use soulkit_protect_server::Protects as _;
 use soulkit_server::sdk::event::{BlockFluidFlow, BlockForm, EntityChangeBlock, Event as _};
-use soulkit_server::sdk::{BlockPos, Concurrent, Ctx, Load, Result, WorldHandle};
+use soulkit_server::sdk::{BlockPos, Ctx, Result, WorldHandle};
 
-use super::{Topic, add};
+use super::{Handlers, Topic};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
-pub(super) fn register(
-    load: &mut Load<SoulGuard, Concurrent>,
-    wake: &mut Wake<Topic>,
-) -> Result<()> {
+pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     // A block that begins to fall leaves air or a fluid behind.
-    add::<EntityChangeBlock>(load, wake, Topic::Hang, |plugin, ctx, event| {
+    handlers.add::<EntityChangeBlock>(Topic::Hang, |plugin, ctx, event| {
         let catalog = plugin.kept().catalog();
         let begins = catalog.kind(event.kind()) == Kind::FallingBlock
             && catalog.is_passable(BlockState(event.state()));
@@ -24,7 +21,7 @@ pub(super) fn register(
             event.cancel();
         }
     })?;
-    add::<BlockFluidFlow>(load, wake, Topic::LavaSpread, |plugin, ctx, event| {
+    handlers.add::<BlockFluidFlow>(Topic::LavaSpread, |plugin, ctx, event| {
         let new = BlockState(event.new_state());
         let is_lava = plugin.kept().catalog().flows(new) == Some(Action::FlowLava);
         let below = below(event.pos());
@@ -32,7 +29,7 @@ pub(super) fn register(
             event.cancel();
         }
     })?;
-    add::<BlockForm>(load, wake, Topic::SnowFall, |plugin, ctx, event| {
+    handlers.add::<BlockForm>(Topic::SnowFall, |plugin, ctx, event| {
         let new = BlockState(event.new_state());
         let is_snow = plugin.kept().catalog().appears(new) == Some(Action::SettleSnow);
         let below = below(event.pos());

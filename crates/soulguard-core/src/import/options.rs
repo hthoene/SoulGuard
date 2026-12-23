@@ -77,22 +77,6 @@ const OTHERS: &[(&str, &str, &str)] = &[
     ("chest-protection.enable", "false", "import.why.removed"),
 ];
 
-/// Settings that are on in the original. As long as ours lack one of them, it has to be named only
-/// where somebody has switched it off.
-const USUALLY_ON: &[&str] = &[
-    "mobs.allow-tamed-spawns",
-    "mobs.block-plugin-spawning",
-    "op-permissions",
-    "protection.item-durability",
-    "regions.cancel-chat-without-recipients",
-    "regions.enable",
-    "regions.explosion-flags-block-entity-damage",
-    "regions.nether-portal-protection",
-    "regions.titles-always-use-default-times",
-    "use-player-move-event",
-    "use-player-teleports",
-];
-
 /// Settings that say nothing without one of [`OTHERS`] or a blacklist.
 const DEPENDENT: &[&str] = &[
     "blacklist.logging",
@@ -389,9 +373,6 @@ fn missing(key: &str, value: &Value) -> Option<&'static str> {
     let value = switch(&text).unwrap_or(&text);
     if let Some((_, usual, why)) = OTHERS.iter().find(|(other, ..)| *other == key) {
         return (value != *usual).then_some(why);
-    }
-    if USUALLY_ON.contains(&key) {
-        return (value != "true").then_some("import.why.later");
     }
     let is_below = |table: &&str| {
         let rest = key.strip_prefix(*table);

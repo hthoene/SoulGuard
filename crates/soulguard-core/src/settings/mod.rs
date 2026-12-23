@@ -4,10 +4,13 @@
 //! A world can have a file of its own with what differs there, [`load_world`]. A setting that
 //! exists only for the whole server is named in [`ONLY_SERVER`] as well.
 
+mod access;
 mod blocks;
+mod life;
 mod mobs;
 mod nature;
 mod players;
+mod weather;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -19,10 +22,13 @@ use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette};
 use soulkit::settings;
 
+pub use access::{HostKeys, Security};
 pub use blocks::{BlockSet, Blocks};
+pub use life::{Gameplay, PlayerDefaults, Trampling};
 pub use mobs::Mobs;
 pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
 pub use players::PlayerDamage;
+pub use weather::Weather;
 
 /// The name of the file.
 pub const FILE: &str = "config.toml";
@@ -31,6 +37,12 @@ pub const FILE: &str = "config.toml";
 pub const ONLY_SERVER: &[&str] = &[
     "auto-invincible",
     "auto-invincible-group",
+    "op-permissions",
+    "auto-no-drowning-group",
+    "host-keys",
+    "security.deop-everyone-on-join",
+    "security.block-in-game-op-command",
+    "use-player-move-event",
     "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
@@ -56,6 +68,9 @@ settings! {
     /// They hold for all worlds. What differs in one world goes into worlds/<world>/config.toml below
     /// this folder, under the same names; everything that is not there stays as it is here.
     pub struct Settings {
+        /// Whether operators have all permissions of SoulGuard as long as a plugin for permissions says
+        /// nothing about them. Only here, not for single worlds. Takes effect after a restart.
+        op_permissions: bool = true => Switch,
         /// Whether a player sees a little smoke at the block or being that was refused to them.
         use_particle_effects: bool = true => Switch,
         /// Only here, not for single worlds. Whether everybody with the permission
@@ -63,15 +78,38 @@ settings! {
         auto_invincible: bool = false => Switch,
         /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
         auto_invincible_group: bool = false => Switch,
+        /// Whether SoulGuard follows players at all. false: no entry and exit, no greetings, titles, game
+        /// modes, healing, time or weather of regions. Only here, not for single worlds.
+        use_player_move_event: bool = true => Switch,
+        /// Whether the flags entry and exit, and those for ender pearls and chorus fruits, also hold for
+        /// teleports to this world.
+        use_player_teleports: bool = true => Switch,
+        /// Whether everybody in the group wg-amphibious breathes under water. Only here, not for single
+        /// worlds.
+        auto_no_drowning_group: bool = false => Switch,
+        /// Which address somebody has to join with, by name or UUID; from any other one they are sent away.
+        /// For admins, so that nobody gets far with a stolen account:
+        /// host-keys = { "069a79f4-44e9-4726-a5be-fca90e38aaf5" = "secret.example.com" }
+        /// UUIDs are safer, since names change hands. The port does not count. Behind a proxy it is the
+        /// address the proxy passes on, with an SRV record the one it leads to. Only here, not for single
+        /// worlds.
+        host_keys: HostKeys = HostKeys::default() => access::HOST_KEYS,
+        security: Security,
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
         event_handling: EventHandling,
+        gameplay: Gameplay,
+        default: PlayerDefaults,
         physics: Physics,
         ignition: Ignition,
         fire: Fire,
         mobs: Mobs,
         player_damage: PlayerDamage,
+        crops: Trampling,
+        turtle_egg: Trampling,
+        sniffer_egg: Trampling,
+        weather: Weather,
         dynamics: Dynamics,
         regions: Regions,
         strict: Strict,
@@ -111,11 +149,17 @@ settings! {
         ]),
         /// After how many thousandths of a second a player is told again at the earliest. 0: every time.
         repeat_after_ms: u32 = 500 => Whole(0, 600_000),
+        /// The same for whoever keeps walking against a region they may not enter or leave.
+        repeat_entry_after_ms: u32 = 2000 => Whole(0, 600_000),
     }
 }
 
 settings! {
     pub struct Protection {
+        /// Whether tools, weapons and armour of players wear out.
+        item_durability: bool = true => Switch,
+        /// Whether nothing gives experience any more: no being, block, furnace, bottle or catch.
+        disable_xp_orb_drops: bool = false => Switch,
         /// Where regions overlap, only those with the highest priority there say who is a member.
         /// Advisable for plots in a town, whose people shall not count as members of the plots.
         use_max_priority_association: bool = false => Switch,
@@ -152,11 +196,17 @@ settings! {
         /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
         /// interact and ride.
         pushing_vehicles: bool = false => Switch,
+        /// Whether /rg addowner refuses players who own as many regions as they could claim with
+        /// regions.max-region-count-per-player. Otherwise others can give them any number.
+        limit_added_owners: bool = false => Switch,
     }
 }
 
 settings! {
     pub struct Regions {
+        /// Whether there are regions. false: none are read and everything they could forbid is permitted.
+        /// The files stay as they are.
+        enable: bool = true => Switch,
         /// The item with which a right click on a block tells which regions are there. It needs the
         /// permission soulguard.region.wand. "air": none.
         wand: String = "minecraft:leather".to_owned() => Id,
@@ -187,6 +237,12 @@ settings! {
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,
+        /// Whether a chat message that nobody is left to receive, because of the flag receive-chat, is
+        /// not sent at all. Otherwise the console and other plugins still get it.
+        cancel_chat_without_recipients: bool = true => Switch,
+        /// Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they
+        /// keep the times another plugin has set last.
+        titles_always_use_default_times: bool = true => Switch,
         /// How many blocks a region can have that a player makes with /rg claim. Whoever has
         /// soulguard.region.unlimited needs to heed neither this nor the number of regions.
         max_claim_volume: u32 = 30_000 => Whole(0, u32::MAX),
@@ -299,7 +355,9 @@ pub fn load(folder: &Path) -> (Settings, Vec<Problem>) {
 /// they would need.
 pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
     let strict = &settings.strict;
+    let conduits = settings.gameplay.disable_conduit_effects;
     let waiting = [
+        (conduits, "gameplay.disable-conduit-effects"),
         (strict.copper_golems, "strict.copper-golems"),
         (strict.jukeboxes, "strict.jukeboxes"),
         (strict.spreading, "strict.spreading"),

@@ -221,11 +221,23 @@ fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group
         Some(Note::Waits) => lines.push("region.flag.waits"),
         _ => {}
     }
-    if matches!(flag.kind(), Kind::List(Entries::Commands)) && *value == Value::List([].into()) {
-        lines.push("region.flag.no-commands");
+    let mut lines: Vec<Message> = lines.into_iter().map(Message::new).collect();
+    if let (Kind::List(Entries::Commands), Value::List(entries)) = (flag.kind(), value) {
+        if entries.is_empty() {
+            lines.push(Message::new("region.flag.no-commands"));
+        }
+        // Commands are compared without the namespace, so such an entry never matches.
+        let with_namespace = entries.iter().filter_map(|entry| {
+            let word = entry.split(' ').next()?;
+            Some((entry, entry[word.find(':')? + 1..].to_owned()))
+        });
+        lines.extend(with_namespace.map(|(entry, without)| {
+            Message::new("region.flag.namespace")
+                .arg(&**entry)
+                .arg(format!("/{without}"))
+        }));
     }
-    let lines = lines.into_iter().map(Message::new);
-    lines.map(look::warning).collect()
+    lines.into_iter().map(look::warning).collect()
 }
 
 #[cfg(test)]
@@ -364,6 +376,7 @@ mod tests {
         assert_eq!(advice("inn lava-flow deny"), 1);
         assert_eq!(advice("inn enderdragon-block-damage deny"), 1);
         assert_eq!(advice("inn chest-access deny"), 0);
+        assert_eq!(advice("inn blocked-cmds tp,minecraft:msg,home a:b"), 1);
         town.settings(|settings| settings.regions.high_frequency_flags = true);
         assert_eq!(advice("inn lava-flow deny"), 0);
     }

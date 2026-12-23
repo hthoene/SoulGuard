@@ -5,9 +5,9 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use soulguard_commands::{bypass_node, bypass_status, may_bypass};
 use soulguard_core::view::World;
 use soulkit::message::Message;
-use soulkit_server::sdk::{Player, Uuid};
 
 use crate::identity::Known;
+use crate::nodes;
 use crate::worlds::Worlds;
 
 /// What a player has chosen with `/rg bypass` since they came.
@@ -57,19 +57,19 @@ impl Bypass {
     /// Whether the regions of a world hold this player up. Asks for a permission, so only after
     /// a refusal.
     pub fn is_held_up(&self, player: u128, world: &World) -> bool {
-        !self.is_on(player) || !may(player, &bypass_node(world))
+        !self.is_on(player) || !self.may(player, &bypass_node(world))
     }
 
     /// What somebody who has joined is told; `None` unless an admin wants that and they may pass
     /// any regions.
     pub fn announcement(&self, player: u128) -> Option<Message> {
         let is_told = self.worlds.settings().regions.announce_bypass_status
-            && may_bypass(&self.worlds.view(), |node| may(player, node));
+            && may_bypass(&self.worlds.view(), |node| self.may(player, node));
         is_told.then(|| bypass_status(self.is_on(player)))
     }
-}
 
-fn may(player: u128, node: &str) -> bool {
-    let player = Player::new(Uuid::from_u128(player));
-    player.has_permission(node).unwrap_or(false)
+    /// Whether a player has a permission.
+    pub fn may(&self, player: u128, node: &str) -> bool {
+        nodes::may(self.worlds.settings(), player, node)
+    }
 }

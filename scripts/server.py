@@ -19,6 +19,7 @@ import json
 import os
 import pathlib
 import platform
+import random
 import re
 import shutil
 import socket
@@ -31,9 +32,11 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import fights
+import trial_settings
 import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
+from trial_movement import test_movement
 
 RELEASE = "0.1.0-beta.38"
 GAME = "26.4.1"
@@ -84,14 +87,24 @@ def server_program():
     return program
 
 
+def free_port():
+    """Below the ports the system hands out by itself: the server takes it only seconds later."""
+    while True:
+        port = random.randrange(20000, 32000)
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", port)):
+                return port
+
+
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False, again=False, part=""):
-        """With `again` everything stays as the server before it left it. Servers side by side are a
-        `part` of the run each."""
-        kind = "wasm" if wasm else "native"
-        self.folder = TARGET / "server" / (kind + part)
+    def __init__(self, wasm, console=False, again=False, trial=""):
+        """With `again` everything stays as the server before it left it. Servers side by side
+        are a `trial` each."""
+        self.wasm = wasm
+        kind = ("wasm" if wasm else "native") + trial
+        self.folder = TARGET / "server" / kind
         if again:
             properties = (self.folder / "server.properties").read_text()
             self.port = int(re.search(r"server-port=(\d+)", properties)[1])
@@ -104,9 +117,10 @@ class Server:
         plugins = self.folder / "plugins" / "wasm" if wasm else self.folder / "plugins"
         plugins.mkdir(parents=True)
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            self.port = 25565 if console else free.getsockname()[1]
+        self.port = 25565 if console else free_port()
+        if wasm:
+            # Without it nobody asks the plugin about commands.
+            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch"]\n')
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
@@ -125,6 +139,7 @@ class Server:
             # The plugin says which handlers wake and rest.
             env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
         )
+        # Left behind after a failure, it would go on writing to the folder of the next one.
         atexit.register(self.process.kill)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
@@ -183,12 +198,12 @@ class Server:
 class Player:
     """A player on a server. `heard` holds what the server sent, as words."""
 
-    def __init__(self, server, name):
+    def __init__(self, server, name, address="localhost"):
         self.server = server
         self.name = name
         self.heard = []
         self.process = subprocess.Popen(
-            [TARGET / "tester/debug/player", str(server.port), name],
+            [TARGET / "tester/debug/player", str(server.port), name, address],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -255,14 +270,15 @@ def test():
     # Side by side: most of the time is the start of the servers.
     failed = []
 
-    def one(wasm):
+    def one(trial, wasm):
         try:
-            test_build(wasm)
+            trial(wasm)
         except (SystemExit, Exception) as end:
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in (False, True)]
+    trials = [(trial, wasm) for trial in (test_build, test_settings) for wasm in (False, True)]
+    threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -300,6 +316,7 @@ def protected():
 # For the world where players try things, stricter than by default: refusals follow each other quickly, and every one is to
 # be heard. It is read at the start.
 WORLD_SETTINGS = """refusals.repeat-after-ms = 0
+refusals.repeat-entry-after-ms = 0
 event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
 strict.double-chests = true
 strict.spawn-eggs-on-fluids = true
@@ -662,7 +679,7 @@ def try_teleports(server, ben, ask, check):
     def goes(line, place, said, world="overworld"):
         start = len(ben.heard)
         ben.do(line)
-        ben.wait_for("chat", start)
+        ben.wait_for(f"chat {said}", start)
         told = [text[5:] for text in ben.heard[start:] if text.startswith("chat ")]
         x, y, z = place
         near = f"execute in minecraft:{world} positioned {x} {y} {z} if entity @a[name=Ben,distance=..1]"
@@ -743,6 +760,7 @@ def test_build(wasm):
     nether.write_text(regions(1))
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
+    server = test_movement(server, worlds, check, Player)
     test_players(server, worlds, ask, check)
     ben = Player(server, "Ben")
     server.ask("deop Ben", "operator")
@@ -778,6 +796,10 @@ def test_build(wasm):
     check(config.read_text() == settings, "names are replaced only once")
     server.stop()
     report("ok ", build, "stopped")
+
+
+def test_settings(wasm):
+    trial_settings.Trial(wasm, Server, Player, report).run()
 
 
 def try_import(server, wasm, config, ask, check):
@@ -889,7 +911,7 @@ def try_tricks(builds, names):
 
 
 def try_topic(wasm, topic, settings, text, cases):
-    server = Server(wasm, part=f"-{topic}")
+    server = Server(wasm, trial=f"-{topic}")
     config = next((server.folder / "plugins").rglob("config.toml"))
     server.stop()
     for world in ("world", "world_nether", "world_the_end"):
@@ -897,7 +919,7 @@ def try_topic(wasm, topic, settings, text, cases):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "config.toml").write_text(tricks.ALWAYS + text)
     (config.parent / "worlds/world/regions.yml").write_text(tricks.regions())
-    server = Server(wasm, again=True, part=f"-{topic}")
+    server = Server(wasm, again=True, trial=f"-{topic}")
     anna, ben = Player(server, "Anna"), Player(server, "Ben")
     trial = tricks.Trial(server, anna, ben, "WASM" if wasm else "native", settings, sys.stdout)
     trial.ready()

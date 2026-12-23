@@ -6,7 +6,7 @@ use std::time::Duration;
 use soulguard_core::decide::{Protection, Why};
 use soulguard_core::flag;
 use soulguard_core::rule;
-use soulguard_core::settings::{Settings, Show};
+use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit_protect::catalog::Machine;
 use soulkit_protect::{Action, BlockState, Subject, What};
@@ -69,9 +69,7 @@ impl Protects for SoulGuard {
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
         // What a setting forbids holds for admins as well.
         if refusal.why == Why::Setting {
-            let player = Player::new(Uuid::from_u128(player));
-            return refusal.case.action == Action::Light
-                && player.has_permission(LIGHTER).unwrap_or(false);
+            return refusal.case.action == Action::Light && self.bypass.may(player, LIGHTER);
         }
         // Whoever may do everything can still be hurt by mobs, and is not let into fights.
         let is_fight = matches!(
@@ -155,16 +153,15 @@ impl Protects for SoulGuard {
         };
         let uuid = Uuid::from_u128(player);
         let to = Player::new(uuid);
-        let show = world.settings.refusals.show;
-        if show != Show::Nowhere
-            && let Some(message) = messages::refused(self, ctx, world, player, refusal)
-        {
-            let text = self.kit.texts().text(&message, Some(uuid));
-            // Whoever leaves in this moment reads nothing.
-            let _ = match show {
-                Show::ActionBar => to.action_bar(text),
-                Show::Chat | Show::Nowhere => to.send(text),
-            };
+        let told = messages::Told {
+            texts: self.kit.texts(),
+            known: &self.known,
+            ctx,
+            player,
+            world: &world.name,
+        };
+        if let Some(message) = messages::refused(self, &told, world, refusal) {
+            told.show(world.settings.refusals.show, &message);
         }
         if world.settings.use_particle_effects
             && let Some(at) = refusal.places.first()

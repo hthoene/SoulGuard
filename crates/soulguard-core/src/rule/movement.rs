@@ -1,0 +1,459 @@
+//! Coming, going and being there: whether a player may, what is said on the way, and what holds
+//! for them inside.
+
+use soulkit::pos::BlockPos;
+use soulkit_protect::effect::{Steps, Time, Wants};
+
+use crate::decide::{Acting, Here, Why};
+use crate::flag::{
+    CHORUS_FRUIT_TELEPORT, ENDERPEARL, ENTRY, EXIT, EXIT_OVERRIDE, EXIT_VIA_TELEPORT, FAREWELL,
+    FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY, FEED_MAX_HUNGER, FEED_MIN_HUNGER, Flag, FlagSet,
+    GAME_MODE, GREETING, GREETING_TITLE, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH, HEAL_MIN_HEALTH,
+    INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, State, TIME_LOCK, Value, WEATHER_LOCK,
+};
+use crate::region::RegionId;
+use crate::set::RegionNo;
+use crate::view::World;
+
+/// The flags that can refuse a step.
+pub static REFUSES: FlagSet = FlagSet::of(&[ENTRY, EXIT]);
+/// Those that only teleports ask besides.
+pub static REFUSES_TELEPORTS: FlagSet = FlagSet::of(&[ENDERPEARL, CHORUS_FRUIT_TELEPORT]);
+/// The flags whose value matters to whoever stands somewhere. All others change nothing about a
+/// player who comes or goes.
+pub static CHANGES: FlagSet = SAYS.union(&HOLDS);
+
+const SAYS: FlagSet = FlagSet::of(&[
+    GREETING,
+    FAREWELL,
+    GREETING_TITLE,
+    FAREWELL_TITLE,
+    NOTIFY_ENTER,
+    NOTIFY_LEAVE,
+]);
+const HOLDS: FlagSet = FlagSet::of(&[GAME_MODE, TIME_LOCK, WEATHER_LOCK, HEAL_DELAY, FEED_DELAY]);
+
+/// A block of a world.
+#[derive(Clone, Copy, Debug)]
+pub struct At<'a> {
+    /// The world.
+    pub world: &'a World,
+    /// The block.
+    pub block: BlockPos,
+}
+
+/// How somebody comes to another block, as far as flags tell it apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How {
+    /// Step by step, also riding.
+    Step,
+    /// All at once.
+    Teleport,
+    /// By an ender pearl.
+    Pearl,
+    /// By a chorus fruit.
+    Fruit,
+}
+
+/// Why somebody may not come from one place to another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Refused {
+    /// Why.
+    pub why: Why,
+    /// Whether the new place says no, not the old one.
+    pub is_there: bool,
+}
+
+/// What is said on the way, each only if it is not the same as before.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Said<'a> {
+    /// The chat line of the old place.
+    pub farewell: Option<&'a str>,
+    /// Its title.
+    pub farewell_title: Option<&'a str>,
+    /// The chat line of the new place.
+    pub greeting: Option<&'a str>,
+    /// Its title.
+    pub greeting_title: Option<&'a str>,
+    /// The staff wants to know who leaves the old place.
+    pub notifies_leave: bool,
+    /// The staff wants to know who enters the new one.
+    pub notifies_enter: bool,
+}
+
+impl<'a> At<'a> {
+    /// The regions here.
+    pub fn here(&self) -> Here<'a> {
+        Here::new(self.world, self.block)
+    }
+
+    fn uses(&self, flag: Flag) -> bool {
+        self.world.regions.used().has(flag)
+    }
+
+    /// Whether any region of the world sets one of these flags.
+    pub fn uses_any(&self, flags: &FlagSet) -> bool {
+        self.world.regions.used().meets(flags)
+    }
+
+    /// Whether a flag whose default is allow says no here.
+    pub fn refuses(&self, flag: Flag, acting: &Acting<'_>) -> bool {
+        self.uses(flag) && self.here().permits(flag, acting).is_err()
+    }
+
+    /// The names of the regions here that are not at the other place.
+    pub fn names_without(&self, other: Option<&At<'_>>) -> Vec<&'a RegionId> {
+        let set = &self.world.regions;
+        let other = other.filter(|other| other.world.key == self.world.key);
+        let there: Vec<RegionNo> = other.map_or_else(Vec::new, |other| {
+            let there = other.here();
+            there.regions().collect()
+        });
+        let here = self.here();
+        let new = here.regions().filter(|region| !there.contains(region));
+        new.filter_map(|region| Some(&set.get(region)?.id))
+            .collect()
+    }
+}
+
+/// Whether a player may come from one place to another, by section 8.1 of the specification.
+/// `from` is `None` if nobody knows it.
+pub fn enter(
+    from: Option<&At<'_>>,
+    to: &At<'_>,
+    how: How,
+    acting: &Acting<'_>,
+) -> Result<(), Refused> {
+    let refused = |is_there| move |why| Refused { why, is_there };
+    let is_teleport = how != How::Step;
+    if is_teleport && !to.world.settings.use_player_teleports {
+        return Ok(());
+    }
+    let extra = match how {
+        How::Pearl => Some(ENDERPEARL),
+        How::Fruit => Some(CHORUS_FRUIT_TELEPORT),
+        How::Step | How::Teleport => None,
+    };
+    if to.uses(ENTRY) || extra.is_some_and(|flag| to.uses(flag)) {
+        let here = to.here();
+        let permits = |flag| here.permits(flag, acting).map_err(refused(true));
+        permits(ENTRY)?;
+        extra.map_or(Ok(()), permits)?;
+    }
+    let Some(from) = from else {
+        return Ok(());
+    };
+    if from.uses(EXIT) || extra.is_some_and(|flag| from.uses(flag)) {
+        let here = from.here();
+        let permits = |flag| here.permits(flag, acting).map_err(refused(false));
+        extra.map_or(Ok(()), permits)?;
+        let Err(why) = permits(EXIT) else {
+            return Ok(());
+        };
+        let holds = !is_teleport || here.state(EXIT_VIA_TELEPORT, acting) == Some(State::Deny);
+        let leaves = || {
+            from.world.key != to.world.key && here.regions().len() > 0
+                || !from.world.regions.has_all_of(to.block, from.block)
+        };
+        let is_open = || to.uses(EXIT_OVERRIDE) && switch(&to.here(), EXIT_OVERRIDE, acting);
+        if holds && leaves() && !is_open() {
+            return Err(why);
+        }
+    }
+    Ok(())
+}
+
+/// What is said to and about a player who has come from one place to another, by section 8.2 of
+/// the specification.
+pub fn said<'a>(from: Option<&At<'a>>, to: &At<'a>, acting: &Acting<'_>) -> Said<'a> {
+    let has = |at: &At<'_>| at.uses_any(&SAYS);
+    if !has(to) && !from.is_some_and(has) {
+        return Said::default();
+    }
+    let (old, new) = (from.map(At::here), to.here());
+    let texts = |flag| {
+        let old = old.as_ref().and_then(|here| text(here, flag, acting));
+        (old, text(&new, flag, acting))
+    };
+    let farewell = |flag| {
+        let (old, new) = texts(flag);
+        old.filter(|old| new != Some(*old))
+    };
+    let greeting = |flag| {
+        let (old, new) = texts(flag);
+        new.filter(|new| old != Some(*new))
+    };
+    let notifies = |flag| {
+        let old = old.as_ref().is_some_and(|here| switch(here, flag, acting));
+        (old, switch(&new, flag, acting))
+    };
+    Said {
+        farewell: farewell(FAREWELL),
+        farewell_title: farewell(FAREWELL_TITLE),
+        greeting: greeting(GREETING),
+        greeting_title: greeting(GREETING_TITLE),
+        notifies_leave: notifies(NOTIFY_LEAVE) == (true, false),
+        notifies_enter: notifies(NOTIFY_ENTER) == (false, true),
+    }
+}
+
+/// What holds for a player at a place, by section 8.3 of the specification. `is_held_up` is
+/// asked only where there is a game mode: it does not change whoever passes regions.
+pub fn wants(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool) -> Wants {
+    if !at.uses_any(&HOLDS) {
+        return Wants::default();
+    }
+    let here = at.here();
+    let steps = |[every, by, min, max]: [Flag; 4]| {
+        let Some(&Value::Whole(seconds @ 1..)) = here.value(every, acting) else {
+            return None;
+        };
+        Some(Steps {
+            every: seconds.unsigned_abs(),
+            by: number(&here, by, acting).unwrap_or(0.0),
+            min: number(&here, min, acting).unwrap_or(0.0),
+            max: number(&here, max, acting).unwrap_or(f64::MAX),
+        })
+    };
+    Wants {
+        mode: match here.value(GAME_MODE, acting) {
+            Some(&Value::GameMode(mode)) if is_held_up() => Some(mode),
+            _ => None,
+        },
+        time: text(&here, TIME_LOCK, acting).and_then(time),
+        weather: match here.value(WEATHER_LOCK, acting) {
+            Some(&Value::Weather(weather)) => Some(weather),
+            _ => None,
+        },
+        heal: steps([HEAL_DELAY, HEAL_AMOUNT, HEAL_MIN_HEALTH, HEAL_MAX_HEALTH]),
+        feed: steps([FEED_DELAY, FEED_AMOUNT, FEED_MIN_HUNGER, FEED_MAX_HUNGER]),
+        is_safe: here.state(INVINCIBLE, acting) == Some(State::Allow),
+    }
+}
+
+fn text<'a>(here: &Here<'a>, flag: Flag, acting: &Acting<'_>) -> Option<&'a str> {
+    match here.value(flag, acting) {
+        Some(Value::Text(text)) if !text.is_empty() => Some(text),
+        _ => None,
+    }
+}
+
+fn switch(here: &Here<'_>, flag: Flag, acting: &Acting<'_>) -> bool {
+    here.value(flag, acting) == Some(&Value::Switch(true))
+}
+
+fn number(here: &Here<'_>, flag: Flag, acting: &Acting<'_>) -> Option<f64> {
+    match here.value(flag, acting)? {
+        Value::Whole(number) => Some(f64::from(*number)),
+        Value::Decimal(number) => Some(*number),
+        _ => None,
+    }
+}
+
+/// The value of `time-lock`.
+fn time(text: &str) -> Option<Time> {
+    let ticks = text.parse().ok()?;
+    let is_ahead = text.starts_with(['+', '-']);
+    Some(if is_ahead {
+        Time::Ahead(ticks)
+    } else {
+        Time::Fixed(ticks)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use soulkit::pos::BlockBox;
+    use soulkit_protect::effect::GameMode;
+
+    use super::*;
+    use crate::decide::Nobody;
+    use crate::region::{Person, Region, Shape};
+    use crate::settings::Settings;
+    use crate::view::WorldKey;
+
+    const ANNA: u128 = 1;
+    const BEN: u128 = 2;
+
+    /// A world with a town at x 0 to 9 and Anna's house in it at x 5 to 7. Each flag is given
+    /// as the region, its name and its value.
+    fn world(index: u32, flags: &[(&str, &str, &str)]) -> World {
+        let key = WorldKey {
+            index,
+            generation: 0,
+        };
+        let mut world = World::closed(key, "world");
+        world.is_open = true;
+        for (name, from, to) in [("town", 0, 9), ("house", 5, 7)] {
+            let (min, max) = (BlockPos::new(from, 0, 0), BlockPos::new(to, 100, 9));
+            let shape = Shape::Box(BlockBox::new(min, max));
+            let mut region = Region::new(RegionId::parse(name).unwrap(), shape);
+            region.priority = i32::from(name == "house");
+            region.members.add(Person::Player(ANNA)).unwrap();
+            for (_, flag, value) in flags.iter().filter(|(region, ..)| *region == name) {
+                let flag = Flag::find(flag).unwrap();
+                let value = Value::parse(flag.kind(), value, "world").unwrap();
+                assert!(region.flags.set(flag, value));
+            }
+            world.regions.insert(region).unwrap();
+        }
+        world
+    }
+
+    fn at(world: &World, x: i32) -> At<'_> {
+        let block = BlockPos::new(x, 64, 5);
+        At { world, block }
+    }
+
+    /// Flags, from x, to x, how, whether Ben may. The town begins at 0, the house at 5.
+    type Row<'a> = (&'a [(&'a str, &'a str, &'a str)], i32, i32, How, bool);
+
+    #[test]
+    fn who_may_enter_and_leave() {
+        use How::{Fruit, Pearl, Step, Teleport};
+        let entry = ("house", "entry", "deny");
+        let exit = ("house", "exit", "deny");
+        let strict = ("house", "exit-via-teleport", "deny");
+        let opens = ("town", "exit-override", "true");
+        let town_exit = ("town", "exit", "deny");
+        let pearl = ("house", "enderpearl", "deny");
+        let fruit = ("house", "chorus-fruit-teleport", "deny");
+        let cases: &[Row<'_>] = &[
+            (&[], 4, 5, Step, true),
+            (&[entry], 4, 5, Step, false),
+            (&[entry], 4, 5, Teleport, false),
+            // Already inside: only the step out works.
+            (&[entry], 5, 6, Step, false),
+            (&[entry], 5, 4, Step, true),
+            (&[exit], 5, 6, Step, true),
+            (&[exit], 5, 4, Step, false),
+            (&[exit], 5, 4, Teleport, true),
+            (&[exit, strict], 5, 4, Teleport, false),
+            (&[exit, strict], 5, 6, Teleport, true),
+            (&[exit, opens], 5, 4, Step, true),
+            // A region that stays around is not left.
+            (&[town_exit], 4, 5, Step, true),
+            (&[town_exit], 4, 10, Step, false),
+            (&[pearl], 4, 5, Pearl, false),
+            (&[pearl], 5, 4, Pearl, false),
+            (&[pearl], 4, 5, Fruit, true),
+            (&[pearl], 4, 5, Step, true),
+            (&[fruit], 5, 4, Fruit, false),
+        ];
+        for case in cases {
+            let (flags, from, to, how, may) = *case;
+            let world = world(0, flags);
+            let may_enter = |player| {
+                let acting = Acting::player(player, &Nobody);
+                enter(Some(&at(&world, from)), &at(&world, to), how, &acting).is_ok()
+            };
+            assert_eq!(may_enter(BEN), may, "{case:?}");
+            let is_for_all = matches!(how, Pearl | Fruit);
+            assert!(may_enter(ANNA) || is_for_all, "members may: {case:?}");
+        }
+    }
+
+    #[test]
+    fn worlds_and_the_setting_for_teleports_count() {
+        let entry = [("house", "entry", "deny")];
+        let exit = [
+            ("house", "exit", "deny"),
+            ("house", "exit-via-teleport", "deny"),
+        ];
+        let (mut closed, locked) = (world(0, &entry), world(1, &exit));
+        let acting = Acting::player(BEN, &Nobody);
+        let may =
+            |from: &At<'_>, to: &At<'_>| enter(Some(from), to, How::Teleport, &acting).is_ok();
+        assert!(!may(&at(&locked, 20), &at(&closed, 5)));
+        assert!(!may(&at(&locked, 5), &at(&closed, 20)));
+        assert!(may(&at(&locked, 20), &at(&closed, 20)));
+        assert!(enter(None, &at(&locked, 5), How::Teleport, &acting).is_ok());
+        closed.settings = Arc::new(Settings {
+            use_player_teleports: false,
+            ..Settings::default()
+        });
+        assert!(may(&at(&locked, 20), &at(&closed, 5)));
+        let step = enter(Some(&at(&closed, 4)), &at(&closed, 5), How::Step, &acting);
+        assert!(step.is_err());
+    }
+
+    #[test]
+    fn only_what_differs_is_said() {
+        let world = world(
+            0,
+            &[
+                ("town", "greeting", "Hello"),
+                ("town", "farewell", "Bye"),
+                ("house", "greeting", "Hello"),
+                ("house", "farewell", "Come again"),
+                ("house", "greeting-title", "Home"),
+                ("house", "notify-enter", "true"),
+                ("town", "notify-leave", "true"),
+            ],
+        );
+        let acting = Acting::player(BEN, &Nobody);
+        let said = |from, to| said(Some(&at(&world, from)), &at(&world, to), &acting);
+        let enters_town = Said {
+            greeting: Some("Hello"),
+            ..Said::default()
+        };
+        assert_eq!(said(-1, 0), enters_town);
+        assert_eq!(said(0, 1), Said::default());
+        let enters_house = Said {
+            farewell: Some("Bye"),
+            greeting_title: Some("Home"),
+            notifies_enter: true,
+            ..Said::default()
+        };
+        assert_eq!(said(4, 5), enters_house);
+        let leaves_both = Said {
+            farewell: Some("Come again"),
+            notifies_leave: true,
+            ..Said::default()
+        };
+        assert_eq!(said(5, 10), leaves_both);
+        let names = |from, to| {
+            let (from, to) = (at(&world, from), at(&world, to));
+            let names = to.names_without(Some(&from));
+            names.iter().map(ToString::to_string).collect::<Vec<_>>()
+        };
+        assert_eq!(names(4, 5), ["house"]);
+        assert_eq!(names(10, 5), ["house", "town"]);
+    }
+
+    #[test]
+    fn what_holds_inside() {
+        let world = world(
+            0,
+            &[
+                ("town", "time-lock", "+600"),
+                ("town", "weather-lock", "rain"),
+                ("town", "heal-delay", "2"),
+                ("town", "heal-amount", "3"),
+                ("town", "heal-max-health", "12.5"),
+                ("house", "time-lock", "6000"),
+                ("house", "game-mode", "creative"),
+                ("house", "feed-delay", "0"),
+                ("house", "invincible", "allow"),
+            ],
+        );
+        let acting = Acting::player(BEN, &Nobody);
+        assert_eq!(wants(&at(&world, 10), &acting, || true), Wants::default());
+        let town = wants(&at(&world, 0), &acting, || true);
+        let heals = Steps {
+            every: 2,
+            by: 3.0,
+            min: 0.0,
+            max: 12.5,
+        };
+        assert_eq!((town.mode, town.time), (None, Some(Time::Ahead(600))));
+        assert_eq!((town.heal, town.feed), (Some(heals), None));
+        let house = wants(&at(&world, 5), &acting, || true);
+        assert_eq!(house.mode, Some(GameMode::Creative));
+        assert_eq!(house.time, Some(Time::Fixed(6000)));
+        assert!(house.weather.is_some() && house.is_safe && !town.is_safe);
+        assert_eq!(wants(&at(&world, 5), &acting, || false).mode, None);
+    }
+}

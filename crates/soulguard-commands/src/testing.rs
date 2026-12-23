@@ -343,6 +343,8 @@ impl Server for Town {
         self.player_name(player)
     }
 
+    fn know(&self, _: &str) {}
+
     fn bypass(&self, _: u128) -> bool {
         self.state().bypass
     }

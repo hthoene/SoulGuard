@@ -185,7 +185,7 @@ fn is_not_held_up(caller: &dyn Caller<SoulGuard>, world: &Around) -> bool {
     let Sender::Player(player) = caller.sender() else {
         return false;
     };
-    caller.own().server.bypass(player) && caller.may(&bypass_node(world))
+    caller.own().server.bypass(player) && access::holds(caller, &bypass_node(world))
 }
 
 #[cfg(test)]

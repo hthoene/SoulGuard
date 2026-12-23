@@ -21,6 +21,7 @@
   "soulguard.store.too-many-repeats": "Too much is repeated by names (*).",
   "soulguard.store.twice": "This name is there twice.",
   "soulguard.store.unknown-block": "This server has no block %s, so it does nothing in the list.",
+  "soulguard.store.unknown-effect": "This server has no effect %s, so it does nothing in the list.",
   "soulguard.store.unknown-flag": "Unknown flag. It stays in the file but does nothing. Regions with it: %s.",
   "soulguard.store.unknown-part": "Nothing but regions: may stand here.",
   "soulguard.store.waits": "%s does nothing yet, because Soulshale does not say what it needs for that.",

@@ -9,15 +9,21 @@
 //! Settings have two ways to change that: some choose another rule in [`of`], others forbid an
 //! action in the whole world before any region is asked, see [`forbidden`].
 
+pub mod access;
 mod beings;
 mod blocks;
+pub mod chat;
 mod explosions;
 mod fighting;
 mod forbid;
+mod items;
 mod machines;
 mod mobs;
+pub mod movement;
 mod nature;
+pub mod potions;
 mod using;
+pub mod weather;
 
 use soulkit_protect::{Action, Origin, Shot};
 
@@ -111,6 +117,8 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::PlaceThing
         | Action::HurtArmorStand
         | Action::HurtCrystal => &beings::ONLY_BUILDERS,
+        Action::PickUp => &items::PICK_UP,
+        Action::Drop => &items::DROP,
         Action::PushBlock => &machines::PUSH_BLOCK,
         Action::MoveItem if settings.event_handling.ignore_hopper_item_move_events => &FREE,
         Action::MoveItem => &machines::MOVE_ITEM,
@@ -360,6 +368,10 @@ mod tests {
         ] {
             assert_eq!(written(action), flags, "{action:?}");
             assert!(of(action, &Settings::default()).asks_build, "{action:?}");
+        }
+        for (action, flags) in [(Action::PickUp, "item-pickup"), (Action::Drop, "item-drop")] {
+            assert_eq!(written(action), flags, "{action:?}");
+            assert!(!of(action, &Settings::default()).asks_build, "{action:?}");
         }
         for action in [
             Action::UseWorkstation,
