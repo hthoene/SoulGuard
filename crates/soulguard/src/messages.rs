@@ -1,21 +1,89 @@
-//! What a player reads when something was refused.
+//! What a player reads when something was refused, and how texts of admins are filled in.
 
-use soulguard_core::decide::{Protection, Why};
+use soulguard_core::decide::{Acting, Protection, Why};
+use soulguard_core::flag::{Flag, Value};
+use soulguard_core::rule::movement::At;
+use soulguard_core::settings::Show;
 use soulguard_core::view::World;
 use soulguard_core::{say, store};
 use soulkit::message::{Message, Tone};
 use soulkit_protect::Action;
 use soulkit_protect_server::Refusal;
-use soulkit_server::sdk::{Ctx, Uuid};
+use soulkit_server::Texts;
+use soulkit_server::sdk::{Ctx, Player, Uuid};
 
+use crate::identity::Known;
 use crate::plugin::SoulGuard;
+
+/// Whom a text is for, and what it can name.
+#[derive(Clone, Copy)]
+pub struct Told<'a> {
+    pub texts: &'a Texts,
+    pub known: &'a Known,
+    pub ctx: &'a Ctx<'a>,
+    pub player: u128,
+    /// The name of the world.
+    pub world: &'a str,
+}
+
+impl Told<'_> {
+    /// An admin's text with its placeholders filled in; `what` was refused.
+    pub fn fill(&self, text: &str, what: Option<&Message>) -> String {
+        let players = &self.known.kept().players;
+        let value = |name: &str| match name {
+            "what" => what.map(|what| self.texts.plain(what)),
+            "name" => players
+                .get(self.player)
+                .map(|online| online.name().to_owned()),
+            "world" => Some(self.world.to_owned()),
+            "online" => Some(players.count().to_string()),
+            "id" => Some(store::uuid(self.player)),
+            "health" => {
+                let health = self
+                    .ctx
+                    .player(Uuid::from_u128(self.player))
+                    .health()
+                    .ok()?;
+                Some(health.round().to_string())
+            }
+            _ => None,
+        };
+        say::fill(text, value)
+    }
+
+    /// Tells that something was refused at a block: the text of `flag` there, or `ours`. An
+    /// empty text means silence.
+    pub fn refuse(&self, at: &At<'_>, flag: Flag, ours: Message, what: Option<&Message>) {
+        let acting = Acting::player(self.player, self.known);
+        let message = match at.here().value(flag, &acting) {
+            Some(Value::Text(text)) if text.is_empty() => return,
+            Some(Value::Text(text)) => Message::markup(self.fill(text, what)),
+            _ => self::ours(ours),
+        };
+        self.show(at.world.settings.refusals.show, &message);
+    }
+
+    /// Shows a refusal where the settings want it.
+    pub fn show(&self, show: Show, message: &Message) {
+        if show == Show::Nowhere {
+            return;
+        }
+        let uuid = Uuid::from_u128(self.player);
+        let to = Player::new(uuid);
+        let text = self.texts.text(message, Some(uuid));
+        // Whoever leaves in this moment reads nothing.
+        let _ = match show {
+            Show::ActionBar => to.action_bar(text),
+            Show::Chat | Show::Nowhere => to.send(text),
+        };
+    }
+}
 
 /// The text for a refusal; `None` if an admin wants silence there.
 pub fn refused(
     plugin: &SoulGuard,
-    ctx: &Ctx<'_>,
+    told: &Told<'_>,
     world: &World,
-    player: u128,
     refusal: &Refusal<'_, Why>,
 ) -> Option<Message> {
     let what = Message::new(what(refusal.case.action));
@@ -29,21 +97,12 @@ pub fn refused(
     let Some(text) = protection.deny_message(refusal.case, refusal.places) else {
         return Some(ours(Message::new("refused.here").arg(what)));
     };
-    let uuid = Uuid::from_u128(player);
-    let players = &plugin.known.kept().players;
-    let value = |name: &str| match name {
-        "what" => Some(plugin.kit.texts().plain(&what)),
-        "name" => players.get(player).map(|online| online.name().to_owned()),
-        "world" => Some(world.name.to_string()),
-        "online" => Some(players.count().to_string()),
-        "id" => Some(store::uuid(player)),
-        "health" => {
-            let health = ctx.player(uuid).health().ok()?;
-            Some(health.round().to_string())
-        }
-        _ => None,
-    };
-    (!text.is_empty()).then(|| Message::markup(say::fill(text, value)))
+    (!text.is_empty()).then(|| Message::markup(told.fill(text, Some(&what))))
+}
+
+/// What the staff reads about players who come and go.
+pub fn notice(text: Message) -> Message {
+    text.tone(Tone::Quiet)
 }
 
 /// Our own texts begin with a word in red, and the rest is grey.
@@ -93,6 +152,7 @@ const fn what(action: Action) -> &'static str {
         | Action::PutOutCandle
         | Action::TurnStatue
         | Action::UseBlock => "refused.what.use",
+        Action::Drop => "refused.what.drop",
         Action::PressPlate
         | Action::CrossTripwire
         | Action::SetOffSensor
@@ -100,6 +160,7 @@ const fn what(action: Action) -> &'static str {
         | Action::LightOre
         | Action::Trample
         | Action::PutOutSelf
+        | Action::PickUp
         | Action::PushBlock
         | Action::MoveItem
         | Action::Land

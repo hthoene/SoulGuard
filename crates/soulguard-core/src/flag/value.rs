@@ -3,6 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+pub use soulkit_protect::effect::{GameMode, Weather};
+
 /// Entries of one list.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -74,25 +76,6 @@ pub enum State {
     Deny,
 }
 
-/// The game modes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[allow(missing_docs, reason = "everybody knows them")]
-pub enum GameMode {
-    Survival,
-    Creative,
-    Adventure,
-    Spectator,
-}
-
-/// The weather a player can be shown.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Weather {
-    /// No rain.
-    Clear,
-    /// Rain, or snow where it is cold.
-    Rain,
-}
-
 /// A place in a world.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
@@ -121,36 +104,6 @@ impl State {
         match self {
             Self::Allow => "allow",
             Self::Deny => "deny",
-        }
-    }
-}
-
-impl GameMode {
-    /// All of them, in the order they are offered.
-    pub const ALL: [Self; 4] = [
-        Self::Survival,
-        Self::Creative,
-        Self::Adventure,
-        Self::Spectator,
-    ];
-
-    /// As it stands in files and commands.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Survival => "survival",
-            Self::Creative => "creative",
-            Self::Adventure => "adventure",
-            Self::Spectator => "spectator",
-        }
-    }
-}
-
-impl Weather {
-    /// As it stands in files and commands.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Clear => "clear",
-            Self::Rain => "rain",
         }
     }
 }

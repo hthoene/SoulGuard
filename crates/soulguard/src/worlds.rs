@@ -22,6 +22,7 @@ use soulkit_protect::State;
 use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
 use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
 
+use crate::movement::Movement;
 use crate::needs::Handlers;
 
 /// Below the plugin's folder.
@@ -131,6 +132,11 @@ impl Worlds {
         Self { shared, saving }
     }
 
+    /// Who follows players through these worlds. Once, before the first world.
+    pub fn follow_with(&self, movement: Movement) {
+        self.shared.handlers.follow_with(movement);
+    }
+
     /// Where problems are told. Once, before the first world.
     pub fn tell(&self, texts: &Arc<Texts>) {
         self.shared.texts.get_or_init(|| Arc::clone(texts));
@@ -151,6 +157,12 @@ impl Worlds {
     #[inline]
     pub fn with<R>(&self, key: WorldKey, ask: impl FnOnce(&World) -> R) -> Option<R> {
         self.shared.state.read().world(key).map(ask)
+    }
+
+    /// The same for a question about several worlds.
+    #[inline]
+    pub fn look<R>(&self, ask: impl FnOnce(&View) -> R) -> R {
+        ask(&self.shared.state.read())
     }
 
     /// Reads all worlds of the server. Touches files: for the start, when nothing ticks yet.

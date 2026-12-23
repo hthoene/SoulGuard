@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use soulguard_core::decide::{Protection, Why};
 use soulguard_core::rule;
-use soulguard_core::settings::{Settings, Show};
+use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit_protect::{Action, What};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
@@ -94,16 +94,15 @@ impl Protects for SoulGuard {
         };
         let uuid = Uuid::from_u128(player);
         let to = Player::new(uuid);
-        let show = world.settings.refusals.show;
-        if show != Show::Nowhere
-            && let Some(message) = messages::refused(self, ctx, world, player, refusal)
-        {
-            let text = self.kit.texts().text(&message, Some(uuid));
-            // Whoever leaves in this moment reads nothing.
-            let _ = match show {
-                Show::ActionBar => to.action_bar(text),
-                Show::Chat | Show::Nowhere => to.send(text),
-            };
+        let told = messages::Told {
+            texts: self.kit.texts(),
+            known: &self.known,
+            ctx,
+            player,
+            world: &world.name,
+        };
+        if let Some(message) = messages::refused(self, &told, world, refusal) {
+            told.show(world.settings.refusals.show, &message);
         }
         if world.settings.use_particle_effects
             && let Some(at) = refusal.places.first()

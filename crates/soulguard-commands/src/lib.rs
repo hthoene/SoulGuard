@@ -22,6 +22,7 @@ use soulkit::command::{self, App, run};
 use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
+pub use admin::may_any;
 pub use region::{Worlds, as_selection, ask_block, bypass_node, bypass_status, may_bypass};
 pub use seen::{Seen, Server};
 
