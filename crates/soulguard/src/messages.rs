@@ -228,7 +228,7 @@ const fn what(action: Action) -> &'static str {
         | Action::HurtCrystal
         | Action::HurtArmorStand
         | Action::HurtByFirework => "refused.what.hurt",
-        Action::SplashPotion => "refused.what.throw",
+        Action::SplashPotion => "refused.what.potion",
         Action::MakePortal => "refused.what.portal",
     }
 }

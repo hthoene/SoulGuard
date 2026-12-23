@@ -2,6 +2,7 @@
 //! the server around them.
 
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use soulguard_core::decide::Identity;
@@ -38,6 +39,16 @@ pub trait Server: Identity + Send + Sync {
     /// Writes the regions of a world and keeps a copy of the file, before many of them change.
     /// Touches files, so only for work off the tick.
     fn back_up(&self, world: WorldKey) -> Result<(), Message>;
+
+    /// SoulGuard's folder.
+    fn folder(&self) -> PathBuf;
+
+    /// Reads the settings of all worlds again and puts them into force. What holds for the whole
+    /// server stays until its next start. Touches files.
+    fn renew_settings(&self);
+
+    /// Writes lines into a file for an admin and answers its name. Touches files.
+    fn write_report(&self, lines: &[Message]) -> Result<String, Message>;
 
     /// Tells the console that something is wrong with the settings.
     fn warn(&self, what: Message);

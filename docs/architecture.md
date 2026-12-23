@@ -82,7 +82,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `region` | `Region`, its shape, owners and members, ids |
 | `flag` | the list of flags, their values, region groups, compact sets of flags |
 | `set` | `RegionSet`: all regions of a world, the grid, the table of names, changes |
-| `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action |
+| `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action; `Needs`: what they require from the other events |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`) |
 | `settings` | the list of all settings and their values per world |
@@ -130,7 +130,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 |---|---|
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
-| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `items`; to come: `explosions`, `fighting`, `spawning`, `vehicles`, `portals`. `Topic::actions`: which actions each handler asks for |
+| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
@@ -792,7 +792,11 @@ plugins/soulguard/
 
 ### 6.5 Import
 
-A reader for the old folder that produces the same types as `store` and `settings`: regions use the same reader; each setting knows its old name, which is the same in nearly all cases; settings without a counterpart are a list with reasons. The command shows the plan first (`-n`) and changes nothing in the old folder. It runs in the background and ends with one new state per world.
+`core/import` reads the old folder and makes a `Plan`, before anything changes: per world the regions there will be (`merge`), per file of ours the settings that change, and everything that is lost with its place and reason. The command shows the plan (`-n`) or carries it out in the background: settings first (`config::change` of SoulKit, which leaves the rest of a file as it is), then one new state per world.
+
+- **Regions** go through the reader of `store`. So whatever closes a world there stops the import here.
+- **A setting finds its old value by its own name.** Whoever adds one under the original's name has it imported without a further line. `RENAMED` holds the few with another name, `OTHERS` those without a counterpart, with the value that needs no word and the reason.
+- 50,000 regions, a file of 15 MB: 1.3 seconds native, 2 to 4 as WASM, in the background; 99 of 100 ticks took at most 15 ms meanwhile, with WASM 32. **[measured, trial build]**
 
 ---
 
@@ -1177,7 +1181,7 @@ L1 and L2 do not depend on each other and can run side by side.
 | `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | confirmed in G1: both also ran in the WASM build on a server |
 | No tree grows beyond the box the catalog gives its sapling, and bone meal on the ground reaches seven blocks to each side, eight up and seven down | trees and bone meal at borders | our own estimate from known sizes, on the generous side; needless as soon as Soulshale names the blocks |
 | `Priority::LOW` fits together with other plugins | 4.1 | not tried in G2; users |
-| Names `world_nether` and `world_the_end` for the default world | import, permissions | G4 for the server's side; G15 for the import |
+| Names `world_nether` and `world_the_end` for the default world | import, permissions | confirmed in G15: the folders of a real WorldGuard 7.0.22 on Paper 26.3 have these names |
 | Reading in `enable` is allowed to take a second | 6.2 | confirmed in G4: no limit for native, 10 seconds for the WASM build |
 | The shared part stays within S15, and `spot` before `cause` avoids most questions to the server | 2.7 | confirmed in G6: 0.009 µs; how many questions are avoided shows with the beings (G9) |
 | What the interface offers is enough for SoulPlots | 2.6 | SoulPlots' architecture plan: yes, with R1 to R6; the squares in G6 to G10 |

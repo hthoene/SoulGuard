@@ -8,9 +8,9 @@ use soulkit::message::Message;
 use soulkit::polygon::Polygon;
 use soulkit::pos::{BlockBox, BlockPos};
 
-use super::write::{FIRST, LAST, Scalar};
+use super::write::{FIRST, LAST, Scalar, Written};
 use super::yaml::{Damage, Node, Piece, Placed, Text, Yaml, in_one_line};
-use crate::flag::{Flag, Flags, Group, Kind, Place, Unread, Value, Wrong};
+use crate::flag::{Flag, Flags, Group, Kind, Place, State, Unread, Value, Wrong};
 use crate::region::{People, Person, Prism, Region, RegionId, Shape};
 use crate::set::{Refused, RegionSet};
 
@@ -337,6 +337,7 @@ impl<'a> Reader<'a> {
     fn flags(&mut self, id: &RegionId) -> Result<Flags, Damage> {
         let mut flags = Flags::default();
         let mut unread = Vec::new();
+        let mut without_group = Vec::new();
         while let Some((key, line)) = self.yaml.key()? {
             let first = self.yaml.next()?;
             if matches!(&first.0, Piece::Text(text) if text.is_nothing()) {
@@ -363,6 +364,9 @@ impl<'a> Reader<'a> {
                 }
             };
             if !is_set {
+                if let Some((flag, IsGroup::Yes)) = self.find(&key.content) {
+                    without_group.push(flag);
+                }
                 let name = format!("{id}.flags.{}", key.content);
                 self.problems
                     .add(line, &name, Message::new("store.wrong-value"));
@@ -376,7 +380,20 @@ impl<'a> Reader<'a> {
                     text: in_one_line(node)?.into(),
                 })
             });
-            flags.set_unread(unread.collect::<Result<_, Damage>>()?);
+            let mut unread = unread.collect::<Result<Vec<_>, Damage>>()?;
+            for flag in without_group {
+                // Nobody knows for whom it was meant. Forbidding for all is safe, permitting is not.
+                let value = flags.get(flag);
+                let value = value.filter(|value| *value != Value::State(State::Deny));
+                if let Some(value) = value {
+                    flags.remove(flag);
+                    unread.push(Unread {
+                        key: flag.name().into(),
+                        text: Written(&value).to_string().into(),
+                    });
+                }
+            }
+            flags.set_unread(unread);
         }
         Ok(flags)
     }

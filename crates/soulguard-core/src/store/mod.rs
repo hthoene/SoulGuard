@@ -32,7 +32,7 @@ mod file;
 mod names;
 mod read;
 mod write;
-mod yaml;
+pub(crate) mod yaml;
 
 #[cfg(test)]
 mod tests;

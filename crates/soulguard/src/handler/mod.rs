@@ -104,11 +104,11 @@ pub fn register(load: &mut Load<SoulGuard, Concurrent>, wake: &mut Wake<Need>) -
     respawn::register(&mut handlers)?;
     health::register(&mut handlers)?;
     experience::register(&mut handlers)?;
+    players::register(&mut handlers)?;
+    mobs::register(&mut handlers)?;
     access::register(&mut handlers)?;
     blocks::register(&mut handlers)?;
     life::register(&mut handlers)?;
-    mobs::register(&mut handlers)?;
-    players::register(&mut handlers)?;
     potions::register(&mut handlers)?;
     trampling::register(&mut handlers)?;
     weather::register(&mut handlers)?;
