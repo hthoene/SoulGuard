@@ -2,7 +2,8 @@
 """A real Soulshale server with this plugin, in a new world below target/server.
 
 usage: server.py run [--wasm]                     starts it with its console; `stop` ends it
-       server.py test                             tries both builds: commands and settings
+       server.py test                             tries both builds: commands, settings, files, and
+                                                  what players may do
        server.py measure [--wasm] <command>...    tick time and peak memory after each command
 
 Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
@@ -21,6 +22,7 @@ import sys
 import threading
 import time
 import urllib.request
+import uuid
 
 from project import ID, ROOT, TARGET, VERSION
 
@@ -45,6 +47,8 @@ pause-when-empty-seconds=-1
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "soulshale-plugin-tools"
 START_SECONDS = 120
 STOP_SECONDS = 60
+# How long a player waits for what must not come.
+PATIENCE_SECONDS = 0.6
 
 
 def server_program():
@@ -78,6 +82,8 @@ class Server:
         kind = "wasm" if wasm else "native"
         self.folder = TARGET / "server" / kind
         if again:
+            properties = (self.folder / "server.properties").read_text()
+            self.port = int(re.search(r"server-port=(\d+)", properties)[1])
             self.start(console)
             return
         # Minecraft's data stays unpacked for the next start, everything else is new.
@@ -89,9 +95,9 @@ class Server:
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
-            port = 25565 if console else free.getsockname()[1]
+            self.port = 25565 if console else free.getsockname()[1]
         (self.folder / "eula.txt").write_text("eula=true\n")
-        (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
+        (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
 
     def start(self, console):
@@ -105,6 +111,8 @@ class Server:
             stderr=None if console else subprocess.STDOUT,
             text=True,
             errors="replace",
+            # The plugin says which handlers wake and rest.
+            env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
         )
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
@@ -129,13 +137,16 @@ class Server:
             if self.news.wait_for(find, seconds):
                 return find()
         self.process.kill()
-        tail = "\n".join(self.lines[-30:])
+        tail = "\n".join([line for line in self.lines if "/DEBUG]" not in line][-30:])
         sys.exit(f"no line like {pattern!r} within {seconds} s:\n{tail}")
+
+    def say(self, command):
+        self.process.stdin.write(command + "\n")
+        self.process.stdin.flush()
 
     def ask(self, command, pattern, seconds=10):
         start = len(self.lines)
-        self.process.stdin.write(command + "\n")
-        self.process.stdin.flush()
+        self.say(command)
         return self.wait_for(pattern, seconds, start)
 
     def stop(self):
@@ -157,6 +168,60 @@ class Server:
         pathlib.Path(f"/proc/{self.process.pid}/clear_refs").write_text("5")
 
 
+class Player:
+    """A player on a server. `heard` holds what the server sent, as words."""
+
+    def __init__(self, server, name):
+        self.server = server
+        self.name = name
+        self.heard = []
+        self.process = subprocess.Popen(
+            [TARGET / "tester/debug/player", str(server.port), name],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        threading.Thread(target=self.read, daemon=True).start()
+        self.wait_for("at")
+
+    def read(self):
+        for line in self.process.stdout:
+            self.heard.append(line.rstrip("\n").split(" ", 1)[1])
+
+    def wait_for(self, kind, start=0, seconds=20):
+        """The first line of this kind from `start` on, without the kind."""
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            for line in self.heard[start:]:
+                if line.startswith(kind + " "):
+                    return line[len(kind) + 1 :]
+            time.sleep(0.02)
+        sys.exit(f"{self.name} got no {kind!r} within {seconds} s; last: {self.heard[-10:]}")
+
+    def do(self, line):
+        """Does it and answers what the server sent since."""
+        start = len(self.heard)
+        self.process.stdin.write(line + "\n")
+        self.process.stdin.flush()
+        time.sleep(PATIENCE_SECONDS)
+        return self.heard[start:]
+
+    def go(self, x, y, z):
+        start = len(self.heard)
+        self.server.say(f"tp {self.name} {x} {y} {z}")
+        self.wait_for("at", start)
+
+    def leave(self):
+        self.process.stdin.close()
+        self.process.wait(10)
+
+
+def build_tester():
+    manifest = ROOT / "scripts/tester/Cargo.toml"
+    build = f"cargo build --quiet --locked --manifest-path {manifest} --target-dir {TARGET / 'tester'}"
+    subprocess.run(["bash", "-c", f". {ROOT}/scripts/env.sh && {build}"], check=True)
+
+
 def report(*words):
     # In one piece, since both builds are tried at the same time.
     sys.stdout.write(" ".join(str(word) for word in words) + "\n")
@@ -164,13 +229,14 @@ def report(*words):
 
 
 def test():
+    build_tester()
     # Side by side: most of the time is the start of the servers.
     failed = []
 
     def one(wasm):
         try:
             test_build(wasm)
-        except SystemExit as end:
+        except (SystemExit, Exception) as end:
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
@@ -195,6 +261,89 @@ def regions(count):
 """
     plot = "  p{0}: {{type: cuboid, min: {{x: {0}, y: 0, z: 0}}, max: {{x: {0}, y: 9, z: 9}}, parent: town}}\n"
     return first + "".join(plot.format(number) for number in range(1, count))
+
+
+def protected():
+    """Where players try what they may: the ground of the flat world is at y -61."""
+    # The UUID a server without accounts gives to Anna.
+    anna = uuid.UUID(bytes=hashlib.md5(b"OfflinePlayer:Anna").digest(), version=3)
+    box = "type: cuboid, min: {{x: {}, y: {}, z: 200}}, max: {{x: {}, y: 99, z: 209}}"
+    return f"""regions:
+  home: {{{box.format(200, -64, 209)}, members: {{unique-ids: [{anna}]}}}}
+  yard: {{{box.format(210, -64, 219)}, members: {{players: [anna]}}, flags: {{deny-message: '`rNo, %name%: %what%!'}}}}
+  attic: {{{box.format(220, -59, 229)}}}
+"""
+
+
+def test_players(server, worlds, ask, check):
+    """What strangers and members may, with breaking and placing blocks."""
+    ours = "Protected! You are not allowed to {} here."
+    # Without regions nothing is asked.
+    for world in ("world", "world_nether"):
+        (worlds / world / "regions.yml").write_text("regions: {}\n")
+        server.ask(f"rg load -f -w {world}", rf"{world} is loaded\. Regions: 0\.")
+    server.wait_for(r"handlers that rest: \[Break, Place\]", 10)
+    server.ask("forceload add 200 200 239 209", "force loaded")
+    while "failed" in server.ask("execute if loaded 239 0 209", r"Test (passed|failed)"):
+        time.sleep(0.1)
+    anna, ben = Player(server, "Anna"), Player(server, "Ben")
+
+    def block(x, y, z, kind):
+        answer = server.ask(f"execute if block {x} {y} {z} {kind}", r"Test (passed|failed)")
+        return "passed" in answer
+
+    def tries(player, x, may, said=None):
+        """Breaks the ground at x and places a stone on the ground beside it."""
+        player.go(x + 0.5, -60, 203.5)
+        server.ask(f"item replace entity {player.name} hotbar.0 with stone", "Replaced")
+        where, name = f"at {x}", player.name
+        for what, line, place, free in (
+            ("break blocks", "break 1 -1 0", (x + 1, -61, 203), True),
+            ("place blocks", "click main 0 -1 1", (x, -60, 204), False),
+        ):
+            heard = player.do(line)
+            is_done = block(*place, "air") == free
+            told = [text[5:] for text in heard if text.startswith("chat ") and "chat.type.admin" not in text]
+            wanted = [] if may else [said.format(what)]
+            check(is_done == may and told == wanted, f"{name} may {'' if may else 'not '}{what} {where}: {told}")
+            smoke = any(text == "particles" for text in heard)
+            check(smoke != may, f"{name} sees {'no ' if may else ''}smoke")
+            if not may:
+                back = "block {} {} {} ".format(*place)
+                check(any(text.startswith(back) for text in heard), "the client gets the block again")
+
+    tries(ben, 230, True)
+    start = len(server.lines)
+    (worlds / "world/regions.yml").write_text(protected())
+    ask("rg load -w world", r"world is loaded\. Regions: 3\.")
+    server.wait_for(r"handlers that wake: \[Break, Place\]", 10, start)
+    tries(anna, 201, True)
+    tries(ben, 203, False, ours)
+    tries(anna, 211, True)
+    tries(ben, 213, False, "No, Ben: {}!")
+    tries(ben, 233, True)
+
+    # The upper half of a door lies in the region, the lower one does not.
+    ben.go(222.5, -60, 203.5)
+    server.ask("item replace entity Ben hotbar.0 with oak_door", "Replaced")
+    told = ben.do("click main 0 -1 2")
+    check(f"chat {ours.format('place blocks')}" in told and block(222, -60, 205, "air"), "no half of a door")
+    server.ask("setblock 224 -60 203 oak_door[half=lower]", "Changed")
+    server.ask("setblock 224 -59 203 oak_door[half=upper]", "Changed")
+    told = ben.do("break 2 0 0")
+    check(f"chat {ours.format('break blocks')}" in told and block(224, -60, 203, "oak_door"), "the door stays")
+    told = [text for line in ("break 2 0 0", "break 2 1 0") for text in ben.do(line)]
+    check(len([text for text in told if text.startswith("chat ")]) == 2, "and Ben is told each time")
+
+    server.ask("op Ben", "operator")
+    tries(ben, 205, True)
+    start = len(server.lines)
+    (worlds / "world/regions.yml").write_text("regions: {}\n")
+    server.ask("rg load -w world", r"world is loaded\. Regions: 0\.")
+    server.wait_for(r"handlers that rest: \[Break, Place\]", 10, start)
+    check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
+    anna.leave()
+    ben.leave()
 
 
 def test_build(wasm):
@@ -253,6 +402,8 @@ def test_build(wasm):
     check(nether.read_text() == BROKEN, "the broken file is as it was")
     nether.write_text(regions(1))
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
+
+    test_players(server, worlds, ask, check)
 
     # Killed while it writes a large file.
     town.write_text(regions(20_000))
