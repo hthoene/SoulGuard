@@ -17,10 +17,12 @@ soulkit::area! {
     addowner, addmember, removeowner, removemember,
     flag, flags, info, list,
     setpriority, setparent,
+    bypass,
     load, save,
 }
 
 pub use area::as_selection;
+pub use bypass::{bypass_node, bypass_status, may_bypass};
 
 const REGION: Group = Group::new(&["region", "rg"]);
 

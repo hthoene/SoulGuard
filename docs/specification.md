@@ -82,8 +82,8 @@ Commands look like this:
 ### 2.5 Bypass
 
 - Whoever has `soulguard.region.bypass.<world>` is not held up by regions in that world: building, using, entry and exit, blocked commands, chat flags, item drops. **A `pvp` flag set to deny still holds** [P].
-- `/rg bypass` switches this off and on for oneself (9.4).
-- Operators have all permissions unless `op-permissions = false`, so an operator does not notice any protection. `/rg info` and the region wand say so to an operator, because "protection does not work" often means just this [Q].
+- `/rg bypass` switches this off and on for oneself (9.4). With `regions.disable-bypass-by-default` it is off after joining.
+- Operators have all permissions unless `op-permissions = false`, so an operator does not notice any protection until `/rg bypass`. As long as the bypass is on, `/rg info` and the region wand say so to an operator, because "protection does not work" often means just this [Q].
 - Flags that are not about protection also hold for bypassing players: greetings, healing, time and weather, invincibility [T]; titles likewise. **The exception is `game-mode`:** it does not change a player with bypass [T].
 
 ### 2.6 Messages
@@ -603,7 +603,7 @@ Right click with the item from `regions.wand` (leather) on a block lists the reg
 
 > **`/rg bypass [on | off]`** (`toggle-bypass`) · `soulguard.region.toggle-bypass` · common · player
 
-Switches the own bypass until logout; needs the bypass permission as well. Settings `disable-bypass-by-default` and `announce-bypass-status`.
+Switches the own bypass until logout, in all worlds at once; without a word it changes to the other state. Needs the bypass permission for at least one world as well; switching it on in a world without that permission says so. After joining it is on, unless `disable-bypass-by-default` is set. With `announce-bypass-status` those who may pass regions are told on joining.
 
 ### 9.5 Data
 

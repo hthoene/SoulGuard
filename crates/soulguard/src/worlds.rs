@@ -133,6 +133,11 @@ impl Worlds {
         self.shared.texts.get_or_init(|| Arc::clone(texts));
     }
 
+    /// The settings of the whole server.
+    pub fn settings(&self) -> &Settings {
+        &self.shared.settings
+    }
+
     /// The present state of all worlds.
     pub fn view(&self) -> Arc<View> {
         self.shared.state.get()

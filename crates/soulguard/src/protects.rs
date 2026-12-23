@@ -30,12 +30,9 @@ impl Protects for SoulGuard {
     }
 
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
-        let node = |world: &World| format!("soulguard.region.bypass.{}", world.name);
-        let Some(node) = self.worlds.with(key(refusal.world), node) else {
-            return false;
-        };
-        let player = Player::new(Uuid::from_u128(player));
-        player.has_permission(&node).unwrap_or(false)
+        let passes = |world: &World| !self.bypass.is_held_up(player, world);
+        let world = key(refusal.world);
+        self.worlds.with(world, passes).unwrap_or(false)
     }
 
     fn tells(&self, refusal: &Refusal<'_, Why>, last: Option<Told<Why>>) -> bool {

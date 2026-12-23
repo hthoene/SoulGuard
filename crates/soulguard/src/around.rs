@@ -12,6 +12,7 @@ use soulkit_server::sdk::services::{self, Contract, Groups};
 use soulkit_server::sdk::{Ctx, Owner, Player, Result, Uuid, World, WorldHandle, raw, scheduler};
 use soulkit_server::{Reply, worlds as server_worlds};
 
+use crate::bypass::Bypass;
 use crate::identity::Known;
 use crate::names;
 use crate::worlds::{Worlds, handle, key};
@@ -27,6 +28,7 @@ pub struct Around {
     pub worlds: Worlds,
     /// Who the players are.
     pub known: Known,
+    pub bypass: Bypass,
 }
 
 impl Identity for Around {
@@ -82,6 +84,14 @@ impl Server for Around {
 
     fn look_up_name(&self, player: u128) -> Option<String> {
         names::look_up(player)
+    }
+
+    fn bypass(&self, player: u128) -> bool {
+        self.bypass.is_on(player)
+    }
+
+    fn set_bypass(&self, player: u128, is_on: bool) {
+        self.bypass.set(player, is_on);
     }
 
     fn groups(&self) -> Option<Vec<String>> {
