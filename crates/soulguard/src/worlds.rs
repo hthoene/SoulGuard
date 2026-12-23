@@ -10,7 +10,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use soulguard_commands::{Effect, Worlds as Which};
+use soulguard_commands::Worlds as Which;
+use soulguard_commands::seen::Edit;
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Settings};
 use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
@@ -86,8 +87,17 @@ enum Kept {
     Gone,
 }
 
-const fn key(world: WorldHandle) -> WorldKey {
+/// The world as the core names it.
+pub const fn key(world: WorldHandle) -> WorldKey {
     WorldKey {
+        index: world.index,
+        generation: world.generation,
+    }
+}
+
+/// The world as the server names it.
+pub const fn handle(world: WorldKey) -> WorldHandle {
+    WorldHandle {
         index: world.index,
         generation: world.generation,
     }
@@ -161,10 +171,56 @@ impl Worlds {
         }
     }
 
-    /// Does what a command wants, in the background, and answers from there.
-    pub fn perform(&self, effect: Effect, reply: Reply) -> Result<()> {
+    /// Changes the regions of a world in one step, which counts at once and is saved soon. An
+    /// error changes nothing.
+    pub fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
+        let gone = || Message::new("region.no-world").tone(Tone::Error);
+        self.shared.edit_at(
+            |_| Some(world),
+            gone,
+            |world| {
+                if world.is_open {
+                    edit(&mut world.regions)
+                } else {
+                    Err(Message::new("region.closed")
+                        .arg(&*world.name)
+                        .tone(Tone::Error))
+                }
+            },
+        )?;
+        self.saving.ask();
+        Ok(())
+    }
+
+    /// Reads regions again, in the background, and answers from there.
+    pub fn load(&self, which: Which, force: bool, reply: Reply) -> Result<()> {
+        self.of_each(which, reply, move |shared, name, lines| {
+            shared.answer_load(name, force, lines);
+        })
+    }
+
+    /// Writes regions, in the background, and answers from there.
+    pub fn save(&self, which: Which, reply: Reply) -> Result<()> {
+        self.of_each(which, reply, Shared::answer_save)
+    }
+
+    fn of_each(
+        &self,
+        which: Which,
+        reply: Reply,
+        answer: impl Fn(&Shared, &Arc<str>, &mut Vec<Message>) + Send + 'static,
+    ) -> Result<()> {
         let shared = Arc::clone(&self.shared);
-        scheduler::run_async(move || reply.send(shared.perform(&effect)))?;
+        scheduler::run_async(move || {
+            let mut lines = Vec::new();
+            for name in shared.named(&which) {
+                answer(&shared, &name, &mut lines);
+            }
+            if lines.is_empty() {
+                lines.push(Message::new("region.no-world").tone(Tone::Error));
+            }
+            reply.send(lines);
+        })?;
         Ok(())
     }
 }
@@ -293,10 +349,21 @@ impl Shared {
         name: &str,
         edit: impl FnOnce(&mut World) -> std::result::Result<R, Kept>,
     ) -> std::result::Result<R, Kept> {
+        let find = |view: &View| view.find(name).map(|world| world.key);
+        self.edit_at(find, || Kept::Gone, edit)
+    }
+
+    /// Changes the world `find` names; `gone` is the error if there is none.
+    fn edit_at<R, E>(
+        &self,
+        find: impl FnOnce(&View) -> Option<WorldKey>,
+        gone: impl Fn() -> E,
+        edit: impl FnOnce(&mut World) -> std::result::Result<R, E>,
+    ) -> std::result::Result<R, E> {
         self.state.change(&(), |view| {
-            let key = view.find(name).ok_or(Kept::Gone)?.key;
+            let key = find(view).ok_or_else(&gone)?;
             let mut next = view.clone();
-            let result = edit(next.world_mut(key).ok_or(Kept::Gone)?)?;
+            let result = edit(next.world_mut(key).ok_or_else(&gone)?)?;
             Ok((next, result))
         })
     }
@@ -419,15 +486,11 @@ impl Shared {
         )
     }
 
-    /// Does what a command wants, and answers.
-    fn perform(&self, effect: &Effect) -> Vec<Message> {
-        let (which, force) = match effect {
-            Effect::Load { worlds, force } => (worlds, *force),
-            Effect::Save(worlds) => (worlds, false),
-        };
+    /// The names of the worlds somebody means.
+    fn named(&self, which: &Which) -> Vec<Arc<str>> {
         let view = self.state.get();
-        let names: Vec<_> = match which {
-            Which::All => view.worlds().map(|world| &world.name).cloned().collect(),
+        match which {
+            Which::All => view.worlds().map(|world| Arc::clone(&world.name)).collect(),
             Which::Named(name) => vec![Arc::clone(name)],
             Which::Here(id) => {
                 let world = worlds::find(id).and_then(|world| view.world(key(world.0)));
@@ -436,18 +499,7 @@ impl Shared {
                     .into_iter()
                     .collect()
             }
-        };
-        if names.is_empty() {
-            return vec![Message::new("region.no-world").tone(Tone::Error)];
         }
-        let mut lines = Vec::new();
-        for name in &names {
-            match effect {
-                Effect::Load { .. } => self.answer_load(name, force, &mut lines),
-                Effect::Save(_) => self.answer_save(name, &mut lines),
-            }
-        }
-        lines
     }
 
     fn answer_load(&self, name: &Arc<str>, force: bool, lines: &mut Vec<Message>) {

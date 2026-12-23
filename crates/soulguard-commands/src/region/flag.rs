@@ -1,0 +1,382 @@
+//! `/rg flag`: sets a flag of a region, for whom it holds, or takes it away.
+
+use std::sync::Arc;
+
+use soulguard_core::flag::{self, Entries, Flag, Group, Kind, Note, Place, State, Value};
+use soulguard_core::region::{Region, RegionId};
+use soulguard_core::view::World as Around;
+use soulkit::arguments;
+use soulkit::command::{Failure, Optional, Required, Setting, Switch};
+use soulkit::message::Message;
+use soulkit::pos::BlockPos;
+
+use super::REGION;
+use super::kind::{FlagValue, Known, OneFlag, Whom, World};
+use crate::access::{self, On};
+use crate::seen::{find_or_global, refused};
+use crate::{Call, Command, SoulGuard, look, value};
+
+/// All flags of a region.
+pub const NODE: &str = "soulguard.region.flag";
+/// The region, if [`FLAGS`] permits the flag.
+pub const REGIONS: &str = "soulguard.region.flag.regions";
+/// One flag, if [`REGIONS`] permits the region; the names of flag and value stand behind it.
+const FLAGS: &str = "soulguard.region.flag.flags";
+/// Places outside of the region.
+const OUTSIDE: &str = "soulguard.region.locationoverride";
+
+/// Characters of a value in a permission.
+const NODE_VALUE: usize = 100;
+
+arguments! {
+    struct Input for SoulGuard {
+        id: RegionId = Required(Known(&[NODE, REGIONS])),
+        flag: Flag = Required(OneFlag),
+        value: Option<String> = Optional(FlagValue),
+        world: Option<Arc<str>> = Setting('w', World),
+        group: Option<Group> = Setting('g', Whom),
+        empty: bool = Switch('e'),
+    }
+}
+
+pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
+    let input = Input::read(given)?;
+    let world = access::world(call, input.world.as_ref())?;
+    let (flag, group) = (input.flag, input.group);
+    let all = access::region_for(call, world, &input.id, NODE);
+    let on = match all {
+        Err(_) => access::region_for(call, world, &input.id, REGIONS)?,
+        Ok(on) => on,
+    };
+    let value = wanted(call, &on, flag, input.value.as_deref(), input.empty)?;
+    let id = on.id();
+    let present = on.region.flags.get(flag);
+    let after = match (&value, group) {
+        (Some(value), _) => Some(value),
+        (None, Some(_)) => present.as_ref(),
+        (None, None) => None,
+    };
+    if !may_set(call, &on, flag, after) {
+        return Err(Message::new("region.flag.no-permission")
+            .arg(look::name(flag.name()))
+            .arg(look::name(id.as_str()))
+            .into());
+    }
+
+    if group.is_some() && !on.region.flags.clone().set_group(flag, group) {
+        return Err(Message::new("region.flag.no-group")
+            .arg(look::name(flag.name()))
+            .into());
+    }
+    let change = |region: &mut Region| match &value {
+        None if group.is_none() => region.flags.remove(flag),
+        value => {
+            // The kind of the value and the group were checked before.
+            let _ = value
+                .as_ref()
+                .is_none_or(|value| region.flags.set(flag, value.clone()));
+            let _ = group.is_none() || region.flags.set_group(flag, group);
+        }
+    };
+    let now = call.own().change(world.key, |regions| {
+        let number = find_or_global(regions, id)?;
+        regions
+            .change(number, change)
+            .map_err(|why| refused(why, id.as_str()))?;
+        Ok(regions.get(number).map(|region| region.flags.clone()))
+    })?;
+    let now = now.unwrap_or_default();
+    let (name, region) = (look::name(flag.name()), look::name(id.as_str()));
+    let whom = now.own_group(flag).map(|group| look::value(group.name()));
+    let mut lines = vec![match (now.get(flag), whom) {
+        (Some(value), None) => Message::new("region.flag.set")
+            .arg(name)
+            .arg(region)
+            .arg(value::shown(&value)),
+        (Some(value), Some(whom)) => Message::new("region.flag.set-for")
+            .arg(name)
+            .arg(region)
+            .arg(value::shown(&value))
+            .arg(whom),
+        (None, Some(whom)) => Message::new("region.flag.only-group")
+            .arg(name)
+            .arg(region)
+            .arg(whom),
+        (None, None) => Message::new("region.flag.removed").arg(name).arg(region),
+    }];
+    if let Some(value) = now.get(flag) {
+        lines.extend(advice(world, id, flag, &value, now.group(flag)));
+    }
+    Ok(lines.into())
+})
+.within(&REGION)
+.asks_itself()
+.text("region.flag")
+.takes(Input::PARAMS);
+
+/// The value the sender wants; `None` if they gave none.
+fn wanted(
+    call: &Call<'_>,
+    on: &On<'_>,
+    flag: Flag,
+    typed: Option<&str>,
+    empty: bool,
+) -> Result<Option<Value>, Failure> {
+    let Some(text) = typed.filter(|text| !text.is_empty()) else {
+        return match flag.kind() {
+            _ if !empty => Ok(None),
+            Kind::Text => Ok(Some(Value::Text("".into()))),
+            Kind::List(_) => Ok(Some(Value::List([].into()))),
+            _ => Err(Message::new("region.flag.not-empty")
+                .arg(look::name(flag.name()))
+                .into()),
+        };
+    };
+    if empty {
+        return Err(Message::new("region.flag.empty-or-value").into());
+    }
+    let value = if flag.kind() == Kind::Place && text.trim().eq_ignore_ascii_case("here") {
+        here(call, on.world)?
+    } else {
+        let value = value::read(flag, text, &on.world.name);
+        value.map_err(|what| access::at(call, text, what))?
+    };
+    if let Value::Place(place) = &value
+        && on.world.settings.regions.location_flags_only_inside_regions
+        && !on.region.shape.contains(block(place))
+        && !on.may(call.caller(), OUTSIDE)
+    {
+        return Err(Message::new("region.flag.outside")
+            .arg(look::name(on.id().as_str()))
+            .into());
+    }
+    Ok(Some(value))
+}
+
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "a cast to a smaller number stops at its limits"
+)]
+fn block(place: &Place) -> BlockPos {
+    let [x, y, z] = place.at.map(|n| n.floor() as i32);
+    BlockPos::new(x, y, z)
+}
+
+/// Where the player stands and looks.
+fn here(call: &Call<'_>, world: &Around) -> Result<Value, Failure> {
+    let location = call.own().server.location(call.player()?);
+    let location = location.ok_or_else(|| Message::new("common.no-position"))?;
+    if location.world != world.key {
+        return Err(Message::new("region.flag.elsewhere")
+            .arg(look::name(&*world.name))
+            .into());
+    }
+    let short = |n: f64| (n * 100.0).round() / 100.0;
+    #[allow(clippy::cast_possible_truncation, reason = "it was an f32 before")]
+    let angle = |n: f32| short(f64::from(n)) as f32;
+    Ok(Value::Place(Arc::new(Place {
+        world: Arc::clone(&world.name),
+        at: location.at.map(short),
+        yaw: angle(location.yaw),
+        pitch: angle(location.pitch),
+    })))
+}
+
+/// Whether the sender may give the flag this value there; `None` takes it away.
+fn may_set(call: &Call<'_>, on: &On<'_>, flag: Flag, value: Option<&Value>) -> bool {
+    let caller = call.caller();
+    if on.may(caller, NODE) {
+        return true;
+    }
+    let value = value.map_or_else(|| "unset".to_owned(), ToString::to_string);
+    let value = value.to_lowercase();
+    let word = value
+        .chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '.' | ','))
+        .take(NODE_VALUE)
+        .collect::<String>();
+    on.may(caller, REGIONS) && on.may(caller, &format!("{FLAGS}.{flag}.{word}"))
+}
+
+/// What is often meant otherwise.
+fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group) -> Vec<Message> {
+    let mut lines = Vec::new();
+    if flag == flag::BUILD {
+        lines.push(match value {
+            Value::State(State::Allow) if id.is_global() => "region.flag.build-global-allow",
+            _ if id.is_global() => "region.flag.build-global-deny",
+            _ => "region.flag.build",
+        });
+    }
+    if id.is_global() && group != Group::All {
+        lines.push("region.flag.global-group");
+    }
+    if flag.is_nature() && matches!(group, Group::Members | Group::Owners) {
+        lines.push("region.flag.nature-group");
+    }
+    match flag.note() {
+        Some(Note::HighFrequency) if !world.settings.regions.high_frequency_flags => {
+            lines.push("region.flag.high-frequency");
+        }
+        Some(Note::Waits) => lines.push("region.flag.waits"),
+        _ => {}
+    }
+    if matches!(flag.kind(), Kind::List(Entries::Commands)) && *value == Value::List([].into()) {
+        lines.push("region.flag.no-commands");
+    }
+    let lines = lines.into_iter().map(Message::new);
+    lines.map(look::warning).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use soulkit::testing::complete_line;
+
+    use crate::COMMANDS;
+    use crate::testing::{Town, lines};
+
+    fn town() -> Town {
+        let town = Town::new();
+        town.region("inn", 0, 9);
+        town
+    }
+
+    #[test]
+    fn a_flag_gets_a_value_a_group_and_loses_both() {
+        let town = town();
+        let set = |line: &str| {
+            let answer = lines(&format!("/rg flag inn {line}"), &town.anna());
+            (answer.join(" | "), town.show("inn"))
+        };
+        let shape = "inn 0,0,0 9,9,9";
+        assert_eq!(
+            set("pvp Deny"),
+            ("pvp of inn is now: deny".into(), format!("{shape} pvp=deny"))
+        );
+        assert_eq!(
+            set("pvp -g nonmembers"),
+            ("pvp of inn is now: deny, for nonmembers".into(), format!("{shape} pvp=deny/nonmembers"))
+        );
+        assert_eq!(
+            set("pvp"),
+            ("pvp of inn is no longer set.".into(), shape.into())
+        );
+        assert_eq!(
+            set("use -g owners"),
+            (
+                "use of inn will hold for owners as soon as it has a value.".into(),
+                format!("{shape} use/owners")
+            )
+        );
+        assert_eq!(set("use allow").1, format!("{shape} use=allow/owners"));
+        assert_eq!(set("use -g all").1, format!("{shape} use=allow"));
+    }
+
+    #[test]
+    fn a_text_is_the_rest_of_the_line_and_can_be_empty() {
+        let town = town();
+        lines("/rg flag inn greeting -g members Hi -g you,  %name%! -w world", &town.anna());
+        assert_eq!(
+            town.show("inn"),
+            "inn 0,0,0 9,9,9 greeting=Hi -g you,  %name%!/members"
+        );
+        let answer = lines("/rg flag inn greeting -e", &town.anna());
+        assert_eq!(answer, ["greeting of inn is now: empty, for members"]);
+        let answer = lines("/rg flag inn pvp -e", &town.anna());
+        assert_eq!(answer, ["pvp has no empty value. Without a value the flag is taken away."]);
+        let answer = lines("/rg flag inn greeting Hi -e", &town.anna());
+        assert_eq!(answer, ["-e sets an empty value, so give no other one."]);
+    }
+
+    #[test]
+    fn mistakes_are_marked_and_explained() {
+        let town = town();
+        let answer = lines("/rg flag inn pvq deny", &town.anna());
+        assert_eq!(
+            answer[..2],
+            [
+                "There is no flag pvq. Perhaps you mean: pvp",
+                "/region flag inn pvq ← here deny"
+            ]
+        );
+        let answer = lines("/rg flag inn pvp maybe", &town.anna());
+        assert_eq!(answer[0], "This is no value for pvp, which needs one of: allow, deny.");
+        let answer = lines("/rg flag inn spawn 1,2", &town.anna());
+        assert_eq!(answer[1], "/region flag inn spawn 1,2 ← here");
+        let answer = lines("/rg flag inn nonplayer-protection-domains a -g all", &town.anna());
+        assert_eq!(answer, ["nonplayer-protection-domains always holds for everybody, so -g does not go with it."]);
+        assert_eq!(town.show("inn"), "inn 0,0,0 9,9,9");
+    }
+
+    #[test]
+    fn a_place_is_where_the_player_stands() {
+        let town = town();
+        lines("/rg flag inn spawn here", &town.anna());
+        assert_eq!(town.show("inn"), "inn 0,0,0 9,9,9 spawn=10.5,64,-4.5,90,0");
+        let nether = lines("/rg flag __global__ spawn here -w world_nether", &town.anna());
+        assert_eq!(nether, ["You are not in world_nether."]);
+        town.settings(|settings| settings.regions.location_flags_only_inside_regions = true);
+        let anna = town.anna().without("soulguard.region.locationoverride");
+        let anna = anna.without("soulguard.region.locationoverride.inn");
+        let answer = lines("/rg flag inn spawn here", &anna);
+        assert_eq!(answer, ["This place is outside of inn."]);
+        lines("/rg flag inn spawn 9.9,1,0", &anna);
+        assert_eq!(town.show("inn"), "inn 0,0,0 9,9,9 spawn=9.9,1,0,0,0");
+    }
+
+    #[test]
+    fn single_flags_can_be_permitted() {
+        let town = town();
+        lines("/rg addowner inn Anna", &town.anna());
+        let anna = || {
+            town.anna_with(&[
+                "soulguard.region.flag.regions.own.inn",
+                "soulguard.region.flag.flags.use.deny.inn",
+                "soulguard.region.flag.flags.greeting.hiyou",
+                "soulguard.region.flag.flags.use.unset",
+            ])
+        };
+        for (line, is_right) in [
+            ("use deny", true),
+            ("use allow", false),
+            ("use -g members", true),
+            ("use", true),
+            ("greeting Hi, you", true),
+            ("greeting", false),
+        ] {
+            let answer = lines(&format!("/rg flag inn {line}"), &anna());
+            let refused = answer[0].starts_with("You may not give");
+            assert_eq!(refused, !is_right, "{line}: {answer:?}");
+        }
+        town.region("mill", 20, 29);
+        let answer = lines("/rg flag mill use deny", &anna());
+        assert_eq!(answer, ["You may not do this with the region mill."]);
+    }
+
+    #[test]
+    fn what_is_often_wrong_is_told() {
+        let town = town();
+        let advice = |line: &str| lines(&format!("/rg flag {line}"), &town.anna()).len() - 1;
+        assert_eq!(advice("inn build deny"), 1);
+        assert_eq!(advice("__global__ build deny"), 1);
+        assert_eq!(advice("__global__ pvp deny -g nonmembers"), 1);
+        assert_eq!(advice("inn leaf-decay deny -g members"), 1);
+        assert_eq!(advice("inn lava-flow deny"), 1);
+        assert_eq!(advice("inn enderdragon-block-damage deny"), 1);
+        assert_eq!(advice("inn chest-access deny"), 0);
+        town.settings(|settings| settings.regions.high_frequency_flags = true);
+        assert_eq!(advice("inn lava-flow deny"), 0);
+    }
+
+    #[test]
+    fn values_that_fit_the_flag_are_offered() {
+        let town = town();
+        let anna = town.anna();
+        let offered = |line| complete_line(COMMANDS, line, &anna);
+        assert_eq!(offered("/rg flag i"), ["/rg flag inn"]);
+        assert_eq!(offered("/rg flag inn item-p"), ["/rg flag inn item-pickup"]);
+        assert_eq!(offered("/rg flag inn pvp d"), ["/rg flag inn pvp deny"]);
+        assert_eq!(offered("/rg flag inn game-mode a"), ["/rg flag inn game-mode adventure"]);
+        assert_eq!(offered("/rg flag inn pvp -g o"), ["/rg flag inn pvp -g owners"]);
+    }
+}

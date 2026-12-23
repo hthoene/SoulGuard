@@ -268,8 +268,54 @@ def test_build(wasm):
     report("ok ", build, "killed", "with a part of the new file" if part.exists() else "after writing")
     server = Server(wasm, again=True)
     saw(r"world is loaded\. Regions: 20000\.")
+    try_regions(ask, check, nether)
+    server.stop()
+    server = Server(wasm, again=True)
+    try_restart(ask)
     server.stop()
     report("ok ", build, "stopped")
+
+
+def try_regions(ask, check, file):
+    """The commands for regions, in a world with one region: town."""
+    there = "-w world_nether"
+    ask(f"rg define {there} -b 9,9,9,0,0,0 market", r"market is a region now: 10 × 10 × 10 blocks")
+    ask(f"rg define {there} market", r"There is a region market already")
+    ask(f"rg define {there} -g shape", r"shape is a template now")
+    ask(f"rg redefine {there} -b 0,0,0,4,4,4 market", r"market has another place now: 5 × 5 × 5 blocks")
+    # The server is in offline mode, so there is a UUID for every name.
+    ask(f"rg addowner {there} market Anna", r"Owners added to market: Anna")
+    ask(f"rg addmember {there} market -n Ben", r"Members added to market: Ben")
+    ask(f"rg addmember {there} market g:builders", r"Members added to market: g:builders")
+    ask(f"rg removemember {there} market g:builders", r"Members removed from market: g:builders")
+    ask(f"rg flag {there} market pvp deny", r"pvp of market is now: deny")
+    ask(f"rg flag {there} market -g nonmembers use deny", r"use of market is now: deny, for non_?members")
+    ask(f"rg flag {there} market greeting Hello, %name%!", r"greeting of market is now: Hello, %name%!")
+    ask(f"rg flag {there} market pvp perhaps", r"This is no value for pvp")
+    ask(f"rg setpriority {there} market 7", r"market has the priority 7 now")
+    ask(f"rg setparent {there} market town", r"town is the parent of market now")
+    ask(f"rg setparent {there} town market", r"market cannot be the parent here")
+    ask(f"rg list {there}", r"Regions of world_nether")
+    ask(f"rg flags {there} market", r"Flags of market")
+    ask(f"rg remove {there} town", r"town has children")
+    ask(f"rg remove {there} shape", r"shape is removed")
+    # Saved by itself, a moment after the last change.
+    end = time.monotonic() + 15
+    while "priority: 7" not in file.read_text() and time.monotonic() < end:
+        time.sleep(0.1)
+    text = file.read_text()
+    check("priority: 7" in text and "shape" not in text, "changes are saved by themselves")
+
+
+def try_restart(ask):
+    """What try_regions made is still there."""
+    info = "rg info -w world_nether market"
+    ask(info, r"Place: 5 × 5 × 5 blocks.*, from 0, ?0, ?0 to 4, ?4, ?4")
+    # In offline mode the server knows no name of a player it has never seen.
+    ask(info, r"Owners: ea283120-d753-3479-9032-9e51bbc1b8c0")
+    ask(info, r"Members: ben")
+    ask(info, r"Flags: .*greeting: Hello, %name%!")
+    ask(info, r"Parents: .*town")
 
 
 def measure(wasm, commands):

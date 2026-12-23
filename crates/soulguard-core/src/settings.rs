@@ -24,6 +24,7 @@ settings! {
     pub struct Settings {
         commands: Commands,
         protection: Protection,
+        regions: Regions,
     }
 }
 
@@ -41,6 +42,17 @@ settings! {
         /// Where regions overlap, only those with the highest priority there say who is a member.
         /// Advisable for plots in a town, whose people shall not count as members of the plots.
         use_max_priority_association: bool = false => Switch,
+    }
+}
+
+settings! {
+    pub struct Regions {
+        /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
+        /// at each step of fire and fluids costs time as soon as a region has one of them.
+        high_frequency_flags: bool = false => Switch,
+        /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
+        /// soulguard.region.locationoverride may set others all the same.
+        location_flags_only_inside_regions: bool = false => Switch,
     }
 }
 

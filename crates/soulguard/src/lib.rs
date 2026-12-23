@@ -2,6 +2,8 @@
 
 #![deny(unsafe_code)]
 
+mod around;
+mod names;
 mod plugin;
 mod worlds;
 

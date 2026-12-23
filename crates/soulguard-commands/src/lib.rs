@@ -6,25 +6,31 @@
 
 #![forbid(unsafe_code)]
 
+mod access;
 mod admin;
+mod look;
 mod region;
+pub mod seen;
+mod similar;
 #[cfg(test)]
 mod testing;
+mod value;
 
-use std::sync::Arc;
+use soulguard_core::region::Shape;
+use soulguard_core::view::WorldKey;
+use soulkit::command::{self, App, run};
+use soulkit::message::Message;
+use soulkit::pos::BlockBox;
 
-use soulguard_core::view::View;
-use soulkit::command::{self, App};
-
-pub use region::Worlds;
+pub use region::{Worlds, as_selection};
+pub use seen::{Seen, Server};
 
 /// The plugin, as its commands and their argument types see it.
 #[derive(Clone, Copy, Debug)]
 pub struct SoulGuard;
 
 impl App for SoulGuard {
-    /// The state the line began with.
-    type Own = Arc<View>;
+    type Own = Seen;
     type Effect = Effect;
 }
 
@@ -40,10 +46,35 @@ pub enum Effect {
     },
     /// Writes regions to their files.
     Save(Worlds),
+    /// Tells about a region that was made or moved, and adds a word if the game itself protects
+    /// the spawn there.
+    AtSpawn {
+        /// In which world.
+        world: WorldKey,
+        /// The box around the region.
+        area: BlockBox,
+        /// The answer so far.
+        lines: Vec<Message>,
+    },
+    /// Selects a region for the player, then answers.
+    Select {
+        /// In which world.
+        world: WorldKey,
+        /// What to select.
+        shape: Shape,
+        /// The answer.
+        lines: Vec<Message>,
+    },
 }
 
 /// A command of SoulGuard.
 pub type Command = command::Command<SoulGuard>;
+
+/// What a command gets besides its arguments.
+type Call<'a> = run::Call<'a, SoulGuard>;
+
+/// How a command ends.
+type Answer = run::Answer<SoulGuard>;
 
 /// Commands that share a first word.
 pub type Group = command::Group<SoulGuard>;
@@ -75,6 +106,17 @@ mod tests {
                 "-w",
                 "-f",
                 "world",
+                "flag",
+                "inn",
+                "pvp",
+                "deny",
+                "g:",
+                "-b",
+                "0,0,0,1,1,1",
+                "-g",
+                "all",
+                "define",
+                "list",
             ],
         );
     }

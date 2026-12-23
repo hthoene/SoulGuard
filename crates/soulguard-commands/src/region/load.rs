@@ -5,7 +5,8 @@ use std::sync::Arc;
 use soulkit::arguments;
 use soulkit::command::{Outcome, Setting, Switch};
 
-use super::{REGION, World, Worlds};
+use super::kind::World;
+use super::{REGION, Worlds};
 use crate::{Command, Effect, SoulGuard};
 
 arguments! {
