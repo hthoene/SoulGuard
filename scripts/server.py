@@ -4,19 +4,24 @@
 usage: server.py run [--wasm]                     starts it with its console; `stop` ends it
        server.py test                             tries both builds: commands, settings, files, and
                                                   what players may do
+       server.py crash <folder>                   what stays refused while the WASM build starts
+                                                  again after a crash, with the layer in there
        server.py measure [--wasm] <command>...    tick time and peak memory after each command
 
-Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
-Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux.
+Builds the packages first; SKIP_BUILD=1 uses those in dist/. SERVER names another server
+program. By starting the server you accept Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure`
+needs Linux.
 """
 
 import atexit
+import fcntl
 import hashlib
 import os
 import pathlib
 import platform
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -27,6 +32,7 @@ import uuid
 
 import fights
 from borders import SETTINGS as BORDERS, light, test_borders
+import trial_crash
 import trial_neighbour
 import trial_settings
 from project import ID, ROOT, TARGET, VERSION
@@ -59,7 +65,9 @@ PATIENCE_SECONDS = 0.25
 
 
 def server_program():
-    """The pinned release, downloaded once and checked."""
+    """The pinned release, downloaded once and checked, unless SERVER names another program."""
+    if program := os.environ.get("SERVER"):
+        return pathlib.Path(program).resolve()
     key = (platform.system(), platform.machine())
     if key not in BUILDS:
         sys.exit(f"no server build for {key}")
@@ -81,6 +89,21 @@ def server_program():
     return program
 
 
+STARTED = []
+
+
+def end_servers(*_):
+    """Left behind, one would go on writing to the folder of the next one."""
+    for process in STARTED:
+        process.kill()
+
+
+def end_by_signal(number, _):
+    end_servers()
+    # At once: the other threads would go on with their trials first.
+    os._exit(128 + number)
+
+
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
@@ -89,6 +112,7 @@ class Server:
         self.wasm = wasm
         kind = ("wasm" if wasm else "native") + trial
         self.folder = TARGET / "server" / kind
+        self.lock()
         if again:
             properties = (self.folder / "server.properties").read_text()
             self.port = int(re.search(r"server-port=(\d+)", properties)[1])
@@ -111,7 +135,18 @@ class Server:
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
 
+    def lock(self):
+        """The folder belongs to one server, which holds the lock as long as it lives."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.locked = open(self.folder.with_suffix(".lock"), "w")
+        try:
+            fcntl.flock(self.locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(f"another server runs in {self.folder}: end it first")
+
     def start(self, console):
+        if self.locked.closed:
+            self.lock()
         self.lines = []
         self.news = threading.Condition()
         self.process = subprocess.Popen(
@@ -124,9 +159,10 @@ class Server:
             errors="replace",
             # The plugin says which handlers wake and rest.
             env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
+            pass_fds=[self.locked.fileno()],
         )
-        # Left behind after a failure, it would go on writing to the folder of the next one.
-        atexit.register(self.process.kill)
+        self.locked.close()
+        STARTED.append(self.process)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
             self.wait_for(r"Done \(", START_SECONDS)
@@ -423,7 +459,8 @@ def test_using(server, anna, ben, check):
         player.go(x + 0.5, y, z + 0.5)
         player.do("look 0 45")
     there = f"{x} {y} {z + 2}"
-    beings = "@e[distance=..9,type=!player,type=!item]"
+    # Also what fell to the ground: no armour stand is placed where an item lies, and nobody is asked then.
+    beings = "@e[distance=..9,type=!player]"
     around = f"positioned {there}"
 
     def passes(condition):
@@ -857,7 +894,11 @@ def measure(wasm, commands):
 
 
 def main():
+    atexit.register(end_servers)
+    signal.signal(signal.SIGTERM, end_by_signal)
     match sys.argv[1:]:
+        case ["crash", folder]:
+            mode, wasm = "crash", True
         case ["run" | "test" | "measure" as mode, *rest]:
             wasm = "--wasm" in rest
             commands = [a for a in rest if a != "--wasm"]
@@ -870,6 +911,9 @@ def main():
         Server(wasm, console=True).process.wait()
     elif mode == "test":
         test()
+    elif mode == "crash":
+        build_tester()
+        trial_crash.Trial(pathlib.Path(folder), Server, Player, report).run()
     else:
         measure(wasm, commands)
 
