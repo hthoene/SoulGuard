@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+repository = "https://github.com/hthoene/SoulGuard"
+publish = false
+
+[workspace.dependencies]
+soulguard-core = { path = "crates/soulguard-core" }
+soulguard-commands = { path = "crates/soulguard-commands" }
+# Protecting places, shared with SoulPlots. Both know neither SoulGuard nor its rules and move to
+# SoulKit later.
+soulkit-protect = { path = "crates/soulkit-protect" }
+soulkit-protect-server = { path = "crates/soulkit-protect-server" }
+# What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.1" }
+# Swaps a whole state while others read it, without a lock.
+arc-swap = "1.9.5"
+# Reads YAML piece by piece, each with its line, without a tree of the whole file.
+saphyr-parser = "0.4.1"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+allow_attributes_without_reason = "warn"
+# Pure functions are obvious here; the attribute on each would be clutter.
+must_use_candidate = "allow"
+# Errors are described where they matter, not on every function.
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# `shape::ShapeBounds` reads better than `shape::Bounds` at the place of use.
+module_name_repetitions = "allow"
+# Coordinates.
+many_single_char_names = "allow"
+similar_names = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+# The server catches a panic in a callback; aborting would take it down.
+panic = "unwind"
+strip = "debuginfo"
+
+# For trying a package out: after an edit it is ready in a fraction of the time.
+[profile.trial]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

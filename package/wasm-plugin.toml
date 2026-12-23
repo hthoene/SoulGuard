@@ -1,0 +1,6 @@
+# The manifest of the WASM build. `scripts/package.sh` fills in the version.
+id = "soulguard"
+name = "SoulGuard"
+version = "@version@"
+description = "Protects regions of your worlds."
+website = "https://github.com/hthoene/SoulGuard"

@@ -1,0 +1,4 @@
+{
+  "soulguard.admin.version": "SoulGuard %s (%s) on %s",
+  "soulguard.admin.version.help": "Shows version, build and server."
+}

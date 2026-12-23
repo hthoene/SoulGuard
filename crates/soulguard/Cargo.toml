@@ -1,0 +1,22 @@
+[package]
+name = "soulguard"
+description = "The SoulGuard plugin: connects commands and rules to a Soulshale server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+soulguard-commands.workspace = true
+soulguard-core.workspace = true
+soulkit = { workspace = true, features = ["commands", "config"] }
+soulkit-protect-server.workspace = true
+soulkit-server.workspace = true
+
+[lints]
+workspace = true

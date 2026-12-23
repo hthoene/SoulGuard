@@ -1,0 +1,19 @@
+[package]
+name = "soulguard-commands"
+description = "SoulGuard's commands, independent of the server."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+soulguard-core.workspace = true
+soulkit = { workspace = true, features = ["commands"] }
+
+[dev-dependencies]
+soulkit = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true
