@@ -7,6 +7,9 @@ usage: server.py run [--wasm]                     starts it with its console; `s
        server.py tricks [--native|--wasm] [<case>...]
                                                   the cases of docs/known-tricks.md, both builds side by
                                                   side; takes minutes
+       server.py costs [--native|--wasm] [<what>...]
+                                                  what 50,000 regions cost machines, explosions and
+                                                  walking players, counted in instructions with valgrind
        server.py measure [--wasm] <command>...    tick time and peak memory after each command
 
 Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
@@ -31,6 +34,7 @@ import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
+import costs
 import fights
 import trial_neighbour
 import trial_settings
@@ -100,10 +104,11 @@ def free_port():
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False, again=False, trial=""):
+    def __init__(self, wasm, console=False, again=False, trial="", under=()):
         """With `again` everything stays as the server before it left it. Servers side by side
-        are a `trial` each."""
+        are a `trial` each. `under` is a program that runs the server, with its arguments."""
         self.wasm = wasm
+        self.under = under
         kind = ("wasm" if wasm else "native") + trial
         self.folder = TARGET / "server" / kind
         if again:
@@ -130,7 +135,7 @@ class Server:
         self.lines = []
         self.news = threading.Condition()
         self.process = subprocess.Popen(
-            [server_program()],
+            [*self.under, server_program()],
             cwd=self.folder,
             stdin=None if console else subprocess.PIPE,
             stdout=None if console else subprocess.PIPE,
@@ -144,7 +149,7 @@ class Server:
         atexit.register(self.process.kill)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
-            self.wait_for(r"Done \(", START_SECONDS)
+            self.wait_for(r"Done \(", START_SECONDS * (5 if self.under else 1))
 
     def read(self):
         with open(self.folder / "console.log", "w") as log:
@@ -979,6 +984,13 @@ def main():
             if not os.environ.get("SKIP_BUILD"):
                 subprocess.run([ROOT / "scripts/package.sh"], check=True)
             try_tricks(builds, names)
+            return
+        case ["costs", *rest]:
+            builds = [False] * ("--wasm" not in rest) + [True] * ("--native" not in rest)
+            if not os.environ.get("SKIP_BUILD"):
+                subprocess.run([ROOT / "scripts/package.sh"], check=True)
+            build_tester()
+            costs.measure(builds, [a for a in rest if not a.startswith("--")], Server)
             return
         case ["run" | "test" | "measure" as mode, *rest]:
             wasm = "--wasm" in rest

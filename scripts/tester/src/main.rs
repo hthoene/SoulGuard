@@ -1,6 +1,7 @@
-//! A player for tests: `player <port> <name> [<address>]`. Does what the lines on stdin say and
+//! A player for tests: `player <port> <name> [<address> [<count>]]`. Does what the lines on stdin say and
 //! prints what the server sends, each line with the time in µs since 1970. The address is what the
-//! player says to have connected to.
+//! player says to have connected to. With a count, so many players `<name>0`, `<name>1` … do the
+//! same; they only say `ready` once all are there, and `walked`.
 //!
 //! - `/<command>`
 //! - `slot <0-8>`, `look <yaw> <pitch>`
@@ -21,7 +22,8 @@
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
 use std::str::FromStr;
-use std::sync::mpsc::{TryRecvError, channel};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use soulshale_protocol::chat::LastSeenUpdate;
@@ -36,6 +38,8 @@ use soulshale_protocol::types::{BlockPos, LpVec3, Vec3};
 
 /// So long a line may wait while the server sends nothing.
 const PATIENCE: Duration = Duration::from_millis(2);
+/// The same for each of many players.
+const PATIENCE_OF_MANY: Duration = Duration::from_millis(25);
 const TICK: Duration = Duration::from_millis(50);
 
 struct Player {
@@ -54,7 +58,13 @@ struct Walk {
     next: Instant,
 }
 
+/// Whether one of many speaks here, whose words nobody needs.
+static IS_QUIET: AtomicBool = AtomicBool::new(false);
+
 fn say(what: &str) {
+    if IS_QUIET.load(Relaxed) && !matches!(what, "ready" | "walked") {
+        return;
+    }
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     println!("{} {what}", now.as_micros());
 }
@@ -339,14 +349,7 @@ impl Player {
     }
 }
 
-fn main() {
-    let arguments: Vec<String> = std::env::args().collect();
-    let (port, name, address) = match &arguments[..] {
-        [_, port, name] => (port, name, "localhost"),
-        [_, port, name, address] => (port, name, &**address),
-        _ => panic!("usage: player <port> <name> [<address>]"),
-    };
-    let port = number(port);
+fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
     let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.set_nodelay(true).unwrap();
     let mut client = TestClient::new(stream);
@@ -354,8 +357,8 @@ fn main() {
     client.login(name, None).unwrap();
     client.configure().unwrap();
     let stream = client.stream_mut();
-    stream.set_read_timeout(Some(PATIENCE)).unwrap();
-    let mut player = Player {
+    stream.set_read_timeout(Some(patience)).unwrap();
+    Player {
         client,
         at: [0.0; 3],
         look: [0.0; 2],
@@ -366,14 +369,11 @@ fn main() {
             left: 0,
             next: Instant::now(),
         },
-    };
+    }
+}
 
-    let (sender, lines) = channel();
-    std::thread::spawn(move || {
-        for line in std::io::stdin().lock().lines() {
-            sender.send(line.unwrap()).unwrap();
-        }
-    });
+/// Until there are no more lines or no server.
+fn play(mut player: Player, lines: &Receiver<String>) {
     loop {
         match lines.try_recv() {
             Ok(line) => {
@@ -390,5 +390,47 @@ fn main() {
                 if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
             Err(e) => return say(&format!("lost {e}")),
         }
+    }
+}
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().collect();
+    let (port, name, address, count) = match &arguments[..] {
+        [_, port, name] => (port, name, "localhost", None),
+        [_, port, name, address] => (port, name, &**address, None),
+        [_, port, name, address, count] => (port, name, &**address, Some(number(count))),
+        _ => panic!("usage: player <port> <name> [<address> [<count>]]"),
+    };
+    let port = number(port);
+    let mut players = Vec::new();
+    let mut senders = Vec::new();
+    let mut add = |player| {
+        let (sender, lines) = channel();
+        senders.push(sender);
+        players.push(std::thread::spawn(move || play(player, &lines)));
+    };
+    if let Some(count) = count {
+        IS_QUIET.store(true, Relaxed);
+        for one in 0..count {
+            add(join(
+                port,
+                &format!("{name}{one}"),
+                address,
+                PATIENCE_OF_MANY,
+            ));
+        }
+        say("ready");
+    } else {
+        add(join(port, name, address, PATIENCE));
+    }
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let line = line.unwrap();
+            // Whoever has lost the server hears nothing more.
+            senders.retain(|sender| sender.send(line.clone()).is_ok());
+        }
+    });
+    for player in players {
+        player.join().unwrap();
     }
 }

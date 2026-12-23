@@ -4,9 +4,23 @@ import time
 
 from tricks.frame import case
 
-INSIDE = "positioned ~ ~-2 ~-12 if entity @{}[{},dx=15,dy=12,dz=24]"
-BEN = INSIDE.format("a", "name=Ben")
+# A selector takes whoever reaches into it, and players are 0.6 wide.
+BEN = "positioned ~0.3 ~-2 ~-12 if entity @a[name=Ben,dx=14.4,dy=12,dz=24]"
 STILL = "Silent:1b"
+
+
+def comes_in(t, what, act, before=(), wait=0.5, **options):
+    """Whether Ben is inside after it, asked on each stage before the other one has its turn."""
+
+    def come(stage):
+        act(stage)
+        time.sleep(wait)
+        is_in = stage.is_so(BEN)
+        t.server.say("ride Ben dismount")
+        time.sleep(0.2)
+        return is_in and stage.is_so(BEN)
+
+    t.both(what, None, before, come, **options)
 
 
 def rides(kind, data=""):
@@ -38,8 +52,8 @@ def riding(t):
         act = rides(kind, data)
         if kind == "pig":
             t.home.hold(t.ben, "carrot_on_a_stick")
-        t.both(f"Ben rides in on a {kind}", [BEN], act=lambda s: act(t, s))
-        t.server.say("ride Ben dismount")
+        gap = {} if kind == "oak_boat" else {"inside": True, "why": "(known gap: Soulshale does not tell of the steps of living mounts)"}
+        comes_in(t, f"Ben rides in on a {kind}", lambda s: act(t, s), **gap)
     t.home.hold(t.ben, "air")
 
     rails = ["fill ~-6 ~-1 ~ ~6 ~-1 ~ redstone_block", "fill ~-6 ~ ~ ~6 ~ ~ powered_rail[shape=east_west,powered=true]", "setblock ~7 ~ ~ stone"]
@@ -51,8 +65,7 @@ def riding(t):
         time.sleep(0.2)
         stage.server.say(f"data merge entity {id} {{Motion:[0.4d,0d,0d]}}")
 
-    t.both("Ben rolls in with a minecart", [BEN], rails, roll, wait=6, after=2)
-    t.server.say("ride Ben dismount")
+    comes_in(t, "Ben rolls in with a minecart", roll, rails, wait=2)
 
     # What stands one block inside takes whoever clicks it in.
     for kind, data in (("oak_boat", ""), ("minecart", ""), ("cushion", ""), ("horse", "Tame:1b,NoAI:1b")):
@@ -62,9 +75,7 @@ def riding(t):
             stage.stand(t.ben, -1.5, 0.5)
             t.touch(t.ben, id)
 
-        t.both(f"Ben gets onto a {kind} inside", [BEN], act=sit)
-        t.server.say("ride Ben dismount")
-        time.sleep(0.2)
+        comes_in(t, f"Ben gets onto a {kind} inside", sit)
     t.flag(entry=None)
 
 
@@ -80,13 +91,13 @@ def jumping(t):
         # The next one can be thrown only after a second.
         time.sleep(1.5)
 
-    t.both("an ender pearl", [BEN], act=pearl, wait=4, after=1.5)
+    comes_in(t, "an ender pearl", pearl)
 
     def teleport(stage):
         stage.stand(ben, -3.5, 0.5)
         t.server.say(f"tp Ben {stage.x + 3.5} {stage.y} {stage.z + 0.5}")
 
-    t.both("a teleport", [BEN], act=teleport)
+    comes_in(t, "a teleport", teleport)
 
     def from_afar(stage):
         t.server.say("execute in minecraft:the_nether run tp Ben 8 100 8")
@@ -94,7 +105,7 @@ def jumping(t):
         time.sleep(0.5)
         t.server.say(f"execute in minecraft:overworld run tp Ben {stage.x + 3.5} {stage.y} {stage.z + 0.5}")
 
-    t.both("a teleport from another world", [BEN], act=from_afar)
+    comes_in(t, "a teleport from another world", from_afar)
 
     def walk(stage, y=0):
         stage.stand(ben, -2.5, 0.5, y=y)
@@ -102,9 +113,9 @@ def jumping(t):
         ben.do("walk 0.25 0 20")
         ben.wait_for("walked", start)
 
-    t.both("walking", [BEN], act=walk)
+    comes_in(t, "walking", walk)
     t.mode(ben, "spectator")
-    t.both("flying as a spectator", [BEN], act=lambda s: walk(s, 3))
+    comes_in(t, "flying as a spectator", lambda s: walk(s, 3))
     t.mode(ben, "creative")
     t.flag(entry=None)
 

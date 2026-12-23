@@ -131,7 +131,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 
 | # | Trick | Seen | Answer |
 |---|---|---|---|
-| 74 | Ride in: pig, horse, boat, minecart, happy ghast | [WG 646], 2013; [WG 1436], 1.12.2 | Stopped, §8.1. The rider of an animal is asked at each step |
+| 74 | Ride in: pig, horse, boat, minecart, happy ghast | [WG 646], 2013; [WG 1436], 1.12.2 | Boats, minecarts and getting on: stopped, §8.1. Riders of living mounts: open, Soulshale does not tell of their steps yet |
 | 75 | Sit on something just behind the border, or get off there | [PS 3008], 2021 | Stopped, §8.1 |
 | 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them, a chorus fruit only with the player's next packet, which takes them back; flags `enderpearl`, `chorus-fruit-teleport` in addition |
 | 77 | Nether portal whose other side is built inside | [GP 1550], 2021 | Stopped, §6 |
@@ -225,7 +225,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 
 **`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
 
-Not testable yet, because Soulshale does not tell: 36, 38 and the border in 73. What it expects to go wrong, marked "known gap" in its output: the pushes of wind and mace (28, 29), wooden buttons hit by an arrow (27, until Soulshale after beta.38), the pull of a sticky piston (16), brittle ice under a player (49), the blocks of the ender dragon. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
+Not testable yet, because Soulshale does not tell: 36, 38 and the border in 73. What it expects to go wrong, marked "known gap" in its output: the pushes of wind and mace (28, 29), wooden buttons hit by an arrow (27, until Soulshale after beta.38), the pull of a sticky piston (16), riding in on a living mount (33), brittle ice under a player (49), the blocks of the ender dragon. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
 
 [BB 2756]: https://github.com/BentoBoxWorld/BentoBox/issues/2756
 [BB 2798]: https://github.com/BentoBoxWorld/BentoBox/issues/2798
