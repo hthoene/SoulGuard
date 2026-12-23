@@ -123,7 +123,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `protects` | `Protects`: what a plugin gives and is told |
 | `handler` | one file per topic: `blocks`, `using`, `pistons`, `fluids`, `hoppers`, `dispensers`, `falling`, `fire`, `explosions`, `growth`, `fighting`, `spawning`, `vehicles`, `portals`, `items`, `movement` |
 | `wake` | which handlers rest |
-| `refuse` | cancelling, giving back, sending again, at most one message per half second |
+| `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
 | `effects` | game mode, time, weather, healing and feeding: applied, taken back, also after a crash |
 | `contract` | registering at Soulshale's protection contract, translating `may` |
@@ -199,7 +199,7 @@ flowchart LR
 | **What is done** | the catalog: which block is a door, a container, a note block; what the item in the hand adds; which being is an animal, tamed, a villager, a monster, a vehicle | which flags permit it; lists such as `interaction-whitelist` or `use` |
 | **Who does it** | arrow → bow → player, TNT → who lit it, mob → its target or its place, dispenser → its block | who is owner, member, trusted, stranger |
 | **At which places** | old and new place of each block a piston moves, both halves of doors, beds and chests, the blocks of an explosion | how regions or plots at a place are found |
-| **Refusing** | cancelling, giving an item back, sending a block again, taking single blocks out of an explosion, silence for plates and sensors, one message per half second | the text, bypass permissions, side effects such as a hopper that breaks |
+| **Refusing** | cancelling, giving an item back, sending a block again, taking single blocks out of an explosion, silence for plates and sensors, remembering what a player was told last | the text, bypass permissions, side effects such as a hopper that breaks |
 | **Resting** | putting handlers to rest and waking them in the right order | what wakes which handler |
 | **State** | reading without a lock, swapping as a whole | what is in it |
 | **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
@@ -294,6 +294,17 @@ pub trait Protects: Send + Sync + 'static {
 - **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
 - **A plugin adds handlers of its own** in the same form (event, function, number for resting) and has them put to rest with the shared ones.
 - **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the plugins' names, `scripts/lint_protect.py` for `region` and `plot`.
+
+**What SoulPlots needs besides.** Its [plan](https://github.com/hthoene/SoulPlots/blob/main/docs/architecture.md#4-the-shared-protection-is-the-interface-enough) checked the interface: `Ground`, `Spot` and `Protects` stay as they are. The packages that build the rest take these six points along, because afterwards each of them would be a breaking change:
+
+| | Requirement | Package |
+|---|---|---|
+| **R1** | **Actions as fine as plots need them;** the list by topic is in section 4.2 of SoulPlots' plan. `What` for a being carries class, kind and handle | G7 to G10 |
+| **R2** | **How often a refusal is told is the plugin's choice:** `Protects::tells`, with a default, gets the `Why` of the player's last refusal and how long ago it was. SoulPlots repeats the same text only after 5 seconds and shows another one at once | G6 |
+| **R3** | **Whether a player is online** is answered from the table of players without a lock, from any thread | G6 |
+| **R4** | **Two plugins hand effects over to each other** (5.3), and a world's normal game mode can be set as the base | G10 |
+| **R5** | **Movement says how:** on foot, riding, by teleport with its cause; `wants` gets the player, too | G10 |
+| **R6** | **The contract takes from the plugin its priority and whether "yes" means "allowed" or "no opinion".** The server stops asking at the first answer. SoulGuard answers "allowed" and therefore stays below the highest priority, which belongs to plugins that only ever refuse | G12 |
 
 ### 2.7 What it costs
 
@@ -483,7 +494,7 @@ Which block is a door, a container or a crafting table is data, not code: the sh
 
 ### 4.3 Refusing and telling
 
-A rule permits, or refuses with the region and the flag (`Why`, two numbers). The shared `refuse` turns that into cancelling, giving back and sending again, and calls SoulGuard for message and particles at most once every half second per player, for silent actions never. The text of a refusal is only put together when it is sent.
+A rule permits, or refuses with the region and the flag (`Why`, two numbers). The shared `refuse` turns that into cancelling, giving back and sending again, and calls SoulGuard for message and particles as often as `tells` permits (R2): by default at most once every half second per player, for silent actions never. The text of a refusal is only put together when it is sent.
 
 ---
 
@@ -521,6 +532,14 @@ When a region or flag with an effect changes, the players in this world are look
 ### 5.3 Game mode
 
 The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, first the mode goes back, then the file, also if a command changed the mode inside **[O7]**. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region. The shared part writes the file into the folder the plugin names; SoulPlots adds flight as a further line in it.
+
+**Two plugins that change it (R4).** A region over a plot could otherwise give back the wrong mode, for example creative. Each plugin has its own copy of `effects`; the copies talk through one event of their own, fired only when an effect begins or ends and only if somebody listens:
+
+- **Beginning:** "does somebody hold this effect for this player?" If so, the newcomer sets its value and notes that the earlier one lies with the other. If not, it writes down the present one as described above.
+- **Ending:** it hands over the earlier value. Whoever still holds the effect takes it and sets its own value again; if nobody does, the plugin that ends gives it back.
+- So the place entered last wins, and in the end the player has what was there before both, in whichever order they are left. The file is deleted some seconds after handing over, so a crash in between finds at least one.
+- Time and weather go the same way, without an earlier value.
+- **The base:** a plugin that sets the normal game mode of a whole world changes the earlier value if somebody holds the effect, otherwise the mode itself.
 
 ---
 
@@ -909,7 +928,8 @@ L1 and L2 do not depend on each other and can run side by side.
 | Reading in `load` is allowed to take a second | 6.2 | G4 |
 
 | The shared part stays within S15, and `spot` before `cause` avoids most questions to the server | 2.7 | G6; otherwise the handler concerned gets a shorter way, the interface stays |
-| What the interface offers is enough for SoulPlots | 2.6 | the squares in G1 and G6 to G10, SoulPlots' architecture plan |
+| What the interface offers is enough for SoulPlots | 2.6 | SoulPlots' architecture plan: yes, with R1 to R6; the squares in G6 to G10 |
+| An event of our own is answered within the same call | 5.3 | G10 |
 
 None of them changes the structure.
 
@@ -924,7 +944,7 @@ None of them changes the structure.
 | A mistake in a handler refuses everything | nobody can build | the answer "refused" always names region and flag, or "SoulGuard failed", on the console at most once a minute |
 | Two copies of the shared parts drift apart | double work, different behaviour | no new features in SoulEdit's copy, K2 right after K1 |
 | The shared part bends towards regions, because only SoulGuard uses it for months | SoulPlots needs a second version after all | crates of their own, the squares as second user, the lint (2.6, 2.8); SoulPlots' plan is written before P1 and checks the interface |
-| Both plugins on one server change a player's game mode where a region reaches over a plot's edge | the wrong mode comes back | each gives back what it found; SoulPlots' plan decides on it, the documentation advises to set the mode in one of the two |
+| Both plugins on one server change a player's game mode where a region reaches over a plot's edge | the wrong mode comes back | they hand it over to each other (5.3) |
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
 | Admins trust the WASM build like the native one | 10 seconds without protection after a crash | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
