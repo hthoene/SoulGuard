@@ -1,0 +1,1108 @@
+# SoulGuard: behaviour specification
+
+This document says **what** SoulGuard does, not how; that is in the [architecture plan](architecture.md). SoulGuard replaces WorldGuard ("the original") on Soulshale servers. Command names, flags, defaults and effects follow what its users know; every description, algorithm and text here is our own. SoulGuard deviates only for a compelling reason: licence, Soulshale, clearly better speed, or loss of data. Section 20 lists every such difference with its reason.
+
+State of the original: version 7.0.22 of 2026-12-13 for Minecraft 26.4, the version Soulshale speaks too. Only public documentation and public release notes were read, never its source, and nothing was tried on a running server.
+
+## Contents
+
+1. How to read the entries
+2. Common rules
+3. Regions
+4. How a decision is made
+5. What counts as which action
+6. Edge cases at region borders
+7. Flags
+8. Movement and what is kept per player
+9. Region commands
+10. Claiming
+11. Other commands
+12. Settings
+13. Blacklist
+14. Build permissions
+15. Host keys and operator security
+16. Storage and bringing WorldGuard data over
+17. What SoulGuard offers other plugins
+18. Working with and without SoulEdit
+19. Goals
+20. Differences from the original
+21. Where the public documentation is silent or contradicts itself
+22. The first version and what can come later
+23. Licence
+24. Decisions on the scope
+25. Commands and permissions at a glance
+26. Sources
+
+---
+
+## 1. How to read the entries
+
+Commands look like this:
+
+> **`/rg define <id> [owners…]`** (`create`, `def`, `d`) · `soulguard.region.define` · common · world
+
+- `<x>` is required, `[x]` optional, `[-a]` a switch, `[-w <world>]` a switch with a value.
+- **Importance:** `common` (most servers use it), `rare` (specialists).
+- **Sender:** `any` (also the console), `world` (the console too, if it names a world), `player` (needs a body).
+- **First version:** everything is meant for the first version unless it is marked *later*; section 22 gives the reasons.
+- ***Proposal*** marks what is not decided yet. The text describes the proposed answer.
+- **[A]** marks an assumption: the public documentation is silent or unclear there. Section 21 collects the ones that should be tried on a test server with the original before the part is built. That is allowed, because we may watch what a program does.
+- Letters in brackets such as [F] name the public page, see section 26. `[RN 7.0.13]` is the release note of that version.
+
+## 2. Common rules
+
+### 2.1 Names of commands
+
+- Main commands: `/region` and `/rg` for regions, `/soulguard` for the plugin itself. `/worldguard` and `/wg` are aliases of `/soulguard`; `commands.familiar-names = false` switches these two off from the next start on. That is the same rule as in SoulEdit.
+- `/god`, `/heal`, `/locate`, `/stack` and the others keep their names. If a plugin that loaded earlier owns one, it keeps it (Soulshale skips the later one). Each of these commands therefore also exists below the main command: `/soulguard god`, `/soulguard heal` and so on.
+- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`.
+- `/;` is an alias of `/stack` in the original and of `//sel` in SoulEdit (as in WorldEdit). Whichever plugin loads first gets it. We recommend nobody rely on it.
+
+### 2.2 Arguments
+
+- Arguments are separated by spaces; quotes keep spaces together. Switches may stand anywhere. The value of `/rg flag` is the rest of the line, except for the switches `-w`, `-g` and `-e` in it.
+- An unknown switch, a missing or a surplus argument is an error that names the token and shows the usage. Nothing is changed then.
+- Every argument has suggestions: region ids the sender may use, flags, values that fit the flag, region groups, worlds, online players, permission groups after `g:`.
+
+### 2.3 Which world, which region
+
+- The three dimensions of the default world are called `world`, `world_nether` and `world_the_end`, as servers know them, because Soulshale gives all three the same folder name; other worlds are called by their folder **[A]**. `-w`, permissions, SoulGuard's own folders and the import use these names. If two worlds would get the same name, the second one uses its dimension key, and the console says so.
+- World: `-w <world>` first, then the world chosen with SoulEdit's `//world`, then the sender's own world. The console without any of these gets an error that names `-w`.
+- Region left out (`info`, `select`): the region at the player's position. If there are several, the answer is a clickable list of those the player may use the command on [RN 7.0.18]; nothing is chosen for the player. Parents of a region found this way do not count as further hits [RN 7.0.6].
+- Region ids are not case-sensitive. An id that does not exist is an error with up to three similar ids.
+
+### 2.4 Players and groups in commands
+
+- Owners and members are given as player names, UUIDs or `g:<permission group>`; several at once, separated by spaces or commas **[A: commas]**.
+- Names are turned into UUIDs in the background: online players first, then the server's list of known players, then Mojang's profile service. The command answers at once and reports the result later. An unknown name is an error and changes nothing.
+- `-n` stores the name itself instead of a UUID [ST]. It exists for servers without online mode; the answer warns that names can change owners.
+- `/god`, `/heal`, `/slay` and `/locate` take a player as the original does [C]: the beginning of a name, `@name` for exactly this name, `*` for everybody, `#<world>` for everybody in a world, `#near` for players near the sender (30 blocks **[A]**). If a beginning fits several players, all of them are meant only for `*`, `#…`; otherwise it is an error that lists them **[A]**.
+
+### 2.5 Bypass
+
+- Whoever has `soulguard.region.bypass.<world>` is not held up by regions in that world: building, using, entry and exit, blocked commands, chat flags, item drops. **A `pvp` flag set to deny still holds** [P].
+- `/rg bypass` switches this off and on for oneself (9.4).
+- Operators have all permissions unless `op-permissions = false`, so an operator does not notice any protection. `/rg info` and the region wand say so to an operator, because "protection does not work" often means just this [Q].
+- Flags that are not about protection also hold for bypassing players: greetings, titles, healing, time and weather, game mode, invincibility **[A]**.
+
+### 2.6 Messages
+
+- All texts are ours, in language files, English by default, the client's language where a file exists. Placeholders stand in braces.
+- When an action is refused, the player gets one message and, if `use-particle-effects` is on, a small particle effect at the block or entity. Actions the player does not start knowingly (walking over a pressure plate or crops, picking up items) are refused silently [RN 7.0.3].
+- The same refusal message is sent at most once every 2 seconds per player **[A]**.
+- `deny-message` of the region replaces the text; `%what%` in it names the refused action **[A]**. An empty text means silence.
+- Texts in flags accept the colour codes the original documents (`&a`, `` `r ``), `\n`, and `%name%`, `%world%`, `%online%`, `%id%`, `%health%` [F]. They also accept placeholders of other plugins through Soulshale's placeholder service.
+
+### 2.7 When something fails
+
+- **Region data of a world cannot be read:** the world is closed. Everything that a region could forbid is refused for everybody without bypass, with a message that says so, as in the original [SQ]. The damaged file is never written over (difference, section 20). The console names file and line. Hoppers are refused, too, but do **not break** while a world is closed: a slow disk or a damaged file must not cost players their machines.
+- **An unknown flag in the data** is kept unchanged and shown as unknown [RN 6.2.1]. It works again when the plugin that owns it is back.
+- **A value of a wrong type** is kept in the file, does not take effect, and is named on the console.
+- **An error inside SoulGuard while deciding** means "refused". Soulshale also treats a failed handler as a refusal.
+- **`/soulguard reload` with a faulty file:** the old settings stay in force, the message names file, key and line.
+
+## 3. Regions
+
+### 3.1 Shapes and names
+
+| Shape | What it is |
+|---|---|
+| cuboid | a box, both corners belong to it |
+| poly2d | a polygon on the ground plan with lowest and highest block; the blocks of the outline belong to it |
+| global (`-g`) | no place at all; serves as a template for other regions |
+| `__global__` | the whole world, one per world, exists as soon as somebody changes it |
+
+- A name consists of letters, digits and `_ , ' - + /` and is unique per world. `__global__` is reserved. Names of only digits are allowed. The length limit is 255 characters **[A]**.
+- Other shapes of a selection (sphere, cylinder, ellipsoid, convex) are refused with a message, as in the original. A polygon needs at least 3 points and has at most as many as SoulEdit allows for a selection.
+- Regions may lie partly outside the world height or border.
+- Coordinates are whole blocks. Points written as decimal numbers (`1730.0`) are read as their whole number.
+
+### 3.2 What a region has
+
+- id, shape, priority (a whole number between -2147483648 and 2147483647, 0 by default), at most one parent, owners, members, flags with an optional region group each.
+- Owners and members are players (UUID or name) and permission groups. **An owner is always a member too.** The difference matters only for command permissions (section 25), region groups and claiming.
+- Permission groups come from Soulshale's group service. Without a plugin that answers it, `g:` entries are kept but match nobody, and the command says so.
+
+### 3.3 Parents
+
+- A child takes over owners and members of its parent and every flag it has not set itself, together with that flag's region group. This goes on through the parent's parent.
+- Circles are refused. The parent must be in the same world and must not be `__global__` **[A]**.
+- Removing a region with children needs `-f` (children too) or `-u` (children lose their parent).
+- Redefining a parent keeps its children [RN 7.0.6].
+- **A parent with a higher priority than its child covers the child.** The original documents this as a trap [PR]. `setparent` and `setpriority` therefore warn, but do it.
+
+### 3.4 The global region
+
+- It has the lowest rank of all and, unless told otherwise, protects nothing: `passthrough` counts as allow.
+- `passthrough deny`, or having an owner or member, makes it protect the whole world ("no building in the wilderness"). An explicit `passthrough allow` wins over members [RN 7.0.3].
+- Other regions do **not** inherit from it. A flag on it with `-g nonmembers` means people who are not members **of the global region**, that is, usually everybody. The command says so when somebody sets it.
+- `build allow` on it has no effect. `build deny` on it stops everything outside other regions, pistons included; the command warns and names `passthrough deny` instead.
+
+## 4. How a decision is made
+
+This section is the heart of SoulGuard. Everything else refers to it.
+
+### 4.1 Who acts
+
+Every action has a **subject**:
+
+| Subject | Example |
+|---|---|
+| a player | breaking a block; also through an arrow, a thrown potion, a tamed wolf, TNT the player lit, a mob that is after the player |
+| a place | a piston, a dispenser, flowing water, a hopper, a creeper: the block where it stands or, with `use-entity-origin`, where the entity was created |
+| nobody known | an explosion a plugin made; it counts as a stranger everywhere |
+
+SoulGuard follows the chain back to the first cause: arrow → bow → player, potion cloud → bottle → thrower, falling sand → the block it fell from, TNT → who lit it, otherwise the place where the TNT stood. A mob is a subject of its own place, unless it currently has a player as its target; then that player is the subject [S].
+
+### 4.2 Which regions count
+
+1. Take all regions that contain the affected block, plus the global region with the lowest rank.
+2. Sort by priority. Regions of equal priority form one level.
+3. Within a level, a region counts before its own parents: where the child says something, the parent is not asked.
+
+### 4.3 Is the subject a member
+
+- **A player** is a member of a region if named as owner or member there or in one of its parents, or belongs to a named permission group.
+- **For a flag on a parent**, a member of one of its children at this place also counts as a member [PR].
+- **A place** is a member of a region if it lies in it, or in one of its parents, or in a region that shares a name in `nonplayer-protection-domains` with it. A place counts as owner, too.
+- With `use-max-priority-association = true`, a place belongs only to the regions of the highest priority it lies in. The global region always works that way: a place inside any other region is not a member of the global region [G].
+- **An unknown subject** is a member of nothing.
+
+### 4.4 May it build: the `build` answer
+
+Go through the levels from the highest priority down:
+
+1. Leave out regions with `passthrough allow` that have no `build` value of their own for this subject.
+2. If a remaining region of this level has `build` set for this subject: one deny refuses, otherwise allow permits. Done.
+3. Otherwise, if regions remain: the subject must be a member of **every** one of them, except parents of another region on this level. Done.
+4. Otherwise go to the next level.
+
+If no level decides, the action is permitted.
+
+### 4.5 May it do this: flags of an action
+
+Each protected action has one or more flags of its own (section 5), for example `block-break` or `chest-access`.
+
+1. For each of these flags find its value (4.6).
+2. If one is deny, the action is refused.
+3. Otherwise, if one is allow, it is permitted, **even if `build` says no**.
+4. Otherwise the `build` answer decides.
+
+So flags are exceptions to membership, in both directions, and `use allow` on `__global__` opens doors in all regions.
+
+### 4.6 The value of a flag at a place
+
+1. Go through the levels from the highest priority down. A region counts for the flag if it has it, itself or from a parent, **and** the subject belongs to the flag's region group there.
+2. The first level with such a region decides. Regions whose child on this level also has a value are left out.
+3. Several values on one level: for allow/deny flags one deny wins. For lists (`deny-spawn`, `blocked-cmds`, `allowed-cmds`) the lists are joined. For all others the region whose id comes first in the alphabet wins. The original calls the last two cases undefined [F]; ours is always the same.
+4. If no region has it, the flag's default holds (section 7).
+
+**Region groups** (`-g`): `all`, `members` (with owners), `owners`, `nonmembers`, `nonowners`. A flag has one value and one group per region.
+
+For events without any subject (snow falls, a mob appears naturally) the subject counts as non-member **[A]**, so a flag with `-g members` does nothing there. `/rg flag` says so when somebody sets a group on such a flag.
+
+### 4.7 Worked examples
+
+| Situation | Result |
+|---|---|
+| Region `town`, no flags, a stranger breaks a block | refused: not a member |
+| The same, a piston inside `town` pushes inside `town` | permitted: the piston is a member |
+| The same, a piston outside pushes into `town` | refused |
+| `town` and `market` overlap, same priority; Kim is a member of `market` only | refused in the overlap: Kim must be a member of both |
+| `market` gets priority 10 | permitted: only the highest level counts |
+| `market` has `town` as its parent, same priority; Kim is a member of `market` | permitted; and members of `town` may build in `market` too |
+| `town` priority 5 and parent of `market` priority 0; Kim is a member of `market` | refused: the parent covers the child |
+| `town` with `pvp -g nonmembers deny`, `market` over it without being a child; Kim belongs to `market` | Kim is not a member of `town`: no PvP |
+| The same, `market` is a child of `town` | Kim counts as a member of `town`: the deny does not hold for Kim |
+| `event` with priority 10, `passthrough allow`, `pvp allow` over `town` | PvP allowed, building still decided by `town` |
+| `town` with `build deny` and `block-break allow` | everybody may break, nobody may place, pistons stand still |
+| `town` with `use allow`; `plot` priority 10 inside without flags; a stranger opens a door in `plot` | permitted: `plot` says nothing about `use` |
+| `__global__` with `passthrough deny`; a piston in `town` pushes outwards | refused: places in a region are not members of the global region |
+| `mall`, `template` (no place, parent `mall`, `use allow`), `plot` (parent `template`), `mall` has `use deny` | in `plot` `use` is allowed, elsewhere in `mall` refused |
+
+## 5. What counts as which action
+
+All actions a player or a thing can do are reduced to a few kinds. Each asks at the place of the **affected** block or entity.
+
+| What happens | Flags of its own (besides `build`) |
+|---|---|
+| Break a block; shear or empty something that leaves the block changed; take a plant out of a pot; harvest berries; break crops | `block-break` |
+| Place a block; empty a bucket; put something in a pot; change a sign; use bone meal; till, strip, make a path; tune a note block; turn a repeater, comparator or daylight detector; touch the dragon egg | `block-place` |
+| Fill a bucket from water, lava or powder snow | `block-break` |
+| Use a door, trapdoor, gate, button, lever, bell, crafting table, enchanting table, loom, stonecutter, smithing, cartography or grindstone table, ender chest; read a lectern | `interact`, `use` |
+| Step on a pressure plate, tripwire or sculk sensor | `interact`, `use` (refused silently) |
+| Use an anvil | `interact`, `use-anvil` |
+| Tilt a big dripleaf | `interact`, `use-dripleaf` |
+| Open a chest, barrel, shulker box, furnace, hopper, dispenser, brewing stand, beacon, crafter or any other block with contents; take a book from a lectern; put into or take from a decorated pot, chiselled bookshelf, shelf, jukebox or campfire | `chest-access` |
+| Any other right click on a block that reacts | `interact`, `use` **[A]** |
+| Sleep in a bed; use a bed where it explodes | `interact`, `sleep` |
+| Charge or use a respawn anchor, also where it explodes | `interact`, `respawn-anchors` |
+| Light something with flint and steel or a fire charge | `block-place`, `lighter` |
+| Light TNT | `interact`, `tnt` |
+| Mount a vehicle or a ridden animal | `ride` |
+| Open the inventory of a chest boat, chest or hopper minecart, or of a horse | `chest-access` |
+| Place a boat or minecart | `block-place`, `vehicle-place` |
+| Damage or break a boat or minecart, also without destroying it [RN 7.0.13] | `block-break`, `vehicle-destroy` |
+| Right click on an animal, villager or other peaceful being: feed, breed, tame, shear, milk, leash, name, trade, saddle | `interact` |
+| Hurt a peaceful being | `damage-animals` |
+| Hurt a monster | always permitted **[A]** |
+| Hurt a player | `pvp` (5.1) |
+| Turn an item in a frame | `interact`, `item-frame-rotation` |
+| Put an item into a frame, take it out; break a frame, painting, leash knot; change an armour stand; place or break an end crystal | `block-place` or `block-break` |
+| Trample farmland, turtle or sniffer eggs | `block-trampling` (refused silently) |
+| Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
+| Fishing rod, lead or wind that pulls or pushes an entity | as hurting this entity |
+| Right click on another player | always permitted |
+| Take up or drop an item | `item-pickup`, `item-drop`, both permitted by default |
+
+- **Waterlogged blocks** count as place or break of the water in them.
+- **Doors, beds, tall plants, double chests:** both halves are asked; one refusal refuses all. Opening one half of a double chest asks for the other half, too.
+- **`interaction-whitelist`** (12.4): blocks and entities on this list are never protected against using, only against breaking.
+- **`build deny`** refuses every row that `build` decides, for everybody, except where a flag of the row says allow.
+- **What a player does in the air** (eating, throwing a snowball) is not asked here, but where it hits.
+- **`use` allow opens doors but not chests;** `chest-access allow` opens chests but not doors. `interact allow` opens everything that names `interact` above, but neither contents [RN 7.0.3] nor riding [RN 6.2.1].
+
+### 5.1 Players against players
+
+- The attacker is the subject, the victim's place the affected place. In addition, a `pvp` value of deny at the **attacker's** place refuses, so nobody shoots out of a safe zone.
+- Counts as attack: hitting, arrows, tridents, snowballs and eggs, fireworks, harmful potions and clouds, TNT lit or an end crystal struck by a player, tamed wolves, lightning from a channelling trident, thorns, wind charges, fishing rods. Lava and fire do not: they are blocks, decided when they are placed.
+- Hurting oneself is always permitted.
+- If the `pvp` flag is not set, `build` decides, as for every protection flag [F]. In a region without flags that means: a member may hit others there, a stranger may not **[A: to be tried first; much depends on it]**.
+- Before SoulGuard refuses, it asks other plugins through an event; one of them may permit the hit after all (17.3).
+
+## 6. Edge cases at region borders
+
+The rule behind all rows: the subject is a place or a player, and each **affected block** is asked on its own.
+
+| Case | What happens |
+|---|---|
+| **Piston** pushes or pulls | Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
+| Piston from a parent region into its child | Permitted; the other direction is not, unless `nonplayer-protection-domains` joins them. |
+| **Water and lava** flow across a border | Only with `high-frequency-flags`. `water-flow`, `lava-flow` deny: not into a place with this value. With `protect-against-liquid-flow` too: the source place must be a member of the target place. Without both settings water flows everywhere, as in the original. |
+| Lava lights something | `lava-fire` at the place of the fire (`high-frequency-flags` needed). |
+| Water and lava make stone | `lava-harden` at the place of the new block. |
+| Water washes away a block | The settings `disable-water-damage-blocks`; otherwise as a flow into this place. |
+| **Bucket** from outside, aimed inside | The player is the subject, the place of the fluid counts. |
+| **Dispenser** at a border | The dispenser's place is the subject. Asked at the block in front: water, lava and powder snow buckets, fire, bone meal, shulker boxes, boats, minecarts, armour stands, spawn eggs, TNT, wind charges; shears and armour ask at the animal or player. Arrows and potions from it carry its place as the subject. |
+| **Hopper** pulls or pushes over a border | The hopper's place is the subject, the container's place is asked with `chest-access`. If refused, nothing moves and the hopper **breaks** (`break-hoppers-on-denied-move`, on by default), so that it does not keep trying; not while the world is closed (2.7). `ignore-hopper-item-move-events` switches this check off. |
+| Hopper minecart | May empty containers of the region it is in; over a border it is refused but never broken **[A]**. |
+| Hopper takes an item lying on the ground | Permitted **[A]**. |
+| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. So a TNT cannon outside breaks nothing inside, one inside works. |
+| Explosion hurts entities | With `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the entity's place also protects it. Players: `pvp`, if a player caused it. |
+| **Falling sand, gravel, anvils, concrete powder** | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it. |
+| **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block. |
+| Projectile without a known shooter | Its place of launch is the subject. |
+| **Fire** spreads | The burning block's place is the subject. `fire-spread` at the place that would burn (`high-frequency-flags` needed). |
+| **Trees and huge mushrooms** | Only the blocks a subject may not place are left out. The subject is the sapling's place or, with bone meal, the player. *Waits until Soulshale names the blocks of a growing tree; until then a tree that could cross a border does not grow, section 22.* |
+| **Bone meal** on grass, moss, coral | As trees; Soulshale does not name the blocks bone meal changes yet. |
+| Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. |
+| **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out. A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
+| **Player in a vehicle** at a border with `entry deny` | The vehicle stops at the border and the player gets off at the last permitted place. |
+| **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
+| **Mob that comes from outside** and changes blocks | Counts as a member of the place where it now stands; with `use-entity-origin` as one of the place where it was created. |
+| **Nether portal** | With `nether-portal-protection` (on): if arriving would make a new portal where the traveller may not build, the journey is refused. |
+| **Lightning** | `lightning` at the place; its fire is asked at each fire block. |
+| Leash across a border | Leading an animal out needs `interact` at the animal's place when leashing it; walking out with it afterwards is permitted **[A]**. |
+| **Item thrown over a border** | `item-drop` at the thrower's place, `item-pickup` at the taker's. |
+| Command blocks, other plugins, `/setblock`, `/fill` | Not held up. SoulEdit and others that ask Soulshale's protection service get an answer (17.1). |
+| Two worlds with the same coordinates | Regions belong to one world, never to both. |
+
+**Flag of an explosion by its cause**
+
+| Cause | Flag | Setting for the whole world (12.6) |
+|---|---|---|
+| Creeper | `creeper-explosion` | `block-creeper-explosions`, `…-block-damage` |
+| TNT, TNT minecart | `tnt` | `block-tnt`, `block-tnt-block-damage` |
+| Ghast fireball | `ghast-fireball` | `block-fireball-explosions`, `…-block-damage` |
+| Wither skull | `ghast-fireball` | `block-wither-skull-explosions`, `…-block-damage` |
+| Wither itself | `wither-damage` | `block-wither-explosions`, `…-block-damage` |
+| Ender dragon | `enderdragon-block-damage` | `block-enderdragon-block-damage` |
+| Breeze | `breeze-charge-explosion` | `block-windcharge-explosions` **[A]** |
+| Wind charge of a player or dispenser | `wind-charge-burst`, with `use` for doors and buttons, with `pvp` for pushing players | `block-windcharge-explosions` |
+| Bed, respawn anchor, end crystal, everything else | `other-explosion` | `block-other-explosions` |
+
+## 7. Flags
+
+- **Values:** state = `allow` or `deny`; `none` or no value removes the flag. Number, decimal number, text, true/false, place, list (comma separated).
+- **Default** is what holds if no region says anything; "build" means: the `build` answer decides (4.4).
+- **Group** is what holds without `-g`. Everything is `all` except `entry`, `exit` (`nonmembers`) and `spawn` (`members`). `nonplayer-protection-domains` has none.
+- **Whom:** P = the acting or affected player, T = places and things as well, N = nature, no subject.
+- Which event of Soulshale serves each flag stands in the architecture plan, section 4.1.
+
+### 7.1 Overrides
+
+| Flag | Value | Default | Whom | Importance | What it does |
+|---|---|---|---|---|---|
+| `passthrough` | state | deny; on `__global__` allow | P T | common | allow: the region protects nothing, its other flags still work. Says nothing about walking through. |
+| `nonplayer-protection-domains` | list of names | empty | T | rare | Regions with a common name share their things: pistons, water, dispensers may work across their border. Between a region and `__global__` this works only from the region outwards [G]. |
+
+### 7.2 Protection
+
+| Flag | Value | Default | Whom | Importance | What it does |
+|---|---|---|---|---|---|
+| `build` | state | membership | P T | common | Everything in section 5 at once. `deny` also stops members, pistons, falling sand. |
+| `interact` | state | build | P T | common | Using blocks and beings; not contents, not riding. |
+| `block-break`, `block-place` | state | build | P T | common | Breaking, placing. |
+| `use` | state | build | P T | common | Doors, buttons, tables and the like. |
+| `damage-animals` | state | build | P T | common | Hurting peaceful beings. |
+| `chest-access` | state | build | P T | common | Contents of blocks and vehicles. |
+| `ride` | state | build | P | common | Mounting. An unsaddled pig or strider is not a mount [RN 7.0.1, 7.0.4]. |
+| `pvp` | state | build | P | common | Section 5.1. Deny also holds for players with bypass. |
+| `sleep` | state | build | P | common | Beds, also where they explode. |
+| `respawn-anchors` | state | build | P | rare | Respawn anchors, also where they explode. |
+| `tnt` | state | build | P T | common | Lighting TNT, its explosion and damage. |
+| `vehicle-place`, `vehicle-destroy` | state | build | P T | common | Boats and minecarts. |
+| `lighter` | state | build | P | common | Flint and steel, fire charge. |
+| `block-trampling` | state | build | P T | common | Farmland, turtle and sniffer eggs. |
+| `frosted-ice-form` | state | build | P | rare | Ice of the frost walker enchantment. |
+| `item-frame-rotation` | state | build | P | rare | Turning items in frames. |
+| `firework-damage` | state | build | P T | rare | Damage by fireworks. |
+| `use-anvil` | state | build | P | rare | Anvils. |
+| `use-dripleaf` | state | build | P T | rare | Tilting big dripleaves. |
+| `wind-charge-burst` | state | build | P T | rare | Burst of a thrown wind charge. Only in the release notes [RN 7.0.11]. |
+
+### 7.3 Mobs, fire, explosions
+
+| Flag | Value | Default | Whom | Importance | What it does |
+|---|---|---|---|---|---|
+| `creeper-explosion` | state | allow | T | common | Creepers. |
+| `enderdragon-block-damage` | state | allow | T | rare | Dragon breaking blocks. *Waits for an event of Soulshale for blocks the dragon breaks.* |
+| `ghast-fireball` | state | allow | T | common | Ghast fireballs and wither skulls. Not the small fire of blazes [RN 5.7.1]. |
+| `wither-damage` | state | allow | T | rare | Explosion and block breaking of the wither itself. |
+| `breeze-charge-explosion` | state | allow | T | rare | Wind charge of a breeze. Only in the release notes [RN 7.0.11]. |
+| `other-explosion` | state | allow | T | common | All other explosions, plugins included. |
+| `fire-spread` | state | allow | N | common | Fire spreading and burning blocks away. `high-frequency-flags`. |
+| `enderman-grief` | state | allow | T | common | Endermen taking and placing blocks. |
+| `snowman-trails` | state | allow | T | rare | Snow golem trails. |
+| `ravager-grief` | state | allow | T | rare | Ravagers breaking blocks. |
+| `mob-damage` | state | allow | P | common | Mobs hurting players, their potions and arrows included. |
+| `mob-spawning` | state | allow | N | common | Any new mob, also by egg, spawner, command. |
+| `deny-spawn` | list of entity types | empty | N | common | These types do not appear. |
+| `entity-painting-destroy`, `entity-item-frame-destroy` | state | allow | T | rare | Mobs and things breaking paintings or frames; players: `block-break`. |
+
+### 7.4 Nature
+
+All are state flags with default allow, for nature without a subject. Existing plants and blocks stay as they are.
+
+| Flag | Importance | What it does |
+|---|---|---|
+| `lava-fire` | common | Lava lighting fires. `high-frequency-flags`. |
+| `lightning` | rare | Lightning, also by trident and command **[A]**. |
+| `water-flow`, `lava-flow` | common | Flowing into this place, waterlogged blocks included. `high-frequency-flags`. |
+| `lava-harden` | rare | Cobblestone, stone, obsidian, basalt from lava. Only in the release notes [RN 7.0.18]. |
+| `snow-fall`, `snow-melt` | common | Snow layers. |
+| `ice-form`, `ice-melt` | common | Ice. |
+| `frosted-ice-melt` | rare | Ice of the frost walker enchantment melting. |
+| `mushroom-growth` | rare | Mushrooms spreading. |
+| `leaf-decay` | common | Leaves. |
+| `grass-growth`, `mycelium-spread` | rare | Grass, mycelium. |
+| `vine-growth` | common | Vines, cave and nether vines, kelp. |
+| `rock-growth` | rare | Dripstone, budding amethyst. |
+| `sculk-growth` | rare | Sculk and what grows from it. |
+| `crop-growth` | rare | Crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart. |
+| `soil-dry` | rare | Farmland turning to dirt because it is dry. |
+| `moisture-change` | rare | Any change of farmland's moisture. Only in the release notes [RN 7.0.11]. |
+| `coral-fade` | rare | Coral dying without water. |
+| `copper-fade` | rare | Copper weathering. |
+
+### 7.5 Movement
+
+| Flag | Value | Default | Importance | What it does |
+|---|---|---|---|---|
+| `entry`, `exit` | state | allow; group `nonmembers` | common | Walking, riding, flying, teleporting in or out (section 8). |
+| `exit-via-teleport` | state | allow | rare | Whether a teleport out works although `exit` says no. |
+| `exit-override` | true/false | false | rare | At the target: may be entered from a region with `exit deny`. |
+| `entry-deny-message`, `exit-deny-message` | text | our text | common | Empty: silence. |
+| `notify-enter`, `notify-leave` | true/false | false | rare | Tells everybody with `soulguard.notify`. |
+| `greeting`, `farewell` | text | none | common | Chat line. |
+| `greeting-title`, `farewell-title` | text | none | common | Title, after `\n` the subtitle. |
+| `enderpearl`, `chorus-fruit-teleport` | state | allow | common | Asked where the player stands and where it would land. |
+| `teleport` | place | none | common | Target of `/rg teleport`. |
+| `spawn` | place | none; group `members` | common | Target of `/rg teleport -s` and place of respawn for who dies in the region. |
+| `teleport-message` | text | our text | rare | After `/rg teleport`. |
+
+### 7.6 Map making and chat
+
+| Flag | Value | Default | Importance | What it does |
+|---|---|---|---|---|
+| `item-pickup`, `item-drop` | state | allow | common | Items; pickup also for allays and arrows. |
+| `exp-drops` | state | allow | common | Experience from mobs, blocks, furnaces, bottles. |
+| `deny-message` | text | our text | common | Section 2.6. |
+| `invincible` | state | none | common | allow: no damage of any kind. deny: takes `/god` away inside, except with `soulguard.god.override-regions`. |
+| `fall-damage` | state | allow | common | Falling, also flying into a wall [RN 6.2.1]. |
+| `game-mode` | game mode | none | common | Set on entering, the earlier one returns on leaving. |
+| `time-lock` | text | none | common | `0` to `24000` or `+n`, `-n` relative to the world. |
+| `weather-lock` | `clear`, `rain` | none | common | `downfall` is accepted, too. Only what the player sees. |
+| `natural-health-regen`, `natural-hunger-drain` | state | allow | rare | Healing by a full food bar or peaceful difficulty; getting hungry. |
+| `heal-delay` | whole number | 0 = off | common | Seconds between two steps. |
+| `heal-amount` | whole number | 0 | common | Half hearts per step; negative hurts. |
+| `heal-min-health`, `heal-max-health` | decimal | 0; the player's maximum | rare | Limits of a step. |
+| `feed-delay`, `feed-amount`, `feed-min-hunger`, `feed-max-hunger` | whole number | 0; 0; 0; 20 | common | The same for food. |
+| `blocked-cmds`, `allowed-cmds` | list | none | common | Section 8.6. |
+| `pistons` | state | allow | common | Pistons that work in or into the region. |
+| `send-chat`, `receive-chat` | state | allow | common | Section 8.6. |
+| `potion-splash` | state | allow **[A]** | common | Splash and lingering potions; a harmful one is also asked as an attack. |
+
+Healing and feeding steps raise but never lower the value of a player who is invincible or in creative mode [RN 6.2.1].
+
+### 7.7 Setting flags
+
+- Texts: everything behind the flag name, `\n` for a new line. `-e` sets an empty text or list, which differs from "not set": it hides the value of a region below.
+- Places: `here`, or `x,y,z`, optionally with view direction `x,y,z,yaw,pitch` **[A: the last two]**; the world is the region's. With `location-flags-only-inside-regions` they must lie inside, except with `soulguard.region.locationoverride.<region>`.
+- A list can be changed as a whole only, as in the original.
+- Names of other versions are accepted if there is exactly one meaning: `greeting` and `greet`, `farewell` and `leave` are **not** guessed; an unknown flag is an error with up to three similar names.
+
+## 8. Movement and what is kept per player
+
+### 8.1 Entering and leaving
+
+- SoulGuard looks when a player reaches another block, not when it turns its head. It compares the regions at the old and new place; if they are the same, nothing happens.
+- **Entry:** if the player comes into at least one new region and `entry` at the new place is deny, the step is refused. **Exit:** if the player leaves at least one region and `exit` at the old place is deny, it is refused, unless the new place has `exit-override = true`.
+- Refused: the player is set back to the last permitted place, facing the same way, with the message of the flag. A vehicle stops and the player gets off. This also catches mounts and seats that other plugins make.
+- **Teleports** are asked at the target before they happen; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition. `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
+- A player who is **already inside** when `entry` becomes deny, or joins there, may stay, move inside and leave. `/soulguard flushstates` lets SoulGuard look afresh.
+- **Dying** and respawning never fail because of `entry` or `exit`.
+- Players with bypass are not held up, but see greetings.
+
+### 8.2 Messages on the way
+
+- Greeting, farewell and titles come when the value at the new place differs from the one at the old place. Two neighbouring regions with the same text cause no message [F].
+- Order: farewell of the old place, then greeting of the new one [RN 6.2.1].
+- With `titles-always-use-default-times` (on) the title gets the usual times, so that another plugin's settings do not shorten it.
+
+### 8.3 What a region changes in the player
+
+- `game-mode`, `time-lock`, `weather-lock` change on entering and go back on leaving, on logout, on changing the flag, and when SoulGuard is switched off. The earlier game mode is stored on disk, so a crash inside does not leave a player in creative mode (difference, section 20).
+- A change of game mode by command inside the region stays, and leaving then does not change it **[A]**.
+- Healing and feeding run once per second and only for players who stand in a region with these flags.
+
+### 8.4 God mode
+
+- `/god` holds until logout or `/ungod`. `auto-invincible` gives it on joining to those with the permission `soulguard.auto-invincible`.
+- An invincible player takes no damage, does not burn, starve or drown.
+- With `invincibility-removes-mobs` a mob that attacks someone who is invincible because of a **region** disappears.
+
+### 8.5 Respawn
+
+If a player dies in a region with `spawn` and belongs to its group, it respawns there. Beds and anchors rank below that **[A]**.
+
+### 8.6 Commands and chat
+
+- `blocked-cmds`: the listed commands do not work here. `allowed-cmds`: only the listed ones work. If both hold, a command must be in the second and not in the first.
+- An entry matches whole words from the beginning: `/tp` also covers `/tp Kim` but not `/tpa`; `/region flag` covers only this subcommand. `/minecraft:tp` counts as `/tp`. Aliases must be listed on their own, as in the original **[A]**.
+- `/soulguard` and `/rg bypass` are never blocked for those who have the permission for them (difference, section 20).
+- `send-chat deny`: the player's messages do not go out. `receive-chat deny`: the player gets none. If nobody is left to receive one, it is still passed on (console, chat bridges) unless `cancel-chat-without-recipients` is on.
+- Private messages (`/msg`) are commands, not chat.
+
+## 9. Region commands
+
+All below `/region` and `/rg`. "Standing" means: without id, the region at the player's place (2.3). Permissions of single regions: section 25.
+
+### 9.1 Making and changing
+
+> **`/rg define <id> [owners…] [-w <world>] [-g] [-n] [-b <box>]`** (`create`, `def`, `d`) · `soulguard.region.define` · common · world
+
+Makes a region from the sender's selection. `-g`: without a place, as a template. `-b x1,y1,z1,x2,y2,z2`: the box with these corners instead of a selection; this is ours, so that the command works from the console, in scripts and without SoulEdit. If the id exists, the command refuses and names `redefine` **[A]**. The answer says the size, warns if the region overlaps others, and hints at Vanilla's spawn protection if it lies there [RN 7.0.2]. A new region protects at once.
+
+> **`/rg redefine <id> [-w] [-g] [-b <box>]`** (`update`, `move`) · `soulguard.region.redefine.<region>` · common · world
+
+New shape, everything else stays: owners, members, flags, priority, parent, children. `-g` takes its place away.
+
+> **`/rg claim <id>`** · `soulguard.region.claim` · common · player
+
+Section 10.
+
+> **`/rg remove <id> [-w] [-f | -u]`** (`rem`, `delete`, `del`) · `soulguard.region.remove.<region>` · common · world
+
+`-f` with all children, `-u` children lose their parent. A region with children needs one of the two, never both. Removing `__global__` empties it.
+
+### 9.2 People, rank, parent
+
+> **`/rg addmember <id> <who…> [-w] [-n]`** (`addmem`, `am`) · `soulguard.region.addmember.<region>` · common · world
+
+> **`/rg addowner <id> <who…> [-w] [-n]`** (`ao`) · `soulguard.region.addowner.<region>` · common · world
+
+> **`/rg removemember <id> <who…> [-w] [-a] [-n]`** (`remmember`, `removemem`, `remmem`, `rm`) · `soulguard.region.removemember.<region>` · common · world
+
+> **`/rg removeowner <id> <who…> [-w] [-a] [-n]`** (`remowner`, `ro`) · `soulguard.region.removeowner.<region>` · common · world
+
+`-a` removes all. The change holds from the next action on, also for players inside. Adding someone twice is no error. Owners or members on `__global__` make it protect the world (3.4); the answer says so.
+
+> **`/rg setpriority <id> <number> [-w]`** (`priority`, `pri`) · `soulguard.region.setpriority.<region>` · common · world
+
+> **`/rg setparent <id> [parent] [-w]`** (`parent`, `par`) · `soulguard.region.setparent.<region>` · common · world
+
+Without a parent it is taken away. The sender needs the permission for the parent as well **[A]**.
+
+### 9.3 Flags
+
+> **`/rg flag <id> <flag> [value] [-w] [-g <group>] [-e]`** (`f`) · section 25 · common · world
+
+Without a value: removes the flag and its group. With `-g` and without a value: changes only the group if the flag is set **[A]**. `-e`: section 7.7. The answer hints at what is often wrong: `build` on a region, a flag that needs `high-frequency-flags`, a group on `__global__`, a flag whose handling waits for Soulshale.
+
+> **`/rg flags [id] [-w] [-p <page>]`** · `soulguard.region.info.<region>` · common · world
+
+Clickable list of all flags in the order of section 7: set, inherited and default values look different; a click fills in the command.
+
+### 9.4 Looking and going
+
+> **`/rg info [id] [-w] [-u] [-s]`** (`i`) · `soulguard.region.info.<region>` · common · any
+
+Shape and size, priority, parents, owners, members, flags. `-u`: UUIDs instead of names; `-s`: also selects it.
+
+> **`/rg list [page] [-w] [-p <player>] [-i <text>] [-s]`** · `soulguard.region.list` or `soulguard.region.list.own` · common · world
+
+`-p` only of this player, `-i` only ids with this text, `-s` only those that touch the selection. Who has only the `.own` permission sees their own ones.
+
+> **`/rg select [id] [-w]`** (`sel`, `s`) · `soulguard.region.select.<region>` · common · player
+
+Makes the region the player's SoulEdit selection. Not for regions without a place.
+
+> **`/rg teleport <id> [-w] [-s] [-c]`** (`tp`) · `soulguard.region.teleport.<region>` · common · player
+
+To the `teleport` place, with `-s` to `spawn`. `-c`: to the middle, only in spectator mode and with `soulguard.region.teleportcenter.<region>`. The target's `entry` is not asked **[A]**.
+
+> **Region wand** · `soulguard.region.wand` · common · player
+
+Right click with the item from `regions.wand` (leather) on a block lists the regions there and says whether the player may build. The click does nothing else.
+
+> **`/rg bypass [on | off]`** (`toggle-bypass`) · `soulguard.region.toggle-bypass` · common · player
+
+Switches the own bypass until logout; needs the bypass permission as well. Settings `disable-bypass-by-default` and `announce-bypass-status`.
+
+### 9.5 Data
+
+> **`/rg load [-w]`** (`reload`), **`/rg save [-w]`** (`write`) · `soulguard.region.load`, `soulguard.region.save` · common · any
+
+Without `-w` from the console: all worlds [RN 5.9]. Both work in the background. `load` first asks for `/rg load -f` if changes are not yet saved (difference, section 20).
+
+> **`/rg migrateheights [-w]`** · `soulguard.region.migrateheights` · rare · world
+
+Regions from height 0 or lower up to 255 or higher (the borders before Minecraft 1.18) are stretched to the full height of the world. In the background, after a backup copy of the file.
+
+> **`/rg migrateuuid`** · `soulguard.region.migrateuuid` · rare · any
+
+Turns names in the data into UUIDs; `keep-names-that-lack-uuids` says what happens to names without one.
+
+`/rg migratedb` does not exist, because there is only one form of storage (section 20).
+
+## 10. Claiming
+
+`/rg claim <id>` makes a region from the player's selection with the player as owner [CL]. It is refused if
+
+1. the id exists already (also with other upper and lower case),
+2. the player has reached the number of regions from `max-region-count-per-player`; the largest number of the player's groups counts, else `default` (7). Regions the player owns in this world count, not memberships,
+3. the volume is larger than `max-claim-volume` (30,000 blocks),
+4. it overlaps a region the player does not own, or
+5. `claim-only-inside-existing-regions` is on and it does not touch a region the player owns.
+
+- `soulguard.region.unlimited` lifts 2 and 3.
+- Regions without a place and `__global__` do not count as overlapping. **[A]** Regions with `passthrough allow` do.
+- `set-parent-on-claim` gives the new region a parent. If this parent does not exist, the claim is refused with a message, and the console says so **[A]**.
+- **Polygons** count with their exact outline here; the original does not fully support them [CL] (difference, section 20).
+- Two claims at the same moment: one after the other, the second sees the first.
+
+## 11. Other commands
+
+### 11.1 For players
+
+| Command | Permission | Importance | Effect |
+|---|---|---|---|
+| `/god [player] [-s]`, `/ungod [player] [-s]` | `soulguard.god`, `soulguard.god.other` | common | Invincible on, off. `-s`: without a message to the other player. |
+| `/heal [player] [-s]` | `soulguard.heal`, `.other` | common | Health, food and saturation full [RN 6.2.1]. |
+| `/slay [player] [-s]` | `soulguard.slay`, `.other` | common | Kills, also invincible players. |
+| `/locate [player]` | `soulguard.locate` | rare | Compass points to this player, without a name to the spawn. *Later, waits for a call that sets one player's compass.* |
+| `/stack` (`/;`) | `soulguard.stack` | common | Joins equal stacks in the inventory up to their normal size. Items with other data stay apart. Nothing is lost if the inventory changes meanwhile. |
+
+With `.other` alone one can also use the command on oneself **[A]**. The console must name a player.
+
+### 11.2 In an emergency
+
+| Command | Permission | Importance | Effect |
+|---|---|---|---|
+| `/stopfire [world]`, `/allowfire [world]` | `soulguard.fire-toggle.stop` | common | Fire no longer spreads in this world, until `/allowfire` or a restart. Everybody is told. |
+| `/stoplag` (`/halt-activity`, `/haltactivity`) `[-c] [-i] [-s]` | `soulguard.halt-activity` | rare | After a confirmation: removes entities (not players, tamed or named beings, armour stands, frames, vehicles with players) in all worlds and as chunks load, stops falling blocks and fluids. `-c` ends it, `-i` shows the state, `-s` without a message. *Later.* |
+
+### 11.3 `/soulguard`
+
+| Command | Permission | Importance | Effect |
+|---|---|---|---|
+| `/soulguard version` | everybody with one SoulGuard permission | common | Version, Soulshale's version. |
+| `/soulguard reload` | `soulguard.reload` | common | Settings, blacklist, regions. |
+| `/soulguard flushstates [player]` (`clearstates`) | `soulguard.flushstates` | rare | Forgets what is kept per player, looks afresh. |
+| `/soulguard running` (`queue`) | `soulguard.running` | rare | Background work: name lookups, loading, saving, import. |
+| `/soulguard report` | `soulguard.report` | rare | Writes a file for support: versions, plugins, settings, numbers of regions. No names, addresses or passwords. Without upload. |
+| `/soulguard why [player] [action]` | `soulguard.debug` | common | **Ours, in place of `/wg debug test…`:** explains for the block or being in the crosshairs what SoulGuard would decide and which region and flag decide it. Changes nothing. The names `debug testbreak`, `testplace`, `testinteract`, `testdamage` with `-t` lead to it. |
+| `/soulguard import [folder] [-n]` | `soulguard.import` | common | **Ours:** takes over WorldGuard's data, section 16.3. |
+
+## 12. Settings
+
+### 12.1 Files
+
+- `config.toml` in SoulGuard's folder holds the settings for all worlds; `worlds/<world>/config.toml` holds only what differs in one world. A key marked **S** exists only for the whole server.
+- Sections and keys have the same names as in the original, so that its documentation and guides still help. The format is TOML instead of YAML, as in all our plugins (difference, section 20). Each key in the shipped file has a comment of ours.
+- `/soulguard reload` takes over changes. A wrong value: the message names file, key and line, the old value or the default stays.
+- Lists of blocks, items, beings and effects use Minecraft's names (`minecraft:` may be left out). Tags such as `#minecraft:logs` are allowed, too.
+- **Everything is off or neutral after installation**, as in the original: without regions and changed settings SoulGuard forbids nothing.
+
+"Later" in the last column means: not in the first version, see section 22. "rare" or "common" means: in the first version.
+
+### 12.2 General
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `op-permissions` **S** | true | Operators have all of SoulGuard's permissions, even if the permission plugin says nothing. | common |
+| `auto-invincible` **S** | false | God mode on joining with `soulguard.auto-invincible`. | rare |
+| `auto-invincible-group` **S** | false | The same for the group `wg-invincible`. | rare |
+| `auto-no-drowning-group` **S** | false | Group `wg-amphibious` breathes under water. | rare |
+| `use-player-move-event` **S** | true | false: no entry, exit, greeting, healing, time or weather at all. | rare |
+| `use-player-teleports` | true | Section 8.1. | rare |
+| `use-particle-effects` | true | Section 2.6. | rare |
+| `host-keys` **S** | empty | Section 15. | rare |
+| `security.deop-everyone-on-join` **S** | false | Section 15. | rare |
+| `security.block-in-game-op-command` **S** | false | Section 15. | rare |
+| `commands.familiar-names` **S** | true | Ours, section 2.1. | common |
+| `build-permission-nodes.enable`, `.deny-message` | false, our text | Section 14. | later |
+
+### 12.3 `protection`
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `item-durability` | true | false: tools and armour never wear out. | common |
+| `disable-xp-orb-drops` | false | No experience at all. | rare |
+| `use-max-priority-association` | false | Section 4.3. Advisable for plots in a town. | common |
+
+### 12.4 `event-handling`
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `interaction-whitelist` | empty | Blocks and beings (by the name of their item) nobody protects against using. | common |
+| `ignore-hopper-item-move-events` | false | Hoppers and hopper minecarts are not checked. | common |
+| `break-hoppers-on-denied-move` | true | A refused hopper breaks and drops its contents. | common |
+
+### 12.5 `gameplay`, `default`, `physics`, `ignition`, `fire`
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `gameplay.block-potions` | empty | These effects cannot be drunk, thrown or shot, except with `soulguard.override.potions`. | common |
+| `gameplay.block-potions-overly-reliably` | false | Also refuses every other potion bottle of the same kind in the hand. | rare |
+| `gameplay.disable-conduit-effects` | false | No effect from conduits. | rare |
+| `default.pumpkin-scuba` | false | A carved pumpkin on the head lets breathe under water. | rare |
+| `default.disable-health-regain` | false | No healing by itself. | rare |
+| `physics.no-physics-gravel`, `.no-physics-sand` | false | Gravel; sand and red sand do not fall. | rare |
+| `physics.vine-like-rope-ladders` | false | Ladders hold as long as the topmost one holds. | later |
+| `physics.allow-portal-anywhere` | false | Portal blocks may stand without a frame. | later |
+| `physics.disable-water-damage-blocks` | empty | Water does not wash these away. | rare |
+| `ignition.block-tnt`, `.block-tnt-block-damage` | false | TNT does not explode; breaks nothing. | common |
+| `ignition.block-lighter` | false | Flint and steel and fire charges do not work, except with `soulguard.override.lighter`. | common |
+| `fire.disable-lava-fire-spread` | false | Lava lights nothing. | common |
+| `fire.disable-all-fire-spread` | false | Fire does not spread or burn away blocks. | common |
+| `fire.disable-fire-spread-blocks` | empty | These do not burn. | rare |
+| `fire.lava-spread-blocks` | empty | If filled: lava flows only over these. | rare |
+
+### 12.6 `mobs`
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `block-creeper-explosions`, `block-creeper-block-damage` | false | No explosion at all; no broken blocks. | common |
+| `block-wither-explosions`, `block-wither-block-damage` | false | The wither itself. | common |
+| `block-wither-skull-explosions`, `block-wither-skull-block-damage` | false | Its skulls. | common |
+| `block-fireball-explosions`, `block-fireball-block-damage` | false | Ghast fireballs. | common |
+| `block-windcharge-explosions` | false | Wind charges. Only in the release notes [RN 7.0.13]. | rare |
+| `block-other-explosions` | false | All other explosions. | common |
+| `block-enderdragon-block-damage` | false | Waits for an event for blocks the dragon breaks. | common |
+| `block-enderdragon-portal-creation` | false | Waits for an event for the End's exit portal. | rare |
+| `anti-wolf-dumbness` | false | Tame wolves are not hurt by lava, fire, suffocation, falling, cactus. | rare |
+| `allow-tamed-spawns` | true | Beings somebody has tamed are spared by the rules about appearing [RN 5.9]. **[A]** | rare |
+| `disable-enderman-griefing`, `disable-snowman-trails` | false | | common |
+| `block-painting-destroy`, `block-item-frame-destroy`, `block-armor-stand-destroy` | false | Against mobs and explosions, not players. | common |
+| `block-plugin-spawning` | true | The rules about appearing also hold for beings made by plugins and `/summon`. | rare |
+| `block-above-ground-slimes` | false | Slimes only below height 60 **[A]**. | rare |
+| `block-zombie-door-destruction` | false | | common |
+| `block-vehicle-entry` | false | Mobs do not get into boats and minecarts. | rare |
+| `block-creature-spawn` | empty | These types do not appear. | common |
+
+### 12.7 `player-damage`
+
+All false by default, all common: `disable-fall-damage`, `-lava-`, `-fire-`, `-lightning-`, `-drowning-`, `-suffocation-`, `-contact-`, `-void-`, `-explosion-`, `-mob-damage`, and `disable-death-messages`. Rare: `teleport-on-suffocation` (to the nearest free place above), `teleport-on-void-falling` (to the highest safe place of the column, else to the spawn), `reset-fall-on-void-teleport`.
+
+Both teleports obey `entry deny`, unlike the original, which only warns that they let players past barriers **[A]**.
+
+### 12.8 `crops`, `turtle-egg`, `sniffer-egg`
+
+`disable-creature-trampling` and `disable-player-trampling` in each of the three, false, common.
+
+### 12.9 `weather`
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `prevent-lightning-strike-blocks` | empty | No lightning on these blocks. | rare |
+| `disable-lightning-strike-fire` | false | | common |
+| `disable-thunderstorm`, `disable-weather` | false | No thunder; no rain either. | common |
+| `always-raining`, `always-thundering` | false | If set together with the ones above, those win **[A]**. | rare |
+| `disable-pig-zombification`, `disable-villager-witchification`, `disable-powered-creepers` | false | Lightning does not change them. | rare |
+
+### 12.10 `dynamics`
+
+All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-formation`, `-ice-formation`, `-leaf-decay`, `-grass-growth`, `-mycelium-spread`, `-vine-growth`, `-rock-growth`, `-sculk-growth`, `-crop-growth`, `-soil-dehydration`, `-coral-block-fade`, `-copper-block-fade`, and `disable-moisture-change` (named only in the release notes, its exact name is **[A]**). They do in a whole world what the flags of section 7.4 do in a region. Common: ice, snow, leaves, vines, soil. `snow-fall-blocks` (empty): if filled, snow lies only on these; rare.
+
+### 12.11 `regions`
+
+| Setting | Default | Effect | |
+|---|---|---|---|
+| `enable` | true | false: no regions in this world, everything permitted. | rare |
+| `wand` | `minecraft:leather` | Item of the region wand. | common |
+| `disable-bypass-by-default` **S** | false | Bypass is off after joining. | common |
+| `announce-bypass-status` **S** | false | A line on joining says whether bypass is on. | rare |
+| `invincibility-removes-mobs` | false | Section 8.4. | rare |
+| `explosion-flags-block-entity-damage` | true | Section 6. | common |
+| `high-frequency-flags` | false | Needed for `fire-spread`, `lava-fire`, `water-flow`, `lava-flow`. | common |
+| `protect-against-liquid-flow` | false | Section 6; needs the one above. | common |
+| `use-entity-origin` | false | Mobs belong to where they were created. `use-paper-entity-origin` is accepted as well. Mobs without a known origin count by their place. | rare |
+| `max-claim-volume` | 30000 | Section 10. | common |
+| `claim-only-inside-existing-regions` | false | Section 10. | rare |
+| `max-region-count-per-player.<group>` | `default = 7` | Section 10. | common |
+| `set-parent-on-claim` | empty | Section 10. Only in the release notes [RN 7.0.7]. | rare |
+| `cancel-chat-without-recipients` | false | Section 8.6. | rare |
+| `nether-portal-protection` | true | Section 6. | common |
+| `location-flags-only-inside-regions` | false | Section 7.7. | rare |
+| `region-events` **S** | false | Ours: tells other plugins when players enter or leave regions (17.3). Needed only until Soulshale can say whether anybody listens. | rare |
+| `titles-always-use-default-times` | true | Section 8.2. | rare |
+| `uuid-migration.perform-on-next-start` **S** | false | As `/rg migrateuuid`, once at the next start. | rare |
+| `uuid-migration.keep-names-that-lack-uuids` **S** | true | Section 9.5. | rare |
+
+### 12.12 Settings of the original that do not exist
+
+An import names each of them if it was changed, with the reason.
+
+| Setting | Reason |
+|---|---|
+| `summary-on-start`, `custom-metrics-charts` | One line on the console instead; SoulGuard sends no statistics. |
+| `disable-permission-cache` | Soulshale answers permission questions from memory. |
+| `protection.remove-infinite-stacks` | Soulshale cannot have such stacks. |
+| `event-handling.block-entity-spawns-with-untraceable-cause` | Soulshale always names the reason why a being appears. |
+| `event-handling.emit-block-use-at-feet`, `regions.fake-player-build-override` | For server mods and their pretended players; Soulshale has none. |
+| `regions.use-creature-spawn-event` | Switches an inner detail of the original. |
+| `security.host-keys-allow-forge-clients` | Soulshale hands over the address without the addition of such clients. |
+| `regions.sql.*`, `blacklist.logging.database.*` | Section 20. |
+| `simulation.sponge.*`, `chest-protection.*` | Section 22; the original is about to remove both. |
+
+## 13. Blacklist
+
+*Later, right after the first version.* `worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
+
+- A section starts with a list of blocks and items in brackets; below it events and options.
+- **Events:** `on-break`, `on-destroy-with`, `on-place`, `on-use`, `on-interact`, `on-drop`, `on-acquire`, `on-equip`, `on-dispense`.
+- **Actions,** several with commas: `deny`, `allow` (only in whitelist mode), `notify` (all with `soulguard.notify`), `log`, `tell`, `kick`, `ban`.
+- **Options:** `ignore-groups`, `ignore-perms`, `message` (`%s` is the item's name), `comment`.
+- `blacklist.use-as-whitelist = true` turns it round: only what has `allow` is possible.
+- Several sections for one item: all their actions run. Tags are allowed as in the settings.
+- `on-acquire`: picking up and taking out of containers; refused means the item stays where it was. An item the player already has is not taken away **[A]**.
+- `on-dispense` has no player: `tell`, `kick` and `ban` do nothing.
+- `notify` and `log` for the same player, event and item at most once every 3 seconds with a counter **[A]**.
+- **Log:** `blacklist.logging.console.enable` (true), `blacklist.logging.file.enable` (false), `.file.path` with `%Y %m %d %W %H %h %i %s %u %%`, `.file.open-files` (10). `%u` is cleaned so that no name leads out of the folder. Written in the background.
+- Old names of items are translated if the meaning is certain; otherwise the console names line and word, and the rest of the file works.
+- Blacklist and regions are independent of each other: one refusal is enough.
+
+## 14. Build permissions
+
+*Later, right after the first version.* With `build-permission-nodes.enable`, everything needs a permission, independently of regions [BP]:
+
+- `soulguard.build.block.<place|remove|interact>.<block>`, `soulguard.build.entity.<place|remove|interact|damage>.<type>`, `soulguard.build.item.use.<item>`; also with action and name swapped (`soulguard.build.block.<block>.place`).
+- Without the permission the action is refused with `deny-message`.
+- Holds only for players. Answers are kept per player and name until its permissions change, because block breaking asks often.
+
+## 15. Host keys and operator security
+
+- **Host keys:** `host-keys.<name or uuid> = "secret.play.example.com"`: this player may join only through this address, otherwise it is refused with a text that does not name the address. UUIDs are advisable. Upper and lower case do not matter. Behind a proxy the address is what the proxy passes on; the file says so [H]. **Not in the WASM build:** Soulshale does not hand this address to WASM plugins. If host keys are set there, the console says at the start that they have no effect.
+- `deop-everyone-on-join`: takes operator rights from everybody who joins.
+- `block-in-game-op-command`: `/op` works only from the console, also as `/minecraft:op` and through `/execute`.
+
+## 16. Storage and bringing WorldGuard data over
+
+### 16.1 Files
+
+- `worlds/<world>/regions.yml` in the format the original documents [SD]. Existing files, tools and habits (edit the file, `/rg load`) go on working.
+- Changes are saved in the background shortly after they happen (after 10 seconds at the latest **[A]**), on `/rg save` and on stopping. Several changes are one write.
+- **Written safely:** first a new file next to it, then swapped. A crash leaves the old or the new file, never half of one. The five last versions stay as backups, at most one per hour.
+- A file that cannot be read stays untouched (2.7).
+- What SoulGuard does not know in the file (flags, keys) is kept and written back.
+- If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20).
+
+### 16.2 The format, as far as we read it
+
+`regions.<id>` with `type` (`cuboid`, `poly2d`, `global`); cuboid: `min`, `max` with `x`, `y`, `z`; poly2d: `min-y`, `max-y`, `points` with `x`, `z`; `priority`; `parent` (id) **[A: key not shown in the documentation]**; `flags`, where the group of a flag stands as `<flag>-group` in capitals; `owners` and `members`, each with `players`, `unique-ids`, `groups`. The documentation's example and two public files of server owners were compared.
+
+### 16.3 `/soulguard import [folder] [-n]`
+
+What an admin has to do to change over:
+
+1. Install SoulGuard and, best, SoulEdit; remove WorldGuard.
+2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen.
+3. Give the new permissions (table in the documentation, section 25).
+
+The command
+
+- reads each world's `regions.yml`, `config.yml`, `blacklist.txt` and the main `config.yml`; the old folder is never changed,
+- shows how the old world names match the worlds of this server and leaves out a world without a match, unless told with `-w <old>=<new>`,
+- refuses if regions exist here already, unless `-f`, which adds the missing ones and never replaces any,
+- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, flags that wait for Soulshale, parents with a higher priority than their children.
+
+**Regions in MySQL:** the original has deprecated this form and offers `/rg migratedb mysql yaml` [SD]. SoulGuard does not read MySQL. The admin runs that command in WorldGuard first; the import says so when it finds the setting switched on. **Very old data with names** comes over; `/rg migrateuuid` afterwards.
+
+## 17. What SoulGuard offers other plugins
+
+Plugins known to build on WorldGuard, and what they use (from their public pages): ProtectionStones and AreaShop create, change and remove regions and set flags with groups; CombatLogX, Shopkeepers and WorldGuard Extra Flags Plus register flags of their own; map plugins such as Dynmap-WorldGuard read all regions with shape and flags; placeholder expansions show the region of a player; scripting add-ons ask for regions and react to entering; FastAsyncWorldEdit limits edits to own regions. These are Java plugins; they do not run with SoulGuard by themselves (section 24, point 6). But they show what is needed:
+
+### 17.1 Soulshale's protection contract
+
+SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no knowledge of SoulGuard.
+
+| Question | SoulGuard's answer |
+|---|---|
+| `may` BREAK, PLACE | as `block-break`, `block-place` for this player (section 4) |
+| `may` INTERACT | as `use` with `interact`. The question does not say what the block is, so contents are protected only by our own handling |
+| `may` DAMAGE | as an attack on this being; SoulGuard knows players, everything else counts as a peaceful being, because the question does not say more |
+| `may_area` (agreed, not there yet) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
+
+- With bypass, `pvp` excepted: allowed.
+- Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked.
+- Without a player (a machine, a plugin): abstains outside regions, refuses inside, like an unknown subject.
+- Refuses everything in a closed world (2.7).
+- Every answer is possible from any thread and sees a consistent state of the regions.
+
+### 17.2 Placeholders
+
+`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones), each for the player asked. In the first version.
+
+### 17.3 Events
+
+Custom Soulshale events: player enters or leaves a region (before and after); region made, changed, removed; PvP refused, which a listener may permit after all, as in the original [D-E].
+
+Entering and leaving is told only with `regions.region-events = true`. A plugin cannot find out yet whether anybody listens to its events, and following every player without a listener would cost time for nothing. Once Soulshale can say so, the setting goes away.
+
+### 17.4 Service for plugins (later)
+
+A versioned table of functions: regions at a point, regions that touch a box, all regions of a world; one region with all data; test one or several flags for a player or a place; bypass; make, change, remove a region; register a flag with name, type, default, default group. Flags are registered while plugins load; afterwards the list is fixed, as in the original [D-F]. Two plugins with the same flag: same type is shared, another type is refused. Only for native plugins; WASM plugins use contract, events and placeholders.
+
+The first version already keeps flags in one list with one entry each, so that this comes without a rebuild.
+
+## 18. Working with and without SoulEdit
+
+**With SoulEdit**
+
+- The selection for `define`, `redefine`, `claim`, `list -s` and the target of `select`, `info -s` is SoulEdit's. SoulGuard reads it, and the world chosen with `//world`, through the placeholders `souledit_selection` and `souledit_world`, and sets it with the event `souledit:select`. That works with both builds of either plugin. SoulEdit does not offer them yet; until then `-b` names the box.
+- SoulEdit asks the protection contract for every edit, also for undo and redo; blocks outside the allowed area stay as they are. `souledit.bypass.regions` on its side skips the question; our bypass permission answers "allowed". Either is enough.
+- `block-break`, `block-place`, `build`, `passthrough`, membership and priority count for edits. Blacklist and build permissions do not (they would need a question per block and kind) **[A]**.
+- `may_area` is asked with a player, a box and the action. Where no region touches the box, SoulGuard answers at once for the whole box; otherwise it applies the regions in order of rank and fills the bits. Every shape and overlap can be expressed that way, so the agreed form is enough.
+- **`//wea`, `//wer`** (show the area one may edit; switch the restriction): commands of SoulEdit that SoulGuard answers, once `may_area` exists. FastAsyncWorldEdit can also limit players to regions they own or belong to, so that they may not edit the wilderness. As a setting `regions.edits-only-inside-regions = off | member | owner`, off by default: only `may_area` answers differ. *Later, with `may_area`.*
+
+**Without SoulEdit**
+
+Everything works except what needs a selection. `define`, `redefine` and `claim` then take the box with `-b`; `select`, `list -s`, `info -s` say that SoulEdit is missing. The original does not start without WorldEdit at all.
+
+## 19. Goals
+
+Speed ranks before memory, a correct answer before both. The numbers are goals to be measured, not promises.
+
+| Goal | Value | Reason |
+|---|---|---|
+| **Idle:** no regions, default settings | no handler for blocks, fluids, mobs, hoppers or movement is active; no task per tick | Soulshale can put handlers to rest. An event is switched on only while a loaded region or setting needs it: no leaf event without `leaf-decay`. |
+| **One question** "may this happen here", 50,000 regions in the world | at most 0.1 µs where no region lies, 0.3 µs with up to four; no memory requested, no lock | Pistons, fluids and hoppers cause thousands of questions per tick. 5,000 of them then cost at most 1.5 ms spread over all threads. |
+| **Explosion** of 1,000 blocks | at most 0.1 ms in addition | Look for the regions once for the whole box, then per block. |
+| **Movement,** 500 players walking | at most 0.1 ms per tick | Soulshale hands over all moved players at once; without a change of block nothing happens. |
+| `may_area` for a box of 131,072 blocks (the largest with bits), ten regions in it | at most 0.2 ms in the background; without bits and without a region 1 µs | SoulEdit asks for thousands of such boxes in a huge edit. |
+| **Changing** a region with 50,000 others | visible for the next question, at most 1 ms on the thread that did it | No new building of everything after each `/rg flag`. |
+| **Loading** 50,000 regions | at most 1 second, before players join | Until then the world would be closed. |
+| **Memory** with 50,000 cuboids, each with one owner and three flags | at most 20 MB, that is 400 bytes per region | Equal texts, players and flag sets are stored once. |
+| **Saving** | nothing on a tick; at most twice the file's size in memory | |
+
+No question waits for a file, a network or another player's thread. Regions are read from a finished, unchangeable state; changes replace it.
+
+## 20. Differences from the original
+
+Everything not listed here follows the original. What is only missing so far is in section 22.
+
+| Difference | Reason |
+|---|---|
+| **Own names for permissions** (`soulguard.*`) with a table for changing over (section 25). | SoulGuard is a plugin of its own; the same rule as in SoulEdit. |
+| **Settings in TOML** instead of YAML, with the same sections and keys. The import converts. | All our plugins share one way to read settings; TOML names the wrong line. Regions and blacklist keep their format, because people have much data in them. |
+| **No MySQL**, neither for regions nor for the log of the blacklist; no `/rg migratedb`. | The original itself advises against it because of major issues and will remove it; loss of data. |
+| **A damaged region file is never written over**, five backups, an edit from outside is noticed. The original's file header warns that a mistake resets the contents. | Loss of data. |
+| **`/rg load` asks first** if changes are not yet saved. | Loss of data. |
+| **The earlier game mode is stored on disk.** | A crash would leave players in creative mode and thus lead to duplicated items. |
+| **Handlers only run while something needs them.** Setting `high-frequency-flags` and similar switches keep their meaning, but cost nothing when no region uses the flags. | Speed. |
+| **Changes take effect with the next action.** The original keeps answers for one or two seconds [D-S]. | We need no such store; it would only cost memory. |
+| **Works without SoulEdit**, with `-b` for the box. The original needs WorldEdit to start. | Two plugins of ours should not depend on each other; Soulshale treats a missing required plugin as a failure to load. |
+| **`/soulguard why` in place of `/wg debug test…`:** explains SoulGuard's own decision, does not play out an event and does not name other plugins. | Soulshale has no way to play out an event. The original's test can also really set off actions of other plugins, as its documentation warns. |
+| **No `/wg profile`, no upload of reports.** | The server has its own measuring tools; data of a server should not go to a public site. |
+| **Settings without meaning here** (12.12). | Soulshale. |
+| **Edits in bulk** (SoulEdit and others) are checked through the protection contract, with regions but without blacklist and build permissions. | Speed: a question per block and kind would undo the gain. |
+| **Conflicts the original leaves open** (same priority, different texts) are decided in a fixed way (4.6). | The result does not depend on the order in memory. |
+| **Claims with a polygon** count exactly. The original warns that they are not fully supported. | Otherwise claims could overlap other people's regions. |
+| **`/soulguard` and `/rg bypass` cannot be blocked** by `blocked-cmds` for those who may use them. | Admins could lock themselves out with `allowed-cmds`. |
+| **Teleports against suffocation and the void obey `entry deny`.** | The original warns that they let players past barriers. |
+| **Hoppers do not break while a world is closed** (2.7). | Players would lose their machines because of a slow disk or a damaged file. |
+| **Entering and leaving is told to other plugins only with `regions.region-events`** (17.3). | Speed: a plugin cannot find out whether anybody listens. |
+| **No host keys in the WASM build** (15). | Soulshale does not hand the address of a login to WASM plugins. |
+| **Limits:** 255 characters per name, 4,096 entries per list, 1,024 people per region **[A]**, 100,000 regions per world. | Memory; adjustable. |
+
+## 21. Where the public documentation is silent or contradicts itself
+
+**Contradictions, and what we chose**
+
+- `interact` "covers mounting" (flag page); vehicles and animals were taken out of it (release notes 6.2.1). We follow the release notes: mounting is `ride`.
+- Reading a lectern but not taking the book: once `interact` allow with `chest-access` deny (release notes 7.0.1), once `use` allow (common scenarios). Both work here.
+- `pvp` and `build`: PvP is listed among what `build` decides and among the flags without a default; at the same time new regions are described without a word about PvP between strangers. See the list below.
+- `allow-tamed-spawns`: the settings page speaks of whether such animals can appear at all, the release notes of 5.9 of sparing tamed animals. We follow the release notes.
+- Commands that take a player: selectors differ from Minecraft's and are older. We follow the original's; Minecraft's own (`@a`, `@p`) are not added, because `@name` has another meaning.
+- `weather-lock`: `rain` in the documentation, `downfall` in the release notes. Both accepted; stored as `rain`.
+- The file is called `region.yml` once in the documentation; in public data of servers it is `regions.yml`. We read both, write the second.
+- `/rg redefine` is shown without an id once; it needs one.
+- `exp-drop` and `exp-drops`: the flag is `exp-drops`.
+- Flags that are missing on the flag page but stand in the release notes: `lava-harden`, `moisture-change`, `wind-charge-burst`, `breeze-charge-explosion`. We have them.
+
+**To be tried on a test server with the original before the part is built,** most important first:
+
+1. PvP between a member and a stranger, two strangers, two members, in a region without flags.
+2. A creeper from outside that explodes inside; the same with a player as its target.
+3. `entry deny`: a player already inside; joining inside; the step between two such regions.
+4. Which blocks count as `use`, as `chest-access` and as placing on a right click (list in section 5).
+5. A flag with a group whose child has the flag with another group: does the parent's value hold for the rest?
+6. A flag with a group on events of nature (`-g members` with `leaf-decay`).
+7. Do `game-mode`, `invincible`, `time-lock` hold for players with bypass?
+8. `define` with an id that exists; `teleport` into a region with `entry deny`; respawn with `spawn` and a bed.
+9. `blocked-cmds` with aliases and with `minecraft:`.
+10. Which player `/god kim` means if two names begin so.
+11. A hopper minecart at a border.
+12. Hurting monsters in someone else's region.
+13. The key `parent` and the form of `spawn` and `teleport` in `regions.yml`.
+
+*Proposal, not decided yet (section 24):* this takes one Paper server with WorldGuard and two accounts. The result goes into this document; the **[A]** marks disappear.
+
+## 22. The first version and what can come later
+
+**First version:** regions with everything in sections 3 to 10, all flags whose event exists, the commands of section 11 except those marked, the settings marked "common" and "rare", host keys, storage, import, protection contract, placeholders, events.
+
+**Not in the first version:** the following. Everything marked *later* has its place: flags, settings and commands are one entry each in a list.
+
+| What | When | Why |
+|---|---|---|
+| Blacklist (13) | **later, right after the first version** | Large, but independent of regions; many servers do not use it. |
+| Build permissions (14) | **later, right after the first version** | The same; shares the kinds of actions with the blacklist. |
+| Service for plugins, flags of other plugins (17.4) | **later, with SoulPlots or the first plugin that asks** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
+| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **later, as soon as `may_area` is there** | Waits for Soulshale. |
+| `/stoplag` | **later** | Deletes beings of a whole server; Soulshale limits its load by itself. |
+| `/locate` | **later** | Rare; waits for a call that sets one player's compass. |
+| `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
+| Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
+| `vine-like-rope-ladders`, `allow-portal-anywhere` | **later** | Rare, and both work against the game's own rules on every change of a neighbour, so they are costly. |
+| Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **later, with a specification of its own** | Not part of the original, but widely used: about 50 flags. Our own design. |
+| Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
+| Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
+| MySQL for regions and blacklist log | **left out for good** | Section 20. |
+| `/wg profile`, `stopprofile`, upload of reports | **left out for good** | Section 20. |
+| Infinite stacks, traces of unknown causes, pretended players, `emit-block-use-at-feet`, `use-creature-spawn-event`, statistics | **left out for good** | Make no sense on Soulshale (12.12). |
+
+About the trees until Soulshale names their blocks: SoulGuard knows the sapling's kind and thus the largest box its tree can take. If this box touches a region the sapling's place is not a member of, the tree does not grow. That refuses some trees that would have fitted, but never lets one through. This is a stricter answer, not a workaround: it needs no knowledge about how Soulshale builds trees except the greatest size of each kind.
+
+## 23. Licence
+
+- WorldGuard is still under the **LGPL, version 3** (its page on Modrinth, state 2026-12-13, says `LGPL-3.0-only`; its documentation says the same for contributions). Our plugins are under Apache-2.0.
+- **What follows:** nothing of WorldGuard may go into SoulGuard: no code, no translated code, no texts, no messages, no documentation, no default files with their comments. Names of commands, flags and settings and the form of a data file are needed so that users find their way; they are used as facts, everything around them is written new.
+- The name "WorldGuard" appears only where it is needed to say what SoulGuard replaces or imports. No logo; the page says that there is no connection to EngineHub.
+- This is our reading, not legal advice.
+
+## 24. Decisions on the scope
+
+1. **Permissions:** only `soulguard.*`, with a table for changing over, as in SoulEdit. `worldguard.*` is not read. (sections 20, 25)
+2. **Blacklist and build permissions** are not part of the first version; both follow right after it. (sections 12.2, 13, 14, 22)
+3. **Regions in MySQL** are imported only from the file, after WorldGuard's own command has written it. (sections 16.3, 20)
+4. **Chest protection by signs** is left out. (sections 12.12, 22)
+5. **Popular extra flags** of the add-on follow after the first version, with a specification of their own. (section 22)
+6. **Java plugins that need WorldGuard** (ProtectionStones, AreaShop …) do not find it with SoulGuard, and the page says so clearly. Such servers can go on running WorldGuard on Soulshale's layer for Java plugins. An imitation of WorldGuard's interface would be a project of its own.
+
+*Proposal, not decided yet:* a test server with the original for the list in section 21, before the parts that depend on it are finished. Without it the assumptions stay as they are written.
+
+## 25. Commands and permissions at a glance
+
+- By default all permissions are for operators only. `/rg info`, `list.own` and the like are not free by default either, as in the original.
+- **Permissions of one region:** a command that shows `<region>` permits if one of these is given: `<node>.<region>`, `<node>.own.<region>` for owners, `<node>.member.<region>` for members (owners included), or the node without a name for all regions. `*` in place of the name depends on the permission plugin.
+- **`/rg flag`** needs either `soulguard.region.flag.<region>` (all flags), or both of these: `soulguard.region.flag.regions.[own.|member.]<region>` for the region **and** `soulguard.region.flag.flags.<flag>.<value>.[own.|member.]<region>` for the flag. The value stands in lower case without spaces, dots and commas; `unset` when the flag is removed. A permission that ends earlier (`…flags.use`) covers everything below it if the permission plugin reads it so.
+- **Changing over:** all nodes are called as in the original with `soulguard` instead of `worldguard`, except the rows marked *new* or *gone*.
+
+| Command | Aliases | Permission | Importance | Sender | Version |
+|---|---|---|---|---|---|
+| `/rg define` | `create`, `def`, `d` | `soulguard.region.define` | common | world | 1 |
+| `/rg redefine` | `update`, `move` | `soulguard.region.redefine.<region>` | common | world | 1 |
+| `/rg claim` | | `soulguard.region.claim` | common | player | 1 |
+| `/rg remove` | `rem`, `delete`, `del` | `soulguard.region.remove.<region>` | common | world | 1 |
+| `/rg addmember` | `addmem`, `am` | `soulguard.region.addmember.<region>` | common | world | 1 |
+| `/rg addowner` | `ao` | `soulguard.region.addowner.<region>` | common | world | 1 |
+| `/rg removemember` | `remmember`, `removemem`, `remmem`, `rm` | `soulguard.region.removemember.<region>` | common | world | 1 |
+| `/rg removeowner` | `remowner`, `ro` | `soulguard.region.removeowner.<region>` | common | world | 1 |
+| `/rg select` | `sel`, `s` | `soulguard.region.select.<region>` | common | player | 1, needs SoulEdit |
+| `/rg info` | `i` | `soulguard.region.info.<region>` | common | any | 1 |
+| `/rg flags` | | `soulguard.region.info.<region>` | common | world | 1 |
+| `/rg list` | | `soulguard.region.list`, `soulguard.region.list.own` | common | world | 1 |
+| `/rg flag` | `f` | `soulguard.region.flag…` (above) | common | world | 1 |
+| `/rg setpriority` | `priority`, `pri` | `soulguard.region.setpriority.<region>` | common | world | 1 |
+| `/rg setparent` | `parent`, `par` | `soulguard.region.setparent.<region>` | common | world | 1 |
+| `/rg teleport` | `tp` | `soulguard.region.teleport.<region>`, `…teleportcenter.<region>` | common | player | 1 |
+| `/rg bypass` | `toggle-bypass` | `soulguard.region.toggle-bypass` | common | player | 1 |
+| `/rg load`, `/rg save` | `reload`; `write` | `soulguard.region.load`, `soulguard.region.save` | common | any | 1 |
+| `/rg migrateheights` | | `soulguard.region.migrateheights` | rare | world | 1 |
+| `/rg migrateuuid` | | `soulguard.region.migrateuuid` | rare | any | 1 |
+| `/rg migratedb` | | *gone* | rare | | never |
+| `/god`, `/ungod` | | `soulguard.god`, `soulguard.god.other` | common | any | 1 |
+| `/heal` | | `soulguard.heal`, `soulguard.heal.other` | common | any | 1 |
+| `/slay` | | `soulguard.slay`, `soulguard.slay.other` | common | any | 1 |
+| `/stack` | `/;` | `soulguard.stack` | common | player | 1 |
+| `/locate` | | `soulguard.locate` | rare | player | later |
+| `/stopfire`, `/allowfire` | | `soulguard.fire-toggle.stop` | common | any | 1 |
+| `/stoplag` | `/halt-activity`, `/haltactivity` | `soulguard.halt-activity` | rare | any | later |
+| `/soulguard version` | | everybody with one of the nodes | common | any | 1 |
+| `/soulguard reload` | | `soulguard.reload` | common | any | 1 |
+| `/soulguard flushstates` | `clearstates` | `soulguard.flushstates` | rare | any | 1 |
+| `/soulguard running` | `queue` | `soulguard.running` | rare | any | 1 |
+| `/soulguard report` | | `soulguard.report` | rare | any | 1 |
+| `/soulguard why` | `debug testbreak`, `testplace`, `testinteract`, `testdamage` | `soulguard.debug` *new* | common | player | 1 |
+| `/soulguard import` | | `soulguard.import` *new* | common | any | 1 |
+| `/wg profile`, `/wg stopprofile` | | *gone* | rare | | never |
+
+| Other permission | Allows |
+|---|---|
+| `soulguard.notify` | messages of `notify-enter`, `notify-leave` and the blacklist |
+| `soulguard.region.wand` | the region wand |
+| `soulguard.region.bypass.<world>` | section 2.5 |
+| `soulguard.region.unlimited` | claims without limits |
+| `soulguard.region.locationoverride.<region>` | places outside the region |
+| `soulguard.god.override-regions` | stay invincible where `invincible` is deny |
+| `soulguard.auto-invincible` | section 8.4 |
+| `soulguard.override.potions`, `soulguard.override.lighter` | use what the settings forbid |
+| `soulguard.build.…` | section 14, later |
+| *gone:* `chest-protection.override`, `override.infinite-stack`, `stack.illegitimate`, `report.pastebin`, `profile`, `region.migratedb`, `debug.event` | belong to things that do not exist here |
+
+## 26. Sources
+
+Read on 2026-12-23. The documentation is `worldguard.enginehub.org/en/latest/`; the letters name its pages.
+
+| Letter | Page |
+|---|---|
+| F | `regions/flags/` |
+| PR | `regions/priorities/` |
+| G | `regions/global-region/` |
+| S | `regions/scope/` and `config/` (origin of beings) |
+| CL | `regions/claiming/` |
+| ST, SD | `regions/storage/` |
+| R | `regions/commands/`, `regions/wand/`, `regions/quick-start/`, `regions/common-scenarios/` |
+| C | `commands/` |
+| P | `permissions/` |
+| BP | `build-perms/` |
+| B | `blacklist/` |
+| H | `host-keys/`, `chest-protection/`, `config/` |
+| Q | `faq/`, `advanced/event-logging/` |
+| D-E, D-F, D-S, SQ | `developer/regions/`: events, custom flags, spatial queries |
+| RN | release notes on `modrinth.com/plugin/worldguard`, versions 5.5 to 7.0.22; also the licence |
+
+Plugins named in section 17: their public pages on Modrinth, Hangar, SpigotMC and their own documentation. Example data: two `regions.yml` files that server owners published.
