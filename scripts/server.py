@@ -15,6 +15,7 @@ import hashlib
 import os
 import pathlib
 import platform
+import random
 import re
 import shutil
 import socket
@@ -81,6 +82,15 @@ def server_program():
     return program
 
 
+def free_port():
+    """Below the ports the system hands out by itself: the server takes it only seconds later."""
+    while True:
+        port = random.randrange(20000, 32000)
+        with socket.socket() as probe:
+            if probe.connect_ex(("127.0.0.1", port)):
+                return port
+
+
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
@@ -101,9 +111,7 @@ class Server:
         plugins = self.folder / "plugins" / "wasm" if wasm else self.folder / "plugins"
         plugins.mkdir(parents=True)
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
-        with socket.socket() as free:
-            free.bind(("127.0.0.1", 0))
-            self.port = 25565 if console else free.getsockname()[1]
+        self.port = 25565 if console else free_port()
         if wasm:
             # Without them nobody asks the plugin about commands, and other plugins get no answers.
             (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch", "services.provide"]\n')
@@ -754,6 +762,7 @@ def test_build(wasm):
     test_borders(server, town, check)
     light(ben, server, check)
     ben.leave()
+    try_import(server, wasm, config, ask, check)
 
     # Killed while it writes a large file.
     town.write_text(regions(20_000))
@@ -790,6 +799,36 @@ def test_settings(wasm):
 
 def test_neighbour(wasm):
     trial_neighbour.Trial(wasm, Server, Player, report).run()
+
+
+def try_import(server, wasm, config, ask, check):
+    """Takes over a folder of the plugin admins come from."""
+    # A WASM plugin sees only its own folder.
+    old = (config.parent if wasm else server.folder / "plugins") / "WorldGuard"
+    settings = "ignition:\n    block-lighter: true\nsummary-on-start: false\n"
+    files = {"config.yml": settings, "worlds/castle/regions.yml": regions(3)}
+    for name, text in files.items():
+        (old / name).parent.mkdir(parents=True, exist_ok=True)
+        (old / name).write_text(text)
+    (config.parent / "worlds/world/regions.yml").write_text("regions: {}\n")
+    ask("rg load -f -w world", r"world is loaded\. Regions: 0\.")
+    before = config.read_text()
+    ask("soulguard import", r"The old world castle has no world with its name here")
+    config.write_text(before)
+    ask("soulguard import -n -w castle=world", r"Nothing has changed yet")
+    check(config.read_text() == before, "-n changes nothing")
+    ask("soulguard import -w castle=world", r"world: regions taken over: 3\.")
+    server.wait_for(r"world: fly: SoulGuard does not know this flag.*town", 10)
+    server.wait_for(r"config\.yml:3: summary-on-start: ", 10)
+    server.wait_for(r"The whole list is in import-report\.txt", 10)
+    check(config.read_text() == before.replace("block-lighter = false", "block-lighter = true"), "one setting changed")
+    check("fly: allow" in (config.parent / "worlds/world/regions.yml").read_text(), "the regions are in the file")
+    ask("rg info -w world p2", r"Parents: .*town")
+    ask("soulguard import -w castle=world", r"There are regions already: world")
+    ask("soulguard import -f -w castle=world", r"world: regions taken over: 0, here already: 3")
+    check({name: (old / name).read_text() for name in files} == files, "the old folder is as it was")
+    config.write_text(before)
+    shutil.rmtree(old)
 
 
 def try_regions(ask, check, file):

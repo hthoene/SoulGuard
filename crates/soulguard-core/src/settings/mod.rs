@@ -35,14 +35,14 @@ pub const FILE: &str = "config.toml";
 
 /// The settings that exist only for the whole server. In the file of a world they are mistakes.
 pub const ONLY_SERVER: &[&str] = &[
+    "auto-invincible",
+    "auto-invincible-group",
     "op-permissions",
     "auto-no-drowning-group",
     "host-keys",
     "security.deop-everyone-on-join",
     "security.block-in-game-op-command",
     "use-player-move-event",
-    "auto-invincible",
-    "auto-invincible-group",
     "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
@@ -73,6 +73,11 @@ settings! {
         op_permissions: bool = true => Switch,
         /// Whether a player sees a little smoke at the block or being that was refused to them.
         use_particle_effects: bool = true => Switch,
+        /// Only here, not for single worlds. Whether everybody with the permission
+        /// soulguard.auto-invincible has god mode from joining on.
+        auto_invincible: bool = false => Switch,
+        /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
+        auto_invincible_group: bool = false => Switch,
         /// Whether SoulGuard follows players at all. false: no entry and exit, no greetings, titles, game
         /// modes, healing, time or weather of regions. Only here, not for single worlds.
         use_player_move_event: bool = true => Switch,
@@ -90,11 +95,6 @@ settings! {
         /// worlds.
         host_keys: HostKeys = HostKeys::default() => access::HOST_KEYS,
         security: Security,
-        /// Only here, not for single worlds. Whether everybody with the permission
-        /// soulguard.auto-invincible has god mode from joining on.
-        auto_invincible: bool = false => Switch,
-        /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
-        auto_invincible_group: bool = false => Switch,
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
@@ -105,11 +105,11 @@ settings! {
         ignition: Ignition,
         fire: Fire,
         mobs: Mobs,
+        player_damage: PlayerDamage,
         crops: Trampling,
         turtle_egg: Trampling,
         sniffer_egg: Trampling,
         weather: Weather,
-        player_damage: PlayerDamage,
         dynamics: Dynamics,
         regions: Regions,
         strict: Strict,
@@ -193,12 +193,12 @@ settings! {
         spreading: bool = false => Switch,
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch,
-        /// Whether /rg addowner refuses players who own as many regions as they could claim with
-        /// regions.max-region-count-per-player. Otherwise others can give them any number.
-        limit_added_owners: bool = false => Switch,
         /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
         /// interact and ride.
         pushing_vehicles: bool = false => Switch,
+        /// Whether /rg addowner refuses players who own as many regions as they could claim with
+        /// regions.max-region-count-per-player. Otherwise others can give them any number.
+        limit_added_owners: bool = false => Switch,
     }
 }
 
@@ -426,9 +426,8 @@ mod tests {
         let mut names = Vec::new();
         for part in Settings::default().parts("") {
             names.extend(part.entries.iter().map(|entry| {
-                format!("{}.{}", part.path, entry.name)
-                    .trim_start_matches('.')
-                    .to_owned()
+                let name = format!("{}.{}", part.path, entry.name);
+                name.trim_start_matches('.').to_owned()
             }));
         }
         for name in ONLY_SERVER {

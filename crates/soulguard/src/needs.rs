@@ -175,7 +175,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
 }
 
 /// Whether players get god mode by themselves.
-fn is_anybody_a_god(settings: &Settings) -> bool {
+const fn is_anybody_a_god(settings: &Settings) -> bool {
     settings.auto_invincible || settings.auto_invincible_group
 }
 
@@ -199,6 +199,7 @@ mod tests {
     use soulguard_core::flag::Value;
     use soulguard_core::region::{Region, RegionId, Shape};
     use soulguard_core::view::{World, WorldKey};
+    use soulkit_protect_server::handler::Topic as Shared;
 
     use super::*;
 
@@ -358,43 +359,41 @@ mod tests {
             };
             let mut world = World::closed(key, "world");
             world.is_open = true;
+            world.blocks = Arc::new(Blocks::find(&settings, ["minecraft:gravel".to_owned()]).0);
             world.settings = Arc::new(settings);
             let mut view = View::default();
             view.insert(world);
+            let needs = view.needs();
             let all = [
-                Need::Shared(handler::Topic::Explosion),
-                Need::Shared(handler::Topic::Hurt),
-                Need::Shared(handler::Topic::Appear),
-                Need::Shared(handler::Topic::Push),
+                Need::Shared(Shared::Explosion),
+                Need::Shared(Shared::Hurt),
+                Need::Shared(Shared::Appear),
+                Need::Shared(Shared::Push),
+                Need::Own(Topic::Hang),
                 Need::Own(Topic::Safety),
                 Need::Own(Topic::Joining),
                 Need::Own(Topic::Transform),
                 Need::Own(Topic::Board),
             ];
-            let needs = view.needs();
-            all.map(|need| wants(&view, &needs, need).then_some(need))
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
+            let wanted = all.into_iter().filter(|need| wants(&view, &needs, *need));
+            wanted.collect::<Vec<_>>()
         };
         assert_eq!(needs(|_| ()), []);
-        let explosion = Need::Shared(handler::Topic::Explosion);
+        let explosion = Need::Shared(Shared::Explosion);
         assert_eq!(needs(|all| all.ignition.block_tnt = true), [explosion]);
-        let hurt = Need::Shared(handler::Topic::Hurt);
+        let hurt = Need::Shared(Shared::Hurt);
         let mobs = needs(|all| all.player_damage.disable_mob_damage = true);
         assert_eq!(mobs, [hurt]);
+        let gravel = needs(|all| all.physics.no_physics_gravel = true);
+        assert_eq!(gravel, [Need::Own(Topic::Hang)]);
+        let safety = Need::Own(Topic::Safety);
         let lava = needs(|all| all.player_damage.disable_lava_damage = true);
-        assert_eq!(lava, [Need::Own(Topic::Safety)]);
+        assert_eq!(lava, [safety]);
         let gods = needs(|all| all.auto_invincible = true);
-        assert_eq!(gods, [Need::Own(Topic::Safety), Need::Own(Topic::Joining)]);
+        assert_eq!(gods, [safety, Need::Own(Topic::Joining)]);
         let bats = needs(|all| all.mobs.block_creature_spawn = vec!["minecraft:bat".into()]);
-        assert_eq!(
-            bats,
-            [
-                Need::Shared(handler::Topic::Appear),
-                Need::Own(Topic::Transform)
-            ]
-        );
+        let transform = Need::Own(Topic::Transform);
+        assert_eq!(bats, [Need::Shared(Shared::Appear), transform]);
         let boats = needs(|all| all.mobs.block_vehicle_entry = true);
         assert_eq!(boats, [Need::Own(Topic::Board)]);
     }

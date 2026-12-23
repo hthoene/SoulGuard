@@ -198,7 +198,7 @@ pub fn uuid(player: u128) -> String {
 }
 
 /// The value of a flag.
-struct Written<'a>(&'a Value);
+pub(super) struct Written<'a>(pub(super) &'a Value);
 
 impl Display for Written<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

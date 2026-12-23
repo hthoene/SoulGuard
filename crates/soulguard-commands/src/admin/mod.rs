@@ -2,7 +2,7 @@
 
 use crate::{Command, Group};
 
-soulkit::area! { Command: version }
+soulkit::area! { Command: version, import }
 
 pub use version::may_any;
 
