@@ -33,7 +33,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 ## 0. The plan in ten sentences
 
 1. Three crates as in SoulEdit: a core with regions, rules and files, the commands, and a thin plugin crate that alone knows Soulshale.
-2. What both plugins need moves into a library in a repository of its own, SoulKit. SoulGuard builds on it from the start, SoulEdit follows when it suits.
+2. What both plugins need moves into a library in a repository of its own, SoulKit. SoulGuard builds on it from the start, SoulEdit moves over right after it.
 3. All regions and settings form one unchangeable state. A question reads it without a lock; a change makes a new state that shares nearly everything with the old one.
 4. Regions are found through a grid with several cell sizes, so a question touches a handful of memory places, however many regions there are.
 5. There is one function that decides. Single blocks, explosions, whole areas and `/soulguard why` all go through it.
@@ -52,13 +52,12 @@ flowchart TD
     plugin["soulguard (cdylib)<br/>handlers, players, files' timing, contracts"]
     commands["soulguard-commands (rlib)<br/>commands, texts"]
     core["soulguard-core (rlib)<br/>regions, flags, decision, rules, settings, storage"]
-    kitserver["soulkit-server (rlib)<br/>executor, texts, sender"]
+    kitserver["soulkit-server (rlib)<br/>registration, texts, background work, SDK"]
     kit["soulkit (rlib)<br/>positions, command frame, configuration, messages"]
     sdk["soulshale-plugin (SDK)"]
     plugin --> commands --> core --> kit
     plugin --> kitserver --> kit
     kitserver --> sdk
-    plugin --> sdk
 ```
 
 | Crate | Responsibility | Must not |
@@ -67,7 +66,7 @@ flowchart TD
 | `soulguard-commands` | The commands of the specification's sections 9 to 11, who may use them on which region, suggestions, answers | know Soulshale; `unsafe` (`forbid`) |
 | `soulguard` | Subscribes to events and translates them, keeps players, loads and saves at the right time, answers contracts, runs the commands' results | hold a rule that could be tested without a server |
 
-The conventions of SoulEdit (`docs/CONVENTIONS.md`, part 1) hold unchanged.
+The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in SoulKit) hold.
 
 ### Modules
 
@@ -110,52 +109,39 @@ The conventions of SoulEdit (`docs/CONVENTIONS.md`, part 1) hold unchanged.
 
 ## 2. The shared library
 
-SoulGuard is the second plugin, so the rule "a shared library once a second plugin really needs it" now applies. SoulEdit's code was checked file by file.
+What SoulGuard has in common with SoulEdit and later plugins comes from **SoulKit**, a repository of its own. Its [design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md) decides on everything in it; this section only says what SoulGuard uses and what stays here.
 
-### 2.1 What SoulGuard needs
+### 2.1 What SoulGuard uses
 
-| Part of SoulEdit today | Lines | SoulGuard | Goes into |
-|---|---|---|---|
-| Command frame: `spec`, `args`, `kind`, `line`, `suggest`, `fault`, `page`, `direction` | about 2,400 | yes | `soulkit` |
-| Configuration: `config` | 260 | yes, plus lists, decimal numbers and maps | `soulkit` |
-| Texts: `message`, `overrides`, `core::common::shared::Text` | 350 | yes | `soulkit` |
-| Positions and boxes: `core::common::pos` | 350 | yes | `soulkit` |
-| Ground plan of a polygon: the edges and rows of `shape::polygon` | about 150 of 300 | yes: a region must cover exactly the blocks that were selected | `soulkit`; the part that fills `BlockSet`s stays |
-| Writing a file and swapping it (inside `session::store`) | 15 | yes, with flushing | `soulkit`, new as `files` |
-| Random numbers for tests | 60 | yes | `soulkit`, feature `testing` |
-| Executor `common::exec`, texts of the server, sender and command blocks, names of worlds | about 400 | yes | `soulkit-server` |
-| Lints, `clippy.toml`, `deny.toml`, scripts | | yes | copied; they read the plugin's id from the manifest already |
-| Sessions | 700 | **no**: bound to history and selections; SoulGuard keeps little per player and nothing of that on disk but the earlier game mode | stays |
-| Limits | 150 | **no**: SoulEdit asks permissions, SoulGuard permission groups | stays |
-| Permissions | | nothing to share: one call | |
-| Sections, block tables, masks, patterns, NBT, history | | **no** | stays |
+| Part of SoulKit | In SoulGuard |
+|---|---|
+| `soulkit::pos`, `polygon` | `core::region`: boxes and outlines. A region covers exactly the blocks that were selected, because SoulEdit uses the same code. |
+| `soulkit::config` with `settings!` | `core::settings`: field, default, reading and shipped file from one entry. A world's file is read over the server's. |
+| `soulkit::files` | `core::store`: a file is written beside the old one, flushed and swapped |
+| `soulkit::command`, `message` | `soulguard-commands`: descriptions, reading, suggestions, help, answers |
+| `soulkit_server::Kit`, `Texts` | registration, language files, changed texts, markup and placeholders in greetings and refusals |
+| `soulkit_server::Soon` | saving the regions (6.3) |
+| `soulkit_server::sdk` | Soulshale's SDK and the WASM guest. SoulGuard does not name them itself. |
+| `soulkit::testing` | the checks over all commands, texts and settings |
 
-### 2.2 One knot to untie
+`soulguard-core` uses the library without its feature `commands`.
 
-The command frame is free of SoulEdit except for one place: `caller::Caller::context()` hands blocks, biomes and the selection to the argument types for patterns and masks. In the library `Caller` keeps position, view and worlds, and gets one function `own() -> &dyn Any`, through which a plugin's own argument types reach what they need: the context in SoulEdit, regions and flags in SoulGuard. It is called once per argument of a command, never on a hot path. *Alternative: a type parameter on `Kind`, `Shape`, `Param` and `CommandSpec`.* Cleaner for the compiler, but it runs through every command of SoulEdit.
+**What SoulGuard adds**
 
-Two additions SoulGuard needs, both useful for SoulEdit: a sender kind "player, or the console with a world", and a command whose permission is checked by the command itself (because it depends on the region).
+- `App::Own` is the present `View` and the way to change it, made once per command. So a command and its argument types see one state of all regions, and the compiler checks the type.
+- `App::Effect` is an enum of what only the server can do: teleport, set a selection. The plugin crate carries it out.
+- Commands whose permission depends on the region are declared with `asks_itself()` and ask in `access`. The world of `-w`, or the sender's, comes from `Call::world`. Regions are looked up in the body of the command, because an argument type does not see `-w`.
+- What only SoulGuard knows about a setting stands next to `settings!`: a short list of those that exist only for the whole server or have another name in the original. A test checks that every name in it is a setting.
 
-### 2.3 Where it lives
+### 2.2 What stays in the plugins
 
-**A repository of its own, `SoulKit`,** with the crates `soulkit` and `soulkit-server`. Plugins name a commit of it, as they do with Soulshale. It is written for future plugins too, not only for these two; its own design document goes into detail and takes precedence over this section.
+Sessions and limits of SoulEdit (bound to history, selections and permissions; SoulGuard decides limits by permission groups), sections, masks, patterns, NBT. SoulGuard keeps little per player and only the earlier game mode on disk (5.3), so it does not need a store for players' data either.
 
-What spoke against the other ways:
+### 2.3 Versions and order
 
-- *Inside SoulEdit's repository:* no new repository, but every build of SoulGuard fetches SoulEdit, and a change for SoulGuard has to pass SoulEdit's checks and queue.
-- *A copy in each repository:* what SoulEdit does until K2, on purpose only for a while; three copies drift apart.
+SoulGuard names one version of SoulKit, which brings its SDK along. If SoulGuard needs a newer SDK, SoulKit gets a new version first.
 
-`soulkit-server` and the plugin must name the same commit of Soulshale's SDK, otherwise there are two SDKs in one build. `scripts/lint.py` already refuses that. A plugin that needs a newer SDK takes a newer commit of the library.
-
-### 2.4 Splitting without holding up SoulEdit
-
-| Step | What | Effect on SoulEdit |
-|---|---|---|
-| **K1** | Copy the parts of 2.1 from `main` into the new repository, untie the knot, take the names of the crates out. SoulGuard builds on it. | none; no file changes there |
-| meanwhile | A bug found in one of the copied files is fixed in both. Package K2 keeps the list. No new features in SoulEdit's copy. | next to none |
-| **K2** | SoulEdit replaces its files by the library. The old modules stay as one line each (`pub use soulkit::args;`), so that no other file changes its imports and open branches merge cleanly. | one change that touches about 20 files below `common`, at a moment without an open branch there |
-
-K2 comes at SoulEdit's milestone M2 or, at the latest, before the first release of either plugin. Four branches of SoulEdit are open today, so not now.
+**K1** builds the library and comes before G1. **K2** moves SoulEdit over, directly after K1 and before SoulEdit's next wave of commands, at the latest before the first release of either plugin. How that goes without disturbing open branches is part of the library's design. Until K2 a bug found in a copied file is fixed in both places.
 
 ---
 
@@ -375,7 +361,7 @@ plugins/soulguard/
 
 ### 6.3 Writing
 
-1. A change marks the world. One second after the last change, at the latest after 10, the background takes the present state. That is one pointer; nothing is copied and no change has to wait.
+1. A change asks for saving (`Soon` of SoulKit). One second after the last change, at the latest after 10, the background takes the present state. That is one pointer; nothing is copied and no change has to wait.
 2. It writes region after region into `regions.yml.part` through a small buffer, flushes to the medium and swaps the files.
 3. Before the swap it compares size, time and checksum of `regions.yml` with what SoulGuard last read or wrote. If somebody edited the file, it goes to `regions.conflict.yml` and the console says so.
 4. At most once per hour the old file goes to `backups/` before the swap; the oldest beyond five is deleted.
@@ -457,7 +443,7 @@ Making and reading a text costs some µs, once per typed command. If nobody answ
 
 ### 7.4 Native and WASM
 
-Both from the same code; the only difference is the library's executor. What Soulshale's WASM layer offers:
+Both from the same code; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
 | | WASM layer 0.1.2 (`ed7e217`) |
 |---|---|
@@ -484,7 +470,7 @@ Both from the same code; the only difference is the library's executor. What Sou
 | New | Place | What it takes |
 |---|---|---|
 | **Flag** | one line in `core/flag/<section>.rs`: name, kind of value, default, group | its use in one rule or effect; its text in `lang/flags/` |
-| **Setting** | one line in `core/settings/<section>.rs`: key, kind, default, whether it holds for the whole server | its use in one rule |
+| **Setting** | one entry of `settings!` in `core/settings/<section>.rs`: comment, name, kind, default; a word in the list beside it if it holds only for the whole server | its use in one rule |
 | **Command** | one file in `commands/<area>/`, one word in the list there | as in SoulEdit |
 | **Event** | one entry in `handler/<topic>.rs`: kind, what wakes it, function | a function in `core/rule/<topic>.rs` |
 | **Effect on a player** | one file in `effects/`, one word in the list | the change from old to new value |
@@ -500,7 +486,7 @@ Both from the same code; the only difference is the library's executor. What Sou
 
 **What it costs on hot paths:** nothing for a new flag that no region uses. The lists are constants; numbers of flags are set by the compiler.
 
-*Decision: a small macro each for the lists of flags and settings.* There are about 100 of each. Written by hand, a setting would stand in five places: field, default, reader, shipped file and import.
+*Decision: a small macro for the list of flags; settings use `settings!` of SoulKit.* There are about 100 of each. Written by hand, a setting would stand in five places: field, default, reader, shipped file and import.
 
 ---
 
@@ -569,8 +555,8 @@ Code starts after SoulEdit's first trial version.
 
 | Package | Goal | Needs |
 |---|---|---|
-| **K1** Shared library | Section 2 and the design in its repository: `soulkit` and `soulkit-server`, copied from SoulEdit, knot untied, lists, decimals and maps in the configuration, `files`, checks | its design |
-| **G1** Foundation | SoulGuard's repository like SoulEdit's: crates, conventions, scripts, packages of both kinds; the plugin loads and answers `/soulguard version`. Specification and plan go in with it. | scripts at once, the frame from K1 |
+| **K1** SoulKit | the first version of the library, as its design describes | |
+| **G1** Foundation | SoulGuard's repository like SoulEdit's: crates, conventions, scripts, packages of both kinds, all on top of SoulKit; the plugin loads and answers `/soulguard version`. Specification and plan go in with it. | scripts at once, the frame from K1 |
 | **G2** Trial of events | 9.2, as a throwaway plugin | nothing |
 | **E1** Selection for other plugins, in SoulEdit | 7.2 | nothing |
 | **T1** The original on a test server (*proposal*) | the 13 open points | its approval; without it the assumptions of the specification stay |
@@ -608,7 +594,7 @@ Code starts after SoulEdit's first trial version.
 | **G15** Import | 6.5 | G4 |
 | **G16** Measurements and server tests | S1 to S13, a prepared world with 50,000 regions and machines, tests with bots | M1; grows with each package |
 | **G17** WASM build | grants, `cancel-on-crash`, comparison run, S13 | M2 |
-| **K2** SoulEdit uses the library | 2.4 | SoulEdit's M2 |
+| **K2** SoulEdit uses the library | 2.3 | K1; right after it |
 | **G18** Documentation and release | README, generated reference for commands, permissions, flags and settings, table for changing over, release for all platforms | all |
 
 **M3:** first release.
@@ -657,7 +643,7 @@ flowchart LR
 | 3 | G9 | G8 | G7 | G10 |
 | **M2** | | | | |
 | 4 | G12, G14 | G15, G16 | G13 | G11, G17 |
-| 5 | help with G18 | help with G16 | K2 | G18 |
+| 5 | help with G18 | help with G16 | | G18 |
 | **M3** after K2 and G18 | | | | |
 | 6 | L1 | L2 | | |
 
@@ -719,7 +705,7 @@ None of them changes the structure.
 | An event is missing or comes too late in a case nobody thought of | something gets through | G2 before the handlers; rows of section 6 of the specification as server tests; `/soulguard why` for reports |
 | Handlers of a server with one region are too expensive in Soulshale itself | S4 missed although our part is quick | measured apart from ours in G2; then a wish with numbers |
 | A mistake in a handler refuses everything | nobody can build | the answer "refused" always names region and flag, or "SoulGuard failed", on the console at most once a minute |
-| Two copies of the shared parts drift apart | double work, different behaviour | no new features in SoulEdit's copy, K2 with a fixed latest moment |
+| Two copies of the shared parts drift apart | double work, different behaviour | no new features in SoulEdit's copy, K2 right after K1 |
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | The open points turn out differently than assumed | rows are done twice | they are single conditions; O1 first |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
