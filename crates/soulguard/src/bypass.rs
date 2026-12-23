@@ -141,6 +141,6 @@ impl Bypass {
 
     /// Whether a player has a permission.
     pub fn may(&self, player: u128, node: &str) -> bool {
-        nodes::may(self.worlds.settings(), player, node)
+        nodes::may(&self.worlds.settings(), player, node)
     }
 }

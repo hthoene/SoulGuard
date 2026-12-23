@@ -37,7 +37,7 @@ pub(crate) mod yaml;
 #[cfg(test)]
 mod tests;
 
-pub use file::{BACKUPS, REGIONS, RegionFile, Saved};
+pub use file::{BACKUPS, REGIONS, RegionFile, Saved, time_name};
 pub use names::{folder_name, world_name};
 pub use read::{Loaded, read};
 pub use write::{uuid, write};

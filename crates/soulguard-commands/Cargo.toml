@@ -13,7 +13,8 @@ soulguard-core.workspace = true
 soulkit = { workspace = true, features = ["commands"] }
 
 [dev-dependencies]
-soulkit = { workspace = true, features = ["testing"] }
+soulkit-protect.workspace = true
+soulkit = { workspace = true, features = ["config", "testing"] }
 
 [lints]
 workspace = true

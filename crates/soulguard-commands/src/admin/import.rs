@@ -7,13 +7,14 @@ use soulguard_core::import::{Lost, Merged, Named, NewSettings, Old, Plan, Planne
 use soulguard_core::region::RegionId;
 use soulkit::arguments;
 use soulkit::command::kind::Word;
-use soulkit::command::{Caller, Fault, Kind, Offers, Optional, Outcome, Setting, Switch};
+use soulkit::command::{Caller, Fault, Kind, Offers, Optional, Setting, Switch};
+use soulkit::config::reloaded;
 use soulkit::files::Problem;
 use soulkit::message::Message;
 
 use super::SOULGUARD;
 use crate::seen::Seen;
-use crate::{Command, SoulGuard, look};
+use crate::{later, Command, SoulGuard, look};
 
 /// The folder if none is named.
 const FOLDER: &str = "WorldGuard";
@@ -32,9 +33,10 @@ arguments! {
     }
 }
 
-pub const COMMAND: Command = Command::new(&["import"], "soulguard.import", |given, _| {
+pub const COMMAND: Command = Command::new(&["import"], "soulguard.import", |given, call| {
     let input = Input::read(given)?;
-    Ok(Outcome::later(move |caller| {
+    let work = Message::new("admin.running.import");
+    Ok(later(call.own(), work, move |caller| {
         Ok(import(caller.own(), &input)?.into())
     }))
 })
@@ -120,8 +122,8 @@ fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
     )];
     let mut problems = Vec::new();
     if !input.only_shows {
-        write_settings(seen, &plan.settings, &mut lost)?;
-        problems = put_regions(seen, &plan.worlds);
+        problems = write_settings(seen, &plan.settings, &mut lost)?;
+        problems.extend(put_regions(seen, &plan.worlds));
     }
     lines.extend(plan.worlds.iter().map(|world| about(&world.name, &world.after)));
     for name in &plan.without_world {
@@ -133,7 +135,7 @@ fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
     let at_start: Vec<_> = plan.settings.iter().flat_map(NewSettings::at_start).collect();
     if !at_start.is_empty() {
         lines.push(look::hint(
-            Message::new("admin.import.restart").arg(at_start.join(", ")),
+            Message::new("admin.restart").arg(at_start.join(", ")),
         ));
     }
     if plan.worlds.is_empty() && plan.settings.is_empty() {
@@ -170,12 +172,12 @@ fn stopped(stop: Stop) -> Vec<Message> {
 }
 
 /// The settings come first, so that the regions protect in the way they are meant to from the
-/// beginning.
+/// beginning. Answers why they do not count, if a file has other mistakes.
 fn write_settings(
     seen: &Seen,
     settings: &[NewSettings],
     lost: &mut Vec<Loss>,
-) -> Result<(), Message> {
+) -> Result<Vec<Message>, Message> {
     for file in settings {
         let left = file.write().map_err(|error| {
             Message::new("admin.import.not-written")
@@ -189,10 +191,16 @@ fn write_settings(
             lost.push(Loss::line(settings_entry(&file.file, &key, what)));
         }
     }
-    if !settings.is_empty() {
-        seen.server.renew_settings();
+    if settings.is_empty() {
+        return Ok(Vec::new());
     }
-    Ok(())
+    let renewed = seen.server.renew_settings();
+    let notes = renewed.notes.iter().map(Problem::message).map(look::hint);
+    let mut lines: Vec<_> = notes.collect();
+    if !renewed.problems.is_empty() {
+        lines.extend(reloaded(&renewed.problems, &[]));
+    }
+    Ok(lines)
 }
 
 fn settings_entry(file: &str, key: &str, what: Message) -> Message {

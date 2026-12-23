@@ -9,7 +9,10 @@ use soulguard_core::decide::Identity;
 use soulguard_core::region::{Region, RegionId, Shape};
 use soulguard_core::set::{Children, Refused, RegionNo, RegionSet};
 use soulguard_core::view::{View, World, WorldKey};
+use soulkit::files::Problem;
 use soulkit::message::Message;
+
+use crate::Running;
 
 /// What commands need of the server around them. The plugin implements it, and tests do.
 pub trait Server: Identity + Send + Sync {
@@ -43,9 +46,31 @@ pub trait Server: Identity + Send + Sync {
     /// SoulGuard's folder.
     fn folder(&self) -> PathBuf;
 
-    /// Reads the settings of all worlds again and puts them into force. What holds for the whole
-    /// server stays until its next start. Touches files.
-    fn renew_settings(&self);
+    /// Reads the settings of the server and of all worlds again and puts them into force, unless
+    /// a file has a mistake. Touches files.
+    fn renew_settings(&self) -> Renewed;
+
+    /// Reads the regions of all worlds again and answers how it went. Changes that are not in the
+    /// files yet are saved before. Touches files.
+    fn renew_regions(&self) -> Vec<Message>;
+
+    /// Stops fire in a world or lets it spread again. Answers whether that changes anything.
+    fn stop_fire(&self, world: WorldKey, is_stopped: bool) -> bool;
+
+    /// Tells it to everybody and to the console.
+    fn announce(&self, line: Message);
+
+    /// Where the players in the game are.
+    fn whereabouts(&self) -> Vec<Whereabouts>;
+
+    /// Forgets what is kept of players for speed, and looks afresh what holds around them.
+    fn flush(&self, players: &[u128]);
+
+    /// The server and its other plugins, for a report.
+    fn about(&self) -> AboutServer;
+
+    /// Writes a file in SoulGuard's folder. Touches files.
+    fn write(&self, file: &str, text: &str) -> Result<(), Message>;
 
     /// Writes lines into a file for an admin and answers its name. Touches files.
     fn write_report(&self, lines: &[Message]) -> Result<String, Message>;
@@ -75,6 +100,39 @@ pub trait Server: Identity + Send + Sync {
 
     /// The permission groups there are; `None` if no plugin has any.
     fn groups(&self) -> Option<Vec<String>>;
+}
+
+/// What came of reading settings again.
+#[derive(Debug, Default)]
+pub struct Renewed {
+    /// The mistakes. If there are any, all settings stay as they were.
+    pub problems: Vec<Problem>,
+    /// What does not work although it is no mistake, such as blocks this server does not have.
+    pub notes: Vec<Problem>,
+    /// The settings that count only from the next start on.
+    pub at_start: Vec<&'static str>,
+}
+
+/// Where a player is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Whereabouts {
+    /// Who.
+    pub player: u128,
+    /// In which world.
+    pub world: WorldKey,
+    /// Their feet.
+    pub at: [f64; 3],
+}
+
+/// What a report says about the server.
+#[derive(Clone, Debug, Default)]
+pub struct AboutServer {
+    /// The operating system and the kind of processor.
+    pub system: String,
+    /// The ids and versions of all plugins.
+    pub plugins: Vec<(String, String)>,
+    /// How many players are in the game.
+    pub players: usize,
 }
 
 /// One step of a change, called once.
@@ -109,6 +167,8 @@ pub struct Seen {
     pub view: Arc<View>,
     /// The server, through which regions are changed.
     pub server: Arc<dyn Server>,
+    /// What works in the background.
+    pub running: Running,
 }
 
 impl Seen {

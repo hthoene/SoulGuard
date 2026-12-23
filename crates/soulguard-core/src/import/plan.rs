@@ -14,7 +14,7 @@ use super::folder::{Old, OldWorld};
 use super::options::{Of, values, with};
 use super::regions::{Merged, merge};
 use crate::set::RegionSet;
-use crate::settings::{self, ONLY_SERVER, Settings};
+use crate::settings::{self, AT_START, Settings};
 use crate::store::folder_name;
 use crate::view::{View, World, WorldKey};
 
@@ -159,10 +159,10 @@ impl NewSettings {
         config::change(&self.path, &self.from, &self.to)
     }
 
-    /// Those that hold for the whole server and are read only at its start.
+    /// Those that count from the next start on.
     pub fn at_start(&self) -> impl Iterator<Item = &str> {
         let keys = self.values.iter().map(|(key, _)| key.as_str());
-        keys.filter(|key| ONLY_SERVER.contains(key))
+        keys.filter(|key| AT_START.contains(key))
     }
 }
 

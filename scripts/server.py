@@ -33,6 +33,7 @@ import uuid
 
 import fights
 from borders import SETTINGS as BORDERS, light, test_borders
+import trial_commands
 import trial_crash
 import trial_neighbour
 import trial_settings
@@ -271,7 +272,9 @@ class Player:
     def told(self, line):
         """Does it and answers what the player reads then."""
         heard = self.do(line)
-        return [text[5:] for text in heard if text.startswith("chat ") and "chat.type.admin" not in text]
+        # The game's own news about commands of the console can come late.
+        news = ("chat.type.admin", "gameMode.changed")
+        return [text[5:] for text in heard if text.startswith("chat ") and not any(word in text for word in news)]
 
     def go(self, x, y, z):
         start = len(self.heard)
@@ -307,7 +310,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour)
+    tried = (test_build, test_settings, test_neighbour, test_commands)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -832,6 +835,10 @@ def test_build(wasm):
 
 def test_settings(wasm):
     trial_settings.Trial(wasm, Server, Player, report).run()
+
+
+def test_commands(wasm):
+    trial_commands.Trial(wasm, Server, Player, report).run()
 
 
 def test_neighbour(wasm):

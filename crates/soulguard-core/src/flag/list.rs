@@ -91,14 +91,16 @@ impl About {
 /// Makes the constants of a section and its part of the list. The first number is the end of the
 /// section before.
 macro_rules! flags {
-    (after $start:expr; $($(#[$doc:meta])* $name:ident = $about:expr;)*) => {
+    (after $start:expr; $($(#[doc = $help:literal])* $name:ident = $about:expr;)*) => {
         #[allow(non_camel_case_types, clippy::upper_case_acronyms, reason = "counts the entries")]
         enum Place { $($name,)* End }
         /// The number behind the last flag of this section.
         pub(super) const END: usize = $start + Place::End as usize;
         /// The entries of this section.
         pub(super) const LIST: [super::list::About; Place::End as usize] = [$($about),*];
-        $($(#[$doc])* pub const $name: super::Flag =
+        /// What each of them is about, in the same order.
+        pub(super) const HELP: &[&str] = &[$(concat!($($help),*)),*];
+        $($(#[doc = $help])* pub const $name: super::Flag =
             super::Flag::numbered($start + Place::$name as usize);)*
     };
 }
@@ -127,6 +129,16 @@ const LIST: [About; players::END] = {
     assert!(at == all.len(), "a section names the wrong one before it");
     all
 };
+
+/// What the flags are about, by section. Apart from the list, which decisions read.
+const HELP: [&[&str]; 6] = [
+    overrides::HELP,
+    protection::HELP,
+    mobs::HELP,
+    nature::HELP,
+    movement::HELP,
+    players::HELP,
+];
 
 /// The entries of the list, by number.
 static ABOUT: [About; Flag::COUNT] = LIST;
@@ -168,6 +180,12 @@ impl Flag {
     /// As it stands in files and commands.
     pub fn name(self) -> &'static str {
         self.about().name
+    }
+
+    /// What it is about, in English, for the reference.
+    pub fn help(self) -> &'static str {
+        let mut all = HELP.iter().copied().flatten();
+        all.nth(self.number()).map_or("", |help| help.trim())
     }
 
     /// What values it has.
@@ -241,6 +259,8 @@ mod tests {
         for (one, name) in some {
             assert_eq!(one.name(), name);
         }
+        assert_eq!(flag::COPPER_FADE.help(), "Copper weathering.");
+        assert_eq!(flag::ENTRY.help(), "Coming in by any means.");
     }
 
     #[test]

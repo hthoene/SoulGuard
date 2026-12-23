@@ -8,7 +8,7 @@ use soulkit::command::Caller;
 use crate::{Command, Group, SoulGuard};
 
 mod area;
-mod kind;
+pub(crate) mod kind;
 mod people;
 mod wand;
 

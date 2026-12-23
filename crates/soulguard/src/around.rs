@@ -4,11 +4,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use soulguard_commands::Server;
-use soulguard_commands::seen::{Edit, Location, NoPlayer};
+use soulguard_commands::seen::{AboutServer, Edit, Location, NoPlayer, Renewed, Whereabouts};
 use soulguard_core::decide::Identity;
 use soulguard_core::region::Shape;
 use soulguard_core::say;
 use soulguard_core::view::WorldKey;
+use soulkit::command::Sender;
+use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockBox;
 use soulkit::selection::Request;
@@ -103,8 +105,56 @@ impl Server for Around {
         self.worlds.folder().to_owned()
     }
 
-    fn renew_settings(&self) {
-        self.worlds.renew_settings();
+    fn renew_settings(&self) -> Renewed {
+        self.worlds.renew_settings()
+    }
+
+    fn renew_regions(&self) -> Vec<Message> {
+        self.worlds.renew_regions()
+    }
+
+    fn stop_fire(&self, world: WorldKey, is_stopped: bool) -> bool {
+        self.worlds.stop_fire(world, is_stopped)
+    }
+
+    fn announce(&self, line: Message) {
+        let players = self.known.kept().players.all().into_iter();
+        for to in players.map(Sender::Player).chain([Sender::Console]) {
+            self.worlds.send(to, vec![line.clone()]);
+        }
+    }
+
+    fn whereabouts(&self) -> Vec<Whereabouts> {
+        let places = Player::positions().unwrap_or_default().into_iter();
+        let places = places.map(|at| Whereabouts {
+            player: at.player.to_u128(),
+            world: key(at.world),
+            at: [at.pos.x, at.pos.y, at.pos.z],
+        });
+        places.collect()
+    }
+
+    fn flush(&self, players: &[u128]) {
+        for &player in players {
+            if let Some(online) = self.known.kept().players.get(player) {
+                online.own.forget();
+                online.forget_told();
+            }
+            self.worlds.look_at(player);
+        }
+    }
+
+    fn about(&self) -> AboutServer {
+        AboutServer {
+            system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+            plugins: sdk::plugins().unwrap_or_default(),
+            players: self.known.kept().players.count(),
+        }
+    }
+
+    fn write(&self, file: &str, text: &str) -> std::result::Result<(), Message> {
+        let written = files::write(&self.worlds.folder().join(file), text.as_bytes());
+        written.map_err(|error| Problem::failed(file, &error).message())
     }
 
     fn write_report(&self, lines: &[Message]) -> std::result::Result<String, Message> {
@@ -128,7 +178,7 @@ impl Server for Around {
     }
 
     fn know(&self, node: &str) {
-        nodes::know(self.worlds.settings(), node);
+        nodes::know(&self.worlds.settings(), node);
     }
 
     fn bypass(&self, player: u128) -> bool {
