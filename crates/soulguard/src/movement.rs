@@ -95,7 +95,7 @@ impl Movement {
         for staff in players.all() {
             let uuid = Uuid::from_u128(staff);
             let to = Player::new(uuid);
-            if to.has_permission(NOTIFY).unwrap_or(false) {
+            if self.bypass.may(staff, NOTIFY) {
                 let _ = to.send(self.texts.text(&message, Some(uuid)));
             }
         }

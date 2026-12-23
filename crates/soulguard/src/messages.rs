@@ -114,7 +114,7 @@ pub fn about(
 }
 
 /// Our own texts begin with a word in red, and the rest is grey.
-fn ours(text: Message) -> Message {
+pub fn ours(text: Message) -> Message {
     let head = Message::new("refused.head").tone(Tone::Error);
     Message::join([head, Message::text(" "), text.tone(Tone::Quiet)])
 }

@@ -21,7 +21,7 @@ use soulkit_server::{Reply, worlds as server_worlds};
 use crate::bypass::Bypass;
 use crate::identity::Known;
 use crate::worlds::{Worlds, handle, key};
-use crate::{messages, names};
+use crate::{messages, names, nodes};
 
 /// The plugin that keeps selections.
 const EDITOR: &str = "souledit";
@@ -112,6 +112,10 @@ impl Server for Around {
 
     fn look_up_name(&self, player: u128) -> Option<String> {
         names::look_up(player)
+    }
+
+    fn know(&self, node: &str) {
+        nodes::know(self.worlds.settings(), node);
     }
 
     fn bypass(&self, player: u128) -> bool {

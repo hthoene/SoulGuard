@@ -9,6 +9,7 @@
 //! Settings have two ways to change that: some choose another rule in [`of`], others forbid an
 //! action in the whole world before any region is asked, see [`forbidden`].
 
+pub mod access;
 mod beings;
 mod blocks;
 pub mod chat;
@@ -20,7 +21,9 @@ mod machines;
 mod mobs;
 pub mod movement;
 mod nature;
+pub mod potions;
 mod using;
+pub mod weather;
 
 use soulkit_protect::{Action, Origin, Shot};
 

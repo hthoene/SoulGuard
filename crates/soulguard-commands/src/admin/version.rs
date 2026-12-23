@@ -3,11 +3,11 @@
 use soulkit::command::spec::all;
 use soulkit::message::Message;
 
-use crate::{COMMANDS, Command};
+use crate::{COMMANDS, Command, access};
 
 /// For everybody who may use any command of SoulGuard.
 pub const COMMAND: Command = Command::new(&["version"], "soulguard.version", |_, call| {
-    if !may_any(|node| call.may(node)) {
+    if !may_any(|node| access::holds(call.caller(), node)) {
         return Err(Message::new("common.unknown-command").into());
     }
     let about = call.about();

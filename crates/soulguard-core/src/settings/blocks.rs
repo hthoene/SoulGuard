@@ -23,6 +23,8 @@ pub struct Blocks {
     pub below_lava: BlockSet,
     /// `dynamics.snow-fall-blocks`; empty: snow lies on all of them.
     pub below_snow: BlockSet,
+    /// `weather.prevent-lightning-strike-blocks`.
+    pub lightning_proof: BlockSet,
 }
 
 impl BlockSet {
@@ -76,6 +78,10 @@ impl Blocks {
             ),
             (&settings.fire.lava_spread_blocks, &mut found.below_lava),
             (&settings.dynamics.snow_fall_blocks, &mut found.below_snow),
+            (
+                &settings.weather.prevent_lightning_strike_blocks,
+                &mut found.lightning_proof,
+            ),
         ];
         let names = lists.iter().flat_map(|(names, _)| names.iter());
         let mut unknown: HashSet<String> = names.cloned().collect();

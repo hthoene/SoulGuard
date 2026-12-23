@@ -100,9 +100,9 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 
 | `soulguard` | Holds |
 |---|---|
-| `protects` | the shared protection's trait for SoulGuard: the present state, bypass, what a refusal does besides |
-| `handler` | the events only SoulGuard needs, one file per topic: event in, question to the core, answer out |
-| `needs` | which flag, region or setting wakes which handler; follows every change of the state |
+| `protects` | the shared protection's trait for SoulGuard: the present state, bypass, what a refusal does besides, what a region wants of a player |
+| `handler` | the events only SoulGuard needs, one file per topic: event in, question to the core, answer out; `Topic`: what wakes each of them |
+| `needs` | wakes and rests all handlers; follows every change of the state |
 | `identity` | names and permission groups of players, as regions name members |
 | `bypass` | whom regions do not hold up: the permission and `/rg bypass` |
 | `worlds` | names of worlds, reading and saving their files |
@@ -530,14 +530,17 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | |
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
-| Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, WEATHER_CHANGE, CREEPER_POWER, PLAYER_DEATH | its setting | G11 | |
+| Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting | G11 | conduits are reported as beacons; no event for trampled turtle eggs in beta.38 |
+| Operator security | PLAYER_JOIN, PLAYER_COMMAND | its setting | G11 | |
 | Always awake | PLAYER_JOIN, PLAYER_LEAVE, PLAYER_LOGIN (only with host keys), WORLD_INIT, WORLD_LOAD, WORLD_UNLOAD | rare events | G6 | |
+
+**A handler that rests is still called** as long as another one of the same event is awake, also one of another plugin: resting only saves the server the event. So each handler asks its flag or setting itself.
 
 **A click is decided once, when it begins** (PLAYER_INTERACT, PLAYER_INTERACT_ENTITY). BLOCK_DAMAGE, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE by hand, NOTE_PLAY, LECTERN_INSERT, PLAYER_SPAWN_CHANGE and ARMOR_STAND_MANIPULATE follow such a click, so they would only ask the same again and have no handler; PLAYER_BED_ENTER has one for `entry` alone (5.2). Asked later are only things whose place or item the click does not tell: blocks, fluids, frames, boats, bone meal. Cushions have no event of their own and are decided at the click; so is a dragon egg at the left click, since it jumps before anything else is reported.
 
 **The region wand** has a handler of its own before the protection; it looks at right clicks on blocks only and never rests, because it also answers where no region is.
 
-**Shared** (2.4) are the rows from "Blocks by players" to "Refusing a step", except LIGHTNING_STRIKE and ENTITY_TRANSFORM, and of the items picking up and dropping. SoulGuard's own are the rest: experience and health, commands and chat, settings of a world, worlds and host keys. Joining and leaving belong to the shared table of players.
+**Shared** (2.4) are the rows from "Blocks by players" to "Refusing a step", except LIGHTNING_STRIKE and ENTITY_TRANSFORM, and of the items picking up and dropping. SoulGuard's own are the rest: experience and health, commands and chat, settings of a world, worlds, host keys and operator security. Joining and leaving belong to the shared table of players.
 
 **A server with one region** wakes about 35 handlers, among them pistons, hoppers and damage. That is the usual state, so the cost per question matters more than the resting.
 
@@ -818,7 +821,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 |---|---|---|---|
 | **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, G12 uses it; until then `regions.region-events` (off by default) switches our movement events on. |
 | **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Needed for L2, not before. |
-| **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins. | Host keys compare exactly this address. | a function that gives the host name of a login; until then the WASM build has no host keys. |
+| **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins, but `hostname` of PLAYER_LOGIN has the address on both. | Host keys compare exactly this address. | **Nothing is missing:** host keys use `hostname`; tried on beta.38, native and WASM. |
 
 **Perhaps later:** resting per world and not only per kind. A call costs 70 ns (9.2), which speaks against it, except for hoppers; G16 measures.
 
@@ -863,8 +866,8 @@ Both from the same code, the shared protection included; the only difference is 
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
 | Protection contract | needs the grant `services.provide` |
 | `blocked-cmds`, `allowed-cmds`, `block-in-game-op-command`, suggestions off the tick | need the grant `commands.watch`; without it the handlers are never called. SoulGuard does not demand it, since the layer would then not load the plugin at all; the layer names the missing grant at each start |
-| Taking operator rights | needs the grant `server.access` |
-| Host keys | **not possible**, the address is empty (N3) |
+| Taking operator rights | needs the grant `server.access`; SoulGuard says so when the setting is on |
+| Host keys | work: PLAYER_LOGIN names the address (N3) |
 | Tables of functions | not there; that is why 7.2 avoids them |
 | Reading 50,000 regions | `load` may take 10 seconds, warned after 1; memory 128 MiB requested |
 | **A crash** | the plugin stops and starts again after 10 seconds, after the fourth crash not at all. Meanwhile only events named in `cancel-on-crash` stay refused |

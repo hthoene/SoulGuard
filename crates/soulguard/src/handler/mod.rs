@@ -1,24 +1,30 @@
 //! The events only SoulGuard needs, one file per topic: event in, question to the core, answer
 //! out. Those it shares with other plugins are in `soulkit-protect-server`.
 
+pub mod access;
 mod blocks;
 mod chat;
 mod experience;
 mod health;
+mod life;
 mod mobs;
 mod players;
+mod potions;
 mod respawn;
+mod trampling;
+pub mod weather;
 
 pub use players::Causes;
 
 use soulguard_core::decide::Acting;
 use soulguard_core::flag::Flag;
 use soulguard_core::rule::movement::At;
+use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit::pos::BlockPos;
 use soulkit_protect_server::Wake;
 use soulkit_server::sdk::event::EventKind;
-use soulkit_server::sdk::{Concurrent, Ctx, Load, Location, Priority, Result, WorldHandle};
+use soulkit_server::sdk::{Concurrent, Ctx, Load, Location, Priority, Result, Uuid, WorldHandle};
 use soulkit_server::worlds;
 
 use crate::needs::Need;
@@ -40,6 +46,34 @@ pub enum Topic {
     Hunger,
     /// Experience from anything.
     Experience,
+    /// The address somebody joins with.
+    Login,
+    /// Operators who join.
+    Deop,
+    /// Commands that make operators.
+    Operator,
+    /// Potions and arrows with effects nobody may use.
+    Potion,
+    /// What conduits do.
+    Conduit,
+    /// Items that wear out.
+    Wear,
+    /// The air of players.
+    Breathe,
+    /// Players on farmland and eggs.
+    PlayerTramples,
+    /// Animals and monsters there.
+    CreatureTramples,
+    /// Rain and thunder.
+    Weather,
+    /// Where lightning strikes.
+    Strike,
+    /// Fire from lightning.
+    StrikeFire,
+    /// Pigs and villagers struck by it.
+    StruckBeing,
+    /// Creepers struck by it.
+    StruckCreeper,
     /// Sand and gravel that do not fall.
     Hang,
     /// The blocks lava flows over.
@@ -62,16 +96,22 @@ pub enum Topic {
     Slimes,
 }
 
-/// Subscribes to all of them. They rest until something needs them.
+/// Subscribes to all of them. They rest until something needs them. One that rests is called all the
+/// same while another handler of its event is awake, so each asks its flags and settings itself.
 pub fn register(load: &mut Load<SoulGuard, Concurrent>, wake: &mut Wake<Need>) -> Result<()> {
     let mut handlers = Handlers { load, wake };
-    blocks::register(&mut handlers)?;
     chat::register(&mut handlers)?;
     respawn::register(&mut handlers)?;
     health::register(&mut handlers)?;
     experience::register(&mut handlers)?;
     players::register(&mut handlers)?;
     mobs::register(&mut handlers)?;
+    access::register(&mut handlers)?;
+    blocks::register(&mut handlers)?;
+    life::register(&mut handlers)?;
+    potions::register(&mut handlers)?;
+    trampling::register(&mut handlers)?;
+    weather::register(&mut handlers)?;
     wake.rest(|_| false);
     Ok(())
 }
@@ -120,6 +160,21 @@ impl SoulGuard {
     ) -> Option<R> {
         self.worlds
             .with(key(world), |world: &World| ask(&At { world, block }))
+    }
+
+    /// Whether the world of a being has a setting.
+    fn is_set_around(
+        &self,
+        ctx: &Ctx<'_>,
+        being: Uuid,
+        is_set: impl FnOnce(&Settings) -> bool,
+    ) -> bool {
+        let at = ctx.entity(being).location();
+        let is_set = |at: Location| {
+            self.worlds
+                .with(key(at.world), |world| is_set(&world.settings))
+        };
+        at.ok().and_then(is_set).unwrap_or(false)
     }
 
     /// Whether a flag refuses something where a player is.

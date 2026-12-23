@@ -1,5 +1,6 @@
-//! A player for tests: `player <port> <name>`. Does what the lines on stdin say and prints what the
-//! server sends, each line with the time in µs since 1970.
+//! A player for tests: `player <port> <name> [<address>]`. Does what the lines on stdin say and
+//! prints what the server sends, each line with the time in µs since 1970. The address is what the
+//! player says to have connected to.
 //!
 //! - `/<command>`
 //! - `slot <0-8>`, `look <yaw> <pitch>`
@@ -8,6 +9,7 @@
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
 //! - `sneak on|off`
+//! - `fall <blocks>`: from so far above to the feet
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
 //! - `say <text>`, `respawn`
@@ -134,6 +136,22 @@ impl Player {
                 shift: how == "on",
                 ..to::Input::default()
             })),
+            ["fall", height] => {
+                let [x, y, z] = self.at;
+                for (up, on_ground) in [(number(height), false), (0.0, true)] {
+                    self.client.send(&to::MovePlayerPos {
+                        x,
+                        y: y + up,
+                        z,
+                        flags: MoveFlags {
+                            on_ground,
+                            horizontal_collision: false,
+                        },
+                    })?;
+                    self.client.send(&to::ClientTickEnd)?;
+                }
+                Ok(())
+            }
             ["walk", dx, dz, steps] => {
                 self.walk = Walk {
                     step: [number(dx), number(dz)],
@@ -273,14 +291,16 @@ impl Player {
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
-    let [_, port, name] = &arguments[..] else {
-        panic!("usage: player <port> <name>");
+    let (port, name, address) = match &arguments[..] {
+        [_, port, name] => (port, name, "localhost"),
+        [_, port, name, address] => (port, name, &**address),
+        _ => panic!("usage: player <port> <name> [<address>]"),
     };
     let port = number(port);
     let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     stream.set_nodelay(true).unwrap();
     let mut client = TestClient::new(stream);
-    client.handshake("localhost", port, Intent::Login).unwrap();
+    client.handshake(address, port, Intent::Login).unwrap();
     client.login(name, None).unwrap();
     client.configure().unwrap();
     let stream = client.stream_mut();

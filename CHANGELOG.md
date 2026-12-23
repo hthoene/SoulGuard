@@ -31,3 +31,6 @@
 - The settings of `fire`, `ignition`, `physics` and `dynamics` and `mobs.disable-snowman-trails` hold for a whole world.
 - `strict.sponges` and `strict.hoppers-taking-items` close two more gaps WorldGuard leaves open. `strict.copper-golems`, `strict.jukeboxes` and `strict.spreading` can be set, but wait for Soulshale; the console says so.
 - Fixed: worlds without a `config.toml` of their own followed the built-in values instead of those in `plugins/soulguard/config.toml`.
+- Settings for whole worlds: potions with effects nobody may use (`gameplay.block-potions`), breathing with a pumpkin on the head, no healing, tools that do not wear out, fields and eggs nobody tramples, and the section `weather` for rain, thunder and lightning.
+- `host-keys` lets a player join only with a certain address. `security.deop-everyone-on-join` and `security.block-in-game-op-command` guard the rights of operators, `op-permissions = false` takes SoulGuard's permissions from them.
+- `regions.enable = false` leaves a world without regions; its file stays as it is. `strict.limit-added-owners = true` holds `/rg addowner` to the number of regions a player can claim.

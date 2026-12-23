@@ -1,11 +1,13 @@
 //! Healing and getting hungry by itself.
 
 use soulguard_core::flag::{NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN};
-use soulkit_server::sdk::Result;
 use soulkit_server::sdk::abi::events::regain_reason;
 use soulkit_server::sdk::event::{EntityExhaustion, EntityRegainHealth, Event as _};
+use soulkit_server::sdk::{Location, Result};
 
 use super::{Handlers, Topic};
+use crate::plugin::SoulGuard;
+use crate::worlds::key;
 
 pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<EntityRegainHealth>(Topic::Regenerate, |plugin, ctx, event| {
@@ -17,7 +19,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
         if is_natural
             && plugin.known.kept().players.is_online(player)
             && let Ok(at) = ctx.entity(event.entity()).location()
-            && plugin.refuses(&at, player, NATURAL_HEALTH_REGEN)
+            && (is_set(plugin, &at) || plugin.refuses(&at, player, NATURAL_HEALTH_REGEN))
         {
             event.cancel();
         }
@@ -29,4 +31,12 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
             event.cancel();
         }
     })
+}
+
+/// Whether nobody heals by themselves in this world.
+fn is_set(plugin: &SoulGuard, at: &Location) -> bool {
+    let is_set = plugin.worlds.with(key(at.world), |world| {
+        world.settings.default.disable_health_regain
+    });
+    is_set.unwrap_or(false)
 }

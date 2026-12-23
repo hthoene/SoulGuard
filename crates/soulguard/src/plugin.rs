@@ -16,10 +16,11 @@ use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
 use crate::bypass::Bypass;
-use crate::handler::Causes;
+use crate::handler::{Causes, access};
 use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
+use crate::nodes;
 use crate::wand;
 use crate::worlds::Worlds;
 
@@ -119,6 +120,7 @@ impl ConcurrentPlugin for SoulGuard {
         kit.texts().use_palette(palette);
         kit.log(&problems);
         kit.load(load)?;
+        nodes::register(load, worlds.settings())?;
         wand::register(load)?;
         // Flags have the colours admins know from elsewhere.
         kit.texts().read_markup_as(Markup::Legacy);
@@ -161,6 +163,7 @@ impl ConcurrentPlugin for SoulGuard {
         self.kit.enable()?;
         self.known.kept().enable()?;
         self.worlds.enable()?;
+        access::ask_for_grants(self);
         let settings = &self.worlds.settings().regions.uuid_migration;
         if settings.perform_on_next_start {
             self.migrate_uuids()?;

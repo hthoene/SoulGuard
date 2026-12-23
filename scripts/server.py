@@ -27,6 +27,7 @@ import uuid
 
 import fights
 from borders import SETTINGS as BORDERS, light, test_borders
+import trial_settings
 from project import ID, ROOT, TARGET, VERSION
 from trial_movement import test_movement
 
@@ -82,10 +83,10 @@ def server_program():
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False, again=False):
+    def __init__(self, wasm, console=False, again=False, trial=""):
         """With `again` everything stays as the server before it left it."""
         self.wasm = wasm
-        kind = "wasm" if wasm else "native"
+        kind = ("wasm" if wasm else "native") + trial
         self.folder = TARGET / "server" / kind
         if again:
             properties = (self.folder / "server.properties").read_text()
@@ -182,12 +183,12 @@ class Server:
 class Player:
     """A player on a server. `heard` holds what the server sent, as words."""
 
-    def __init__(self, server, name):
+    def __init__(self, server, name, address="localhost"):
         self.server = server
         self.name = name
         self.heard = []
         self.process = subprocess.Popen(
-            [TARGET / "tester/debug/player", str(server.port), name],
+            [TARGET / "tester/debug/player", str(server.port), name, address],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -254,14 +255,15 @@ def test():
     # Side by side: most of the time is the start of the servers.
     failed = []
 
-    def one(wasm):
+    def one(trial, wasm):
         try:
-            test_build(wasm)
+            trial(wasm)
         except (SystemExit, Exception) as end:
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in (False, True)]
+    trials = [(trial, wasm) for trial in (test_build, test_settings) for wasm in (False, True)]
+    threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -662,7 +664,7 @@ def try_teleports(server, ben, ask, check):
     def goes(line, place, said, world="overworld"):
         start = len(ben.heard)
         ben.do(line)
-        ben.wait_for("chat", start)
+        ben.wait_for(f"chat {said}", start)
         told = [text[5:] for text in ben.heard[start:] if text.startswith("chat ")]
         x, y, z = place
         near = f"execute in minecraft:{world} positioned {x} {y} {z} if entity @a[name=Ben,distance=..1]"
@@ -778,6 +780,10 @@ def test_build(wasm):
     check(config.read_text() == settings, "names are replaced only once")
     server.stop()
     report("ok ", build, "stopped")
+
+
+def test_settings(wasm):
+    trial_settings.Trial(wasm, Server, Player, report).run()
 
 
 def try_regions(ask, check, file):

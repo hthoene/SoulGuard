@@ -6,9 +6,7 @@ use soulkit::pos::BlockPos;
 use soulkit_server::sdk::abi::events::interact;
 use soulkit_server::sdk::abi::hand;
 use soulkit_server::sdk::event::{Event as _, InteractEvent, PlayerInteract};
-use soulkit_server::sdk::{
-    Concurrent, Ctx, Key, Load, PermissionDefault, Player, Priority, Result,
-};
+use soulkit_server::sdk::{Concurrent, Ctx, Key, Load, PermissionDefault, Priority, Result};
 
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
@@ -45,8 +43,7 @@ fn click(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut InteractEvent<'_>) -> Re
     } else {
         ctx.entity(player).slot(MAIN_HAND)?.kind()
     };
-    let to = Player::new(player);
-    if !is_wand(kind) || !to.has_permission(NODE)? {
+    if !is_wand(kind) || !plugin.bypass.may(player.to_u128(), NODE) {
         return Ok(());
     }
     event.cancel();

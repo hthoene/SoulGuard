@@ -10,6 +10,7 @@ mod messages;
 mod movement;
 mod names;
 mod needs;
+mod nodes;
 mod plugin;
 mod protects;
 mod wand;

@@ -86,8 +86,10 @@ settings! {
         disable_crop_growth: bool = false => Switch,
         /// Whether dry farmland does not become dirt.
         disable_soil_dehydration: bool = false => Switch,
+        /// Whether water and lava make no stone.
+        disable_lava_harden: bool = false => Switch,
         /// Whether farmland becomes neither wetter nor drier.
-        disable_moisture_change: bool = false => Switch,
+        disable_soil_moisture_change: bool = false => Switch,
         /// Whether coral survives without water.
         disable_coral_block_fade: bool = false => Switch,
         /// Whether copper does not weather.

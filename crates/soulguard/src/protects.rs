@@ -69,9 +69,7 @@ impl Protects for SoulGuard {
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
         // What a setting forbids holds for admins as well.
         if refusal.why == Why::Setting {
-            let player = Player::new(Uuid::from_u128(player));
-            return refusal.case.action == Action::Light
-                && player.has_permission(LIGHTER).unwrap_or(false);
+            return refusal.case.action == Action::Light && self.bypass.may(player, LIGHTER);
         }
         // Whoever may do everything can still be hurt by mobs, and is not let into fights.
         let is_fight = matches!(

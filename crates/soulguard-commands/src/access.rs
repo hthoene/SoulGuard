@@ -96,6 +96,12 @@ pub fn standing(caller: &dyn Caller<SoulGuard>, world: &World, number: RegionNo)
     Acting::player(player, server).standing(&world.regions, number)
 }
 
+/// Whether the sender has a permission, of a command or any other.
+pub fn holds(caller: &dyn Caller<SoulGuard>, node: &str) -> bool {
+    caller.own().server.know(node);
+    caller.may(node)
+}
+
 /// Whether the sender may do on a region what `node` stands for.
 pub fn may(
     caller: &dyn Caller<SoulGuard>,
@@ -103,15 +109,15 @@ pub fn may(
     id: &RegionId,
     standing: impl FnOnce() -> Standing,
 ) -> bool {
-    if caller.may(node) {
+    if holds(caller, node) {
         return true;
     }
     let id = id.as_str().to_ascii_lowercase();
-    if caller.may(&format!("{node}.{id}")) {
+    if holds(caller, &format!("{node}.{id}")) {
         return true;
     }
     let standing = standing();
-    let through = |standing| caller.may(&format!("{node}.{standing}.{id}"));
+    let through = |standing| holds(caller, &format!("{node}.{standing}.{id}"));
     standing == Standing::Owner && through("own")
         || standing >= Standing::Member && through("member")
 }

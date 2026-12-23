@@ -33,8 +33,7 @@ fn command(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut PlayerTextEvent<'_>) {
     if is_blocked != Some(true) {
         return;
     }
-    let to = Player::new(event.player());
-    let may = |node: &str| to.has_permission(node).unwrap_or(false);
+    let may = |node: &str| plugin.bypass.may(player, node);
     let is_way_out = match chat::own(typed) {
         Some(Own::Main) => may_any(may),
         Some(Own::Bypass) => may(BYPASS),

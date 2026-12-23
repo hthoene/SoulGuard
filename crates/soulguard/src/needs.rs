@@ -6,9 +6,9 @@ use soulguard_core::flag::{
     EXP_DROPS, FALL_DAMAGE, Flag, INVINCIBLE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN,
     RECEIVE_CHAT, SEND_CHAT, SPAWN,
 };
-use soulguard_core::rule::chat;
-use soulguard_core::settings::PlayerDamage;
-use soulguard_core::view::{Needs, View, World};
+use soulguard_core::rule::{chat, weather};
+use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
+use soulguard_core::view::{Needs, View};
 use soulkit_protect::{Action, Follow, Origin};
 use soulkit_protect_server::{Wake, handler, movement};
 
@@ -79,7 +79,11 @@ impl Follow<View> for Handlers {
 /// Whether handlers for this have something to do.
 fn wants(view: &View, needs: &Needs, need: Need) -> bool {
     let has = |flag: Flag| needs.flags.has(flag);
-    let any = |is_so: &dyn Fn(&World) -> bool| view.worlds().any(is_so);
+    let any = |is_set: fn(&Settings) -> bool| view.worlds().any(|world| is_set(&world.settings));
+    let names = |list: fn(&Blocks) -> &BlockSet| {
+        let mut worlds = view.worlds();
+        worlds.any(|world| !list(&world.blocks).is_empty())
+    };
     match need {
         Need::Shared(topic) => topic.actions().iter().any(|&action| view.asks(action)),
         Need::Movement(topic) => {
@@ -93,38 +97,64 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Chat => has(SEND_CHAT) || has(RECEIVE_CHAT),
             Topic::Command => needs.flags.meets(&chat::COMMANDS),
             Topic::Respawn => has(SPAWN),
-            Topic::Regenerate => has(NATURAL_HEALTH_REGEN),
+            Topic::Regenerate => {
+                has(NATURAL_HEALTH_REGEN) || any(|set| set.default.disable_health_regain)
+            }
             Topic::Hunger => has(NATURAL_HUNGER_DRAIN),
             Topic::Experience => has(EXP_DROPS) || needs.takes_experience,
-            Topic::Hang => any(&|world| !world.blocks.hang.is_empty()),
-            Topic::LavaSpread => any(&|world| !world.blocks.below_lava.is_empty()),
-            Topic::SnowFall => any(&|world| !world.blocks.below_snow.is_empty()),
-            Topic::Safety => has(INVINCIBLE) || has(FALL_DAMAGE) || any(&is_anybody_safe),
-            Topic::Joining => any(&is_anybody_a_god),
-            Topic::Deaths => any(&|world| world.settings.player_damage.disable_death_messages),
+            Topic::Login => any(|set| !set.host_keys.is_empty()),
+            Topic::Deop => any(|set| set.security.deop_everyone_on_join),
+            Topic::Operator => any(|set| set.security.block_in_game_op_command),
+            Topic::Potion => any(|set| !set.gameplay.block_potions.is_empty()),
+            Topic::Conduit => any(|set| set.gameplay.disable_conduit_effects),
+            Topic::Wear => any(|set| !set.protection.item_durability),
+            Topic::Breathe => any(|set| set.auto_no_drowning_group || set.default.pumpkin_scuba),
+            Topic::PlayerTramples => any(|set| {
+                let all = [&set.crops, &set.turtle_egg, &set.sniffer_egg];
+                all.iter().any(|set| set.disable_player_trampling)
+            }),
+            Topic::CreatureTramples => any(|set| {
+                let all = [&set.crops, &set.turtle_egg, &set.sniffer_egg];
+                all.iter().any(|set| set.disable_creature_trampling)
+            }),
+            Topic::Weather => any(|set| weather::is_set(&set.weather)),
+            Topic::Strike => any(|set| !set.weather.prevent_lightning_strike_blocks.is_empty()),
+            Topic::StrikeFire => any(|set| set.weather.disable_lightning_strike_fire),
+            Topic::StruckBeing => any(|set| {
+                let set = &set.weather;
+                set.disable_pig_zombification || set.disable_villager_witchification
+            }),
+            Topic::StruckCreeper => any(|set| set.weather.disable_powered_creepers),
+            Topic::Hang => names(|blocks| &blocks.hang),
+            Topic::LavaSpread => names(|blocks| &blocks.below_lava),
+            Topic::SnowFall => names(|blocks| &blocks.below_snow),
+            Topic::Safety => has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe),
+            Topic::Joining => any(is_anybody_a_god),
+            Topic::Deaths => any(|set| set.player_damage.disable_death_messages),
             Topic::Lightning => view.asks(Action::LightByLightning),
             Topic::Transform => view.asks(Action::Appear(Origin::Nature)),
-            Topic::Board => any(&|world| world.settings.mobs.block_vehicle_entry),
-            Topic::Slimes => any(&|world| world.settings.mobs.block_above_ground_slimes),
+            Topic::Board => any(|set| set.mobs.block_vehicle_entry),
+            Topic::Slimes => any(|set| set.mobs.block_above_ground_slimes),
         },
     }
 }
 
 /// Whether players get god mode by themselves.
-fn is_anybody_a_god(world: &World) -> bool {
-    world.settings.auto_invincible || world.settings.auto_invincible_group
+const fn is_anybody_a_god(settings: &Settings) -> bool {
+    settings.auto_invincible || settings.auto_invincible_group
 }
 
 /// Whether a setting keeps harm from players or their wolves.
-fn is_anybody_safe(world: &World) -> bool {
-    let settings = &world.settings;
+fn is_anybody_safe(settings: &Settings) -> bool {
     // Mobs are asked about elsewhere, and the messages come afterwards.
     let others = PlayerDamage {
         disable_mob_damage: false,
         disable_death_messages: false,
         ..settings.player_damage.clone()
     };
-    settings.mobs.anti_wolf_dumbness || others != PlayerDamage::default() || is_anybody_a_god(world)
+    settings.mobs.anti_wolf_dumbness
+        || others != PlayerDamage::default()
+        || is_anybody_a_god(settings)
 }
 
 #[cfg(test)]
@@ -133,15 +163,14 @@ mod tests {
 
     use soulguard_core::flag::Value;
     use soulguard_core::region::{Region, RegionId, Shape};
-    use soulguard_core::settings::{Blocks, Settings};
-    use soulguard_core::view::WorldKey;
+    use soulguard_core::view::{World, WorldKey};
     use soulkit_protect_server::handler::Topic as Shared;
 
     use super::*;
 
     /// Two that any region wakes, two more that a closed world wakes, and others that only a flag
     /// wakes.
-    const SOME: [Need; 15] = [
+    const SOME: [Need; 30] = [
         Need::Shared(handler::Topic::Break),
         Need::Shared(handler::Topic::Place),
         Need::Shared(handler::Topic::PickUp),
@@ -157,6 +186,21 @@ mod tests {
         Need::Own(Topic::Regenerate),
         Need::Own(Topic::Hunger),
         Need::Own(Topic::Experience),
+        Need::Own(Topic::Login),
+        Need::Own(Topic::Deop),
+        Need::Own(Topic::Operator),
+        Need::Own(Topic::Potion),
+        Need::Own(Topic::Conduit),
+        Need::Own(Topic::Wear),
+        Need::Own(Topic::Breathe),
+        Need::Own(Topic::PlayerTramples),
+        Need::Own(Topic::CreatureTramples),
+        Need::Own(Topic::Weather),
+        Need::Own(Topic::Strike),
+        Need::Own(Topic::StrikeFire),
+        Need::Own(Topic::StruckBeing),
+        Need::Own(Topic::StruckCreeper),
+        Need::Own(Topic::Hang),
     ];
 
     fn wanted(view: &View) -> Vec<Need> {
@@ -203,6 +247,53 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_wakes_only_what_reads_it() {
+        let awake = |edit: fn(&mut Settings)| {
+            let key = WorldKey {
+                index: 0,
+                generation: 0,
+            };
+            let mut world = World::closed(key, "world");
+            world.is_open = true;
+            edit(Arc::make_mut(&mut world.settings));
+            let mut view = View::default();
+            view.insert(world);
+            let names = wanted(&view).into_iter().map(|need| match need {
+                Need::Own(topic) => format!("{topic:?}"),
+                other => format!("{other:?}"),
+            });
+            names.collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(awake(|set| set.weather.always_raining = true), "Weather");
+        assert_eq!(
+            awake(|set| set.weather.disable_powered_creepers = true),
+            "StruckCreeper"
+        );
+        assert_eq!(awake(|set| set.protection.item_durability = false), "Wear");
+        assert_eq!(
+            awake(|set| set.default.disable_health_regain = true),
+            "Regenerate"
+        );
+        assert_eq!(awake(|set| set.default.pumpkin_scuba = true), "Breathe");
+        assert_eq!(
+            awake(|set| set.turtle_egg.disable_player_trampling = true),
+            "PlayerTramples"
+        );
+        assert_eq!(
+            awake(|set| set.crops.disable_creature_trampling = true),
+            "CreatureTramples"
+        );
+        assert_eq!(
+            awake(|set| set.gameplay.block_potions.push("speed".into())),
+            "Potion"
+        );
+        assert_eq!(
+            awake(|set| set.security.deop_everyone_on_join = true),
+            "Deop"
+        );
+    }
+
+    #[test]
     fn nothing_is_awake_unless_a_world_is_closed_or_has_a_region() {
         let key = WorldKey {
             index: 0,
@@ -214,7 +305,14 @@ mod tests {
         assert_eq!(wanted(&view), SOME[..4]);
         view.world_mut(key).unwrap().is_open = true;
         assert_eq!(wanted(&view), []);
+
+        let mut settings = Settings::default();
+        settings.physics.no_physics_gravel = true;
+        let blocks = Blocks::find(&settings, ["minecraft:gravel".to_owned()]).0;
+        view.world_mut(key).unwrap().blocks = Arc::new(blocks);
+        assert_eq!(wanted(&view), [Need::Own(Topic::Hang)]);
     }
+
     #[test]
     fn settings_wake_what_they_are_about() {
         let needs = |edit: fn(&mut Settings)| {
