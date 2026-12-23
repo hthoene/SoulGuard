@@ -1,0 +1,143 @@
+# What the original answered in 540 set-ups, seen on a test server on 2026-12-23. A child with an
+# owner and a member has a parent with an owner and a member; somebody breaks and places a block in
+# the child. Both had the same answer each time.
+#
+# 1. Owner of the child, member of the child, owner of the parent, member of the parent, stranger:
+#    y may, n may not.
+# 2. The parent has no place (T), lies elsewhere (E), lies there as well (H).
+# 3. Priorities of the parent; the child has 0. Each place with each priority is a set-up.
+# 4. Flags of child and parent; `act` is block-break and block-place. `between`: one more region
+#    without place and people stands between the two. `beside=3`: a second child without people lies
+#    at the same place, with this priority. `alone`: the child has no parent.
+yynnn T   0 alone
+yyyyn TEH -5,0
+yyyyn TEH -5,0,5 parent:act=allow:members
+yyyyn TEH -5,0 parent:act=allow:owners
+yyyyy TEH -5,0,5 parent:act=allow:nonmembers
+yyyyy TEH -5,0,5 parent:act=allow:nonowners
+yyyyn TEH -5,0 child:act=allow:members parent:act=deny
+ynynn TEH -5,0 child:act=allow:owners parent:act=deny
+nnnny TEH -5,0 child:act=allow:nonmembers parent:act=deny
+nynyy TEH -5,0 child:act=allow:nonowners parent:act=deny
+nnnnn TEH -5,0,5 parent:act=deny:members
+nynyn TEH -5,0 parent:act=deny:owners
+yyyyn TEH -5,0 parent:act=deny:nonmembers
+ynynn TEH -5,0 parent:act=deny:nonowners
+nnnny TEH -5,0 child:act=deny:members parent:act=allow
+nynyy TEH -5,0 child:act=deny:owners parent:act=allow
+yyyyn TEH -5,0 child:act=deny:nonmembers parent:act=allow
+ynynn TEH -5,0 child:act=deny:nonowners parent:act=allow
+yyyyn TEH -5,0 parent:build=allow:members
+yyyyn TEH -5,0 parent:build=allow:owners
+yyyyy TEH -5,0,5 parent:build=allow:nonmembers
+yyyyy TEH -5,0,5 parent:build=allow:nonowners
+yyyyn TEH -5,0 child:build=allow:members parent:build=deny
+ynynn TEH -5,0 child:build=allow:owners parent:build=deny
+nnnny TEH -5,0 child:build=allow:nonmembers parent:build=deny
+nynyy TEH -5,0 child:build=allow:nonowners parent:build=deny
+nnnnn TEH -5,0,5 parent:build=deny:members
+nynyn TEH -5,0 parent:build=deny:owners
+yyyyn TEH -5,0 parent:build=deny:nonmembers
+ynynn TEH -5,0 parent:build=deny:nonowners
+nnnny TEH -5,0 child:build=deny:members parent:build=allow
+nynyy TEH -5,0 child:build=deny:owners parent:build=allow
+yyyyn TEH -5,0 child:build=deny:nonmembers parent:build=allow
+ynynn TEH -5,0 child:build=deny:nonowners parent:build=allow
+nnyyn TEH 5
+ynyyn TEH 5 parent:act=allow:owners
+nnnnn TEH 5 child:act=allow:members parent:act=deny
+nnnnn TEH 5 child:act=allow:owners parent:act=deny
+nnnnn TEH 5 child:act=allow:nonmembers parent:act=deny
+nnnnn TEH 5 child:act=allow:nonowners parent:act=deny
+nnnyn TEH 5 parent:act=deny:owners
+nnyyn TEH 5 parent:act=deny:nonmembers
+nnynn TEH 5 parent:act=deny:nonowners
+yyyyy TEH 5 child:act=deny:members parent:act=allow
+yyyyy TEH 5 child:act=deny:owners parent:act=allow
+yyyyy TEH 5 child:act=deny:nonmembers parent:act=allow
+yyyyy TEH 5 child:act=deny:nonowners parent:act=allow
+nnyyn TEH 5 parent:build=allow:members
+nnyyn TEH 5 parent:build=allow:owners
+nnnnn TEH 5 child:build=allow:members parent:build=deny
+nnnnn TEH 5 child:build=allow:owners parent:build=deny
+nnnnn TEH 5 child:build=allow:nonmembers parent:build=deny
+nnnnn TEH 5 child:build=allow:nonowners parent:build=deny
+nnnyn TEH 5 parent:build=deny:owners
+nnyyn TEH 5 parent:build=deny:nonmembers
+nnynn TEH 5 parent:build=deny:nonowners
+yyyyy TEH 5 child:build=deny:members parent:build=allow
+yyyyy TEH 5 child:build=deny:owners parent:build=allow
+yyyyy TEH 5 child:build=deny:nonmembers parent:build=allow
+yyyyy TEH 5 child:build=deny:nonowners parent:build=allow
+yyyyn TEH 0,5 parent:act=allow:members between
+yyyyn TEH 0 parent:act=allow:owners between
+yyyyy TEH 0,5 parent:act=allow:nonmembers between
+yyyyy TEH 0,5 parent:act=allow:nonowners between
+yyyyn TEH 0 child:act=allow:members parent:act=deny between
+ynynn TEH 0 child:act=allow:owners parent:act=deny between
+nnnny TEH 0 child:act=allow:nonmembers parent:act=deny between
+nynyy TEH 0 child:act=allow:nonowners parent:act=deny between
+nnnnn TEH 0,5 parent:act=deny:members between
+nynyn TEH 0 parent:act=deny:owners between
+yyyyn TEH 0 parent:act=deny:nonmembers between
+ynynn TEH 0 parent:act=deny:nonowners between
+nnnny TEH 0 child:act=deny:members parent:act=allow between
+nynyy TEH 0 child:act=deny:owners parent:act=allow between
+yyyyn TEH 0 child:act=deny:nonmembers parent:act=allow between
+ynynn TEH 0 child:act=deny:nonowners parent:act=allow between
+ynyyn TEH 5 parent:act=allow:owners between
+nnnnn TEH 5 child:act=allow:members parent:act=deny between
+nnnnn TEH 5 child:act=allow:owners parent:act=deny between
+nnnnn TEH 5 child:act=allow:nonmembers parent:act=deny between
+nnnnn TEH 5 child:act=allow:nonowners parent:act=deny between
+nnnyn TEH 5 parent:act=deny:owners between
+nnyyn TEH 5 parent:act=deny:nonmembers between
+nnynn TEH 5 parent:act=deny:nonowners between
+yyyyy TEH 5 child:act=deny:members parent:act=allow between
+yyyyy TEH 5 child:act=deny:owners parent:act=allow between
+yyyyy TEH 5 child:act=deny:nonmembers parent:act=allow between
+yyyyy TEH 5 child:act=deny:nonowners parent:act=allow between
+nnyyn T   0,5 beside=0
+yyyyn T   0,5 parent:act=allow:members beside=0
+ynyyn T   0,5 parent:act=allow:owners beside=0
+yyyyy T   0,5 parent:act=allow:nonmembers beside=0
+yyyyy T   0,5 parent:act=allow:nonowners beside=0
+nnnnn T   0,5 parent:act=deny:members beside=0
+nnnyn T   0,5 parent:act=deny:owners beside=0
+nnyyn T   0,5 parent:act=deny:nonmembers beside=0
+nnynn T   0,5 parent:act=deny:nonowners beside=0
+nnyyn T   0,5 beside=3
+yyyyn T   0,5 parent:act=allow:members beside=3
+ynyyn T   0,5 parent:act=allow:owners beside=3
+yyyyy T   0,5 parent:act=allow:nonmembers beside=3
+yyyyy T   0,5 parent:act=allow:nonowners beside=3
+nnnnn T   0,5 parent:act=deny:members beside=3
+nnnyn T   0,5 parent:act=deny:owners beside=3
+nnyyn T   0,5 parent:act=deny:nonmembers beside=3
+nnynn T   0,5 parent:act=deny:nonowners beside=3
+yyyyn T   0 beside=-3
+yyyyn T   0,5 parent:act=allow:members beside=-3
+yyyyn T   0 parent:act=allow:owners beside=-3
+yyyyy T   0,5 parent:act=allow:nonmembers beside=-3
+yyyyy T   0,5 parent:act=allow:nonowners beside=-3
+nnnnn T   0,5 parent:act=deny:members beside=-3
+nynyn T   0 parent:act=deny:owners beside=-3
+nnyyn T   0,5 parent:act=deny:nonmembers beside=-3
+nnynn T   0,5 parent:act=deny:nonowners beside=-3
+nnyyn T   5 beside=-3
+ynyyn T   5 parent:act=allow:owners beside=-3
+nnnyn T   5 parent:act=deny:owners beside=-3
+nnyyn TEH -5,0,5 child:passthrough=allow
+yyyyy TEH -5,0,5 parent:passthrough=allow
+nnyyn TEH -5,0,5 child:passthrough=allow parent:passthrough=deny
+yyyyn TEH -5,0,5 child:passthrough=deny parent:passthrough=allow
+nnyyn TEH -5,0 child:passthrough=allow parent:act=deny:nonmembers
+nnyyn TEH -5,0 child:passthrough=allow parent:build=deny:nonmembers
+nnnnn TEH -5,0 child:passthrough=allow parent:act=deny:members
+nnnnn TEH -5,0 child:passthrough=allow parent:build=deny:members
+yyyyn TEH -5,0 child:passthrough=allow parent:act=allow:members
+yyyyn TEH -5,0 child:passthrough=allow parent:build=allow:members
+ynyyn TEH -5,0 child:passthrough=allow parent:act=allow:owners
+ynyyn TEH -5,0 child:passthrough=allow parent:build=allow:owners
+nnyyy TH  -5,0 child:passthrough=allow parent:act=allow:nonmembers
+nyyyy TH  -5,0 child:passthrough=allow parent:act=allow:nonowners
