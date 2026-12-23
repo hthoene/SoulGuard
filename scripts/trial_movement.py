@@ -55,7 +55,7 @@ class Trial:
         time.sleep(0.4)
         start = len(player.heard)
         self.server.say(f"summon {what}")
-        return player.wait_for("being", start)
+        return player.wait_for("being", start).split()[0]
 
     def mode(self, player):
         answer = self.server.ask(f"data get entity {player.name} playerGameType", "entity data:|No entity")

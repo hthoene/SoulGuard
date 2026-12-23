@@ -262,7 +262,9 @@ impl Player {
                     say(&format!("time {} {}", clock.total_ticks, clock.rate));
                 }
             }
-            Ok(From::AddEntity(being)) => say(&format!("being {}", being.entity_id)),
+            Ok(From::AddEntity(being)) => {
+                say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
+            }
             Ok(From::Disconnect(why)) => {
                 say(&format!("kicked {why:?}"));
                 std::process::exit(1);

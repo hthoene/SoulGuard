@@ -36,6 +36,10 @@ settings! {
         /// Whether flint and steel and fire charges light nothing. Whoever has
         /// soulguard.override.lighter may use them all the same.
         block_lighter: bool = false => Switch,
+        /// Whether TNT, also in minecarts, vanishes without exploding.
+        block_tnt: bool = false => Switch,
+        /// Whether TNT explodes without breaking blocks.
+        block_tnt_block_damage: bool = false => Switch,
     }
 }
 

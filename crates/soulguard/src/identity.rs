@@ -1,12 +1,12 @@
 //! Names and groups of players, as regions name them as members.
 
 use std::fmt;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use soulguard_core::decide::Identity;
 use soulkit_protect_server::Kept;
-use soulkit_server::sdk::{Result, Uuid, services};
+use soulkit_server::sdk::{Key, Result, Uuid, services};
 
 use crate::bypass::Chosen;
 use crate::plugin::SoulGuard;
@@ -28,6 +28,20 @@ pub struct Own {
     groups: Mutex<Option<(u64, Arc<[String]>)>>,
     /// Whether they pass regions.
     pub bypass: Chosen,
+    /// God mode, until they leave.
+    is_god: AtomicBool,
+}
+
+impl Own {
+    /// Whether they have god mode.
+    pub fn is_god(&self) -> bool {
+        self.is_god.load(Ordering::Relaxed)
+    }
+
+    /// Gives or takes god mode.
+    pub fn set_god(&self, on: bool) {
+        self.is_god.store(on, Ordering::Relaxed);
+    }
 }
 
 impl Known {
@@ -90,6 +104,10 @@ impl Identity for Known {
             Some(online) => self.groups(player, &online.own).iter().any(is_it),
             None => read_groups(player).is_some_and(|groups| groups.iter().any(is_it)),
         }
+    }
+
+    fn is_type(&self, number: u32, name: &str) -> bool {
+        Key::of(name).is_ok_and(|key| key.raw() == number)
     }
 }
 

@@ -9,6 +9,7 @@ mod blocks;
 mod life;
 mod mobs;
 mod nature;
+mod players;
 mod weather;
 
 use std::collections::BTreeMap;
@@ -26,6 +27,7 @@ pub use blocks::{BlockSet, Blocks};
 pub use life::{Gameplay, PlayerDefaults, Trampling};
 pub use mobs::Mobs;
 pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
+pub use players::PlayerDamage;
 pub use weather::Weather;
 
 /// The name of the file.
@@ -39,6 +41,8 @@ pub const ONLY_SERVER: &[&str] = &[
     "security.deop-everyone-on-join",
     "security.block-in-game-op-command",
     "use-player-move-event",
+    "auto-invincible",
+    "auto-invincible-group",
     "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
@@ -86,6 +90,11 @@ settings! {
         /// worlds.
         host_keys: HostKeys = HostKeys::default() => access::HOST_KEYS,
         security: Security,
+        /// Only here, not for single worlds. Whether everybody with the permission
+        /// soulguard.auto-invincible has god mode from joining on.
+        auto_invincible: bool = false => Switch,
+        /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
+        auto_invincible_group: bool = false => Switch,
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
@@ -100,6 +109,7 @@ settings! {
         turtle_egg: Trampling,
         sniffer_egg: Trampling,
         weather: Weather,
+        player_damage: PlayerDamage,
         dynamics: Dynamics,
         regions: Regions,
         strict: Strict,
@@ -186,6 +196,9 @@ settings! {
         /// Whether /rg addowner refuses players who own as many regions as they could claim with
         /// regions.max-region-count-per-player. Otherwise others can give them any number.
         limit_added_owners: bool = false => Switch,
+        /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
+        /// interact and ride.
+        pushing_vehicles: bool = false => Switch,
     }
 }
 
@@ -209,6 +222,18 @@ settings! {
         /// Whether water and lava flow into a region only from places that belong to it, as with
         /// pistons. Works only together with high-frequency-flags.
         protect_against_liquid_flow: bool = false => Switch,
+        /// Whether the flag of an explosion also protects beings and things, such as minecarts and
+        /// armour stands, where it is deny.
+        explosion_flags_block_entity_damage: bool = true => Switch,
+        /// Whether a mob that attacks somebody who cannot be hurt because of the flag invincible
+        /// disappears.
+        invincibility_removes_mobs: bool = false => Switch,
+        /// Whether mobs belong to the regions of the place where they came into the world. Otherwise
+        /// it is the place where they are, so one that walks into a region counts as a member.
+        use_entity_origin: bool = false => Switch,
+        /// Whether nobody comes through a nether portal who would make a new one where they may not
+        /// build.
+        nether_portal_protection: bool = true => Switch,
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,

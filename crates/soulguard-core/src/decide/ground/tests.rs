@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
 use soulkit::testing::Rng;
-use soulkit_protect::testing::{ANNA, BEN, BLOCKS, MACHINES, NATURE, USING, answers};
-use soulkit_protect::{BlockState, Subject, What, ask};
+use soulkit_protect::catalog::Kind;
+use soulkit_protect::testing::{
+    ANNA, BEN, BLOCKS, FIGHTING, MACHINES, NATURE, Situation, USING, answers,
+};
+use soulkit_protect::{Being, Blast, BlockState, Mob, Origin, Subject, Thing, What, ask};
 
 use super::*;
 use crate::decide::{Nobody, Why};
@@ -52,7 +55,7 @@ fn regions(lines: &[&str]) -> RegionSet {
         let name = id(words.next().unwrap());
         let mut region = Region::new(name, Shape::Nowhere);
         let mut parent = None;
-        for word in words {
+        for word in words.filter(|word| !word.is_empty()) {
             if let Some((from, to)) = word.split_once("..") {
                 let [from, to] = [from, to].map(|x| x.parse().unwrap());
                 let corners = [BlockPos::new(from, 0, 0), BlockPos::new(to, 99, 15)];
@@ -245,8 +248,8 @@ fn a_flag_where_an_action_begins_refuses_all_of_it() {
     let ground = Protection::new(&still, &Nobody);
     let quiet = world(regions(&["a 0..9 other-explosion=deny", "b 10..19"]));
     let mut stay = Vec::new();
-    let mut explode = |world: &World, from: i32| {
-        let mut case = Case::new(Action::Explode, What::Nothing).from(at(from));
+    let mut explode = |world: &World, blast: Blast, from: i32| {
+        let mut case = Case::new(Action::Explode(blast), What::Nothing).from(at(from));
         let ground = Protection::new(world, &Nobody);
         stay.clear();
         let places = [at(9), at(10), at(25)];
@@ -259,12 +262,16 @@ fn a_flag_where_an_action_begins_refuses_all_of_it() {
         );
         (answer.is_ok(), stay.clone())
     };
-    assert!(!explode(&quiet, 5).0);
-    assert_eq!(explode(&quiet, 12), (true, vec![0]));
-    assert_eq!(explode(&still, 5), (true, vec![1]));
+    assert!(!explode(&quiet, Blast::Other, 5).0);
+    // A flag at one block keeps all of them, being no member does not.
+    assert_eq!(explode(&quiet, Blast::Other, 12), (true, vec![0, 1, 2]));
+    assert_eq!(explode(&still, Blast::Other, 5), (true, vec![1]));
+    let quiet = world(regions(&["a 0..9 tnt=deny", "b 10..19"]));
+    assert!(!explode(&quiet, Blast::Tnt, 5).0);
+    assert_eq!(explode(&quiet, Blast::Tnt, 12), (true, vec![0]));
     assert!(
         ground
-            .spot(Action::Explode, BlockBox::new(at(30), at(31)))
+            .spot(Action::Explode(Blast::Other), BlockBox::new(at(30), at(31)))
             .is_none()
     );
 }
@@ -387,7 +394,7 @@ fn parents_count_as_the_original_was_seen_to_count_them() {
         let mut child = "child 0..15 *1 +2".to_owned();
         let (mut above, mut parent_flags) = (" <parent", String::new());
         let mut others = Vec::new();
-        for word in words {
+        for word in words.filter(|word| !word.is_empty()) {
             if let Some((who, flag)) = word.split_once(':') {
                 let flags = match flag.strip_prefix("act=") {
                     Some(value) => format!(" block-break={value} block-place={value}"),
@@ -615,6 +622,163 @@ fn machines() {
         .filter(|(_, answer)| answer != "yes")
         .collect();
     assert_eq!(answers, refused);
+}
+
+/// What of a table is refused.
+fn refusals(world: &World, table: &[Situation]) -> Vec<(&'static str, String)> {
+    let answers = answers(&Protection::new(world, &Nobody), table).into_iter();
+    answers.filter(|(_, answer)| answer != "yes").collect()
+}
+
+#[test]
+fn fighting() {
+    let world = world(regions(&[
+        &format!("anna 0..15 *{ANNA}"),
+        &format!("ben 20..35 *{BEN}"),
+    ]));
+    let [anna, ben] = ["anna", "ben"].map(|name| world.regions.find(&id(name)).unwrap());
+    let no = |region| format!("no: {:?}", Why::NotMember { region });
+    assert_eq!(
+        refusals(&world, FIGHTING),
+        [
+            ("a player hits another next door", no(ben)),
+            ("a player hits an animal next door", no(ben)),
+            ("a player hits a tame animal next door", no(ben)),
+            ("a player hits a villager next door", no(ben)),
+            ("a player hits an armour stand next door", no(ben)),
+            ("a player hits an end crystal next door", no(ben)),
+            ("a player hits a boat next door", no(ben)),
+            ("a player's firework hurts somebody next door", no(ben)),
+            ("a player shoots at a pot next door", no(ben)),
+            ("a player shoots at a bell next door", no(ben)),
+            ("a player lights a candle with an arrow next door", no(ben)),
+            ("a player makes a portal next door", no(ben)),
+            ("a wolf bites a sheep next door", no(ben)),
+            ("a creeper explodes near the edge", "all but 2".to_owned()),
+            (
+                "a creeper that hunts Ben explodes there",
+                "all but 0".to_owned()
+            ),
+            ("an enderman next door puts a block here", no(anna)),
+            ("a skeleton shoots a painting next door", no(ben)),
+        ]
+    );
+}
+
+#[test]
+fn flags_about_fighting_refuse_and_permit() {
+    let anna = |flags: &str| {
+        let world = world(regions(&[&format!("anna 0..15 *{ANNA} {flags}")]));
+        let refused = refusals(&world, FIGHTING).into_iter();
+        refused.map(|(name, _)| name).collect::<Vec<_>>()
+    };
+    let puts = "an enderman next door puts a block here";
+    assert_eq!(anna(""), ["a creeper that hunts Ben explodes there", puts]);
+    let flags = "creeper-explosion=deny mob-damage=deny mob-spawning=deny enderman-grief=deny \
+                 block-place=allow block-break=allow pvp=deny damage-animals=deny";
+    assert_eq!(
+        anna(flags),
+        [
+            "a player hits another at home",
+            "a mob hurts a player at home",
+            "a wolf bites a sheep at home",
+            "a creeper explodes near the edge",
+            "a creeper that hunts Ben explodes there",
+            "a mob appears at home",
+            "an enderman takes a block at home",
+            puts,
+        ]
+    );
+}
+
+/// Knows two types of beings by their numbers.
+struct Types;
+
+impl Identity for Types {
+    fn is_named(&self, _: u128, _: &str) -> bool {
+        false
+    }
+
+    fn is_in_group(&self, _: u128, _: &str) -> bool {
+        false
+    }
+
+    fn is_type(&self, number: u32, name: &str) -> bool {
+        name == ["minecraft:bat", "minecraft:pig"][number as usize]
+    }
+}
+
+#[test]
+fn lists_of_beings_keep_only_these_away() {
+    let mut world = world(regions(&["town 0..15 *3 deny-spawn=bat"]));
+    let appears = |world: &World, number: u32, origin: Origin, place: i32| {
+        let being = What::Being(Being {
+            kind: Kind::Other,
+            number,
+            id: 0,
+        });
+        let mut case = Case::new(Action::Appear(origin), being);
+        let ground = Protection::new(world, &Types);
+        let answer = ask::all(&ground, &mut case, &[at(place)], || Subject::Unknown);
+        assert_eq!(answer, ground.explain(&case, at(place)).1);
+        answer
+    };
+    let [bat, pig] = [0, 1];
+    assert!(matches!(
+        appears(&world, bat, Origin::Nature, 5),
+        Err(Why::Flag { flag, .. }) if flag == flag::DENY_SPAWN
+    ));
+    assert_eq!(appears(&world, pig, Origin::Nature, 5), Ok(()));
+    assert_eq!(appears(&world, bat, Origin::Nature, 50), Ok(()));
+
+    let mut settings = Settings::default();
+    settings.mobs.block_creature_spawn = vec!["minecraft:pig".to_owned()];
+    world.settings = Arc::new(settings.clone());
+    for place in [5, 50] {
+        let answer = appears(&world, pig, Origin::Nature, place);
+        assert_eq!(answer, Err(Why::Setting));
+        assert_eq!(appears(&world, pig, Origin::Tame, place), Ok(()));
+    }
+    let by_plugin = |settings: &mut Settings, is_asked| {
+        settings.mobs.block_plugin_spawning = is_asked;
+        let mut world = world.clone();
+        world.settings = Arc::new(settings.clone());
+        appears(&world, bat, Origin::Plugin, 5).is_err()
+    };
+    assert!(by_plugin(&mut settings, true) && !by_plugin(&mut settings, false));
+}
+
+#[test]
+fn settings_forbid_explosions_and_what_mobs_do() {
+    let mut world = world(regions(&[]));
+    let mut settings = Settings::default();
+    settings.mobs.block_creeper_explosions = true;
+    settings.mobs.block_wither_block_damage = true;
+    settings.mobs.disable_enderman_griefing = true;
+    settings.mobs.block_painting_destroy = true;
+    settings.ignition.block_tnt_block_damage = true;
+    world.settings = Arc::new(settings);
+    let ask = |action| {
+        let mut stays = Vec::new();
+        let mut case = Case::new(action, What::Nothing).from(at(5));
+        let ground = Protection::new(&world, &Nobody);
+        let places = [at(5), at(6)];
+        let who = || Subject::Unknown;
+        let answer = ask::each(&ground, &mut case, &places, who, |index| stays.push(index));
+        (answer, stays)
+    };
+    let refused = (Err(Why::Setting), vec![]);
+    assert_eq!(ask(Action::Explode(Blast::Creeper)), refused);
+    // They still explode, but nothing breaks.
+    for blast in [Blast::Tnt, Blast::Wither] {
+        assert_eq!(ask(Action::Explode(blast)), (Ok(()), vec![0, 1]));
+    }
+    assert_eq!(ask(Action::Explode(Blast::Fireball)), (Ok(()), vec![]));
+    assert_eq!(ask(Action::MobBreaks(Mob::Enderman)), refused);
+    assert_eq!(ask(Action::MobBreaks(Mob::Wither)), refused);
+    assert_eq!(ask(Action::MobBreaks(Mob::Other)), (Ok(()), vec![]));
+    assert_eq!(ask(Action::DestroyThing(Thing::Painting)), refused);
+    assert_eq!(ask(Action::DestroyThing(Thing::Frame)), (Ok(()), vec![]));
 }
 
 #[test]
@@ -941,7 +1105,7 @@ fn random_regions_are_decided_as_the_specification_says() {
                 2..=3 => Subject::Place(block(&mut random)),
                 _ => Subject::Unknown,
             };
-            let actions = [BREAK, PLACE, PUSH, Action::Explode];
+            let actions = [BREAK, PLACE, PUSH, Action::Explode(Blast::Other)];
             let action = *random.pick(&actions).unwrap();
             let mut case = Case::new(action, What::Nothing);
             if random.below(2) == 0 {

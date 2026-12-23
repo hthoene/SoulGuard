@@ -18,15 +18,18 @@
   "soulguard.refused.what.command": "use this command",
   "soulguard.refused.what.drop": "drop items",
   "soulguard.refused.what.fertilize": "use bone meal",
+  "soulguard.refused.what.hurt": "hurt that",
   "soulguard.refused.what.light": "light that",
   "soulguard.refused.what.mount": "ride that",
   "soulguard.refused.what.open": "open containers",
   "soulguard.refused.what.other": "do that",
   "soulguard.refused.what.place": "place blocks",
   "soulguard.refused.what.place-thing": "place that",
+  "soulguard.refused.what.portal": "make a portal",
   "soulguard.refused.what.potion": "use this potion",
   "soulguard.refused.what.sign": "write on signs",
   "soulguard.refused.what.sleep": "sleep",
+  "soulguard.refused.what.throw": "throw potions",
   "soulguard.refused.what.turn": "turn that",
   "soulguard.refused.what.use": "use that"
 }

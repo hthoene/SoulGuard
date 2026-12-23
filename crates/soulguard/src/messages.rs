@@ -7,7 +7,7 @@ use soulguard_core::settings::Show;
 use soulguard_core::view::World;
 use soulguard_core::{say, store};
 use soulkit::message::{Message, Tone};
-use soulkit_protect::Action;
+use soulkit_protect::{Action, Shot};
 use soulkit_protect_server::Refusal;
 use soulkit_server::Texts;
 use soulkit_server::sdk::{Ctx, Player, Uuid};
@@ -128,7 +128,9 @@ const fn what(action: Action) -> &'static str {
         Action::EditSign | Action::DyeSign => "refused.what.sign",
         Action::Sleep => "refused.what.sleep",
         Action::UseAnchor => "refused.what.anchor",
-        Action::Light | Action::LightTnt | Action::LightCandle => "refused.what.light",
+        Action::Light | Action::LightTnt | Action::LightCandle | Action::Shoot(Shot::Lights) => {
+            "refused.what.light"
+        }
         // By a player only with bone meal.
         Action::Fertilize | Action::FertilizeGround | Action::GrowTree => "refused.what.fertilize",
         Action::Rework | Action::ShearBlock | Action::ChangeFrame | Action::ChangeArmorStand => {
@@ -136,7 +138,10 @@ const fn what(action: Action) -> &'static str {
         }
         Action::TurnFrame => "refused.what.turn",
         Action::Mount => "refused.what.mount",
-        Action::BreakHanging | Action::UseKnot => "refused.what.break-thing",
+        Action::BreakHanging
+        | Action::UseKnot
+        | Action::HurtVehicle
+        | Action::Shoot(Shot::Breaks) => "refused.what.break-thing",
         Action::PlaceThing | Action::PlaceVehicle | Action::SpawnBeing | Action::SpawnInFluid => {
             "refused.what.place-thing"
         }
@@ -159,7 +164,8 @@ const fn what(action: Action) -> &'static str {
         | Action::AdjustBlock
         | Action::PutOutCandle
         | Action::TurnStatue
-        | Action::UseBlock => "refused.what.use",
+        | Action::UseBlock
+        | Action::Shoot(Shot::Operates) => "refused.what.use",
         Action::Drop => "refused.what.drop",
         Action::PressPlate
         | Action::CrossTripwire
@@ -203,6 +209,26 @@ const fn what(action: Action) -> &'static str {
         | Action::DryCoral
         | Action::DryFarmland
         | Action::MoistenFarmland
-        | Action::Explode => "refused.what.other",
+        | Action::Explode(_)
+        | Action::HurtByBlast(_)
+        | Action::HurtMonster
+        | Action::MobHurtsPlayer
+        | Action::Appear(_)
+        | Action::MobBreaks(_)
+        | Action::MobPlaces(_)
+        | Action::MobChanges(_)
+        | Action::DestroyThing(_)
+        | Action::RollVehicle
+        | Action::PushVehicle => "refused.what.other",
+        Action::HurtPlayer
+        | Action::HurtPlayerFrom
+        | Action::HurtAnimal
+        | Action::HurtTamed
+        | Action::HurtVillager
+        | Action::HurtCrystal
+        | Action::HurtArmorStand
+        | Action::HurtByFirework => "refused.what.hurt",
+        Action::SplashPotion => "refused.what.throw",
+        Action::MakePortal => "refused.what.portal",
     }
 }

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use soulguard_core::decide::{Protection, Why};
+use soulguard_core::flag;
 use soulguard_core::rule;
 use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
@@ -11,7 +12,9 @@ use soulkit_protect::catalog::Machine;
 use soulkit_protect::{Action, BlockState, Subject, What};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
 use soulkit_server::sdk::abi::blocks::destroy_flag;
-use soulkit_server::sdk::{self, Ctx, Key, Player, Uuid, Vec3, WorldHandle, abi, error, raw};
+use soulkit_server::sdk::{
+    self, Ctx, EntityMut, Key, Location, Player, Uuid, Vec3, WorldHandle, abi, error, raw,
+};
 
 use crate::identity::Own;
 use crate::messages;
@@ -68,12 +71,34 @@ impl Protects for SoulGuard {
         if refusal.why == Why::Setting {
             return refusal.case.action == Action::Light && self.bypass.may(player, LIGHTER);
         }
+        // Whoever may do everything can still be hurt by mobs, and is not let into fights.
+        let is_fight = matches!(
+            refusal.why,
+            Why::Flag {
+                flag: flag::PVP,
+                ..
+            }
+        );
+        if refusal.case.action == Action::MobHurtsPlayer || is_fight {
+            return false;
+        }
         if self.is_whitelisted(refusal) {
             return true;
         }
         let passes = |world: &World| !self.bypass.is_held_up(player, world);
         let world = key(refusal.world);
         self.worlds.with(world, passes).unwrap_or(false)
+    }
+
+    fn place_of(&self, being: &EntityMut<'_>) -> Option<Location> {
+        let place = being.location().ok()?;
+        let by_origin = |world: &World| world.settings.regions.use_entity_origin;
+        if self.worlds.with(key(place.world), by_origin) != Some(true) {
+            return Some(place);
+        }
+        // One whose origin nobody knows counts where it is.
+        let origin = being.origin().ok().flatten();
+        Some(origin.map_or(place, |pos| Location { pos, ..place }))
     }
 
     /// A hopper that may not move something breaks, or it would try again in every tick. One whose

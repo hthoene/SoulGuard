@@ -16,7 +16,7 @@ use soulguard_core::set::{Children, RegionNo};
 use soulguard_core::view::{View, World};
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::testing::Doors;
-use soulkit_protect::{Action, BlockState, Case, Catalog, State, Subject, What, ask};
+use soulkit_protect::{Action, Blast, BlockState, Case, Catalog, State, Subject, What, ask};
 
 const REGIONS: u32 = 50_000;
 const PLACES: usize = 1 << 18;
@@ -85,7 +85,7 @@ fn questions(c: &mut Criterion) {
     group.bench_function("explosion_1000_blocks", |b| {
         b.iter(|| {
             let from = next(&town, &mut at);
-            let mut case = Case::new(Action::Explode, What::Nothing).from(from);
+            let mut case = Case::new(Action::Explode(Blast::Other), What::Nothing).from(from);
             let blocks: [BlockPos; 1000] = std::array::from_fn(|i| {
                 let i = i32::try_from(i).unwrap_or(0);
                 from.offset([i % 10 - 5, i / 100 - 5, i / 10 % 10 - 5])

@@ -3,12 +3,13 @@
 use std::sync::OnceLock;
 
 use soulguard_core::flag::{
-    EXP_DROPS, Flag, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT, SEND_CHAT, SPAWN,
+    EXP_DROPS, FALL_DAMAGE, Flag, INVINCIBLE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN,
+    RECEIVE_CHAT, SEND_CHAT, SPAWN,
 };
 use soulguard_core::rule::{chat, weather};
-use soulguard_core::settings::{BlockSet, Blocks, Settings};
+use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
 use soulguard_core::view::{Needs, View};
-use soulkit_protect::Follow;
+use soulkit_protect::{Action, Follow, Origin};
 use soulkit_protect_server::{Wake, handler, movement};
 
 use crate::handler::Topic;
@@ -127,8 +128,33 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Hang => names(|blocks| &blocks.hang),
             Topic::LavaSpread => names(|blocks| &blocks.below_lava),
             Topic::SnowFall => names(|blocks| &blocks.below_snow),
+            Topic::Safety => has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe),
+            Topic::Joining => any(is_anybody_a_god),
+            Topic::Deaths => any(|set| set.player_damage.disable_death_messages),
+            Topic::Lightning => view.asks(Action::LightByLightning),
+            Topic::Transform => view.asks(Action::Appear(Origin::Nature)),
+            Topic::Board => any(|set| set.mobs.block_vehicle_entry),
+            Topic::Slimes => any(|set| set.mobs.block_above_ground_slimes),
         },
     }
+}
+
+/// Whether players get god mode by themselves.
+fn is_anybody_a_god(settings: &Settings) -> bool {
+    settings.auto_invincible || settings.auto_invincible_group
+}
+
+/// Whether a setting keeps harm from players or their wolves.
+fn is_anybody_safe(settings: &Settings) -> bool {
+    // Mobs are asked about elsewhere, and the messages come afterwards.
+    let others = PlayerDamage {
+        disable_mob_damage: false,
+        disable_death_messages: false,
+        ..settings.player_damage.clone()
+    };
+    settings.mobs.anti_wolf_dumbness
+        || others != PlayerDamage::default()
+        || is_anybody_a_god(settings)
 }
 
 #[cfg(test)]
@@ -284,5 +310,57 @@ mod tests {
         let blocks = Blocks::find(&settings, ["minecraft:gravel".to_owned()]).0;
         view.world_mut(key).unwrap().blocks = Arc::new(blocks);
         assert_eq!(wanted(&view), [Need::Own(Topic::Hang)]);
+    }
+
+    #[test]
+    fn settings_wake_what_they_are_about() {
+        let needs = |edit: fn(&mut Settings)| {
+            let mut settings = Settings::default();
+            edit(&mut settings);
+            let key = WorldKey {
+                index: 0,
+                generation: 0,
+            };
+            let mut world = World::closed(key, "world");
+            world.is_open = true;
+            world.settings = Arc::new(settings);
+            let mut view = View::default();
+            view.insert(world);
+            let all = [
+                Need::Shared(handler::Topic::Explosion),
+                Need::Shared(handler::Topic::Hurt),
+                Need::Shared(handler::Topic::Appear),
+                Need::Shared(handler::Topic::Push),
+                Need::Own(Topic::Safety),
+                Need::Own(Topic::Joining),
+                Need::Own(Topic::Transform),
+                Need::Own(Topic::Board),
+            ];
+            let needs = view.needs();
+            all.map(|need| wants(&view, &needs, need).then_some(need))
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(needs(|_| ()), []);
+        let explosion = Need::Shared(handler::Topic::Explosion);
+        assert_eq!(needs(|all| all.ignition.block_tnt = true), [explosion]);
+        let hurt = Need::Shared(handler::Topic::Hurt);
+        let mobs = needs(|all| all.player_damage.disable_mob_damage = true);
+        assert_eq!(mobs, [hurt]);
+        let lava = needs(|all| all.player_damage.disable_lava_damage = true);
+        assert_eq!(lava, [Need::Own(Topic::Safety)]);
+        let gods = needs(|all| all.auto_invincible = true);
+        assert_eq!(gods, [Need::Own(Topic::Safety), Need::Own(Topic::Joining)]);
+        let bats = needs(|all| all.mobs.block_creature_spawn = vec!["minecraft:bat".into()]);
+        assert_eq!(
+            bats,
+            [
+                Need::Shared(handler::Topic::Appear),
+                Need::Own(Topic::Transform)
+            ]
+        );
+        let boats = needs(|all| all.mobs.block_vehicle_entry = true);
+        assert_eq!(boats, [Need::Own(Topic::Board)]);
     }
 }

@@ -7,10 +7,14 @@ mod chat;
 mod experience;
 mod health;
 mod life;
+mod mobs;
+mod players;
 mod potions;
 mod respawn;
 mod trampling;
 pub mod weather;
+
+pub use players::Causes;
 
 use soulguard_core::decide::Acting;
 use soulguard_core::flag::Flag;
@@ -76,6 +80,20 @@ pub enum Topic {
     LavaSpread,
     /// The blocks snow settles on.
     SnowFall,
+    /// Players who cannot be hurt, and wolves.
+    Safety,
+    /// God mode on joining.
+    Joining,
+    /// Messages about deaths.
+    Deaths,
+    /// Lightning.
+    Lightning,
+    /// Beings that become others.
+    Transform,
+    /// Mobs that get into boats and minecarts.
+    Board,
+    /// Slimes above the ground.
+    Slimes,
 }
 
 /// Subscribes to all of them. They rest until something needs them. One that rests is called all the
@@ -89,6 +107,8 @@ pub fn register(load: &mut Load<SoulGuard, Concurrent>, wake: &mut Wake<Need>) -
     access::register(&mut handlers)?;
     blocks::register(&mut handlers)?;
     life::register(&mut handlers)?;
+    mobs::register(&mut handlers)?;
+    players::register(&mut handlers)?;
     potions::register(&mut handlers)?;
     trampling::register(&mut handlers)?;
     weather::register(&mut handlers)?;
