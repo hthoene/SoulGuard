@@ -511,7 +511,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and, with the packages that need them, a small table for items and beings. A handler then finds the action with one look. The same byte says where the other half of a door, a bed, a tall plant or a double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both. Blocks and tags the server does not know are named on the console. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
+Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and, with the packages that need them, a small table for items and beings. A handler then finds the action with one look. The same byte says where the other half of a door, a bed, a tall plant or a double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both; for a double chest only with `strict.double-chests`, while opening it always asks for both. Blocks and tags the server does not know are named on the console. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
 
 **What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Till` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
 
@@ -736,7 +736,11 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Who lit a TNT that explodes, also through other TNT | only in the TNT's NBT, not at all in a chain |
 | Blocks the ender dragon breaks; the End's exit portal | no event (L6) |
 | `may` telling containers, doors, animals, monsters and players apart | missing; it carries a position or a UUID. Our own handlers are not affected |
-| A copper golem moving items between chests; refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
+| A copper golem moving items between chests; a jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.copper-golems` and `strict.jukeboxes` wait for it |
+| Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
+| Placing a cushion | neither ENTITY_PLACE nor HANGING_PLACE; decided at PLAYER_INTERACT with the cushion in the hand |
+| Who lit the TNT inside a sulfur cube | no TNT_PRIME, and ENTITY_EXPLODE names the cube only; the subject is unknown |
+| Refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
 | Resting handlers and asking for listeners in the SDK | there in `dev` (`Subscription::set_armed`, `has_handlers`), newer than the version SoulKit names (`v0.1.0-beta.37`) |
 
 What waits is handled as the specification says: a tree that could cross a border does not grow; flags without an event can be set and the answer says that they do nothing yet.
@@ -844,7 +848,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Files | `regions.yml`, settings, import | read what was written; random and damaged files: no panic, bounded memory, world closed; writing cut off after every step leaves a whole file |
 | Commands | each command | line, expected change and answer, as in SoulEdit |
 | Memory | | counting allocator: a question requests none; 50,000 regions stay below the target |
-| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle |
+| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle; the cases of [known tricks](known-tricks.md#3-cases-for-the-server-test) |
 
 ### 9.2 The early trial (G2)
 
@@ -957,9 +961,9 @@ Each of these packages has two halves that land together: the shared handlers wi
 
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
-| **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand | M1, G2 | O4 |
-| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics` | M1, G2 | O6, O11, O15 |
-| **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage` | M1, G2 | O1, O2, O12 |
+| **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand, `strict` for double chests, spawn eggs, trading and creepers | M1, G2 | O4 |
+| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading | M1, G2 | O6, O11, O15 |
+| **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage`, and `strict.pushing-vehicles` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
 **M2:** the first version to try on a real server. S4 to S6 measured.
