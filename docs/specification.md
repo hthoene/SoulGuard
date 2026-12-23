@@ -161,6 +161,7 @@ SoulGuard follows the chain back to the first cause: arrow → bow → player, p
 - **TNT in a minecart** belongs to whoever lit it, otherwise to the place where the minecart was put down, not to the place it rolled to [T].
 - **TNT inside a sulfur cube** belongs to whoever lit it. If that is not known, the subject is unknown, wherever the cube comes from [T].
 - **A creeper** keeps the player it hunted when its explosion begins, even if this player dies of it or leaves [RN 7.0.21]. Lit with flint and steel it has no player and counts by its place **[A]**.
+- **What was shot, thrown or lit** by a player belongs to them also after they have left; a tame animal acts for its owner. An end crystal belongs to whoever hit it, otherwise to its place.
 - **Whatever comes through a portal** keeps the place it started from. A place in another world is a member of nothing here.
 
 ### 4.2 Which regions count
@@ -286,13 +287,17 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Open the inventory of a chest or hopper minecart | only `build`; `chest-access` does not count |
 | Place a boat or minecart | `vehicle-place`; `block-place` does not count |
 | Damage or break a boat or minecart, also without destroying it [RN 7.0.13] | `vehicle-destroy`; `block-break` does not count |
-| Hurt a peaceful being, among them villagers, golems, wolves, polar bears and bees | `damage-animals` |
+| Hurt a peaceful being, among them villagers, golems, wolves, polar bears and bees; for a mob as for a player | `damage-animals` |
 | Hurt a monster or a bat | always permitted |
 | Hurt a player | `pvp` (5.1) |
 | Turn an item in a frame | `item-frame-rotation` |
 | Put an item into a frame or take it out; place or break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place or break a cushion [T]; hit a mannequin **[A]**; give an item to an allay | only `build` |
 | Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
-| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity |
+| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity. *For the push of explosions, wind and a mace Soulshale has no event yet.* |
+| Shoot at a button, a target block or a bell | `interact`, `use` |
+| Shoot down a pot, a chorus flower or dripstone | `block-break` |
+| Set a candle or campfire on fire with a burning arrow; light TNT with one | `block-place`, `lighter`; `interact`, `tnt` |
+| Hurt somebody with a firework | as hurting them, and `firework-damage` |
 | Right click on another player | always permitted |
 | Take up or drop an item | `item-pickup`, `item-drop`, both permitted by default |
 
@@ -338,10 +343,10 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
 | Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14); an item that has fallen into the hopper lies at the hopper's own place. |
-| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
+| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) lights none as soon as one block stays, because Soulshale does not say where it would **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
 | **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it. Players: `pvp`, if a player caused it. |
 | **Falling blocks** of every kind: sand, gravel, anvils, concrete powder, dripstone, sulfur spikes, icicles, scaffolding, the dragon egg | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it [T]. A block thrown by TNT or slime, or falling through an end portal, is the same case. |
-| **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button. |
+| **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button; at a block the shot flies on. |
 | **Wind charge** that bursts outside | Doors, trapdoors, buttons and beings inside are asked at their own place, not where it bursts. |
 | Projectile without a known shooter | Its place of launch is the subject. |
 | **Fire** spreads | The burning block's place is the subject. `fire-spread` at the place that would burn (`high-frequency-flags` needed). |
@@ -355,7 +360,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
 | **Mob that comes from outside** and changes blocks | Counts as a member of the place where it now stands; with `use-entity-origin` as one of the place where it was created. So a creeper that walked in destroys blocks, but not while it hunts a stranger; if it hunts a member, it does [T]. |
 | **Nether portal** | With `nether-portal-protection` (on): if arriving would make a new portal where the traveller may not build, the journey is refused. |
-| **Lightning** | `lightning` at the place; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. |
+| **Lightning** | `lightning` at the place: deny means no bolt; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. *Soulshale does not name the thrower yet; until then `mob-spawning` and `deny-spawn` decide whether the new being appears, and the old one stays if not.* |
 | Leash across a border | Leading an animal out needs `interact` at the animal's place when leashing it; walking out with it afterwards is permitted **[A]**. |
 | **Item thrown over a border** | `item-drop` at the thrower's place, `item-pickup` at the taker's. |
 | Command blocks, other plugins, `/setblock`, `/fill` | Not held up. SoulEdit and others that ask Soulshale's protection service get an answer (17.1). |
@@ -536,6 +541,7 @@ Healing and feeding steps raise but never lower the value of a player who is inv
 
 - `/god` holds until logout or `/ungod`. `auto-invincible` gives it on joining to those with the permission `soulguard.auto-invincible`.
 - An invincible player takes no damage, does not burn, starve or drown.
+- The flag `invincible` deny takes god mode away at this place, except from those with `soulguard.god.override-regions`.
 - With `invincibility-removes-mobs` a mob that attacks someone who is invincible because of a **region** disappears.
 
 ### 8.5 Respawn
@@ -783,7 +789,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 ### 12.7 `player-damage`
 
-All false by default, all common: `disable-fall-damage`, `-lava-`, `-fire-`, `-lightning-`, `-drowning-`, `-suffocation-`, `-contact-`, `-void-`, `-explosion-`, `-mob-damage`, and `disable-death-messages`. Rare: `teleport-on-suffocation` (to the nearest free place above), `teleport-on-void-falling` (to the highest safe place of the column, else to the spawn), `reset-fall-on-void-teleport`.
+All false by default, all common: `disable-fall-damage` (flying into a wall included), `-lava-`, `-fire-`, `-lightning-`, `-drowning-`, `-suffocation-`, `-contact-`, `-void-`, `-explosion-`, `-mob-damage`, and `disable-death-messages`. Rare: `teleport-on-suffocation` (to the nearest free place above), `teleport-on-void-falling` (to the highest safe place of the column, else to the spawn), `reset-fall-on-void-teleport`.
 
 Both teleports obey `entry deny`, unlike the original, which only warns that they let players past barriers **[A]**.
 

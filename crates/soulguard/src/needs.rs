@@ -61,4 +61,49 @@ mod tests {
         view.world_mut(key).unwrap().blocks = Arc::new(blocks);
         assert_eq!(is_awake(&view), [false, false, true]);
     }
+
+    #[test]
+    fn settings_wake_what_they_are_about() {
+        let needs = |edit: fn(&mut Settings)| {
+            let mut settings = Settings::default();
+            edit(&mut settings);
+            let key = WorldKey {
+                index: 0,
+                generation: 0,
+            };
+            let mut world = World::closed(key, "world");
+            world.is_open = true;
+            world.settings = Arc::new(settings);
+            let mut view = View::default();
+            view.insert(world);
+            let all = [
+                Topic::Shared(Shared::Explosion),
+                Topic::Shared(Shared::Hurt),
+                Topic::Shared(Shared::Appear),
+                Topic::Shared(Shared::Push),
+                Topic::Safety,
+                Topic::Joining,
+                Topic::Transform,
+                Topic::Board,
+            ];
+            all.map(|topic| wants(&view, topic).then_some(topic))
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(needs(|_| ()), []);
+        let explosion = Topic::Shared(Shared::Explosion);
+        assert_eq!(needs(|all| all.ignition.block_tnt = true), [explosion]);
+        let hurt = Topic::Shared(Shared::Hurt);
+        let mobs = needs(|all| all.player_damage.disable_mob_damage = true);
+        assert_eq!(mobs, [hurt]);
+        let lava = needs(|all| all.player_damage.disable_lava_damage = true);
+        assert_eq!(lava, [Topic::Safety]);
+        let gods = needs(|all| all.auto_invincible = true);
+        assert_eq!(gods, [Topic::Safety, Topic::Joining]);
+        let bats = needs(|all| all.mobs.block_creature_spawn = vec!["minecraft:bat".into()]);
+        assert_eq!(bats, [Topic::Shared(Shared::Appear), Topic::Transform]);
+        let boats = needs(|all| all.mobs.block_vehicle_entry = true);
+        assert_eq!(boats, [Topic::Board]);
+    }
 }

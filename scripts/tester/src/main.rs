@@ -164,7 +164,9 @@ impl Player {
                 say(&format!("block {x} {y} {z} {}", one.state));
             }
             Ok(From::BlockChangedAck(_)) => say("done"),
-            Ok(From::AddEntity(being)) => say(&format!("being {}", being.entity_id)),
+            Ok(From::AddEntity(being)) => {
+                say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
+            }
             Ok(From::Disconnect(why)) => {
                 say(&format!("kicked {why:?}"));
                 std::process::exit(1);

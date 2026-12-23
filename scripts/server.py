@@ -10,6 +10,7 @@ Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the ser
 Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux.
 """
 
+import atexit
 import hashlib
 import os
 import pathlib
@@ -24,6 +25,7 @@ import time
 import urllib.request
 import uuid
 
+import fights
 from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
 
@@ -116,6 +118,7 @@ class Server:
             # The plugin says which handlers wake and rest.
             env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
         )
+        atexit.register(self.process.kill)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
             self.wait_for(r"Done \(", START_SECONDS)
@@ -293,6 +296,12 @@ WORLD_SETTINGS = """refusals.repeat-after-ms = 0
 event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
 strict.double-chests = true
 strict.spawn-eggs-on-fluids = true
+player-damage.disable-lava-damage = true
+player-damage.teleport-on-suffocation = true
+player-damage.teleport-on-void-falling = true
+player-damage.disable-death-messages = true
+mobs.block-vehicle-entry = true
+mobs.anti-wolf-dumbness = true
 """
 
 
@@ -379,6 +388,18 @@ def test_players(server, worlds, ask, check):
     server.ask("rg load -w world", r"world is loaded\. Regions: 0\.")
     server.wait_for(r"handlers that rest: \[.*Break\).*Pass\)", 10, start)
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
+    anna.leave()
+    ben.leave()
+    test_fights(server, worlds, ask, check)
+
+
+def test_fights(server, worlds, ask, check):
+    """Fighting, explosions, mobs and vehicles, with players who have not been there before."""
+    (worlds / "world/regions.yml").write_text(fights.regions())
+    ask("rg load -w world", r"world is loaded\. Regions: 4\.")
+    server.ask("deop Ben", "operator|Nothing changed")
+    anna, ben = Player(server, "Anna"), Player(server, "Ben")
+    fights.Fights(server, anna, ben, check).all()
     anna.leave()
     ben.leave()
 

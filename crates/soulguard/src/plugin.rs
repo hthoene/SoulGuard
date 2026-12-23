@@ -15,7 +15,7 @@ use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
 use crate::bypass::Bypass;
-use crate::handler;
+use crate::handler::{self, Causes};
 use crate::identity::Known;
 use crate::needs::Handlers;
 use crate::wand;
@@ -28,6 +28,8 @@ pub struct SoulGuard {
     pub(crate) worlds: Worlds,
     /// Who the players are.
     pub(crate) known: Known,
+    /// The kinds of damage.
+    pub(crate) causes: Causes,
     /// Whom regions do not hold up.
     pub(crate) bypass: Bypass,
     /// The server as commands see it.
@@ -132,6 +134,7 @@ impl ConcurrentPlugin for SoulGuard {
             kit,
             worlds,
             known,
+            causes: Causes::read(),
             bypass,
             around,
         })
