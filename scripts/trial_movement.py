@@ -158,6 +158,25 @@ def by_vehicle(trial, ben):
     check(x < 240 and told, f"nor may Ben get into a boat inside: {x}, {told}")
     server.say("kill @e[type=oak_boat]")
 
+    # Getting off leads ahead, over the border.
+    ben.go(237.5, Y, Z)
+    boat = trial.summon(ben, "oak_boat 238.9 -60 303.5")
+    ben.do(f"touch main {boat}")
+    ben.do("look -90 0")
+    told = ben.told("sneak on")
+    ben.do("sneak off")
+    x = trial.x(ben)
+    is_up = "passed" in server.ask(f"execute if entity @a[name=Ben,x=238.9,y={Y},z={Z},distance=..0.1]", r"Test (passed|failed)")
+    check(is_up and told, f"getting off leads not over the border but onto the ground: {x}, {told}")
+    server.say("kill @e[type=oak_boat]")
+
+    ben.go(238.5, Y, Z)
+    cushion = trial.summon(ben, "cushion 240.9 -60 303.5")
+    told = ben.told(f"touch main {cushion}")
+    x = trial.x(ben)
+    check(x < 240 and told, f"nor may Ben sit on a cushion inside: {x}, {told}")
+    server.say("kill @e[type=cushion]")
+
     ben.go(238.5, Y, Z)
     horse = trial.summon(ben, "horse 241.2 -60 303.5 {Tame:1b,NoAI:1b}")
     told = ben.told(f"touch main {horse}")
