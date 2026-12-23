@@ -1,8 +1,8 @@
 """What the WASM build does while it starts again after a crash: `server.py crash <folder>`.
 
 The folder holds a layer for WebAssembly plugins that knows `cancel-on-crash`, which the release
-for the pinned server does not yet. Its own packer has to make the package, see PACKER in
-package.sh; others leave the list out.
+for the pinned server does not yet. Its own packer has to make the package, since others leave the
+list out: `scripts/bundle.py wasm <packer>` after package.sh, then SKIP_BUILD=1.
 """
 
 import re

@@ -8,10 +8,9 @@ export PROFILE=${PROFILE:-release}
 ID=$(python3 scripts/project.py id) || exit 1
 
 # The packer of the same soulshale-wasm commit as the guest in Cargo.lock, built once.
-# A debug build: it is ready sooner, and packing takes no time. PACKER names another one.
+# A debug build: it is ready sooner, and packing takes no time.
 packer() {
     local rev root
-    [ -z "${PACKER:-}" ] || return 0
     rev=$(python3 scripts/project.py wasm-rev) || return 1
     root=${XDG_CACHE_HOME:-$HOME/.cache}/soulshale-plugin-tools/$rev
     PACKER=$root/bin/soulshale-wasm
