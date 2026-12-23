@@ -92,7 +92,8 @@ Commands look like this:
 - When an action is refused, the player gets one message and, if `use-particle-effects` is on, a small particle effect at the block or entity. Actions the player does not start knowingly (walking over a pressure plate or crops, picking up items) are refused silently [RN 7.0.3].
 - The same refusal message is sent at most once every half second per player [T]. `refusals.repeat-after-ms` changes that, `refusals.show` puts the message above the hotbar or switches it off.
 - The messages of `entry` and `exit` come at most every 2 seconds while somebody keeps walking against the border [T]; `refusals.repeat-entry-after-ms` changes that.
-- Colours are those of the original, seen in 7.0.22: results light purple, mistakes and warnings red, hints gray, titles white between yellow lines, names in lists gold, values yellow, labels blue, parents green. Section `colors` of the settings changes them (12.13).
+- Colours are those of the original, seen in 7.0.22: results light purple, mistakes and warnings red, hints gray, titles white between yellow lines, names in lists gold, values yellow, labels blue, parents green, the first word of a refusal red and bold. Section `colors` of the settings changes them (12.13).
+- Whoever points at something clickable reads what a click does: names of regions and flags, UUIDs, the arrows of pages, commands a message offers.
 - `deny-message` of the region replaces the text; `%what%` in it names the refused action **[A]**. An empty text means silence.
 - Texts in flags accept the colour codes the original documents (`&a`, `` `r ``), `\n`, and `%name%`, `%world%`, `%online%`, `%id%`, `%health%` [F]. They also accept placeholders of other plugins through Soulshale's placeholder service.
 
@@ -856,7 +857,7 @@ An import names each of them if it was changed, with the reason.
 
 ### 12.13 `colors` **S**
 
-Ours: `result`, `error`, `hint`, `heading`, `heading-line`, `text`, `label`, `value`, `name`, `in-answers`, `command`, `parent`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the message around it. The defaults are the original's colours (2.6); there `in-answers` is `"none"`, because it does not make names stand out in answers.
+Ours: `result`, `error`, `refusal`, `hint`, `heading`, `heading-line`, `text`, `label`, `value`, `name`, `in-answers`, `command`, `parent`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the message around it, with ` bold` behind it for bold text (`"red bold"`). The defaults are the original's colours (2.6); there `in-answers` is `"none"`, because it does not make names stand out in answers.
 
 ### 12.14 `strict`: stricter than the original
 

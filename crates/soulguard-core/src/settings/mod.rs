@@ -16,10 +16,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::{fs, io};
 
-use soulkit::config::{self, ChatColor, Choice, Id, Section as _, Switch, Table, Text, Whole};
+use soulkit::config::{self, ChatStyle, Choice, Id, Section as _, Switch, Table, Text, Whole};
 use soulkit::files::{self, Problem};
 use soulkit::message::Tone;
-use soulkit::palette::{Color, Palette};
+use soulkit::palette::{Color, Palette, Style};
 use soulkit::settings;
 
 pub use access::{HostKeys, Security};
@@ -300,32 +300,35 @@ settings! {
 settings! {
     /// Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green,
     /// dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple,
-    /// yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it.
+    /// yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it. With
+    /// " bold" behind it the text is bold, such as "red bold".
     pub struct Colors {
         /// What a command has done or found.
-        result: Option<Color> = Some(Color::LightPurple) => ChatColor,
+        result: Style = Style::of(Color::LightPurple) => ChatStyle,
         /// What went wrong, warnings, and "none" and "nobody" in /rg info.
-        error: Option<Color> = Some(Color::Red) => ChatColor,
+        error: Style = Style::of(Color::Red) => ChatStyle,
+        /// The word in front of a refusal.
+        refusal: Style = Style::of(Color::Red).bold() => ChatStyle,
         /// Hints and explanations.
-        hint: Option<Color> = Some(Color::Gray) => ChatColor,
+        hint: Style = Style::of(Color::Gray) => ChatStyle,
         /// Titles of lists.
-        heading: Option<Color> = Some(Color::White) => ChatColor,
+        heading: Style = Style::of(Color::White) => ChatStyle,
         /// The lines on both sides of a title and of the page number. "none" leaves them out.
-        heading_line: Option<Color> = Some(Color::Yellow) => ChatColor,
+        heading_line: Style = Style::of(Color::Yellow) => ChatStyle,
         /// What stands between the values in lists and in /rg info, and descriptions in the help.
-        text: Option<Color> = Some(Color::White) => ChatColor,
+        text: Style = Style::of(Color::White) => ChatStyle,
         /// What a value belongs to, such as "Owners" in /rg info.
-        label: Option<Color> = Some(Color::Blue) => ChatColor,
+        label: Style = Style::of(Color::Blue) => ChatStyle,
         /// Values in lists and in /rg info: players, corners, numbers, what a flag is set to.
-        value: Option<Color> = Some(Color::Yellow) => ChatColor,
+        value: Style = Style::of(Color::Yellow) => ChatStyle,
         /// Names of regions, flags and commands in lists, most of them to click on.
-        name: Option<Color> = Some(Color::Gold) => ChatColor,
+        name: Style = Style::of(Color::Gold) => ChatStyle,
         /// Names and values in the answer of a command, such as the region that was made.
-        in_answers: Option<Color> = None => ChatColor,
+        in_answers: Style = Style::NONE => ChatStyle,
         /// Commands a message offers to type or click.
-        command: Option<Color> = Some(Color::Aqua) => ChatColor,
+        command: Style = Style::of(Color::Aqua) => ChatStyle,
         /// The parents of a region in /rg info.
-        parent: Option<Color> = Some(Color::Green) => ChatColor,
+        parent: Style = Style::of(Color::Green) => ChatStyle,
     }
 }
 
@@ -333,19 +336,20 @@ impl Colors {
     /// Which tone has which colour.
     pub const fn palette(&self) -> Palette {
         Palette::new()
-            .with(Tone::Plain, self.result)
-            .with(Tone::Error, self.error)
-            .with(Tone::Marked, self.error)
-            .with(Tone::Quiet, self.hint)
-            .with(Tone::Heading, self.heading)
-            .with(Tone::Line, self.heading_line)
-            .with(Tone::Neutral, self.text)
-            .with(Tone::Label, self.label)
-            .with(Tone::Value, self.value)
-            .with(Tone::Accent, self.name)
-            .with(Tone::Saved, self.in_answers)
-            .with(Tone::Command, self.command)
-            .with(Tone::Place, self.parent)
+            .with_style(Tone::Plain, self.result)
+            .with_style(Tone::Error, self.error)
+            .with_style(Tone::Alert, self.refusal)
+            .with_style(Tone::Marked, self.error)
+            .with_style(Tone::Quiet, self.hint)
+            .with_style(Tone::Heading, self.heading)
+            .with_style(Tone::Line, self.heading_line)
+            .with_style(Tone::Neutral, self.text)
+            .with_style(Tone::Label, self.label)
+            .with_style(Tone::Value, self.value)
+            .with_style(Tone::Accent, self.name)
+            .with_style(Tone::Saved, self.in_answers)
+            .with_style(Tone::Command, self.command)
+            .with_style(Tone::Place, self.parent)
     }
 }
 
