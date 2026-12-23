@@ -808,7 +808,7 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
-| The world a falling block comes from, in WASM | the interface of the WASM host has no `uid` of a world, so there a block that came through a portal counts by the coordinates of its start |
+| The world a falling block comes from, in WASM | the interface of the WASM layer has no `uid` of a world (checked up to `279b85d`), so there a block that came through a portal counts by the coordinates of its start |
 | Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
 | Experience of breeding and trading | no event; `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | State of a block in events | `NONE` in `dev` since `f53722592`; right in beta.37 |
@@ -878,23 +878,35 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer 0.1.2 (`ed7e217`) |
+| | WASM layer 0.1.3, the one of Soulshale beta.38 |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
 | Cost per event | a few hundred ns, more with lists; native a call |
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
-| Protection contract, placeholders | need the grant `services.provide`; without it SoulGuard says once that others get no answer. A placeholder without a player is not passed on to the plugin |
-| `blocked-cmds`, `allowed-cmds`, `block-in-game-op-command`, suggestions off the tick | need the grant `commands.watch`; without it the handlers are never called. SoulGuard does not demand it, since the layer would then not load the plugin at all; the layer names the missing grant at each start |
-| Taking operator rights | needs the grant `server.access`; SoulGuard says so when the setting is on |
+| Falling blocks through a portal | count by the coordinates of their start; the interface has no `uid` of a world, not on the layer's `main` (`279b85d`) either |
 | Host keys | work: PLAYER_LOGIN names the address (N3) |
 | Tables of functions | not there; that is why 7.2 avoids them |
-| Reading 50,000 regions | `load` may take 10 seconds, warned after 1; memory 128 MiB requested |
-| **A crash** | the plugin stops and starts again after 10 seconds, after the fourth crash not at all. Meanwhile only events named in `cancel-on-crash` stay refused |
+| Reading 50,000 regions | 2 seconds of the 10 that `load` may take. A file of 16 MB with owners, members and two flags each needs 58 MiB, 94 MiB after reading it again; 128 MiB are requested. For more regions an admin raises `memory` below `[limits.soulguard]` in `permissions.toml` **[measured, trial build]** |
+| **A crash** | **the plugin stays off until `/wasm reload soulguard`, and nothing is protected.** The layer's `main` starts it again after 10 seconds, a minute and five minutes, after the fourth crash not at all, and keeps the events in `cancel-on-crash` cancelled until it runs. No release has that yet; the packer of 0.1.3 leaves the list out |
 
-- `package/wasm-plugin.toml` names under `cancel-on-crash` the events of players and machines that change something: breaking, placing, buckets, interacting, containers, pistons, explosions, damage by players. Generated from the lists of shared and own handlers, so that no new one is forgotten.
+**Grants.** The layer does not load a plugin that requests one of these before an admin has granted it, and a plugin cannot ask what it was granted. So the manifest does not request them. `grants.rs` names each on the console as soon as a setting or flag needs it, and what does nothing without it:
+
+| Grant | For | Why the layer asks the admin |
+|---|---|---|
+| `commands.watch` | `blocked-cmds`, `allowed-cmds`, `security.block-in-game-op-command`; suggestions off the tick | the plugin sees every command, also passwords in them |
+| `server.access` | `security.deop-everyone-on-join` | the plugin could make operators, too |
+| `services.provide` | the protection contract and placeholders (7.3), so SoulEdit does not see regions without it; the console hears it with the first region. A placeholder without a player never reaches a WASM plugin | the plugin answers for the whole server |
+
+**What stays refused after a crash.** `cancel-on-crash` in `package/wasm-plugin.toml` follows from all shared and own handlers: `Handlers` takes them in and can list them instead, `crash.rs` says for each topic whether it belongs there, and its test fails if the manifest differs. `scripts/lint_protect.py` reports a handler that does not go through `Handlers`. `server.py crash` tries it on a server.
+
+- The layer knows only kinds of events. So while the plugin is down, **nobody** can break, place, click or hurt anything, members and operators included, outside of regions too. What rests, because nothing set needs it, is not refused; the wand's PLAYER_INTERACT never rests.
+- **Left out:** steps, teleports, getting into vehicles and beds, or nobody could move: `entry` and `exit` do not count then. Commands and chat, which admins need for repairs. ENTITY_CHANGE_BLOCK and ENTITY_SPAWN, or landing sand and the things of dead players would vanish. What changes nothing in the world, such as hunger, experience and weather.
+- **Other plugins** get no answer from the contract meanwhile, so edits of SoulEdit are not held up.
+- **Lost** are changes of regions from the last 1 to 10 seconds before the crash, which wait to be saved together (6.3).
+
 - **The native build pays nothing:** no check at run time and no smaller limit; the handlers are the same functions.
-- **Advice in the documentation:** native for protection. A native handler that fails refuses one action; a WASM plugin that fails is gone for 10 seconds.
+- **Advice in the documentation:** native for protection. A native handler that fails refuses one action; a WASM plugin that fails is gone for 10 seconds, with layer 0.1.3 for good.
 
 ---
 
@@ -916,7 +928,7 @@ Both from the same code, the shared protection included; the only difference is 
 
 - From a flag's line: reading and writing, `/rg flag` with checks and suggestions, `/rg flags`, permission nodes, placeholder, waking the handlers, the reference in the documentation, the import.
 - From a setting's line: the typed field, reading with key and line of a mistake, the world's file over the server's, the shipped `config.toml` with its comment, the import; a setting that forbids an action in `rule::forbidden` also wakes the handlers.
-- From an event's entry: resting and waking, the line under `cancel-on-crash`, the count in `/soulguard report`.
+- From an event's entry: resting and waking, the line under `cancel-on-crash`, which a test asks for, the count in `/soulguard report`.
 - From tests over all lists: names are unique, every text exists, every flag and setting is used by at least one rule, every shared and own handler has something that wakes it, no handler wakes for a flag it does not read.
 
 **What it costs on hot paths:** nothing for a new flag that no region uses. The lists are constants; numbers of flags are set by the compiler.
@@ -1199,4 +1211,4 @@ None of them changes the structure.
 | Both plugins on one server change a player's game mode where a region reaches over a plot's edge | the wrong mode comes back | they hand it over to each other (5.3) |
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
-| Admins trust the WASM build like the native one | 10 seconds without protection after a crash | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
+| Admins trust the WASM build like the native one | no protection after a crash until a reload; with the next layer 10 seconds in which only `cancel-on-crash` holds | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |

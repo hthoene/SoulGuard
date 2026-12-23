@@ -921,7 +921,7 @@ A setting that waits can be set already; the console says at the start that it d
 - **Host keys:** `host-keys.<name or uuid> = "secret.play.example.com"`: this player may join only through this address, otherwise it is refused with a text that does not name the address. UUIDs are advisable. Upper and lower case do not matter. Port and a dot at the end do not count. Behind a proxy the address is what the proxy passes on; the file says so [H]. The console says who was refused.
 - `deop-everyone-on-join`: takes operator rights from everybody who joins.
 - `block-in-game-op-command`: players cannot use `/op`, also not as `/minecraft:op` or through `/execute` and `/return`. The console can.
-- **In the WASM build** the last two need a grant of the admin, `server.access` and `commands.watch`. Without it they do nothing, and the console says so at the start, with the name of the grant.
+- **In the WASM build** the last two need a grant of the admin, `server.access` and `commands.watch`, as the flags `blocked-cmds` and `allowed-cmds` do. Without it they do nothing, and the console names the grant as soon as one of them is set. Host keys need none. What the build does after a crash is in section 7.4 of the architecture.
 
 ## 16. Storage and bringing WorldGuard data over
 
