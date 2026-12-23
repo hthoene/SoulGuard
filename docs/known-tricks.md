@@ -52,9 +52,9 @@ How players got into protected places, broke, took or doubled what lies there, o
 
 | # | Trick | Seen | Answer |
 |---|---|---|---|
-| 25 | Push blocks in or pull them out with a piston | [T 2543], 2017; [R 28], 2017 | Stopped, §6 |
+| 25 | Push blocks in or pull them out with a piston | [T 2543], 2017; [R 28], 2017 | Stopped, §6. What a sticky piston outside pulls out waits: Soulshale names no blocks when a piston pulls (§22) |
 | 26 | Slime and honey blocks drag blocks sideways; flying machines | [WG 1215], 2015; [T 2417], 2016 | Stopped, §6: every moved block is asked |
-| 27 | Sticky piston pulls although `pistons` is deny | [WG 1423], 2017 | Stopped, §6. Until Soulshale names the pulled blocks, a pull near a border is refused as a whole |
+| 27 | Sticky piston pulls although `pistons` is deny | [WG 1423], 2017 | Stopped, §6: asked at the piston. Pulling blocks with `pistons deny` over to a piston outside waits as 25 |
 | 28 | Headless pistons and the moving block remove blocks that cannot be broken | [WG 677], 2013; [R 1449], 2026; [PaperMC] | Server: `exploits.headless-pistons`, `break-unbreakable-blocks`, off in Soulshale's default profile. A click on a moving block is asked like any other |
 | 29 | Shoot sand, gravel, anvils or concrete powder in with TNT or slime | [GP 664], 2019; [GP 981], 2020; [T 6312], 2022; [T] | Stopped, §6 |
 | 30 | Dripstone, sulfur spikes, icicles, scaffolding dropped in from above or from a neighbour | [Wiki 26.2], [Wiki 26.4] | Stopped, §6 |
@@ -185,7 +185,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 13 | 20 | Creeper hunts S inside, S dies of it | none |
 | 14 | 29, 47 | Sand, anvil and dragon egg fall in from outside | not placed; one item each |
 | 15 | 30, 31 | Dripstone, sulfur spike and icicle from outside above; sand through an end portal | not placed |
-| 16 | 25, 26 | Piston and sticky piston outside, plain and with slime and honey, towards and away from the border | no movement |
+| 16 | 25, 26 | Piston and sticky piston outside, plain and with slime and honey, towards and away from the border | no movement; pulling out waits (25) |
 | 17 | 27 | Sticky piston inside a region with `pistons deny` pulls | no movement |
 | 18 | 32, 35, 39 | Hopper outside under an inner chest, under the outer half of a double chest over the border; crafter and dropper outside facing an inner chest | nothing moves; the hopper breaks |
 | 19 | 33 | Hopper minecart under an inner chest, rolled in and placed by M | gets nothing |

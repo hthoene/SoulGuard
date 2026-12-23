@@ -122,6 +122,21 @@ settings! {
         spawn_eggs_on_fluids: bool = false => Switch,
         /// Whether trading with villagers asks the flag interact.
         trading: bool = false => Switch,
+        /// Whether a sponge soaks up water only where the place it lies at may break blocks. What it
+        /// may not take stays.
+        sponges: bool = false => Switch,
+        /// Whether hoppers and hopper minecarts take up items lying around only where the place they
+        /// stand at may open containers.
+        hoppers_taking_items: bool = false => Switch,
+        /// Whether a copper golem carries items like a hopper that stands where the golem was built.
+        /// Does nothing yet: Soulshale does not tell when a golem carries something.
+        copper_golems: bool = false => Switch,
+        /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
+        /// yet: Soulshale does not tell when it does.
+        jukeboxes: bool = false => Switch,
+        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border. Does
+        /// nothing yet: Soulshale does not tell where they come from.
+        spreading: bool = false => Switch,
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch,
     }
@@ -253,6 +268,21 @@ impl Colors {
 /// Touches files.
 pub fn load(folder: &Path) -> (Settings, Vec<Problem>) {
     config::load(&folder.join(FILE), FILE)
+}
+
+/// The settings that are switched on and do nothing yet, because the server does not tell what
+/// they would need.
+pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
+    let strict = &settings.strict;
+    let waiting = [
+        (strict.copper_golems, "strict.copper-golems"),
+        (strict.jukeboxes, "strict.jukeboxes"),
+        (strict.spreading, "strict.spreading"),
+    ];
+    waiting
+        .into_iter()
+        .filter(|(is_on, _)| *is_on)
+        .map(|(_, name)| name)
 }
 
 /// The settings of a world from its folder. What its file does not name is as in `server`, also

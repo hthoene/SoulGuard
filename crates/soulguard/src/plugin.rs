@@ -7,7 +7,7 @@ use soulguard_core::settings;
 use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
 use soulkit::message::Message;
-use soulkit_protect_server::{Wake, handler};
+use soulkit_protect_server::Wake;
 use soulkit_server::Kit;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir, scheduler};
@@ -15,6 +15,7 @@ use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
 use crate::bypass::Bypass;
+use crate::handler;
 use crate::identity::Known;
 use crate::needs::Handlers;
 use crate::wand;

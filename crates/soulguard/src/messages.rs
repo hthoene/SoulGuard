@@ -116,6 +116,8 @@ const fn what(action: Action) -> &'static str {
         | Action::PutOutSelf
         | Action::PushBlock
         | Action::MoveItem
+        | Action::TakeItem
+        | Action::SoakUp
         | Action::Land
         | Action::BurstWind
         | Action::FlowWater
