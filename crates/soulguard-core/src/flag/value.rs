@@ -1,0 +1,362 @@
+//! The values of flags, read from what players and files write.
+
+use std::fmt;
+use std::sync::Arc;
+
+/// Entries of one list.
+pub const MAX_ENTRIES: usize = 4096;
+
+/// What values a flag has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// `allow` or `deny`.
+    State,
+    /// `true` or `false`.
+    Switch,
+    /// A whole number.
+    Whole,
+    /// A decimal number.
+    Decimal,
+    /// Any text; an empty one is a value, too.
+    Text,
+    /// A time of day from `0` to `24000`, or `+n` and `-n` relative to the world's.
+    Time,
+    /// A game mode.
+    GameMode,
+    /// `clear` or `rain`.
+    Weather,
+    /// A place with the direction one looks there.
+    Place,
+    /// Several entries.
+    List(Entries),
+}
+
+/// What the entries of a list are, which decides how they are written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entries {
+    /// Names, as they were given.
+    Names,
+    /// Types of beings: lower case, with their namespace.
+    Beings,
+    /// Commands: lower case, with a slash.
+    Commands,
+}
+
+/// The value of a flag.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    /// Of [`Kind::State`].
+    State(State),
+    /// Of [`Kind::Switch`].
+    Switch(bool),
+    /// Of [`Kind::Whole`].
+    Whole(i32),
+    /// Of [`Kind::Decimal`]; always finite.
+    Decimal(f64),
+    /// Of [`Kind::Text`] and [`Kind::Time`].
+    Text(Arc<str>),
+    /// Of [`Kind::GameMode`].
+    GameMode(GameMode),
+    /// Of [`Kind::Weather`].
+    Weather(Weather),
+    /// Of [`Kind::Place`].
+    Place(Arc<Place>),
+    /// Of [`Kind::List`].
+    List(Arc<[Arc<str>]>),
+}
+
+/// Permitted or refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum State {
+    /// Permitted.
+    Allow,
+    /// Refused.
+    Deny,
+}
+
+/// The game modes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(missing_docs, reason = "everybody knows them")]
+pub enum GameMode {
+    Survival,
+    Creative,
+    Adventure,
+    Spectator,
+}
+
+/// The weather a player can be shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Weather {
+    /// No rain.
+    Clear,
+    /// Rain, or snow where it is cold.
+    Rain,
+}
+
+/// A place in a world.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    /// The world's name.
+    pub world: Arc<str>,
+    /// Where in it.
+    pub at: [f64; 3],
+    /// The direction one looks, in degrees.
+    pub yaw: f32,
+    /// How far down one looks, in degrees.
+    pub pitch: f32,
+}
+
+/// Why a text is no value of a kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrong {
+    /// It does not have the form of this kind.
+    Form(Kind),
+    /// The list has more than [`MAX_ENTRIES`].
+    TooMany,
+}
+
+impl State {
+    /// As it stands in files and commands.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Allow => "allow",
+            Self::Deny => "deny",
+        }
+    }
+}
+
+impl GameMode {
+    /// All of them, in the order they are offered.
+    pub const ALL: [Self; 4] = [
+        Self::Survival,
+        Self::Creative,
+        Self::Adventure,
+        Self::Spectator,
+    ];
+
+    /// As it stands in files and commands.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Survival => "survival",
+            Self::Creative => "creative",
+            Self::Adventure => "adventure",
+            Self::Spectator => "spectator",
+        }
+    }
+}
+
+impl Weather {
+    /// As it stands in files and commands.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Clear => "clear",
+            Self::Rain => "rain",
+        }
+    }
+}
+
+impl Place {
+    /// Reads `x,y,z` or `x,y,z,yaw,pitch`.
+    fn parse(text: &str, world: &str) -> Option<Self> {
+        let mut numbers = [0.0; 5];
+        let mut count = 0;
+        for part in text.split(',') {
+            *numbers.get_mut(count)? = decimal(part)?;
+            count += 1;
+        }
+        let [x, y, z, yaw, pitch] = numbers;
+        #[allow(clippy::cast_possible_truncation, reason = "a direction needs no more")]
+        let (yaw, pitch) = (yaw as f32, pitch as f32);
+        (matches!(count, 3 | 5) && yaw.is_finite() && pitch.is_finite()).then(|| Self {
+            world: world.into(),
+            at: [x, y, z],
+            yaw,
+            pitch,
+        })
+    }
+}
+
+impl Entries {
+    /// The entry as it is kept; `None` for an empty one.
+    fn tidy(self, entry: &str) -> Option<Arc<str>> {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            return None;
+        }
+        Some(match self {
+            Self::Names => entry.into(),
+            Self::Beings if entry.contains(':') => entry.to_lowercase().into(),
+            Self::Beings => format!("minecraft:{}", entry.to_lowercase()).into(),
+            Self::Commands => {
+                let words = entry.to_lowercase();
+                format!("/{}", words.strip_prefix('/').unwrap_or(&words)).into()
+            }
+        })
+    }
+}
+
+impl Value {
+    /// Reads what a player types or a file has as one text. A list separates its entries by
+    /// commas. A place gets `world`, which nothing else needs.
+    pub fn parse(kind: Kind, text: &str, world: &str) -> Result<Self, Wrong> {
+        let word = text.trim();
+        let is = |name: &str| word.eq_ignore_ascii_case(name);
+        let value = match kind {
+            Kind::State => [State::Allow, State::Deny]
+                .into_iter()
+                .find(|state| is(state.name()))
+                .map(Self::State),
+            Kind::Switch => [true, false]
+                .into_iter()
+                .find(|&on| is(if on { "true" } else { "false" }))
+                .map(Self::Switch),
+            Kind::Whole => word.parse().ok().map(Self::Whole),
+            Kind::Decimal => decimal(word).map(Self::Decimal),
+            Kind::Text => Some(Self::Text(text.into())),
+            Kind::Time => is_time(word).then(|| Self::Text(word.into())),
+            Kind::GameMode => GameMode::ALL
+                .into_iter()
+                .find(|mode| is(mode.name()))
+                .map(Self::GameMode),
+            Kind::Weather => match () {
+                () if is("clear") => Some(Self::Weather(Weather::Clear)),
+                () if is("rain") || is("downfall") => Some(Self::Weather(Weather::Rain)),
+                () => None,
+            },
+            Kind::Place => Place::parse(word, world).map(|place| Self::Place(Arc::new(place))),
+            Kind::List(entries) => return Self::list(entries, text.split(',')),
+        };
+        value.ok_or(Wrong::Form(kind))
+    }
+
+    /// A list of these entries. Empty ones are left out, repeated ones stand once.
+    pub fn list<'a>(
+        entries: Entries,
+        texts: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Self, Wrong> {
+        let mut seen = std::collections::HashSet::new();
+        let mut list: Vec<Arc<str>> = Vec::new();
+        for entry in texts.into_iter().filter_map(|text| entries.tidy(text)) {
+            if seen.insert(Arc::clone(&entry)) {
+                if list.len() == MAX_ENTRIES {
+                    return Err(Wrong::TooMany);
+                }
+                list.push(entry);
+            }
+        }
+        Ok(Self::List(list.into()))
+    }
+
+    /// Whether a flag of this kind can have it.
+    pub fn is(&self, kind: Kind) -> bool {
+        match self {
+            Self::State(_) => kind == Kind::State,
+            Self::Switch(_) => kind == Kind::Switch,
+            Self::Whole(_) => kind == Kind::Whole,
+            Self::Decimal(number) => kind == Kind::Decimal && number.is_finite(),
+            Self::Text(text) => kind == Kind::Text || kind == Kind::Time && is_time(text),
+            Self::GameMode(_) => kind == Kind::GameMode,
+            Self::Weather(_) => kind == Kind::Weather,
+            Self::Place(_) => kind == Kind::Place,
+            Self::List(_) => matches!(kind, Kind::List(_)),
+        }
+    }
+}
+
+/// As a player types it. The world of a place is left out.
+impl fmt::Display for Value {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::State(state) => f.write_str(state.name()),
+            Self::Switch(on) => write!(f, "{on}"),
+            Self::Whole(number) => write!(f, "{number}"),
+            Self::Decimal(number) => write!(f, "{number}"),
+            Self::Text(text) => f.write_str(text),
+            Self::GameMode(mode) => f.write_str(mode.name()),
+            Self::Weather(weather) => f.write_str(weather.name()),
+            Self::Place(place) => {
+                let [x, y, z] = place.at;
+                write!(f, "{x},{y},{z},{},{}", place.yaw, place.pitch)
+            }
+            Self::List(list) => {
+                for (index, entry) in list.iter().enumerate() {
+                    f.write_str(if index == 0 { "" } else { "," })?;
+                    f.write_str(entry)?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// A finite decimal number.
+fn decimal(text: &str) -> Option<f64> {
+    let number: f64 = text.trim().parse().ok()?;
+    number.is_finite().then_some(number)
+}
+
+fn is_time(text: &str) -> bool {
+    match text.strip_prefix(['+', '-']) {
+        Some(ticks) => ticks.bytes().all(|c| c.is_ascii_digit()) && ticks.parse::<i32>().is_ok(),
+        None => text.parse::<u32>().is_ok_and(|ticks| ticks <= 24_000),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(kind: Kind, text: &str) -> Option<String> {
+        let value = Value::parse(kind, text, "world").ok()?;
+        assert!(value.is(kind), "{kind:?} {text}");
+        Some(value.to_string())
+    }
+
+    #[test]
+    fn values_are_read_and_written() {
+        for (kind, text, expected) in [
+            (Kind::State, " ALLOW", Some("allow")),
+            (Kind::State, "yes", None),
+            (Kind::Switch, "True", Some("true")),
+            (Kind::Whole, "-3", Some("-3")),
+            (Kind::Whole, "3.5", None),
+            (Kind::Decimal, "3.50", Some("3.5")),
+            (Kind::Decimal, "NaN", None),
+            (Kind::Text, " &aHi, you ", Some(" &aHi, you ")),
+            (Kind::Text, "", Some("")),
+            (Kind::Time, "24000", Some("24000")),
+            (Kind::Time, "24001", None),
+            (Kind::Time, "-500", Some("-500")),
+            (Kind::Time, "+-5", None),
+            (Kind::Time, "+", None),
+            (Kind::GameMode, "CREATIVE", Some("creative")),
+            (Kind::Weather, "downfall", Some("rain")),
+            (Kind::Place, "1,64.5,-3", Some("1,64.5,-3,0,0")),
+            (Kind::Place, "1, 64, 3, 90, 10", Some("1,64,3,90,10")),
+            (Kind::Place, "1,64,3,90", None),
+            (Kind::Place, "1,64,inf", None),
+            (Kind::Place, "1,64,3,1e300,0", None),
+            (Kind::List(Entries::Names), "a, B,,a", Some("a,B")),
+            (
+                Kind::List(Entries::Beings),
+                "Cow,minecraft:cow,x:y",
+                Some("minecraft:cow,x:y"),
+            ),
+            (
+                Kind::List(Entries::Commands),
+                "Msg,/region flag",
+                Some("/msg,/region flag"),
+            ),
+        ] {
+            assert_eq!(read(kind, text).as_deref(), expected, "{kind:?} {text}");
+        }
+    }
+
+    #[test]
+    fn a_list_has_a_limit() {
+        let names: Vec<_> = (0..=MAX_ENTRIES).map(|n| n.to_string()).collect();
+        let list = |count| Value::list(Entries::Names, names[..count].iter().map(String::as_str));
+        assert!(list(MAX_ENTRIES).is_ok());
+        assert_eq!(list(MAX_ENTRIES + 1), Err(Wrong::TooMany));
+    }
+}
