@@ -45,6 +45,9 @@ struct State {
     selection: Option<String>,
     groups: Option<Vec<String>>,
     bypass: bool,
+    is_spectator: bool,
+    backups: usize,
+    warnings: Vec<Message>,
 }
 
 impl Town {
@@ -60,6 +63,9 @@ impl Town {
             selection: None,
             groups: Some(vec!["staff".to_owned()]),
             bypass: true,
+            is_spectator: false,
+            backups: 0,
+            warnings: Vec::new(),
         })))
     }
 
@@ -87,7 +93,14 @@ impl Town {
     pub fn anna_with(&self, nodes: &[&str]) -> Somebody<SoulGuard> {
         let flags = ["use.deny", "use.allow", "use.unset", "greeting.unset"];
         let flags = flags.map(|flag| format!("soulguard.region.flag.flags.{flag}"));
-        let others = ["flag.regions", "select", "list.own", "bypass"];
+        let others = [
+            "flag.regions",
+            "select",
+            "list.own",
+            "bypass",
+            "teleportcenter",
+            "unlimited",
+        ];
         let others = others.map(|node| format!("soulguard.region.{node}"));
         let commands = all(COMMANDS).map(|command| command.permission.to_owned());
         let view = self.state().view.clone();
@@ -129,8 +142,31 @@ impl Town {
         self.state().groups = None;
     }
 
+    /// Lets Anna be a spectator.
+    pub fn watch(&self) {
+        self.state().is_spectator = true;
+    }
+
+    /// How many copies of files have been made.
+    pub fn backups(&self) -> usize {
+        self.state().backups
+    }
+
+    /// What the console was told.
+    pub fn warnings(&self) -> Vec<String> {
+        let english = english();
+        let warnings = &self.state().warnings;
+        warnings.iter().map(|what| english.text(what)).collect()
+    }
+
     pub fn close(&self) {
         self.state().view.world_mut(WORLD).unwrap().is_open = false;
+    }
+
+    /// Asks something of `world` as it is.
+    pub fn look<R>(&self, ask: impl FnOnce(&World) -> R) -> R {
+        let view = self.state().view.clone();
+        ask(view.world(WORLD).unwrap())
     }
 
     pub fn settings(&self, change: impl FnOnce(&mut Settings)) {
@@ -238,7 +274,27 @@ impl Server for Town {
         })
     }
 
+    fn is_spectator(&self, _: u128) -> bool {
+        self.state().is_spectator
+    }
+
+    fn heights(&self, _: WorldKey) -> Option<[i32; 2]> {
+        Some([-64, 319])
+    }
+
+    fn back_up(&self, _: WorldKey) -> Result<(), Message> {
+        self.state().backups += 1;
+        Ok(())
+    }
+
+    fn warn(&self, what: Message) {
+        self.state().warnings.push(what);
+    }
+
     fn find_player(&self, name: &str) -> Result<u128, NoPlayer> {
+        if name.eq_ignore_ascii_case("mojang") {
+            return Err(NoPlayer::NoAnswer);
+        }
         let known = [("anna", 1), ("ben", 2), ("kim", KIM)];
         let name = name.to_lowercase();
         let found = known.iter().find(|(own, _)| *own == name);
@@ -289,6 +345,7 @@ pub fn lines(line: &str, who: &Somebody<SoulGuard>) -> Vec<String> {
         Some(Effect::AtSpawn { lines, .. } | Effect::Select { lines, .. }) => {
             lines.iter().map(|line| english.text(line)).collect()
         }
+        Some(Effect::Teleport { line, .. }) => vec![english.text(&line)],
         _ => typed.lines,
     }
 }

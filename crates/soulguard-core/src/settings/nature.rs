@@ -1,0 +1,94 @@
+//! What happens without players: machines, fluids, fire and nature.
+
+use soulkit::config::{Id, List, Switch};
+use soulkit::settings;
+
+/// So many blocks a list can name.
+const BLOCKS: List<Id> = List(Id, 1000);
+
+settings! {
+    pub struct EventHandling {
+        /// Blocks and beings everybody may use everywhere, such as ["ender_chest", "oak_boat"].
+        /// Breaking and placing them stays protected, and so does changing them with a tool.
+        interaction_whitelist: Vec<String> = Vec::new() => BLOCKS,
+        /// Whether hoppers, hopper minecarts, droppers and crafters may move items over the border of
+        /// a region. Not asking for each item saves time on servers with very many hoppers.
+        ignore_hopper_item_move_events: bool = false => Switch,
+        /// Whether a hopper that may not move an item breaks and drops what it holds. Otherwise it
+        /// tries again in every tick.
+        break_hoppers_on_denied_move: bool = true => Switch,
+    }
+}
+
+settings! {
+    pub struct Physics {
+        /// Whether gravel stays where it is instead of falling.
+        no_physics_gravel: bool = false => Switch,
+        /// The same for sand and red sand.
+        no_physics_sand: bool = false => Switch,
+        /// Blocks water does not wash away, such as ["redstone_wire", "torch"].
+        disable_water_damage_blocks: Vec<String> = Vec::new() => BLOCKS,
+    }
+}
+
+settings! {
+    pub struct Ignition {
+        /// Whether flint and steel and fire charges light nothing. Whoever has
+        /// soulguard.override.lighter may use them all the same.
+        block_lighter: bool = false => Switch,
+    }
+}
+
+settings! {
+    pub struct Fire {
+        /// Whether lava lights nothing.
+        disable_lava_fire_spread: bool = false => Switch,
+        /// Whether fire neither spreads nor burns blocks away.
+        disable_all_fire_spread: bool = false => Switch,
+        /// Blocks that do not burn away, such as ["oak_planks", "bookshelf"].
+        disable_fire_spread_blocks: Vec<String> = Vec::new() => BLOCKS,
+        /// If a block is named here, lava flows only over the ones named here.
+        lava_spread_blocks: Vec<String> = Vec::new() => BLOCKS,
+    }
+}
+
+settings! {
+    /// What does not happen by itself in the whole world. In single regions flags do the same.
+    pub struct Dynamics {
+        /// Whether mushrooms do not spread.
+        disable_mushroom_spread: bool = false => Switch,
+        /// Whether ice does not melt.
+        disable_ice_melting: bool = false => Switch,
+        /// Whether layers of snow do not melt.
+        disable_snow_melting: bool = false => Switch,
+        /// Whether no snow settles when it snows.
+        disable_snow_formation: bool = false => Switch,
+        /// Whether water does not freeze.
+        disable_ice_formation: bool = false => Switch,
+        /// Whether leaves without a tree stay.
+        disable_leaf_decay: bool = false => Switch,
+        /// Whether grass does not spread.
+        disable_grass_growth: bool = false => Switch,
+        /// Whether mycelium does not spread.
+        disable_mycelium_spread: bool = false => Switch,
+        /// Whether vines of all kinds and kelp do not grow.
+        disable_vine_growth: bool = false => Switch,
+        /// Whether dripstone, icicles and amethyst do not grow.
+        disable_rock_growth: bool = false => Switch,
+        /// Whether sculk does not spread.
+        disable_sculk_growth: bool = false => Switch,
+        /// Whether crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart and chorus do
+        /// not grow.
+        disable_crop_growth: bool = false => Switch,
+        /// Whether dry farmland does not become dirt.
+        disable_soil_dehydration: bool = false => Switch,
+        /// Whether farmland becomes neither wetter nor drier.
+        disable_moisture_change: bool = false => Switch,
+        /// Whether coral survives without water.
+        disable_coral_block_fade: bool = false => Switch,
+        /// Whether copper does not weather.
+        disable_copper_block_fade: bool = false => Switch,
+        /// If a block is named here, snow settles only on the ones named here.
+        snow_fall_blocks: Vec<String> = Vec::new() => BLOCKS,
+    }
+}

@@ -5,15 +5,24 @@
 //!
 //! An action asks one or several [`Question`]s, and each has to be permitted. In section 5 of the
 //! specification a comma separates the flags of one question and a plus the questions.
+//!
+//! Settings have two ways to change that: some choose another rule in [`of`], others forbid an
+//! action in the whole world before any region is asked, see [`forbidden`].
 
+mod beings;
 mod blocks;
 mod explosions;
+mod forbid;
 mod machines;
+mod nature;
 mod using;
 
 use soulkit_protect::Action;
 
 use crate::flag::{BUILD, Flag, FlagSet, PASSTHROUGH};
+use crate::settings::Settings;
+
+pub use forbid::{Forbidden, forbidden};
 
 /// What an action asks.
 #[derive(Clone, Copy, Debug)]
@@ -46,29 +55,131 @@ pub enum Otherwise {
     Permitted,
 }
 
-/// The rule of an action.
+/// Nobody can forbid it.
+static FREE: Rule = Rule::new(&[]);
+
+/// The rule of an action in a world with these settings.
 #[inline]
-pub fn of(action: Action) -> &'static Rule {
+pub fn of(action: Action, settings: &Settings) -> &'static Rule {
     match action {
         Action::Break => &blocks::BREAK,
         Action::Place => &blocks::PLACE,
         Action::Operate | Action::PressPlate | Action::CrossTripwire | Action::SetOffSensor => {
             &using::OPERATE
         }
-        Action::UseWorkstation => &using::USE_WORKSTATION,
-        Action::OpenContainer => &using::OPEN_CONTAINER,
+        Action::OpenContainer | Action::TakeBook => &using::OPEN_CONTAINER,
         Action::UseAnvil => &using::USE_ANVIL_BLOCK,
-        Action::AdjustBlock | Action::PutOutCandle | Action::EditSign => &using::ADJUST,
-        Action::TurnStatue => &using::TURN_STATUE,
+        Action::AdjustBlock | Action::PutOutCandle | Action::EditSign | Action::PutOutSelf => {
+            &using::ADJUST
+        }
+        Action::Light => &using::LIGHT,
+        Action::LightTnt => &using::LIGHT_TNT,
+        Action::LightCandle => &using::LIGHT_CANDLE,
+        Action::DyeSign => &using::DYE_SIGN,
+        Action::PutBook => &using::PUT_BOOK,
+        Action::Fertilize
+        | Action::FertilizeGround
+        | Action::ShearBlock
+        | Action::PutOutCampfire
+        | Action::SpawnBeing
+        | Action::FillCauldron => &using::ADD,
+        Action::EmptyCauldron => &using::EMPTY_CAULDRON,
+        Action::Rework | Action::FillComposter | Action::TurnStatue => &using::REWORK,
+        Action::FillPortalFrame | Action::LightOre => &using::REPLACE,
         Action::Sleep => &using::SLEEP_IN_BED,
         Action::UseAnchor => &using::USE_ANCHOR,
         Action::UseBlock => &using::USE_BLOCK,
         Action::TiltDripleaf => &using::TILT_DRIPLEAF,
-        Action::LightOre => &using::LIGHT_ORE,
         Action::Trample => &using::TRAMPLE,
+        Action::UseBeing | Action::UseInteraction => &beings::USE,
+        Action::Mount => &beings::MOUNT,
+        Action::TurnFrame => &beings::TURN_FRAME,
+        Action::PlaceVehicle => &beings::PLACE_VEHICLE,
+        Action::GiveToAllay
+        | Action::OpenMinecart
+        | Action::ChangeArmorStand
+        | Action::ChangeFrame
+        | Action::UseKnot
+        | Action::BreakHanging
+        | Action::PlaceThing => &beings::ONLY_BUILDERS,
         Action::PushBlock => &machines::PUSH_BLOCK,
+        Action::MoveItem if settings.event_handling.ignore_hopper_item_move_events => &FREE,
+        Action::MoveItem => &machines::MOVE_ITEM,
+        Action::Land | Action::GrowTree => &machines::COME,
+        Action::BurstWind => &machines::BURST_WIND,
+        Action::FlowWater => nature::flow(settings, &nature::FLOW_WATER),
+        Action::FlowLava => nature::flow(settings, &nature::FLOW_LAVA),
+        Action::HardenLava => &nature::HARDEN_LAVA,
+        // What the original does not ask unless a setting wants it.
+        Action::JoinChest if settings.strict.double_chests => &blocks::PLACE,
+        Action::SplitChest if settings.strict.double_chests => &blocks::BREAK,
+        Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
+        Action::Trade if settings.strict.trading => &beings::USE,
+        Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
+        Action::UseWorkstation
+        | Action::CopyBlock
+        | Action::JoinChest
+        | Action::SplitChest
+        | Action::SpawnInFluid
+        | Action::Trade
+        | Action::LightCreeper
+        | Action::HardenConcrete => &FREE,
+        Action::SpreadFire | Action::Burn => nature::frequent(settings, &nature::SPREAD_FIRE),
+        Action::LightByLava => nature::frequent(settings, &nature::LIGHT_BY_LAVA),
+        Action::LightByLightning => &nature::LIGHT_BY_LIGHTNING,
+        Action::GrowCrop => &nature::GROW_CROP,
+        Action::GrowKelp | Action::GrowVine => &nature::GROW_VINE,
+        Action::GrowRock => &nature::GROW_ROCK,
+        Action::SpreadGrass => &nature::SPREAD_GRASS,
+        Action::SpreadMycelium => &nature::SPREAD_MYCELIUM,
+        Action::SpreadMushroom => &nature::SPREAD_MUSHROOM,
+        Action::SpreadSculk => &nature::SPREAD_SCULK,
+        Action::SettleSnow => &nature::SETTLE_SNOW,
+        Action::MeltSnow => &nature::MELT_SNOW,
+        Action::FreezeWater => &nature::FREEZE_WATER,
+        Action::MeltIce => &nature::MELT_ICE,
+        Action::FreezeUnderfoot => &nature::FREEZE_UNDERFOOT,
+        Action::MeltFrostedIce => &nature::MELT_FROSTED_ICE,
+        Action::TrailSnow => &nature::TRAIL_SNOW,
+        Action::DecayLeaves => &nature::DECAY_LEAVES,
+        Action::WeatherCopper => &nature::WEATHER_COPPER,
+        Action::DryCoral => &nature::DRY_CORAL,
+        Action::DryFarmland => &nature::DRY_FARMLAND,
+        Action::MoistenFarmland => &nature::MOISTEN_FARMLAND,
         Action::Explode => &explosions::EXPLODE,
     }
+}
+
+/// Whether an action only uses something that is there. `interaction-whitelist` is about these.
+/// Not among them is what breaks, places or makes something else of a block, by whatever item.
+pub const fn is_use(action: Action) -> bool {
+    matches!(
+        action,
+        Action::Operate
+            | Action::OpenContainer
+            | Action::UseAnvil
+            | Action::AdjustBlock
+            | Action::PutOutCandle
+            | Action::EditSign
+            | Action::TakeBook
+            | Action::TurnStatue
+            | Action::Sleep
+            | Action::UseAnchor
+            | Action::UseBlock
+            | Action::PressPlate
+            | Action::CrossTripwire
+            | Action::SetOffSensor
+            | Action::TiltDripleaf
+            | Action::UseBeing
+            | Action::GiveToAllay
+            | Action::Mount
+            | Action::OpenMinecart
+            | Action::UseInteraction
+            | Action::ChangeArmorStand
+            | Action::TurnFrame
+            | Action::ChangeFrame
+            | Action::UseKnot
+    )
 }
 
 impl Question {
@@ -133,38 +244,167 @@ impl Rule {
 mod tests {
     use super::*;
 
-    /// The flags as section 5 of the specification writes them.
+    /// The flags of a question as section 5 of the specification writes them.
+    fn names(question: &Question) -> String {
+        let flags: Vec<_> = question.flags.iter().map(|flag| flag.name()).collect();
+        flags.join(", ")
+    }
+
     fn written(action: Action) -> String {
-        let questions = of(action).questions.iter().map(|question| {
-            let flags: Vec<_> = question.flags.iter().map(|flag| flag.name()).collect();
-            flags.join(", ")
-        });
-        questions.collect::<Vec<_>>().join(" + ")
+        let questions = of(action, &Settings::default()).questions;
+        questions.iter().map(names).collect::<Vec<_>>().join(" + ")
     }
 
     #[test]
-    fn using_blocks_asks_the_flags_of_the_specification() {
+    fn using_asks_the_flags_of_the_specification() {
         for (action, flags) in [
             (Action::Operate, "interact, use"),
             (Action::PressPlate, "interact, use"),
             (Action::CrossTripwire, "interact, use"),
             (Action::SetOffSensor, "interact, use"),
             (Action::OpenContainer, "chest-access"),
+            (Action::TakeBook, "chest-access"),
             (Action::UseAnvil, "use-anvil"),
             (Action::AdjustBlock, ""),
             (Action::PutOutCandle, ""),
             (Action::EditSign, ""),
+            (Action::PutOutSelf, ""),
+            (Action::DyeSign, " + block-place"),
+            (Action::LightCandle, " + block-place, lighter"),
+            (Action::Light, "block-place, lighter"),
+            (Action::LightTnt, "interact, tnt"),
+            (Action::PutBook, "interact, use + block-place"),
+            (Action::PutOutCampfire, "interact + block-place"),
+            (Action::FillCauldron, "interact + block-place"),
+            (Action::ShearBlock, "interact + block-place"),
+            (Action::Fertilize, "interact + block-place"),
+            (Action::FertilizeGround, "interact + block-place"),
+            (Action::SpawnBeing, "interact + block-place"),
+            (Action::EmptyCauldron, "interact + block-break"),
+            (Action::Rework, "interact + block-place + block-break"),
+            (
+                Action::FillComposter,
+                "interact + block-place + block-break",
+            ),
             (Action::TurnStatue, "interact + block-place + block-break"),
+            (Action::FillPortalFrame, "block-place + block-break"),
+            (Action::LightOre, "block-place + block-break"),
             (Action::Sleep, "interact, sleep"),
             (Action::UseAnchor, "interact, respawn-anchors"),
             (Action::UseBlock, "interact"),
             (Action::TiltDripleaf, "use-dripleaf"),
-            (Action::LightOre, "block-place + block-break"),
             (Action::Trample, "block-trampling"),
+            (Action::UseBeing, "interact"),
+            (Action::UseInteraction, "interact"),
+            (Action::Mount, "interact, ride"),
+            (Action::TurnFrame, "item-frame-rotation"),
+            (Action::PlaceVehicle, "vehicle-place"),
+            (Action::OpenMinecart, ""),
+            (Action::ChangeFrame, ""),
+            (Action::BreakHanging, ""),
+            (Action::ChangeArmorStand, ""),
+            (Action::PlaceThing, ""),
+            (Action::GiveToAllay, ""),
         ] {
             assert_eq!(written(action), flags, "{action:?}");
-            assert!(of(action).asks_build, "{action:?}");
+            assert!(of(action, &Settings::default()).asks_build, "{action:?}");
         }
-        assert!(of(Action::UseWorkstation).questions.is_empty());
+        for action in [
+            Action::UseWorkstation,
+            Action::Trade,
+            Action::LightCreeper,
+            Action::CopyBlock,
+        ] {
+            assert!(of(action, &Settings::default()).is_free(), "{action:?}");
+        }
+    }
+
+    #[test]
+    fn a_strict_world_asks_what_others_let_pass() {
+        let mut strict = Settings::default();
+        strict.strict.double_chests = true;
+        strict.strict.spawn_eggs_on_fluids = true;
+        strict.strict.trading = true;
+        strict.strict.lighting_creepers = true;
+        for (action, like) in [
+            (Action::JoinChest, Action::Place),
+            (Action::SplitChest, Action::Break),
+            (Action::SpawnInFluid, Action::SpawnBeing),
+            (Action::Trade, Action::UseBeing),
+            (Action::LightCreeper, Action::Light),
+        ] {
+            assert!(of(action, &Settings::default()).is_free(), "{action:?}");
+            assert!(std::ptr::eq(of(action, &strict), of(like, &strict)));
+        }
+    }
+
+    #[test]
+    fn machines_and_nature_ask_the_flags_of_the_specification() {
+        let mut settings = Settings::default();
+        settings.regions.high_frequency_flags = true;
+        for (action, flags) in [
+            (Action::PushBlock, "pistons + "),
+            (Action::MoveItem, "chest-access"),
+            (Action::Land, "block-place"),
+            (Action::GrowTree, "block-place"),
+            (Action::BurstWind, "wind-charge-burst"),
+            (Action::FlowWater, "water-flow"),
+            (Action::FlowLava, "lava-flow"),
+            (Action::HardenLava, "lava-harden"),
+            (Action::HardenConcrete, ""),
+            (Action::SpreadFire, "fire-spread"),
+            (Action::Burn, "fire-spread"),
+            (Action::LightByLava, "lava-fire"),
+            (Action::LightByLightning, "lightning"),
+            (Action::GrowCrop, "crop-growth"),
+            (Action::GrowKelp, "vine-growth"),
+            (Action::GrowVine, "vine-growth"),
+            (Action::GrowRock, "rock-growth"),
+            (Action::SpreadGrass, "grass-growth"),
+            (Action::SpreadMycelium, "mycelium-spread"),
+            (Action::SpreadMushroom, "mushroom-growth"),
+            (Action::SpreadSculk, "sculk-growth"),
+            (Action::SettleSnow, "snow-fall"),
+            (Action::MeltSnow, "snow-melt"),
+            (Action::FreezeWater, "ice-form"),
+            (Action::MeltIce, "ice-melt"),
+            (Action::FreezeUnderfoot, "frosted-ice-form"),
+            (Action::MeltFrostedIce, "frosted-ice-melt"),
+            (Action::TrailSnow, "snowman-trails"),
+            (Action::DecayLeaves, "leaf-decay"),
+            (Action::WeatherCopper, "copper-fade"),
+            (Action::DryCoral, "coral-fade"),
+            (Action::DryFarmland, "soil-dry"),
+            (Action::MoistenFarmland, "moisture-change"),
+        ] {
+            let rule = of(action, &settings);
+            let written: Vec<_> = rule.questions.iter().map(names).collect();
+            assert_eq!(written.join(" + "), flags, "{action:?}");
+        }
+    }
+
+    #[test]
+    fn some_rules_depend_on_settings() {
+        let mut settings = Settings::default();
+        let frequent = [
+            Action::FlowWater,
+            Action::FlowLava,
+            Action::SpreadFire,
+            Action::Burn,
+            Action::LightByLava,
+        ];
+        settings.regions.protect_against_liquid_flow = true;
+        for action in frequent {
+            assert!(of(action, &settings).is_free(), "{action:?}");
+        }
+        settings.regions.high_frequency_flags = true;
+        for action in frequent {
+            let is_flow = matches!(action, Action::FlowWater | Action::FlowLava);
+            let rule = of(action, &settings);
+            assert!(!rule.is_free() && rule.asks_build == is_flow, "{action:?}");
+        }
+        assert!(!of(Action::MoveItem, &settings).is_free());
+        settings.event_handling.ignore_hopper_item_move_events = true;
+        assert!(of(Action::MoveItem, &settings).is_free());
     }
 }

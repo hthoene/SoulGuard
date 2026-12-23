@@ -13,13 +13,13 @@ use std::time::{Duration, SystemTime};
 use soulguard_commands::Worlds as Which;
 use soulguard_commands::seen::Edit;
 use soulguard_core::set::RegionSet;
-use soulguard_core::settings::{self, Settings};
+use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
-use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, scheduler};
+use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
 use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
 
 use crate::needs::Handlers;
@@ -46,6 +46,8 @@ struct Shared {
     /// The plugin's.
     folder: PathBuf,
     settings: Arc<Settings>,
+    /// The blocks these settings name, known as soon as there is a world.
+    blocks: OnceLock<Arc<Blocks>>,
     state: State<View>,
     /// Follow every change of the state.
     handlers: Handlers,
@@ -118,6 +120,7 @@ impl Worlds {
         let shared = Arc::new(Shared {
             folder,
             settings: Arc::new(settings),
+            blocks: OnceLock::new(),
             state: State::new(View::default()),
             handlers,
             files: Mutex::default(),
@@ -209,6 +212,18 @@ impl Worlds {
         Ok(())
     }
 
+    /// Writes the regions of a world and keeps a copy of the file. Touches files.
+    pub fn back_up(&self, world: WorldKey) -> std::result::Result<(), Message> {
+        let name = self.with(world, |world| Arc::clone(&world.name));
+        let name = name.ok_or_else(|| Message::new("region.no-world"))?;
+        self.shared.back_up(&name)
+    }
+
+    /// Tells the console that something is wrong with the settings.
+    pub fn warn(&self, what: Message) {
+        self.shared.log(&[Problem::of(settings::FILE, what)]);
+    }
+
     /// Reads regions again, in the background, and answers from there.
     pub fn load(&self, which: Which, force: bool, reply: Reply) -> Result<()> {
         self.of_each(which, reply, move |shared, name, lines| {
@@ -284,6 +299,9 @@ impl Shared {
             .next();
         let name = world_name(&about.id, &about.folder, &default.unwrap_or_default());
         let key = key(world);
+        let blocks = self
+            .blocks
+            .get_or_init(|| self.find_blocks(&self.settings, settings::FILE));
         let taken = self.state.change(&self.handlers, |view| {
             if view.world(key).is_some() {
                 return Err(());
@@ -298,7 +316,11 @@ impl Shared {
             let is_other = other.is_some();
             let name: Arc<str> = other.unwrap_or_else(|| name.clone()).into();
             let mut next = view.clone();
-            next.insert(World::closed(key, Arc::clone(&name)));
+            next.insert(World {
+                settings: Arc::clone(&self.settings),
+                blocks: Arc::clone(blocks),
+                ..World::closed(key, Arc::clone(&name))
+            });
             Ok((next, (name, is_other)))
         });
         let (name, is_other) = taken.ok()?;
@@ -307,6 +329,18 @@ impl Shared {
             self.log(&[Problem::of(about.id, what)]);
         }
         Some(name)
+    }
+
+    /// The blocks these settings name. Says which of them the server does not have.
+    fn find_blocks(&self, settings: &Settings, file: &str) -> Arc<Blocks> {
+        let states = (0..).map_while(|state| raw::blocks::state_text(state).ok());
+        let (blocks, unknown) = Blocks::find(settings, states);
+        let problem = |name: String| {
+            let what = Message::new("store.unknown-block").arg(name);
+            Problem::of(file, what)
+        };
+        self.log(&unknown.into_iter().map(problem).collect::<Vec<_>>());
+        Arc::new(blocks)
     }
 
     /// Lets go of a world. Answers whether something is left to save.
@@ -335,10 +369,12 @@ impl Shared {
         let (settings, problems) = settings::load_world(&self.settings, &folder, &shown);
         self.log(&problems);
         if settings != *self.settings {
+            let blocks = self.find_blocks(&settings, &format!("{shown}/{}", settings::FILE));
             let settings = Arc::new(settings);
             // Without the world there is nothing to set.
             let _ = self.edit(name, |world| {
                 world.settings = Arc::clone(&settings);
+                world.blocks = Arc::clone(&blocks);
                 Ok(())
             });
         }
@@ -544,6 +580,18 @@ impl Shared {
                 lines.push(Message::new("region.no-world").tone(Tone::Error));
             }
         }
+    }
+
+    fn back_up(&self, name: &Arc<str>) -> std::result::Result<(), Message> {
+        let line = |key: &'static str| Message::new(key).arg(&**name);
+        let failed = |error: io::Error| line("region.save.failed").arg(error.to_string());
+        match self.save(name, false).map_err(failed)? {
+            Done::Beside(beside) => return Err(line("region.save.conflict").arg(beside)),
+            Done::Saved(_) | Done::Nothing => {}
+        }
+        let files = self.files(name);
+        let disk = lock(&files.disk);
+        disk.file.keep(SystemTime::now()).map_err(failed)
     }
 
     fn answer_save(&self, name: &Arc<str>, lines: &mut Vec<Message>) {

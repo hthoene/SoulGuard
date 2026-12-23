@@ -2,16 +2,23 @@
 
 /// A list whose first `N` entries lie in the list itself.
 #[derive(Clone, Debug)]
-pub(crate) struct Few<T, const N: usize> {
+pub struct Few<T, const N: usize> {
     first: [T; N],
     len: usize,
     /// All entries, as soon as there are more than `N`.
     all: Vec<T>,
 }
 
+impl<T: Copy + Default, const N: usize> Default for Few<T, N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T: Copy + Default, const N: usize> Few<T, N> {
+    /// An empty list.
     #[inline]
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             first: [T::default(); N],
             len: 0,
@@ -19,8 +26,9 @@ impl<T: Copy + Default, const N: usize> Few<T, N> {
         }
     }
 
+    /// Appends an entry.
     #[inline]
-    pub(crate) fn push(&mut self, entry: T) {
+    pub fn push(&mut self, entry: T) {
         if let Some(place) = self.first.get_mut(self.len) {
             *place = entry;
             self.len += 1;
@@ -37,8 +45,9 @@ impl<T: Copy + Default, const N: usize> Few<T, N> {
         self.all.push(entry);
     }
 
+    /// All entries.
     #[inline]
-    pub(crate) fn as_slice(&self) -> &[T] {
+    pub fn as_slice(&self) -> &[T] {
         if self.all.is_empty() {
             &self.first[..self.len]
         } else {
@@ -46,8 +55,9 @@ impl<T: Copy + Default, const N: usize> Few<T, N> {
         }
     }
 
+    /// All entries, to change them.
     #[inline]
-    pub(crate) fn as_mut_slice(&mut self) -> &mut [T] {
+    pub fn as_mut_slice(&mut self) -> &mut [T] {
         if self.all.is_empty() {
             &mut self.first[..self.len]
         } else {
@@ -55,8 +65,9 @@ impl<T: Copy + Default, const N: usize> Few<T, N> {
         }
     }
 
+    /// Whether there is no entry.
     #[inline]
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.len == 0
     }
 }

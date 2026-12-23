@@ -124,7 +124,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 |---|---|---|---|
 | 70 | Bone meal on grass or moss at the border | [WG 1232], 2015; [GP 1658], 1.17.1; [T] | Stopped, §6 |
 | 71 | Trees and huge mushrooms grow over the border and replace blocks | [PS 1480], 2016 | Stopped, §6 |
-| 72 | Frost walker, a cold sulfur cube, brittle ice (26.4) | [WG 1306], 2016; [Wiki 26.4] | Flag `frosted-ice-form`; breaking the ice as trampling, §5, §6 |
+| 72 | Frost walker, a cold sulfur cube, brittle ice (26.4) | [WG 1306], 2016; [Wiki 26.4] | Flag `frosted-ice-form`; breaking the ice as trampling, §5, §6: waits, no event names who stands on it |
 | 73 | Grass, mycelium, vines, sculk grow over the border | §7.4 | Flags of §7.4; border: waits, `strict.spreading` |
 
 ### Getting in

@@ -3,9 +3,8 @@
 use std::fmt;
 
 use soulkit::pos::BlockPos;
-use soulkit_protect::Subject;
+use soulkit_protect::{Few, Subject};
 
-use crate::few::Few;
 use crate::flag::{NONPLAYER_PROTECTION_DOMAINS, Standing, Value};
 use crate::region::People;
 use crate::set::{Entry, RegionNo, RegionSet};

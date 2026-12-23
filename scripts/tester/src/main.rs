@@ -6,6 +6,8 @@
 //! - `use main|off`: a right click in the air
 //! - `click main|off <dx> <dy> <dz>`: a right click on the block so far from the feet
 //! - `break <dx> <dy> <dz>`: a left click on it
+//! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
+//! - `sneak on|off`
 
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
@@ -19,7 +21,7 @@ use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags};
 use soulshale_protocol::sets::ClientboundPlay as From;
-use soulshale_protocol::types::BlockPos;
+use soulshale_protocol::types::{BlockPos, LpVec3, Vec3};
 
 /// So long a line may wait while the server sends nothing.
 const PATIENCE: Duration = Duration::from_millis(2);
@@ -105,6 +107,19 @@ impl Player {
                 direction: 1,
                 sequence,
             }),
+            ["touch", side, id] => self.client.send(&to::Interact {
+                entity_id: number(id),
+                hand: hand(side),
+                location: LpVec3(Vec3::new(0.0, 0.5, 0.0)),
+                using_secondary_action: false,
+            }),
+            ["hit", id] => self.client.send(&to::Attack {
+                entity_id: number(id),
+            }),
+            ["sneak", how] => self.client.send(&to::PlayerInput(to::Input {
+                shift: how == "on",
+                ..to::Input::default()
+            })),
             _ => {
                 let command = line
                     .strip_prefix('/')
@@ -148,14 +163,17 @@ impl Player {
                 let BlockPos { x, y, z } = one.pos;
                 say(&format!("block {x} {y} {z} {}", one.state));
             }
+            Ok(From::BlockChangedAck(_)) => say("done"),
+            Ok(From::AddEntity(being)) => say(&format!("being {}", being.entity_id)),
             Ok(From::Disconnect(why)) => {
                 say(&format!("kicked {why:?}"));
                 std::process::exit(1);
             }
-            _ if Reader::new(packet).varint() == Ok(clientbound::LEVEL_PARTICLES) => {
-                say("particles");
-            }
-            _ => {}
+            _ => match Reader::new(packet).varint() {
+                Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
+                Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
+                _ => {}
+            },
         }
         Ok(())
     }

@@ -290,7 +290,7 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Hurt a monster or a bat | always permitted |
 | Hurt a player | `pvp` (5.1) |
 | Turn an item in a frame | `item-frame-rotation` |
-| Put an item into a frame or take it out; break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place or break a cushion [T]; hit a mannequin **[A]**; give an item to an allay | only `build` |
+| Put an item into a frame or take it out; place or break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place or break a cushion [T]; hit a mannequin **[A]**; give an item to an allay | only `build` |
 | Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
 | Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity |
 | Right click on another player | always permitted |
@@ -304,7 +304,7 @@ These rows were seen on the original [T], except the following, which come from 
 - **Doors, beds, tall plants:** both halves are asked; one refusal refuses all.
 - **Double chests:** opening asks for both halves, and so do hoppers and everything else that moves items: a double chest over a border belongs to both sides. Placing and breaking a half asks for this half only [T].
 - **A chest placed beside a single chest beyond the border** joins it, as in the original [T]. The stranger cannot open it, but whatever lies in the stranger's half drops when that half is broken. `strict.double-chests` closes that (12.14).
-- **`interaction-whitelist`** (12.4): blocks and entities on this list are never protected against using, only against breaking.
+- **`interaction-whitelist`** (12.4): blocks and entities on this list are never protected against using, only against breaking. What makes another block of one, such as stripping, tilling, dyeing a sign or lighting something, is not using it here **[A]**.
 - **`build deny`** refuses every row that `build` decides, for everybody, except where a flag of the row says allow.
 - **What a player does in the air** (eating, throwing a snowball) is not asked here, but where it hits.
 - **`use` allow opens doors but not chests;** `chest-access allow` opens chests but not doors. `interact allow` opens everything that names `interact` above, mounting included [T], but no contents [RN 7.0.3].
@@ -613,15 +613,15 @@ Shape and size, priority, parents, owners, members, flags. `-u`: UUIDs instead o
 
 > **`/rg select [id] [-w]`** (`sel`, `s`) · `soulguard.region.select.<region>` · common · player
 
-Makes the region the player's SoulEdit selection. Not for regions without a place.
+Makes the region the player's SoulEdit selection. Not for regions without a place. Without SoulEdit, or a plugin that answers in the same way, it says that nothing keeps selections.
 
 > **`/rg teleport <id> [-w] [-s] [-c]`** (`tp`) · `soulguard.region.teleport.<region>` · common · player
 
-To the `teleport` place, with `-s` to `spawn`. `-c`: to the middle, only in spectator mode and with `soulguard.region.teleportcenter.<region>`. The target's `entry` is asked: if it is deny, the teleport fails [T].
+To the `teleport` place, with `-s` to `spawn`, of the region or else of a parent, whatever group the flag has; without such a place it is an error that names the flag. `-c`: to the middle of the box around it, only in spectator mode and with `soulguard.region.teleportcenter.<region>` as well. Not both switches. It is a teleport like any other, so the target's `entry` is asked: if it is deny, the teleport fails [T], and whoever refuses it says why. After arriving comes our text, or `teleport-message` of the region; an empty one is silence.
 
 > **Region wand** · `soulguard.region.wand` · common · player
 
-Right click with the item from `regions.wand` (leather) on a block lists the regions there and says whether the player may build. The click does nothing else.
+Right click with the item from `regions.wand` (leather) in the main hand on a block lists the regions there, those with the highest priority first and each clickable for `/rg info`, and says whether the player may build. Whoever has the bypass permission learns that no region holds them up. The click does nothing else. `minecraft:air` switches the wand off **[A]**.
 
 > **`/rg bypass [on | off]`** (`toggle-bypass`) · `soulguard.region.toggle-bypass` · common · player
 
@@ -635,22 +635,22 @@ Without `-w` the player's world, from the console all worlds [RN 5.9]. Both work
 
 > **`/rg migrateheights [-w]`** · `soulguard.region.migrateheights` · rare · world
 
-Regions from height 0 or lower up to 255 or higher (the borders before Minecraft 1.18) are stretched to the full height of the world. In the background, after a backup copy of the file.
+Regions from height 0 or lower up to 255 or higher (the borders before Minecraft 1.18) are stretched to the full height of the world. In the background, after the regions were saved and the file was copied to the backups; if that fails, nothing changes.
 
 > **`/rg migrateuuid`** · `soulguard.region.migrateuuid` · rare · any
 
-Turns names in the data into UUIDs; `keep-names-that-lack-uuids` says what happens to names without one.
+Turns names of owners and members in all worlds into UUIDs, in the background and after a copy of each file that changes; `keep-names-that-lack-uuids` says what happens to names no player has. If Mojang does not answer for a name, it stays in any case, and the answer says so. `perform-on-next-start` does the same once at the start and is set to false in the file afterwards; if a name got no answer or a world is closed, the next start tries again.
 
 `/rg migratedb` does not exist, because there is only one form of storage (section 20).
 
 ## 10. Claiming
 
-`/rg claim <id>` makes a region from the player's selection with the player as owner [CL]. It is refused if
+`/rg claim <id>` makes a region from the player's selection with the player as owner [CL], in the world that counts without `-w` (2.3). It is refused if
 
 1. the id exists already (also with other upper and lower case),
-2. the player has reached the number of regions from `max-region-count-per-player`; the largest number of the player's groups counts, else `default` (7). Regions the player owns in this world count, not memberships,
+2. the player has reached the number of regions from `max-region-count-per-player`; the largest number of the player's groups counts, else `default` (7). Regions the player owns in this world count, not memberships; also those owned through a permission group or a parent,
 3. the volume is larger than `max-claim-volume` (30,000 blocks),
-4. it overlaps a region the player does not own, or
+4. it overlaps a region the player does not own, also through a group or a parent; the answer does not name it, or
 5. `claim-only-inside-existing-regions` is on and it does not touch a region the player owns.
 
 - `soulguard.region.unlimited` lifts 2 and 3.
@@ -735,7 +735,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 | Setting | Default | Effect | |
 |---|---|---|---|
-| `interaction-whitelist` | empty | Blocks and beings (by the name of their item) nobody protects against using. | common |
+| `interaction-whitelist` | empty | Blocks and beings (by the name of their item) nobody protects against using. At most 1,000 names, `minecraft:` can be left out. | common |
 | `ignore-hopper-item-move-events` | false | Hoppers and hopper minecarts are not checked. | common |
 | `break-hoppers-on-denied-move` | true | A refused hopper breaks and drops its contents. | common |
 

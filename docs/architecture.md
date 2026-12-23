@@ -110,7 +110,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `contract` | `may_area`, placeholders, our own events |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
-| `input` | commands, suggestions, wand |
+| `wand` | the region wand |
 
 | `soulkit-protect` | Holds |
 |---|---|
@@ -229,7 +229,7 @@ Two crates, `soulkit-protect` (without a server) and `soulkit-protect-server`, s
 | A plugin that both ask at run time | A second file to install, a call between plugins per event, and no generics across that border. |
 | SoulPlots depends on SoulGuard's repository | One plugin's changes would hold up the other. |
 
-Each plugin links its own copy. On a server with both, each hears an event for itself and one refusal is enough; the second copy costs its catalog, about 40 KB.
+Each plugin links its own copy. On a server with both, each hears an event for itself and one refusal is enough; the second copy costs its catalog, about 80 KB.
 
 ### 2.6 The interface
 
@@ -255,7 +255,7 @@ pub trait Spot {
 
 /// What happens, in terms neither regions nor plots appear in.
 pub struct Case {
-    pub action: Action,             // Break, OpenContainer, Till, PushBlock, HurtAnimal, Flow …
+    pub action: Action,             // Break, OpenContainer, Rework, PushBlock, HurtAnimal, Flow …
     pub what: What,                 // block state, item, or being with its class
     pub subject: Subject,           // Player(uuid), Place(block) or Unknown
     pub from: Option<BlockPos>,     // piston, hopper, source of a fluid, centre of an explosion
@@ -330,7 +330,7 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 
 - **No indirect call.** The handlers are generic over the plugin and compiled into it; `may` of the regions is called directly and can be inlined, as if it stood in the handler. No `dyn`, no message between plugins.
 - **One search per event.** `spot` finds, `may` and `sift` only look at what was found.
-- **The expensive part comes last.** Catalog (one byte per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
+- **The expensive part comes last.** Catalog (two bytes per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
 - **No heap, no lock.** A `Case` is about 64 bytes on the stack, the places of a piston or a door are a short array there, too; the blocks of an explosion are read from the event.
 - **One more step than in a plugin of its own:** the class of a block leads to an action and the action to its flags, instead of straight to the flags. That is one load from a small constant table, about 1 ns **[A]**.
 - **At rest nothing:** the same handlers rest under the same conditions as before; the crates have no task and no thread of their own.
@@ -482,8 +482,10 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 | Topic | Events | Awake with | Package | Open |
 |---|---|---|---|---|
-| Blocks by players | BLOCK_BREAK, BLOCK_PLACE, BLOCK_DAMAGE, PLAYER_BUCKET, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE, BLOCK_FERTILIZE | a protecting region | G7 | names only one block, the half clicked or placed |
-| Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN, LECTERN_TAKE, LECTERN_INSERT, PLAYER_BED_ENTER, PLAYER_SPAWN_CHANGE, PLAYER_ITEM_FRAME_CHANGE, actions for hanging things, armour stands, placed entities | a protecting region | G7 | the client uses the item in its hand on its own after a refused click; for some blocks the item in the hand adds questions **[O4]** |
+| Blocks by players | BLOCK_BREAK, BLOCK_PLACE, PLAYER_BUCKET, BLOCK_FERTILIZE; CAULDRON_LEVEL_CHANGE and ENTITY_CHANGE_BLOCK for a burning player | a protecting region | G7 | names only one block, the half clicked or placed |
+| Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN for riders, LECTERN_TAKE, PLAYER_ITEM_FRAME_CHANGE, GAMEPLAY_ACTION for hanging things and placed beings | a protecting region | G7 | the client uses the item in its hand on its own after a refused click |
+| Spawn eggs on fluids | ENTITY_SPAWN | a protecting region with `strict.spawn-eggs-on-fluids` | G7 | names no player: the one whose click with an egg came just before on the same thread |
+| Copying a block | PLAYER_PICK_BLOCK | never in SoulGuard, nobody can forbid it | G7 | |
 | Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | names nothing when a sticky piston pulls |
 | Hoppers | INVENTORY_MOVE_ITEM, INVENTORY_PICKUP_ITEM | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; between two hoppers the event does not say which one acts; refused, it comes again every tick |
 | Dispensers, crafters, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, CRAFTER_CRAFT, ENTITY_CHANGE_BLOCK | a protecting region | G8 | everything a dispenser does is asked at BLOCK_DISPENSE; a refused landing needs the item dropped by the handler |
@@ -503,6 +505,10 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, WEATHER_CHANGE, CREEPER_POWER, PLAYER_DEATH | its setting | G11 | |
 | Always awake | PLAYER_JOIN, PLAYER_LEAVE, PLAYER_LOGIN (only with host keys), WORLD_INIT, WORLD_LOAD, WORLD_UNLOAD | rare events | G6 | |
 
+**A click is decided once, when it begins** (PLAYER_INTERACT, PLAYER_INTERACT_ENTITY). BLOCK_DAMAGE, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE by hand, NOTE_PLAY, LECTERN_INSERT, PLAYER_BED_ENTER, PLAYER_SPAWN_CHANGE and ARMOR_STAND_MANIPULATE follow such a click, so they would only ask the same again and have no handler. Asked later are only things whose place or item the click does not tell: blocks, fluids, frames, boats, bone meal. Cushions have no event of their own and are decided at the click; so is a dragon egg at the left click, since it jumps before anything else is reported.
+
+**The region wand** has a handler of its own before the protection; it looks at right clicks on blocks only and never rests, because it also answers where no region is.
+
 **Shared** (2.4) are the rows from "Blocks by players" to "Refusing a step", except LIGHTNING_STRIKE and ENTITY_TRANSFORM, and of the items picking up and dropping. SoulGuard's own are the rest: experience and health, commands and chat, settings of a world, worlds and host keys. Joining and leaving belong to the shared table of players.
 
 **A server with one region** wakes about 35 handlers, among them pistons, hoppers and damage. That is the usual state, so the cost per question matters more than the resting.
@@ -511,9 +517,17 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and, with the packages that need them, a small table for items and beings. A handler then finds the action with one look. The same byte says where the other half of a door, a bed, a tall plant or a double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both; for a double chest only with `strict.double-chests`, while opening it always asks for both. Blocks and tags the server does not know are named on the console. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
+Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags, and with a property where only some states react, as in `campfire[lit=true]`. At the start and after a reload of data packs it becomes two bytes per block state (76 KB) and two small tables:
 
-**What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Till` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
+| Table | Says | Example |
+|---|---|---|
+| **blocks**, by state | what a right click, a click with a certain item, a left click and a step are; which tools make another block of it; where the other half of a door, bed, tall plant or double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both; for chests the other half is a question of its own (`JoinChest`, `SplitChest`), because it stays | a lectern with a book is `Operate`, one without a book and a book in the hand `PutBook` |
+| **hands** (`Held`), by item | what the item does to blocks and beings | flint and steel is a `Lighter`, a hoe on dirt is `Rework` |
+| **beings** (`Kind`), by type | what a click on it and placing it are | a horse is `Mount`, while sneaking `OpenContainer` |
+
+What strips, waxes and scrapes is not listed at all: Minecraft's names tell it (`oak_log` and `stripped_oak_log`), so new woods and metals need no work. A player who sneaks with something in a hand uses only the item and not the block; the server is asked about that only where it matters. Blocks, items, beings and tags the server does not know are named on the console.
+
+**What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Rework` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
 
 ### 4.3 Refusing and telling
 
@@ -548,7 +562,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 | PLAYER_SPAWN_CHANGE → PLAYER_BED_ENTER | bed | player | | the head, also after a click on the foot | |
 | BLOCK_FERTILIZE → STRUCTURE_GROW | bone meal; the sapling | player, or nobody for a dispenser and by itself | | one block | |
 | NOTE_PLAY, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE, LECTERN_INSERT, CAMPFIRE_START, SIGN_CHANGE | after PLAYER_INTERACT | player | | the block | CAULDRON_LEVEL_CHANGE also for rain, with nobody |
-| ENTITY_PLACE → VEHICLE_CREATE → ENTITY_SPAWN | boat, minecart, armour stand, crystal | player in the first two | block clicked | place of the being | Item frame and lead on a fence: HANGING_PLACE. A spawn egg names no player after PLAYER_INTERACT. |
+| ENTITY_PLACE → VEHICLE_CREATE → ENTITY_SPAWN | boat, minecart, armour stand, crystal | player in the first two | block clicked with its side; for a boat the block or water below it | place of the being | Item frame and lead on a fence: HANGING_PLACE. A spawn egg names no player after PLAYER_INTERACT, aimed at a fluid not even a place. Cushion: neither, only PLAYER_INTERACT and ENTITY_SPAWN. |
 | ENTITY_CHANGE_BLOCK by a player | trampled farmland | player | | the block | `dev` also for waxing, scraping, stripping, tilling, paths, composter: after PLAYER_INTERACT, so a second question that can be skipped |
 
 **Machines**
@@ -739,6 +753,9 @@ A reader for the old folder that produces the same types as `store` and `setting
 | A copper golem moving items between chests; a jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.copper-golems` and `strict.jukeboxes` wait for it |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
 | Placing a cushion | neither ENTITY_PLACE nor HANGING_PLACE; decided at PLAYER_INTERACT with the cushion in the hand |
+| Hitting a cushion | no HANGING_BREAK, only ENTITY_DAMAGE, which the handlers of fighting ask |
+| Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names nobody; the subject is unknown, so protected water stays, also for members |
+| Who cracks brittle ice | no event while it cracks, and BLOCK_FADE without the player when it breaks |
 | Who lit the TNT inside a sulfur cube | no TNT_PRIME, and ENTITY_EXPLODE names the cube only; the subject is unknown |
 | Refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
 | Resting handlers and asking for listeners in the SDK | there in `dev` (`Subscription::set_armed`, `has_handlers`), newer than the version SoulKit names (`v0.1.0-beta.37`) |
@@ -907,6 +924,8 @@ From section 19 of the specification, for the reference machine. All are goals *
 | Reading the catalog, 30,000 states, without Soulshale's calls | 2.5 ms |
 
 **S1 on a server** (beta.37, nobody online, three servers side by side on a loaded machine, processor time of the whole program per tick): 0.37 to 0.40 ms without a plugin, 0.44 to 0.54 ms with SoulGuard, which has no handler awake but the ones that are always awake. The difference is in the server's main thread, 0.03 to 0.09 ms, and an empty plugin that listens to PLAYER_JOIN or PLAYER_LEAVE costs as much: with such a handler Soulshale handles the input of all players in one phase of its own in every tick. That is reported to Soulshale; handlers at rest, for worlds and for groups cost nothing. In the WASM build the runtime's clock adds 0.2 ms per tick on a thread of its own. Reading the catalog took 40 to 90 ms at the start in both builds, on the same loaded machine.
+
+**What clicks cost on a server** (native, beta.37, single clicks of two players, load 59 on 32 cores; the time from the event to the answer): a permitted click 2 to 15 µs, most of it calls into the server for item, place and sneaking; a refused one 50 to 250 µs with message and smoke, 1.2 ms for the first of all. GAMEPLAY_ACTION carries 41 kinds of actions, of which three matter: the others cost 0.1 µs each, 400 of them in 20 seconds with two players. ENTITY_SPAWN with the setting for spawn eggs costs 0.1 µs for all others.
 
 | | Target | Measured by |
 |---|---|---|

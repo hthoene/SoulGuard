@@ -4,13 +4,23 @@
 //! A world can have a file of its own with what differs there, [`load_world`]. A setting that
 //! exists only for the whole server is named in [`ONLY_SERVER`] as well.
 
-use std::path::Path;
+mod blocks;
+mod mobs;
+mod nature;
 
-use soulkit::config::{self, ChatColor, Choice, Switch, Whole};
-use soulkit::files::Problem;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::{fs, io};
+
+use soulkit::config::{self, ChatColor, Choice, Id, Section as _, Switch, Table, Text, Whole};
+use soulkit::files::{self, Problem};
 use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette};
 use soulkit::settings;
+
+pub use blocks::{BlockSet, Blocks};
+pub use mobs::Mobs;
+pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
 
 /// The name of the file.
 pub const FILE: &str = "config.toml";
@@ -20,6 +30,8 @@ pub const ONLY_SERVER: &[&str] = &[
     "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
+    "regions.uuid-migration.perform-on-next-start",
+    "regions.uuid-migration.keep-names-that-lack-uuids",
     "colors.result",
     "colors.error",
     "colors.hint",
@@ -45,7 +57,14 @@ settings! {
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
+        event_handling: EventHandling,
+        physics: Physics,
+        ignition: Ignition,
+        fire: Fire,
+        mobs: Mobs,
+        dynamics: Dynamics,
         regions: Regions,
+        strict: Strict,
         colors: Colors,
     }
 }
@@ -94,7 +113,25 @@ settings! {
 }
 
 settings! {
+    /// What is allowed by default, as admins know it from elsewhere, although it gets around regions.
+    pub struct Strict {
+        /// Whether a chest beside one in a region is asked there as well, since both become a double
+        /// chest. Whoever breaks the half outside takes what is in it. The same for breaking a half.
+        double_chests: bool = false => Switch,
+        /// Whether a spawn egg aimed at water or lava needs the right to build there, as elsewhere.
+        spawn_eggs_on_fluids: bool = false => Switch,
+        /// Whether trading with villagers asks the flag interact.
+        trading: bool = false => Switch,
+        /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
+        lighting_creepers: bool = false => Switch,
+    }
+}
+
+settings! {
     pub struct Regions {
+        /// The item with which a right click on a block tells which regions are there. It needs the
+        /// permission soulguard.region.wand. "air": none.
+        wand: String = "minecraft:leather".to_owned() => Id,
         /// Whether regions also hold up those who have the permission to pass them, such as operators,
         /// until they type /rg bypass. Only here, not for single worlds.
         disable_bypass_by_default: bool = false => Switch,
@@ -104,9 +141,59 @@ settings! {
         /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
         /// at each step of fire and fluids costs time as soon as a region has one of them.
         high_frequency_flags: bool = false => Switch,
+        /// Whether water and lava flow into a region only from places that belong to it, as with
+        /// pistons. Works only together with high-frequency-flags.
+        protect_against_liquid_flow: bool = false => Switch,
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,
+        /// How many blocks a region can have that a player makes with /rg claim. Whoever has
+        /// soulguard.region.unlimited needs to heed neither this nor the number of regions.
+        max_claim_volume: u32 = 30_000 => Whole(0, u32::MAX),
+        /// Whether /rg claim works only where it touches a region the player owns already.
+        claim_only_inside_existing_regions: bool = false => Switch,
+        /// How many regions a player can own in a world and still claim another one, by permission
+        /// group. Of several groups the largest number counts, "default" for those in none of them.
+        max_region_count_per_player: BTreeMap<String, u32> = default_counts()
+            => Table(Whole(0, u32::MAX), 1000),
+        /// The region that becomes the parent of each claimed one, "" for none. If it does not exist,
+        /// nobody can claim.
+        set_parent_on_claim: String = String::new() => Text,
+        uuid_migration: UuidMigration,
+    }
+}
+
+/// The group of those in no other one.
+const DEFAULT: &str = "default";
+/// For them, if the settings do not say.
+const DEFAULT_COUNT: u32 = 7;
+
+fn default_counts() -> BTreeMap<String, u32> {
+    BTreeMap::from([(DEFAULT.to_owned(), DEFAULT_COUNT)])
+}
+
+impl Regions {
+    /// How many regions a player can own to claim another one; `is_in` says whether they are in
+    /// a group, given in lower case.
+    pub fn max_region_count(&self, is_in: impl Fn(&str) -> bool) -> u32 {
+        let counts = &self.max_region_count_per_player;
+        let groups = counts.iter().filter(|(group, _)| *group != DEFAULT);
+        let mine = groups.filter(|(group, _)| is_in(&group.to_lowercase()));
+        let most = mine.map(|(_, &count)| count).max();
+        most.or_else(|| counts.get(DEFAULT).copied())
+            .unwrap_or(DEFAULT_COUNT)
+    }
+}
+
+settings! {
+    /// Only here, not for single worlds. Owners and members that regions name by name instead of
+    /// UUID, such as those from old files.
+    pub struct UuidMigration {
+        /// Whether the next start replaces the names by UUIDs, as /rg migrateuuid does. Is false again
+        /// afterwards.
+        perform_on_next_start: bool = false => Switch,
+        /// Whether names stay that no player has. Otherwise they are removed.
+        keep_names_that_lack_uuids: bool = true => Switch,
     }
 }
 
@@ -175,11 +262,39 @@ pub fn load_world(server: &Settings, folder: &Path, name: &str) -> (Settings, Ve
     config::load_part(server, &folder.join(FILE), &name, ONLY_SERVER)
 }
 
+/// Sets `perform-on-next-start` to false in the file, since it has been performed. Answers
+/// whether it is false now: a file that writes it in an unusual way is left alone. Touches files.
+pub fn end_uuid_migration(folder: &Path) -> io::Result<bool> {
+    const NAME: &str = "perform-on-next-start";
+    let path = folder.join(FILE);
+    let text = fs::read_to_string(&path)?;
+    let mut new = String::with_capacity(text.len() + 1);
+    for line in text.split_inclusive('\n') {
+        match line.split_once('=') {
+            Some((key, value))
+                if key.trim_end().ends_with(NAME) && value.trim_start().starts_with("true") =>
+            {
+                new.extend([key, "=", &value.replacen("true", "false", 1)]);
+            }
+            _ => new.push_str(line),
+        }
+    }
+    let performs = |text: &str| {
+        let (settings, _) = Settings::parse(FILE, text);
+        settings.regions.uuid_migration.perform_on_next_start
+    };
+    if performs(&new) {
+        return Ok(false);
+    }
+    if new != text {
+        // Otherwise a link would be replaced instead of the file it leads to.
+        files::write(&fs::canonicalize(&path)?, new.as_bytes())?;
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
-    use soulkit::config::Section as _;
     use soulkit::testing::{check_settings, folder};
 
     use super::*;
@@ -202,6 +317,42 @@ mod tests {
         for name in ONLY_SERVER {
             assert!(names.iter().any(|known| known == name), "{name}");
         }
+    }
+
+    #[test]
+    fn the_largest_number_of_all_groups_counts() {
+        let mut regions = Settings::default().regions;
+        let count = |regions: &Regions, mine: &[&str]| {
+            regions.max_region_count(|group| mine.contains(&group))
+        };
+        assert_eq!(count(&regions, &["default"]), 7);
+        let counts = &mut regions.max_region_count_per_player;
+        counts.extend([("Builder".to_owned(), 20), ("guest".to_owned(), 1)]);
+        assert_eq!(count(&regions, &["builder", "guest"]), 20);
+        // Fewer than others is possible, too.
+        assert_eq!(count(&regions, &["guest"]), 1);
+        regions.max_region_count_per_player.remove("default");
+        assert_eq!(count(&regions, &[]), 7);
+    }
+
+    #[test]
+    fn a_migration_is_performed_once() {
+        let folder = folder("settings-migration");
+        let (_, problems) = load(&folder);
+        assert_eq!(problems, []);
+        let path = folder.join(FILE);
+        let text = fs::read_to_string(&path).unwrap();
+        let on = text.replace("next-start = false", "next-start = true # soon");
+        assert_ne!(on, text);
+        fs::write(&path, &on).unwrap();
+        assert!(end_uuid_migration(&folder).unwrap());
+        let off = fs::read_to_string(&path).unwrap();
+        assert_eq!(off, on.replace("true # soon", "false # soon"));
+
+        let unusual = "regions = { uuid-migration = { perform-on-next-start = true } }";
+        fs::write(&path, unusual).unwrap();
+        assert!(!end_uuid_migration(&folder).unwrap());
+        assert_eq!(fs::read_to_string(&path).unwrap(), unusual);
     }
 
     #[test]

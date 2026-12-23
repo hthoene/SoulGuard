@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use soulguard_core::flag::Flag;
-use soulguard_core::region::{People, Person, RegionId, Shape};
+use soulguard_core::region::{People, Person, RegionId};
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
 use soulkit::command::{Caller, Optional, Outcome, Sender, Setting, Switch};
@@ -11,14 +11,14 @@ use soulkit::message::{Click, Message, Tone};
 
 use super::bypass::bypass_node;
 use super::kind::{Known, World};
+use super::select::{self, selecting};
 use super::{REGION, area, people};
 use crate::access::{self, On};
 use crate::value::Told;
-use crate::{Command, Effect, SoulGuard, look};
+use crate::{Command, SoulGuard, look};
 
 /// Also what `/rg flags` needs.
 pub const NODE: &str = "soulguard.region.info";
-const SELECT: &str = "soulguard.region.select";
 
 /// People of one list that are shown.
 const SHOWN: usize = 50;
@@ -56,18 +56,10 @@ pub const COMMAND: Command = Command::new(&["info", "i"], NODE, |given, call| {
     };
     if input.select {
         call.player()?;
-        if !on.may(caller, SELECT) {
+        if !on.may(caller, select::NODE) {
             return Err(access::no_permission(on.id()));
         }
-        if on.region.shape == Shape::Nowhere {
-            let name = look::said(on.id().as_str());
-            return Err(Message::new("region.info.no-place").arg(name).into());
-        }
-        return Ok(Outcome::Own(Effect::Select {
-            world: on.world.key,
-            shape: on.region.shape.clone(),
-            lines: lines(caller, &on, names),
-        }));
+        return selecting(&on, lines(caller, &on, names));
     }
     let server = &caller.own().server;
     let mut players = on.region.owners.players().chain(on.region.members.players());

@@ -95,11 +95,101 @@ impl Shape {
             spans.iter().any(|&[from, to]| from <= max && min <= to)
         })
     }
+
+    /// Whether the two have a block in common. Like [`Self::meets`], nothing for hot paths.
+    pub fn overlaps(&self, other: &Self) -> bool {
+        let (Self::Prism(one), Self::Prism(two)) = (self, other) else {
+            let (shape, area) = match self {
+                Self::Box(area) => (other, Some(*area)),
+                _ => (self, other.bounds()),
+            };
+            return area.is_some_and(|area| shape.meets(&area));
+        };
+        let Some(common) = one.bounds().intersection(&two.bounds()) else {
+            return false;
+        };
+        let (mut row, mut other_row) = (Row::default(), Row::default());
+        (common.min().z..=common.max().z).any(|z| {
+            let spans = one.outline.row(z, &mut row);
+            let others = two.outline.row(z, &mut other_row);
+            let meets = |&[from, to]: &[i64; 2]| others.iter().any(|&[a, b]| a <= to && from <= b);
+            spans.iter().any(meets)
+        })
+    }
+
+    /// Whether it has more blocks than this. Stops counting there, so a small limit takes no time
+    /// for the largest shape.
+    pub fn is_larger_than(&self, blocks: u64) -> bool {
+        match self {
+            Self::Box(area) => area.volume() > blocks,
+            Self::Prism(prism) => {
+                let [_, height, _] = prism.bounds().size().map(u64::from);
+                let mut row = Row::default();
+                let mut count = 0_u64;
+                (prism.outline.min()[1]..=prism.outline.max()[1]).any(|z| {
+                    for [from, to] in prism.outline.row(z, &mut row) {
+                        count = count.saturating_add((to - from + 1).unsigned_abs());
+                    }
+                    count.saturating_mul(height) > blocks
+                })
+            }
+            Self::Nowhere => false,
+        }
+    }
+
+    /// The same shape between two other heights.
+    #[must_use]
+    pub fn between(&self, low: i32, high: i32) -> Self {
+        match self {
+            Self::Box(area) => {
+                let (min, max) = (area.min(), area.max());
+                Self::Box(BlockBox::new(
+                    BlockPos::new(min.x, low, min.z),
+                    BlockPos::new(max.x, high, max.z),
+                ))
+            }
+            Self::Prism(prism) => {
+                Self::Prism(Arc::new(Prism::new(prism.outline.clone(), low, high)))
+            }
+            Self::Nowhere => Self::Nowhere,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn prism(corners: &[[i32; 2]], low: i32, high: i32) -> Shape {
+        let outline = Polygon::new(corners).unwrap();
+        Shape::Prism(Arc::new(Prism::new(outline, low, high)))
+    }
+
+    #[test]
+    fn polygons_are_compared_block_by_block() {
+        let low = prism(&[[0, 0], [8, 0], [0, 8]], 60, 70);
+        // Their boxes overlap, their blocks do not.
+        let high = prism(&[[8, 8], [8, 1], [1, 8]], 60, 70);
+        assert!(!low.overlaps(&high) && !high.overlaps(&low));
+        assert!(low.overlaps(&prism(&[[8, 8], [8, 0], [0, 8]], 70, 80)));
+        assert!(!low.overlaps(&prism(&[[8, 8], [8, 0], [0, 8]], 71, 80)));
+        let corner = BlockPos::new(5, 65, 5);
+        let corner = Shape::Box(BlockBox::new(corner, corner));
+        assert!(!low.overlaps(&corner) && !corner.overlaps(&low) && corner.overlaps(&high));
+        assert!(!low.overlaps(&Shape::Nowhere) && !Shape::Nowhere.overlaps(&corner));
+    }
+
+    #[test]
+    fn blocks_are_counted_up_to_a_limit() {
+        // 9 + 8 + ... + 1 columns with 11 blocks each.
+        let shape = prism(&[[0, 0], [8, 0], [0, 8]], 60, 70);
+        assert!(shape.is_larger_than(494) && !shape.is_larger_than(495));
+        let edge = 30_000_000;
+        let huge = [[-edge, -edge], [edge, -edge], [edge, edge]];
+        assert!(prism(&huge, -64, 319).is_larger_than(30_000));
+        let flat = shape.between(0, 0);
+        assert!(flat.is_larger_than(44) && !flat.is_larger_than(45));
+    }
 
     #[test]
     fn a_prism_ends_at_its_heights_and_its_outline() {

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use soulkit::testing::Rng;
-use soulkit_protect::testing::{ANNA, BEN, BLOCKS, USING, answers};
-use soulkit_protect::{Subject, What, ask};
+use soulkit_protect::testing::{ANNA, BEN, BLOCKS, MACHINES, NATURE, USING, answers};
+use soulkit_protect::{BlockState, Subject, What, ask};
 
 use super::*;
 use crate::decide::{Nobody, Why};
@@ -10,7 +10,7 @@ use crate::flag::{self, Flag, Group, Standing, State, Value};
 use crate::region::{Person, Region, RegionId, Shape};
 use crate::rule::Otherwise;
 use crate::set::{RegionNo, RegionSet};
-use crate::settings::Settings;
+use crate::settings::{Blocks, Settings};
 use crate::view::WorldKey;
 
 const KIM: u128 = 3;
@@ -541,7 +541,37 @@ fn using() {
             "yes".to_owned(),
         ),
         ("a player uses a crafting table next door", "yes".to_owned()),
-        ("a player steps on a plate next door", no),
+        ("a player steps on a plate next door", no.clone()),
+        ("a player presses a button next door", no.clone()),
+        ("a player walks through a tripwire next door", no.clone()),
+        ("a player sets off a sensor next door", no.clone()),
+        (
+            "a burning player goes out in powder snow next door",
+            no.clone(),
+        ),
+        ("a player lights a candle next door", no.clone()),
+        ("a player puts out a candle next door", no.clone()),
+        ("a player lights a campfire next door", no.clone()),
+        ("a player puts out a campfire next door", no.clone()),
+        ("a player uses bone meal on wheat next door", no.clone()),
+        ("a player uses bone meal on grass next door", no.clone()),
+        ("a player tills next door", no.clone()),
+        ("a player writes on a sign next door", no.clone()),
+        ("a player dyes a sign next door", no.clone()),
+        ("a player takes the book of a lectern next door", no.clone()),
+        (
+            "a player copies a chest with its contents next door",
+            "yes".to_owned(),
+        ),
+        ("a player turns what is in a frame next door", no.clone()),
+        ("a player breaks a frame next door", no.clone()),
+        ("a player takes a lead off its knot next door", no.clone()),
+        ("a player clicks an interaction next door", no.clone()),
+        ("a player trades next door", "yes".to_owned()),
+        ("a player mounts a horse next door", no.clone()),
+        ("a player dresses an armour stand next door", no.clone()),
+        ("a player places an armour stand next door", no.clone()),
+        ("a player places a boat next door", no.clone()),
     ];
     assert_eq!(answers(&Protection::new(&world, &Nobody), USING), expected);
 
@@ -552,8 +582,102 @@ fn using() {
         .iter()
         .filter(|(_, answer)| answer == "yes")
         .collect();
-    assert_eq!(allowed.len(), 1);
-    assert_eq!(allowed[0].0, "a player uses a crafting table next door");
+    let names: Vec<_> = allowed.iter().map(|(name, _)| *name).collect();
+    assert_eq!(
+        names,
+        [
+            "a player uses a crafting table next door",
+            "a player copies a chest with its contents next door",
+            "a player trades next door",
+        ]
+    );
+}
+
+#[test]
+fn machines() {
+    let world = world(regions(&[
+        &format!("anna 0..15 *{ANNA}"),
+        &format!("ben 20..35 *{BEN}"),
+    ]));
+    let [anna, ben] = ["anna", "ben"].map(|name| world.regions.find(&id(name)).unwrap());
+    let no = |region| format!("no: {:?}", Why::NotMember { region });
+    let refused = [
+        ("a hopper takes from a chest next door", no(ben)),
+        ("a hopper in between takes from a chest at home", no(anna)),
+        ("a hopper minecart takes from a chest at home", no(anna)),
+        ("a dispenser lights TNT next door", no(ben)),
+        ("sand from in between lands at home", no(anna)),
+        ("sand from nowhere lands at home", no(anna)),
+    ];
+    let answers = answers(&Protection::new(&world, &Nobody), MACHINES);
+    let answers: Vec<_> = answers
+        .into_iter()
+        .filter(|(_, answer)| answer != "yes")
+        .collect();
+    assert_eq!(answers, refused);
+}
+
+#[test]
+fn nature_asks_only_flags_and_a_player_is_no_exception() {
+    let rows = |lines: &[&str]| {
+        let mut world = world(regions(lines));
+        let mut settings = Settings::default();
+        settings.regions.high_frequency_flags = true;
+        world.settings = Arc::new(settings);
+        let answers = answers(&Protection::new(&world, &Nobody), NATURE);
+        let refused = answers.into_iter().filter(|(_, answer)| answer != "yes");
+        refused.map(|(name, _)| name).collect::<Vec<_>>()
+    };
+    let underfoot = "water freezes underfoot";
+    assert_eq!(rows(&["anna 0..15 +1"]), [underfoot]);
+    assert_eq!(
+        rows(&[
+            "anna 0..15 vine-growth=deny fire-spread=deny lava-fire=deny frosted-ice-form=allow"
+        ]),
+        [
+            "fire spreads",
+            "a block burns away",
+            "lava lights a fire",
+            "kelp grows",
+            "vines grow"
+        ]
+    );
+
+    let world = world(regions(&["town 0..15 *3 leaf-decay=deny:nonmembers"]));
+    // Nobody is behind it, whoever the handler names.
+    assert!(!may(&world, Action::DecayLeaves, player(KIM), 5));
+}
+
+#[test]
+fn a_setting_forbids_everybody_and_everywhere() {
+    let torch = BlockState(7);
+    let mut world = world(regions(&["town 0..15 *3"]));
+    let mut settings = Settings::default();
+    settings.ignition.block_lighter = true;
+    settings.dynamics.disable_leaf_decay = true;
+    settings.physics.disable_water_damage_blocks = vec!["torch".to_owned()];
+    let states = (0..9).map(|state| if state == 7 { "torch" } else { "stone" }.to_owned());
+    world.blocks = Arc::new(Blocks::find(&settings, states).0);
+    world.settings = Arc::new(settings);
+    let answer = |action, what, place| {
+        let mut case = Case::new(action, what);
+        let ground = Protection::new(&world, &Nobody);
+        let places = [at(place)];
+        let all = ask::all(&ground, &mut case, &places, || player(KIM));
+        let each = ask::each(&ground, &mut case, &places, || player(KIM), |_| {});
+        assert_eq!(all, each);
+        assert_eq!(all, ground.explain(&case, places[0]).1);
+        all
+    };
+    for place in [5, 500] {
+        for action in [Action::Light, Action::DecayLeaves] {
+            assert_eq!(answer(action, What::Nothing, place), Err(Why::Setting));
+        }
+        assert_eq!(answer(Action::GrowCrop, What::Nothing, place), Ok(()));
+        let flows = |block| answer(Action::FlowWater, What::Block(block), place);
+        assert_eq!(flows(torch), Err(Why::Setting));
+        assert_eq!(flows(BlockState(6)), Ok(()));
+    }
 }
 
 /// Section 4 of the specification word for word: through all regions, without order or shortcut.
@@ -824,7 +948,7 @@ fn random_regions_are_decided_as_the_specification_says() {
                 case.from = Some(block(&mut random));
             }
             let places: Vec<_> = (0..=random.below(6)).map(|_| block(&mut random)).collect();
-            let rule = rule::of(action);
+            let rule = rule::of(action, &world.settings);
             let slow = |place, questions| {
                 let slow = Slow {
                     world: &world,
