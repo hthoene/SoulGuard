@@ -130,7 +130,7 @@ Commands look like this:
 - Circles are refused. The parent must not be `__global__` [T] and must be in the same world **[A]**.
 - Removing a region with children needs `-f` (children too) or `-u` (children lose their parent).
 - Redefining a parent keeps its children [RN 7.0.6].
-- **A parent with a higher priority than its child covers the child.** The original documents this as a trap [PR]. `setparent` and `setpriority` therefore warn, but do it.
+- **A parent with a higher priority than its child covers the child,** also if the parent lies elsewhere or has no place at all [T]. The original documents this as a trap [PR]. `setparent` and `setpriority` therefore warn, but do it.
 
 ### 3.4 The global region
 
@@ -157,15 +157,15 @@ SoulGuard follows the chain back to the first cause: arrow → bow → player, p
 
 ### 4.2 Which regions count
 
-1. Take all regions that contain the affected block, plus the global region with the lowest rank.
-2. Sort by priority. Regions of equal priority form one level.
-3. Within a level, a region counts before its own parents: where the child says something, the parent is not asked.
+1. Take all regions that contain the affected block **and all their parents, wherever these lie, also those without a place** [T]. The global region comes last, below all others.
+2. Sort them by priority, each parent by its own. Regions of equal priority form one level.
+3. **A child covers its parents:** a parent is left out if a child of it, directly or through others, counts here with the same or a higher priority. Nothing is lost, because the child has taken over what the parent says. A parent with a higher priority than all its children here is a region of its own and is asked before them [T].
 
 ### 4.3 Is the subject a member
 
 - **A player** is a member of a region if named as owner or member there or in one of its parents, or belongs to a named permission group.
-- **For a flag on a parent**, a member of one of its children at this place also counts as a member [PR], unless the parent has the higher priority: then the parent is asked first, and a member of the child alone is a non-member there [T]. The same holds for owners. A parent without a place, or one that does not lie here, is never asked first, so its priority plays no part **[A]**.
-- **A place** is a member of a region if it lies in it, or in one of its parents, or in a region that shares a name in `nonplayer-protection-domains` with it. A place counts as owner, too.
+- **Membership is asked of the region whose turn it is** [T]. If a child has a flag from its parent, the flag's group is asked of the child: its own members count, and those of the parent. If the parent is asked itself, because it has the higher priority, only the people named in it or in its own parents count; a member of the child alone is a non-member there. Of two children of one parent at the same place each is asked for itself: a member of one is a non-member in the other. The same holds for owners.
+- **A place** is a member of a region if it lies in it, or in one of its parents, or in a region that shares a name in `nonplayer-protection-domains` with it. A place counts as owner, too. So a piston in a child is a stranger to a parent that has the higher priority and does not lie there, and stands still [T].
 - With `use-max-priority-association = true`, a place belongs only to the regions of the highest priority it lies in. The global region always works that way: a place inside any other region is not a member of the global region [G].
 - **An unknown subject** is a member of nothing.
 
@@ -175,10 +175,12 @@ Go through the levels from the highest priority down:
 
 1. Leave out regions with `passthrough allow` that have no `build` value of their own for this subject.
 2. If a remaining region of this level has `build` set for this subject: one deny refuses, otherwise allow permits. Done.
-3. Otherwise, if regions remain: the subject must be a member of **every** one of them, except parents of another region on this level. Done.
+3. Otherwise, if regions remain: the subject must be a member of **every** one of them. Done.
 4. Otherwise go to the next level.
 
 If no level decides, the action is permitted.
+
+A child left out in step 1 does not cover its parents here: they are asked at their own priority, wherever they lie [T]. So `passthrough allow` on a child alone does not open it; its parent then protects the place, and members of the child alone may not build. On the parent it opens both.
 
 ### 4.5 May it do this: flags of an action
 
@@ -193,8 +195,8 @@ So flags are exceptions to membership, in both directions, and `use allow` on `_
 
 ### 4.6 The value of a flag at a place
 
-1. Go through the levels from the highest priority down. A region counts for the flag if it has it, itself or from a parent, **and** the subject belongs to the flag's region group there.
-2. The first level with such a region decides. Regions whose child on this level also has a value **for this subject** are left out. So where the subject is not in the group of the child's flag, the parent's value holds [T]. That is also so if the parent does not lie here itself: for whom the group leaves out, the child's flag counts as not set, and the child takes over the parent's **[A]**.
+1. Go through the levels from the highest priority down. For each region look for the flag on the region itself, then on its parents, one after the other. The first one whose region group takes in the subject gives the value; the group is asked as in 4.3. So where the subject is not in the group of the child's flag, the parent's value holds, wherever the parent lies [T].
+2. The first level on which a region has a value decides.
 3. Several values on one level: for allow/deny flags one deny wins. For lists (`deny-spawn`, `blocked-cmds`, `allowed-cmds`) the lists are joined. For all others the region whose id comes first in the alphabet wins. The original calls the last two cases undefined [F]; ours is always the same.
 4. If no region has it, the flag's default holds (section 7).
 
@@ -213,6 +215,10 @@ For events without any subject (snow falls, a mob appears naturally) the subject
 | `market` gets priority 10 | permitted: only the highest level counts |
 | `market` has `town` as its parent, same priority; Kim is a member of `market` | permitted; and members of `town` may build in `market` too |
 | `town` priority 5 and parent of `market` priority 0; Kim is a member of `market` | refused: the parent covers the child |
+| `template` (no place, priority 5) is the parent of `plot` (priority 0); Kim owns `plot` | refused, and pistons in `plot` stand still: the parent covers the child from afar |
+| The same, `template` has `block-break -g members allow` | Kim may break, but not place: `template` says nothing to Kim, then `plot` has the flag from it and Kim is a member of `plot` |
+| `template` (no place) is the parent of `plot`, same priority; `plot` has `passthrough allow` | only people of `template` may build; Kim, who owns `plot`, may not |
+| `east` (Kim is a member) and `west` (nobody) overlap, both children of `template` with `use -g nonmembers deny`, `west` with the lower priority | no doors for Kim: `east` says nothing to Kim, in `west` Kim is a stranger |
 | `town` with `pvp -g nonmembers deny`, `market` over it without being a child; Kim belongs to `market` | Kim is not a member of `town`: no PvP |
 | The same, `market` is a child of `town` | Kim counts as a member of `town`: the deny does not hold for Kim |
 | `event` with priority 10, `passthrough allow`, `pvp allow` over `town` | PvP allowed, building still decided by `town` |
@@ -1008,6 +1014,8 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | 11 | Hopper blocks and hopper minecarts pulling and pushing, inside, outside and over the border; minecart created by command or placed by a member or a stranger. | Section 6. | a minecart may empty containers of its own region |
 | 12 | A stranger hits 15 kinds of monsters, a bat and 8 kinds of peaceful beings. | Monsters and the bat are hurt, the others not. The enderman kept its health for a member too; no refusal came. | the same, except bats |
 | 13 | `regions.yml` written by the original after `setparent`, `spawn`, `teleport`. | Section 16.2. | the same |
+| 14 | Child with a parent that lies there, lies elsewhere or has no place, with lower, equal and higher priority, also with one more region in between; two children of one parent at one place. Owner and member of each, and a stranger, break and place: without flags, with `block-break` and `block-place` or `build` on parent or child or both, each group, allow and deny; `passthrough` on either; `greeting` on both. | Sections 4.2 to 4.6. Where the parent lies made no difference in any case: it counts with its own priority. For whom the child's group leaves out, the parent's value holds. Owners of the child are owners for the parent's flag, unless the parent has the higher priority. | the priority of a parent from elsewhere plays no part; a member of one child counts for all children; a child with `passthrough allow` is open to all if its parent lies elsewhere |
+| 15 | A piston in the child, with the parents of row 14; at a new spot each time, because the original remembers its answer for some seconds. | It works, except under a parent with higher priority that does not lie there. In the parent it may push into the child. | works always |
 
 **Not seen,** so these stay as written: the rows named below the tables in section 5; whether `interact deny` also keeps members from mounting; explosions other than creepers and TNT at a border; everything still marked **[A]** elsewhere, none of which holds up a package.
 
