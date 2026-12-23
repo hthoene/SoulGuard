@@ -24,6 +24,7 @@ import time
 import urllib.request
 import uuid
 
+from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
 
 RELEASE = "0.1.0-beta.38"
@@ -302,7 +303,7 @@ def test_players(server, worlds, ask, check):
     for world in ("world", "world_nether"):
         (worlds / world / "regions.yml").write_text("regions: {}\n")
         server.ask(f"rg load -f -w {world}", rf"{world} is loaded\. Regions: 0\.")
-    server.wait_for(r"handlers that rest: \[Break, Place, .*Pass\]", 10)
+    server.wait_for(r"handlers that rest: \[.*Break\).*Pass\)", 10)
     server.ask("forceload add 200 200 239 209", "force loaded")
     while "failed" in server.ask("execute if loaded 239 0 209", r"Test (passed|failed)"):
         time.sleep(0.1)
@@ -336,7 +337,7 @@ def test_players(server, worlds, ask, check):
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text(protected())
     ask("rg load -w world", r"world is loaded\. Regions: 3\.")
-    server.wait_for(r"handlers that wake: \[Break, Place, .*Pass\]", 10, start)
+    server.wait_for(r"handlers that wake: \[.*Break\).*Pass\)", 10, start)
     tries(anna, 201, True)
     tries(ben, 203, False, ours)
     tries(anna, 211, True)
@@ -376,7 +377,7 @@ def test_players(server, worlds, ask, check):
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text("regions: {}\n")
     server.ask("rg load -w world", r"world is loaded\. Regions: 0\.")
-    server.wait_for(r"handlers that rest: \[Break, Place, .*Pass\]", 10, start)
+    server.wait_for(r"handlers that rest: \[.*Break\).*Pass\)", 10, start)
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
@@ -687,11 +688,12 @@ def test_build(wasm):
     for file, text in ((town, regions(3)), (nether, BROKEN)):
         file.parent.mkdir(parents=True)
         file.write_text(text)
-    (town.parent / "config.toml").write_text("commands.familiar-names = false\n" + WORLD_SETTINGS)
+    (town.parent / "config.toml").write_text("commands.familiar-names = false\n" + WORLD_SETTINGS + BORDERS)
     server = Server(wasm, again=True)
     saw(r"world is loaded\. Regions: 3\.")
     saw(r"worlds/world/regions\.yml:2: fly: Unknown flag")
     saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
+    saw(r"worlds/world/config\.toml: strict\.copper-golems does nothing yet")
     saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
     saw(r"worlds/world_nether/regions\.yml: Until this is repaired")
 
@@ -714,6 +716,11 @@ def test_build(wasm):
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
     test_players(server, worlds, ask, check)
+    ben = Player(server, "Ben")
+    server.ask("deop Ben", "operator")
+    test_borders(server, town, check)
+    light(ben, server, check)
+    ben.leave()
 
     # Killed while it writes a large file.
     town.write_text(regions(20_000))
