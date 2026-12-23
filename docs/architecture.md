@@ -282,9 +282,10 @@ pub trait Protects: Send + Sync + 'static {
     fn tells(&self, refusal: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool;
     /// Message and particles for the player who tried it.
     fn tell(&self, ctx: &Ctx<'_>, player: u128, refusal: &Refusal<'_, Self::Why>);
+    /// The place a mob belongs to; by default where it is.
+    fn place_of(&self, being: &EntityMut<'_>) -> Option<Location>;
     // Movement: `here` (is this another place than before?), `enter` (may the player?),
     // `wants` (game mode, time … that hold there), `crossed` (greetings and the like).
-    // Mobs: `place_of` (the block a mob belongs to; by default where it is).
 }
 
 /// Something that may not happen.
@@ -499,10 +500,12 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | no source; one spread comes as BLOCK_IGNITE and BLOCK_SPREAD, only the first is asked |
 | Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE; ENTITY_BLOCK_FORM for snow golems and ice underfoot | its flag or its setting in `dynamics`; `snow-fall-blocks`; ice underfoot a protecting region | G8 | no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there; sculk comes as BLOCK_SPREAD, SCULK_BLOOM before it is not needed |
 | Trees | STRUCTURE_GROW | a protecting region | G8 | names only the sapling; asked is the largest box its tree can take, from the catalog |
-| Explosions | ENTITY_EXPLODE, EXPLOSION_PRIME, TNT_PRIME | a protecting region, an explosion flag or setting | G9 | a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny` **[O2]**; who lit the TNT is remembered from TNT_PRIME; no event for the dragon |
-| Fighting | ENTITY_DAMAGE, PLAYER_ATTACK_ENTITY, KNOCKBACK, PLAYER_FISH, ENTITY_COMBUST, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, PLAYER_LAUNCH_PROJECTILE, PROJECTILE_HIT | a protecting region, `invincible`, a setting of `player-damage`, somebody with `/god` | G9 | attacker asked at the victim's place **[O1]** |
-| Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK, LIGHTNING_STRIKE, ENTITY_TRANSFORM | its flag or setting | G9 | |
-| Vehicles | VEHICLE_CREATE, VEHICLE_ENTER, VEHICLE_DAMAGE, VEHICLE_DESTROY | a protecting region | G9 | |
+| Explosions | ENTITY_EXPLODE | a protecting region, an explosion flag or setting | G9 | comes before the damage and before the blocks break, so the shared part remembers the last 64 explosions with whoever is behind them, for the damage that follows; a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny`; no event for the dragon |
+| Fighting | ENTITY_DAMAGE, VEHICLE_DAMAGE, ENTITY_COMBUST, PLAYER_FISH, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, GAMEPLAY_ACTION for frames and lingering potions | a protecting region, a flag about fighting, `disable-mob-damage` | G9 | attacker asked at the victim's place and at their own |
+| Shooting at blocks | PROJECTILE_HIT, GAMEPLAY_ACTION for arrows on plates | a protecting region | G9 | TNT is asked for here and not at TNT_PRIME, which does not name an arrow without a shooter |
+| What does not hurt players **(own)** | ENTITY_DAMAGE, ENTITY_COMBUST, PLAYER_DEATH, PLAYER_JOIN | `invincible`, `fall-damage`, a setting of `player-damage`, `anti-wolf-dumbness`, `auto-invincible` | G9 | |
+| Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
+| Vehicles | VEHICLE_ENTITY_COLLISION, VEHICLE_MOVE for empty ones | `strict.pushing-vehicles`; never in SoulGuard, whose minecarts may roll | G9 | placing and mounting belong to "Using", hitting to "Fighting" |
 | Portals | PORTAL_CREATE | a protecting region with `nether-portal-protection` | G9 | names the traveller, but nobody for a portal lit by hand; no event for the End's exit portal |
 | Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering | G10 | no riders of living mounts |
 | Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
@@ -556,7 +559,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 2. **A dispenser is asked once,** at BLOCK_DISPENSE with the block in front of it. It comes before every effect, and refusing it keeps the item in each case tried. Later events for the same shot are incomplete, and refusing them loses items.
 3. **Right clicks on blocks are decided at PLAYER_INTERACT.** For doors, levers, pots, stripping, waxing and most others nothing follows. Using an item without a block (`USE_ITEM`) names no place: buckets, boats and lily pads are decided at PLAYER_BUCKET, ENTITY_PLACE and BLOCK_PLACE.
 4. **Nature names only the target.** Fluids, pistons and falling blocks have a source; fire, grass, vines and sculk have none. SoulGuard's flags need only the target; SoulPlots needs the source, so its rule for these is open until Soulshale names it.
-5. **Shooter, attacker and igniter are fields of the event** and cost nothing, except at an explosion of TNT: there the igniter has to be remembered from TNT_PRIME or the `parent` of ENTITY_SPAWN. A property for it does not exist, only the being's NBT (3 to 7 µs).
+5. **Shooter, attacker and igniter are fields of the event** and cost nothing, except at an explosion of TNT: there the igniter stands only in the being's NBT (3 to 7 µs), as does the owner of what was shot and of a tame animal. `behind.rs` reads it, and only where a region has a say.
 6. **One handler per kind of event.** As soon as one handler of a kind is awake, Soulshale also calls the resting ones of this kind.
 
 **Blocks and players**
@@ -635,7 +638,20 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 | VEHICLE_MOVE | **after** each step of a boat or minecart, with and without riders | both | **cannot be refused.** An empty one that rolls over a border arrives here |
 | Living mounts | | | no event with the rider's or the mount's old and new place; ENTITY_MOVE gives the same place twice and does not come for each step |
 
-**Not seen,** because the setting did not bring it about: an enderman carrying a block, a ravager in leaves, a copper golem carrying items, a trial spawner. Their events stay as read in the documentation; the package concerned tries them.
+**Tried later** (G9, beta.38, both builds, `scripts/fights.py`):
+
+| What | Seen |
+|---|---|
+| Explosion | ENTITY_EXPLODE, then ENTITY_DAMAGE and VEHICLE_DAMAGE of all beings, then the blocks break. A byte 0 in `destroy` keeps a block. The flag for fire cannot be asked block by block, so it is taken away if a block stays. |
+| Enderman with a block, ravager in leaves | ENTITY_CHANGE_BLOCK for each block, refusing works |
+| Trial spawner | ENTITY_SPAWN with the reason `TRIAL_SPAWNER`, no PRE_CREATURE_SPAWN |
+| Wind charge at doors | the doors are in the list of ENTITY_EXPLODE and are left out one by one |
+| Arrow of a dispenser or a command | `shooter` empty, `ORIGIN` is the place of launch |
+| Arrow at a frame | ENTITY_DAMAGE, then HANGING_BREAK; refusing the first is enough |
+| Cushion that is hit | only ENTITY_DAMAGE |
+| `/ride` | VEHICLE_ENTER as well, so refusing holds for commands, too |
+
+**Not seen,** because the setting did not bring it about: a copper golem carrying items. Its events stay as read in the documentation.
 
 ---
 
@@ -760,6 +776,10 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Falling block refused to land | disappears without an item; the handler drops it |
 | Who lit a TNT that explodes, also through other TNT | only in the TNT's NBT, not at all in a chain |
 | Blocks the ender dragon breaks; the End's exit portal | no event (L6) |
+| Beings pushed by an explosion, by wind or by a mace | no event, also when the damage is refused; the push reaches into regions |
+| Where an explosion lights fires | no BLOCK_IGNITE; the handler takes all of its fire away if one block stays |
+| Who threw the trident that called a bolt | neither in LIGHTNING_STRIKE nor in ENTITY_TRANSFORM |
+| Who lit the TNT in a sulfur cube | not known; its subject is unknown |
 | `may` telling containers, doors, animals, monsters and players apart | missing; it carries a position or a UUID. Our own handlers are not affected |
 | A copper golem moving items between chests; a jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.copper-golems` and `strict.jukeboxes` wait for it |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
@@ -925,6 +945,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S2 no region here | 0.06 µs, 340 instructions |
 | S3 up to four regions | 0.28 to 0.32 µs, 1,210 instructions |
 | S5 1,000 blocks, regions and decisions only | 9 µs |
+| S5 on a server, the whole handler for ENTITY_EXPLODE (native, beta.38, load 78 on 32 cores, least of 12 and in brackets the median) | 1,900 blocks: 34 µs (42) with one region, 116 µs (151) with 20 around it, 0.66 ms (0.72) with 150, where each block is decided on its own; TNT with 225 blocks: 40, 51 and 77 µs. Each being hurt: 0.1 to 1.5 µs |
 | S8 a flag; a new region | 9 µs; about 30 µs |
 | S9 reading the file (17 MB, 32 MB/s) and building the state | 0.54 s |
 | S10 | 16 MB; 28 MB if each region has a text of its own |

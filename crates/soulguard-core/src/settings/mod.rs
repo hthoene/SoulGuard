@@ -7,6 +7,7 @@
 mod blocks;
 mod mobs;
 mod nature;
+mod players;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -21,12 +22,15 @@ use soulkit::settings;
 pub use blocks::{BlockSet, Blocks};
 pub use mobs::Mobs;
 pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
+pub use players::PlayerDamage;
 
 /// The name of the file.
 pub const FILE: &str = "config.toml";
 
 /// The settings that exist only for the whole server. In the file of a world they are mistakes.
 pub const ONLY_SERVER: &[&str] = &[
+    "auto-invincible",
+    "auto-invincible-group",
     "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
@@ -54,6 +58,11 @@ settings! {
     pub struct Settings {
         /// Whether a player sees a little smoke at the block or being that was refused to them.
         use_particle_effects: bool = true => Switch,
+        /// Only here, not for single worlds. Whether everybody with the permission
+        /// soulguard.auto-invincible has god mode from joining on.
+        auto_invincible: bool = false => Switch,
+        /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
+        auto_invincible_group: bool = false => Switch,
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
@@ -62,6 +71,7 @@ settings! {
         ignition: Ignition,
         fire: Fire,
         mobs: Mobs,
+        player_damage: PlayerDamage,
         dynamics: Dynamics,
         regions: Regions,
         strict: Strict,
@@ -139,6 +149,9 @@ settings! {
         spreading: bool = false => Switch,
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch,
+        /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
+        /// interact and ride.
+        pushing_vehicles: bool = false => Switch,
     }
 }
 
@@ -159,6 +172,18 @@ settings! {
         /// Whether water and lava flow into a region only from places that belong to it, as with
         /// pistons. Works only together with high-frequency-flags.
         protect_against_liquid_flow: bool = false => Switch,
+        /// Whether the flag of an explosion also protects beings and things, such as minecarts and
+        /// armour stands, where it is deny.
+        explosion_flags_block_entity_damage: bool = true => Switch,
+        /// Whether a mob that attacks somebody who cannot be hurt because of the flag invincible
+        /// disappears.
+        invincibility_removes_mobs: bool = false => Switch,
+        /// Whether mobs belong to the regions of the place where they came into the world. Otherwise
+        /// it is the place where they are, so one that walks into a region counts as a member.
+        use_entity_origin: bool = false => Switch,
+        /// Whether nobody comes through a nether portal who would make a new one where they may not
+        /// build.
+        nether_portal_protection: bool = true => Switch,
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,
@@ -338,11 +363,10 @@ mod tests {
     fn settings_only_for_the_server_exist() {
         let mut names = Vec::new();
         for part in Settings::default().parts("") {
-            names.extend(
-                part.entries
-                    .iter()
-                    .map(|entry| format!("{}.{}", part.path, entry.name)),
-            );
+            names.extend(part.entries.iter().map(|entry| {
+                let name = format!("{}.{}", part.path, entry.name);
+                name.trim_start_matches('.').to_owned()
+            }));
         }
         for name in ONLY_SERVER {
             assert!(names.iter().any(|known| known == name), "{name}");

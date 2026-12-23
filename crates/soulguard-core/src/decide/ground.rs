@@ -3,7 +3,7 @@
 use std::fmt;
 
 use soulkit::pos::{BlockBox, BlockPos};
-use soulkit_protect::{Action, Case, Few, Ground, Spot};
+use soulkit_protect::{Action, Case, Few, Ground, Spot, What};
 
 use super::here::{Ranked, silent};
 use super::{Acting, Here, Identity, Step, Why};
@@ -51,7 +51,7 @@ impl<'a> Protection<'a> {
     pub fn explain(&self, case: &Case, place: BlockPos) -> (Vec<Step>, Result<(), Why>) {
         let mut steps = Vec::new();
         let rule = rule::of(case.action, &self.world.settings);
-        if rule::forbidden(case.action, self.world).has(case.what) {
+        if rule::forbidden(case.action, self.world).has(case.what, self.identity) {
             steps.push(Step::Setting);
             return (steps, Err(Why::Setting));
         }
@@ -69,11 +69,28 @@ impl<'a> Protection<'a> {
                 .decide(rule.source, &acting, &mut note)
         });
         let answer = source.and_then(|()| {
-            Here::new(self.world, place)
-                .ranked()
-                .decide(rule.questions, &acting, &mut note)
+            let here = Here::new(self.world, place);
+            let ranked = here.ranked();
+            ranked.decide(rule.questions, &acting, &mut note)?;
+            self.is_named(rule, ranked, case.what, &mut note)
         });
         (steps, answer)
+    }
+
+    /// Whether a list of beings refuses what this is about.
+    #[inline]
+    fn is_named(
+        &self,
+        rule: &Rule,
+        here: &Ranked<'_>,
+        what: What,
+        note: &mut impl FnMut(Step),
+    ) -> Result<(), Why> {
+        let (Some(list), What::Being(being)) = (rule.list, what) else {
+            return Ok(());
+        };
+        let is_it = |name: &str| self.identity.is_type(being.number, name);
+        here.is_listed(list, &Acting::nature(), is_it, note)
     }
 
     /// What an admin has written for refusals like this one, from the first of these places that
@@ -183,7 +200,7 @@ impl Near<'_> {
     /// Prepares the subject and asks where the action comes from.
     #[inline]
     fn begin(&self, case: &Case) -> Result<Acting<'_>, Why> {
-        if self.forbidden.has(case.what) {
+        if self.forbidden.has(case.what, self.protection.identity) {
             return Err(Why::Setting);
         }
         if !self.protection.world.is_open && !self.rule.is_free() {
@@ -207,14 +224,18 @@ impl Near<'_> {
     #[inline]
     fn answers(
         &self,
-        acting: &Acting<'_>,
+        (acting, what): (&Acting<'_>, What),
         places: &[BlockPos],
         mut each: impl FnMut(usize, Result<(), Why>) -> Result<(), Why>,
     ) -> Result<(), Why> {
         let decide = |at| {
             self.at(at, |here| {
-                self.ranked(here)
-                    .decide(self.rule.questions, acting, &mut silent)
+                let here = self.ranked(here);
+                here.decide(self.rule.questions, acting, &mut silent)?;
+                let Self {
+                    protection, rule, ..
+                } = self;
+                protection.is_named(rule, &here, what, &mut silent)
             })
         };
         if let [only] = places {
@@ -251,7 +272,7 @@ impl Spot for Near<'_> {
     #[inline]
     fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Why> {
         let acting = self.begin(case)?;
-        self.answers(&acting, places, |_, answer| answer)
+        self.answers((&acting, case.what), places, |_, answer| answer)
     }
 
     #[inline]
@@ -266,12 +287,23 @@ impl Spot for Near<'_> {
             (0..places.len()).for_each(stay);
             return Ok(());
         }
-        self.answers(&acting, places, |index, answer| {
-            if answer.is_err() {
-                stay(index);
+        let is_strict = |why| {
+            let of = |question: &Question| matches!(why, Why::Flag { flag, .. } if question.flags.contains(&flag));
+            self.rule.is_strict && self.rule.source.iter().any(of)
+        };
+        let all = self.answers((&acting, case.what), places, |index, answer| {
+            match answer {
+                Err(why) if is_strict(why) => return Err(why),
+                Err(_) => stay(index),
+                Ok(()) => {}
             }
             Ok(())
-        })
+        });
+        if all.is_err() {
+            // One place keeps all of them.
+            (0..places.len()).for_each(stay);
+        }
+        Ok(())
     }
 }
 

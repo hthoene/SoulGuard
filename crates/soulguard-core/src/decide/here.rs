@@ -237,6 +237,30 @@ impl<'a> Ranked<'a> {
         Ok(())
     }
 
+    /// Whether this list flag refuses something: `is_it` says whether an entry means it.
+    pub(super) fn is_listed(
+        &self,
+        flag: Flag,
+        acting: &Acting<'_>,
+        is_it: impl Fn(&str) -> bool,
+        note: &mut impl FnMut(Step),
+    ) -> Result<(), Why> {
+        if !self.set.used().has(flag) {
+            return Ok(());
+        }
+        for holder in self.holders(flag, acting).as_slice().iter().flatten() {
+            let region = self.set.get(holder.from);
+            if let Some(Value::List(list)) = region.and_then(|region| region.flags.value(flag))
+                && list.iter().any(|entry| is_it(entry))
+            {
+                note(holder.step(flag, State::Deny));
+                return Err(holder.why(flag));
+            }
+        }
+        note(Step::Unset(flag));
+        Ok(())
+    }
+
     /// Whether the subject may build here, by section 4.4 of the specification.
     #[inline]
     fn may_build(&self, acting: &Acting<'_>, note: &mut impl FnMut(Step)) -> Result<(), Why> {
