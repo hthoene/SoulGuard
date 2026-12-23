@@ -832,7 +832,7 @@ Done on 2026-12-23 with a throwaway plugin that wrote down every event, on `v0.1
 
 So calling a handler is cheap, building an event need not be: the item of a hopper's event travels as text and is read again for each event. That part is reported to Soulshale. Events of fluids and pistons were not measured; fluids do not run on the thread that was measured.
 
-**The build `dev-20261223-1200` cannot be used for SoulGuard:** nearly every event with a block, PLAYER_INTERACT and BLOCK_PLACE among them, gives `NONE` as state (4.4 was read from beta.37 there). Reported to Soulshale.
+**The build `dev-20261223-1200` cannot be used for SoulGuard:** nearly every event with a block, PLAYER_INTERACT and BLOCK_PLACE among them, gives `NONE` as state (4.4 was read from beta.37 there). Until Soulshale has corrected that, SoulGuard is tested on `v0.1.0-beta.37` and on no `dev` build.
 
 ### 9.3 Targets
 
