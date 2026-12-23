@@ -1026,6 +1026,8 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | `/stoplag` | **later** | Deletes beings of a whole server; Soulshale limits its load by itself. |
 | `/locate` | **later** | Rare; waits for a call that sets one player's compass. |
 | `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
+| `chorus-fruit-teleport` | **later, as soon as Soulshale has the event** | Eating chorus fruit reports no teleport today. The flag can be set already; the answer says that it does nothing yet. |
+| A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |
 | Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
 | `vine-like-rope-ladders`, `allow-portal-anywhere` | **later** | Rare, and both work against the game's own rules on every change of a neighbour, so they are costly. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **later, with a specification of its own** | Not part of the original, but widely used: about 50 flags. Our own design. |
