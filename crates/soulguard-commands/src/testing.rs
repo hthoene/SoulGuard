@@ -1,6 +1,7 @@
 //! A small server for the tests of the commands: two worlds, a few players, and senders in it.
 
 use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use soulguard_core::decide::Identity;
@@ -48,6 +49,8 @@ struct State {
     is_spectator: bool,
     backups: usize,
     warnings: Vec<Message>,
+    folder: PathBuf,
+    report: String,
 }
 
 impl Town {
@@ -66,6 +69,8 @@ impl Town {
             is_spectator: false,
             backups: 0,
             warnings: Vec::new(),
+            folder: PathBuf::new(),
+            report: String::new(),
         })))
     }
 
@@ -157,6 +162,16 @@ impl Town {
         let english = english();
         let warnings = &self.state().warnings;
         warnings.iter().map(|what| english.text(what)).collect()
+    }
+
+    /// Gives the plugin a folder.
+    pub fn lies_in(&self, folder: &Path) {
+        self.state().folder = folder.to_owned();
+    }
+
+    /// The last file for an admin.
+    pub fn report(&self) -> String {
+        self.state().report.clone()
     }
 
     pub fn close(&self) {
@@ -285,6 +300,19 @@ impl Server for Town {
     fn back_up(&self, _: WorldKey) -> Result<(), Message> {
         self.state().backups += 1;
         Ok(())
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.state().folder.clone()
+    }
+
+    fn renew_settings(&self) {}
+
+    fn write_report(&self, lines: &[Message]) -> Result<String, Message> {
+        let english = english();
+        let lines: Vec<_> = lines.iter().map(|line| english.text(line)).collect();
+        self.state().report = lines.join("\n");
+        Ok("import-report.txt".to_owned())
     }
 
     fn warn(&self, what: Message) {

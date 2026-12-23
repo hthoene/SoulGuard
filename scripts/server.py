@@ -714,6 +714,7 @@ def test_build(wasm):
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
     test_players(server, worlds, ask, check)
+    try_import(server, wasm, config, ask, check)
 
     # Killed while it writes a large file.
     town.write_text(regions(20_000))
@@ -742,6 +743,34 @@ def test_build(wasm):
     check(config.read_text() == settings, "names are replaced only once")
     server.stop()
     report("ok ", build, "stopped")
+
+
+def try_import(server, wasm, config, ask, check):
+    """Takes over a folder of the plugin admins come from."""
+    # A WASM plugin sees only its own folder.
+    old = (config.parent if wasm else server.folder / "plugins") / "WorldGuard"
+    settings = "ignition:\n    block-lighter: true\nsummary-on-start: false\n"
+    files = {"config.yml": settings, "worlds/castle/regions.yml": regions(3)}
+    for name, text in files.items():
+        (old / name).parent.mkdir(parents=True, exist_ok=True)
+        (old / name).write_text(text)
+    before = config.read_text()
+    ask("soulguard import", r"The old world castle has no world with its name here")
+    config.write_text(before)
+    ask("soulguard import -n -w castle=world", r"Nothing has changed yet")
+    check(config.read_text() == before, "-n changes nothing")
+    ask("soulguard import -w castle=world", r"world: regions taken over: 3\.")
+    server.wait_for(r"world: fly: SoulGuard does not know this flag.*town", 10)
+    server.wait_for(r"config\.yml:3: summary-on-start: ", 10)
+    server.wait_for(r"The whole list is in import-report\.txt", 10)
+    check(config.read_text() == before.replace("block-lighter = false", "block-lighter = true"), "one setting changed")
+    check("fly: allow" in (config.parent / "worlds/world/regions.yml").read_text(), "the regions are in the file")
+    ask("rg info -w world p2", r"Parents: .*town")
+    ask("soulguard import -w castle=world", r"There are regions already: world")
+    ask("soulguard import -f -w castle=world", r"world: regions taken over: 0, here already: 3")
+    check({name: (old / name).read_text() for name in files} == files, "the old folder is as it was")
+    config.write_text(before)
+    shutil.rmtree(old)
 
 
 def try_regions(ask, check, file):

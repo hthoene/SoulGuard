@@ -4,6 +4,8 @@
 
 - `/soulguard version` shows version, build and server, also as `/worldguard version` and `/wg version`. `commands.familiar-names = false` in `plugins/soulguard/config.toml` switches these two names off.
 - Regions are read from `plugins/soulguard/worlds/<world>/regions.yml`, in the format WorldGuard's users know, and saved in the background. A broken file is never written over, the last five versions are kept, and an edit by hand while the server runs is noticed.
+- `/soulguard import` takes over regions, flags and settings from the folder of WorldGuard, which stays as it is. `-n` only shows what would happen, `-w <old>=<new>` names a world that is called otherwise here, `-f` adds the missing regions to worlds that have some. What cannot be taken over is named with world, region and reason, in full in `import-report.txt`.
+- A flag that permits something to a group SoulGuard does not know no longer permits it to everybody; it stays in the file without effect.
 - `/rg load` reads the regions again, `/rg save` writes them now.
 - `/rg define`, `redefine`, `remove`, `addowner`, `addmember`, `removeowner`, `removemember`, `flag`, `flags`, `info`, `list`, `setpriority` and `setparent` with the aliases, switches and permissions WorldGuard's users know. A region comes from the selection in SoulEdit or, with `-b x1,y1,z1,x2,y2,z2`, from two corners.
 - `/rg claim` lets players make regions of their own from their selection, within `max-claim-volume` and `max-region-count-per-player` and not over regions of others. `claim-only-inside-existing-regions` and `set-parent-on-claim` as WorldGuard's users know them.

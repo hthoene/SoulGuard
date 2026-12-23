@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -16,7 +16,7 @@ use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
 use soulguard_core::view::{View, World, WorldKey};
-use soulkit::files::Problem;
+use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
 use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
@@ -26,6 +26,8 @@ use crate::needs::Handlers;
 
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
+/// What an import could not take over.
+const REPORT: &str = "import-report.txt";
 
 /// When regions are saved after a change.
 const WAIT: Wait = Wait {
@@ -46,8 +48,8 @@ struct Shared {
     /// The plugin's.
     folder: PathBuf,
     settings: Arc<Settings>,
-    /// The blocks these settings name, known as soon as there is a world.
-    blocks: OnceLock<Arc<Blocks>>,
+    /// What worlds without a file of their own have; known as soon as there is a world.
+    base: Mutex<Option<Base>>,
     state: State<View>,
     /// Follow every change of the state.
     handlers: Handlers,
@@ -55,6 +57,9 @@ struct Shared {
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     texts: OnceLock<Arc<Texts>>,
 }
+
+/// Settings and the blocks they name.
+type Base = (Arc<Settings>, Arc<Blocks>);
 
 #[derive(Debug)]
 struct Files {
@@ -120,7 +125,7 @@ impl Worlds {
         let shared = Arc::new(Shared {
             folder,
             settings: Arc::new(settings),
-            blocks: OnceLock::new(),
+            base: Mutex::default(),
             state: State::new(View::default()),
             handlers,
             files: Mutex::default(),
@@ -136,7 +141,33 @@ impl Worlds {
         self.shared.texts.get_or_init(|| Arc::clone(texts));
     }
 
-    /// The settings of the whole server.
+    /// The plugin's folder.
+    pub fn folder(&self) -> &Path {
+        &self.shared.folder
+    }
+
+    /// Reads the settings of all worlds again. Those that exist only for the whole server stay as
+    /// they were at the start. Touches files.
+    pub fn renew_settings(&self) {
+        self.shared.renew_settings();
+    }
+
+    /// Writes lines for an admin into a file, in place of earlier ones, and answers its name.
+    /// Touches files.
+    pub fn write_report(&self, lines: &[Message]) -> std::result::Result<String, Message> {
+        let mut text = String::new();
+        if let Some(texts) = self.shared.texts.get() {
+            for line in lines {
+                text.push_str(&texts.plain(line));
+                text.push('\n');
+            }
+        }
+        let written = files::write(&self.shared.folder.join(REPORT), text.as_bytes());
+        written.map_err(|error| Problem::failed(REPORT, &error).message())?;
+        Ok(REPORT.to_owned())
+    }
+
+    /// The settings of the whole server, as they were at the start.
     pub fn settings(&self) -> &Settings {
         &self.shared.settings
     }
@@ -299,9 +330,7 @@ impl Shared {
             .next();
         let name = world_name(&about.id, &about.folder, &default.unwrap_or_default());
         let key = key(world);
-        let blocks = self
-            .blocks
-            .get_or_init(|| self.find_blocks(&self.settings, settings::FILE));
+        let (settings, blocks) = self.base();
         let taken = self.state.change(&self.handlers, |view| {
             if view.world(key).is_some() {
                 return Err(());
@@ -317,8 +346,8 @@ impl Shared {
             let name: Arc<str> = other.unwrap_or_else(|| name.clone()).into();
             let mut next = view.clone();
             next.insert(World {
-                settings: Arc::clone(&self.settings),
-                blocks: Arc::clone(blocks),
+                settings: Arc::clone(&settings),
+                blocks: Arc::clone(&blocks),
                 ..World::closed(key, Arc::clone(&name))
             });
             Ok((next, (name, is_other)))
@@ -363,21 +392,52 @@ impl Shared {
         true
     }
 
+    /// What worlds without a file of their own have.
+    fn base(&self) -> Base {
+        if let Some(base) = &*lock(&self.base) {
+            return base.clone();
+        }
+        // Asks the server, so without the lock.
+        let blocks = self.find_blocks(&self.settings, settings::FILE);
+        let base = (Arc::clone(&self.settings), blocks);
+        lock(&self.base).get_or_insert(base).clone()
+    }
+
+    fn renew_settings(&self) {
+        let (settings, problems) = settings::load(&self.folder);
+        self.log(&problems);
+        let blocks = self.find_blocks(&settings, settings::FILE);
+        *lock(&self.base) = Some((Arc::new(settings), blocks));
+        for name in self.named(&Which::All) {
+            self.set_up(&name);
+        }
+    }
+
+    /// Reads the settings of a world and puts them into force. Says what is wrong.
+    fn set_up(&self, name: &Arc<str>) {
+        let (folder, shown) = self.folder_of(name);
+        let (base, blocks) = self.base();
+        let (settings, problems) = settings::load_world(&base, &folder, &shown);
+        self.log(&problems);
+        let (settings, blocks) = if settings == *base {
+            (base, blocks)
+        } else {
+            let file = format!("{shown}/{}", settings::FILE);
+            let blocks = self.find_blocks(&settings, &file);
+            (Arc::new(settings), blocks)
+        };
+        // Without the world there is nothing to set.
+        let _ = self.edit(name, |world| {
+            world.settings = Arc::clone(&settings);
+            world.blocks = Arc::clone(&blocks);
+            Ok(())
+        });
+    }
+
     /// Reads the settings and regions of a world that has come, and says what is wrong.
     fn open(&self, name: &Arc<str>) {
-        let (folder, shown) = self.folder_of(name);
-        let (settings, problems) = settings::load_world(&self.settings, &folder, &shown);
-        self.log(&problems);
-        if settings != *self.settings {
-            let blocks = self.find_blocks(&settings, &format!("{shown}/{}", settings::FILE));
-            let settings = Arc::new(settings);
-            // Without the world there is nothing to set.
-            let _ = self.edit(name, |world| {
-                world.settings = Arc::clone(&settings);
-                world.blocks = Arc::clone(&blocks);
-                Ok(())
-            });
-        }
+        self.set_up(name);
+        let shown = self.folder_of(name).1;
         match self.load(name, true) {
             Ok((count, problems)) => {
                 self.log(&problems);

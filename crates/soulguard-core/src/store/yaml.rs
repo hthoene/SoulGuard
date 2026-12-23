@@ -21,14 +21,14 @@ const MAX_KEY: usize = 1000;
 
 /// Why a file cannot be used, and in which line.
 #[derive(Debug)]
-pub(super) struct Damage {
-    pub(super) line: usize,
-    pub(super) what: Message,
+pub(crate) struct Damage {
+    pub(crate) line: usize,
+    pub(crate) what: Message,
 }
 
 /// A piece of a file.
 #[derive(Clone, Debug)]
-pub(super) enum Piece<'a> {
+pub(crate) enum Piece<'a> {
     Text(Text<'a>),
     List,
     Map,
@@ -38,20 +38,20 @@ pub(super) enum Piece<'a> {
 
 /// A single value, as text.
 #[derive(Clone, Debug)]
-pub(super) struct Text<'a> {
-    pub(super) content: Cow<'a, str>,
+pub(crate) struct Text<'a> {
+    pub(crate) content: Cow<'a, str>,
     /// Whether it stands there without quotes.
     is_plain: bool,
     tag: Option<Box<str>>,
 }
 
 /// A piece and its line.
-pub(super) type Placed<'a> = (Piece<'a>, usize);
+pub(crate) type Placed<'a> = (Piece<'a>, usize);
 
 /// A value with everything in it.
-pub(super) type Node<'a> = Vec<Placed<'a>>;
+pub(crate) type Node<'a> = Vec<Placed<'a>>;
 
-pub(super) struct Yaml<'a> {
+pub(crate) struct Yaml<'a> {
     parser: Parser<'a, StrInput<'a>>,
     /// Values with a name, by the parser's number for it.
     named: HashMap<usize, Rc<Node<'a>>>,
@@ -62,7 +62,7 @@ pub(super) struct Yaml<'a> {
 }
 
 impl Damage {
-    pub(super) fn new(line: usize, key: &'static str) -> Self {
+    pub(crate) fn new(line: usize, key: &'static str) -> Self {
         Self {
             line,
             what: Message::new(key),
@@ -81,10 +81,15 @@ impl From<ScanError> for Damage {
 
 impl Text<'_> {
     /// Whether it says that there is nothing.
-    pub(super) fn is_nothing(&self) -> bool {
+    pub(crate) fn is_nothing(&self) -> bool {
         self.is_plain
             && self.tag.is_none()
             && matches!(&*self.content, "" | "~" | "null" | "Null" | "NULL")
+    }
+
+    /// Whether it stands there without quotes, so that it can be a number or a word with a meaning.
+    pub(crate) const fn is_plain(&self) -> bool {
+        self.is_plain && self.tag.is_none()
     }
 
     /// Adds it as it can stand anywhere in one line.
@@ -114,7 +119,7 @@ impl Text<'_> {
 }
 
 impl<'a> Yaml<'a> {
-    pub(super) fn new(text: &'a str) -> Self {
+    pub(crate) fn new(text: &'a str) -> Self {
         Self {
             parser: Parser::new_from_str(text),
             named: HashMap::new(),
@@ -125,7 +130,7 @@ impl<'a> Yaml<'a> {
     }
 
     /// The beginning of the file's only value; `None` if it has none.
-    pub(super) fn begin(&mut self) -> Result<Option<Placed<'a>>, Damage> {
+    pub(crate) fn begin(&mut self) -> Result<Option<Placed<'a>>, Damage> {
         loop {
             match self.event()? {
                 (Event::StreamStart | Event::DocumentStart(_) | Event::Nothing, _) => {}
@@ -136,7 +141,7 @@ impl<'a> Yaml<'a> {
     }
 
     /// Makes sure that nothing follows.
-    pub(super) fn finish(&mut self) -> Result<(), Damage> {
+    pub(crate) fn finish(&mut self) -> Result<(), Damage> {
         loop {
             match self.event()? {
                 (Event::DocumentEnd | Event::Nothing, _) => {}
@@ -147,7 +152,7 @@ impl<'a> Yaml<'a> {
     }
 
     /// The next piece within a list or a map.
-    pub(super) fn next(&mut self) -> Result<Placed<'a>, Damage> {
+    pub(crate) fn next(&mut self) -> Result<Placed<'a>, Damage> {
         while let Some((node, at)) = self.repeats.last_mut() {
             if let Some(piece) = node.get(*at) {
                 *at += 1;
@@ -162,7 +167,7 @@ impl<'a> Yaml<'a> {
     }
 
     /// The next key of a map with its line; `None` at the end of the map.
-    pub(super) fn key(&mut self) -> Result<Option<(Text<'a>, usize)>, Damage> {
+    pub(crate) fn key(&mut self) -> Result<Option<(Text<'a>, usize)>, Damage> {
         match self.next()? {
             (Piece::Text(key), line) => check_key(&key, line).map(|()| Some((key, line))),
             (Piece::End, _) => Ok(None),
@@ -171,7 +176,7 @@ impl<'a> Yaml<'a> {
     }
 
     /// Everything that belongs to the value beginning with this piece.
-    pub(super) fn node(&mut self, first: Placed<'a>) -> Result<Node<'a>, Damage> {
+    pub(crate) fn node(&mut self, first: Placed<'a>) -> Result<Node<'a>, Damage> {
         let mut depth = 0;
         let mut node = Vec::new();
         let mut piece = first;
@@ -277,7 +282,7 @@ fn written(tag: &Tag) -> Box<str> {
 
 /// A value in one line, as it can stand behind any key or in any list. Its texts and kinds stay
 /// the same.
-pub(super) fn in_one_line(node: &Node<'_>) -> Result<String, Damage> {
+pub(crate) fn in_one_line(node: &Node<'_>) -> Result<String, Damage> {
     /// What stands around, and how many texts, lists and maps it has so far.
     enum Around {
         List(usize),

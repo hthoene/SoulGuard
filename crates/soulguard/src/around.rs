@@ -1,5 +1,6 @@
 //! The server as the commands see it: worlds, players, and what other plugins know of them.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use soulguard_commands::seen::{Edit, Location, NoPlayer};
@@ -96,6 +97,18 @@ impl Server for Around {
 
     fn back_up(&self, world: WorldKey) -> std::result::Result<(), Message> {
         self.worlds.back_up(world)
+    }
+
+    fn folder(&self) -> PathBuf {
+        self.worlds.folder().to_owned()
+    }
+
+    fn renew_settings(&self) {
+        self.worlds.renew_settings();
+    }
+
+    fn write_report(&self, lines: &[Message]) -> std::result::Result<String, Message> {
+        self.worlds.write_report(lines)
     }
 
     fn warn(&self, what: Message) {
