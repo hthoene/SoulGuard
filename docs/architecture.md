@@ -94,7 +94,9 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `region` | one file per subcommand of `/rg` |
 | `player` | `/god`, `/heal`, `/slay`, `/stack` |
 | `admin` | `/soulguard …`, `/stopfire`, `/allowfire` |
-| `access` | permission for a command on one region (`.own.`, `.member.`) |
+| `access` | which world and region a command is about, and permission for it (`.own.`, `.member.`) |
+| `seen` | what commands know of the server: the trait `Server`, which the plugin fills in and tests replace; the one way to change regions |
+| `look` | how the parts of an answer look; `value`: flags as they are typed and shown; `similar`: names that were perhaps meant |
 
 | `soulguard` | Holds |
 |---|---|
@@ -105,7 +107,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `worlds` | names of worlds, reading and saving their files |
 | `messages` | greetings, farewells, titles, notices, the texts of refusals |
 | `contract` | `may_area`, placeholders, our own events |
-| `selection` | asking SoulEdit |
+| `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
+| `names` | names to UUIDs and back, also of players who are offline |
 | `input` | commands, suggestions, wand |
 
 | `soulkit-protect` | Holds |
@@ -392,7 +395,7 @@ A **grid with several cell sizes**: 16, 64, 256, 1024 … blocks. A region is en
 The function follows section 4 of the specification literally:
 
 1. World closed: refused. No region here and nothing set on the global region: permitted.
-2. Add the parents that do not lie here but have a say (below), and order all by priority, insertion sort on the stack.
+2. Add the parents, also those that do not lie here (below), and order all by priority, insertion sort on the stack.
 3. For each flag of the action: find its value level by level.
 4. No flag decided: the `build` answer.
 5. Refused, and the subject is a player: only now ask for bypass and, for `pvp`, other plugins.
@@ -406,11 +409,11 @@ What makes it quick:
 - **The explanation** is the same function with something that writes down its steps; everybody else passes nothing, which the compiler removes.
 - **Permissions are asked last.** `soulguard.region.bypass.<world>` is only asked when the answer would be "no". Whoever may build costs no permission question, and no permission is cached, so a change by a permission plugin counts at once.
 
-**A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal, no flag of the action is used and no parent from elsewhere was added in step 2: a place in the child does not belong to such a parent [O15].
+**A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal, no flag of the action is used and no parent from elsewhere stands above its children: a place in the child does not belong to such a parent [O15].
 
 **Nature** (leaves, snow, spreading): only the flags are asked, never `build`.
 
-**Parents in step 2 [O14]:** a parent counts with its own priority, wherever it lies. Most of the time a child covers it, and then it is not needed: everything it says is found by the walk from the child upwards. It is added only if its priority is higher than that of every child here, or, for the `build` answer, if the children that would cover it have `passthrough allow`. So a region without a parent costs nothing more, one with a parent a comparison of priorities per step, and the second case is only looked at in worlds that use `passthrough`. Parents have no entry in the grid's cell, so the list for the decision holds number and priority only. Adding depends on nothing but the regions found; "same regions, same answer" (3.4) stays true.
+**Parents in step 2 [O14]:** a parent counts with its own priority, wherever it lies. The list for the decision holds number, priority and one mark for each region found and for all their parents: whether a child with the same or a higher priority covers it. Whoever is marked is passed over, because everything it says is found by the walk from the child upwards. The marks are made once, before the first flag, by one walk up from each region found. Only the `build` answer looks again at a marked parent, in worlds that use `passthrough`: a child with `passthrough allow` does not cover it. So a region without a parent costs nothing more, one with a parent a comparison of priorities per step. The list depends on nothing but the regions found; "same regions, same answer" (3.4) stays true.
 
 **Groups in step 3 [O5], [O6], [O14]:** the group of a flag is asked of the region whose turn it is, also if the flag comes from one of its parents. There is no search for children in which the subject might be a member.
 
@@ -759,7 +762,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 
 Making and reading a text costs some µs, once per typed command. If nobody answers, SoulEdit is missing and the command names `-b`. A table of functions stays the plan for patterns, masks and brushes after SoulEdit 1.0, where speed matters.
 
-`soft-depends = ["souledit"]` loads SoulEdit first; nothing else ties the two together.
+SoulEdit is asked when a command needs it, so neither has to be loaded first and nothing else ties the two together.
 
 **Edits.** SoulEdit asks the protection contract. Until `may_area` exists it asks twice per changed block in the background: with our 0.1 to 0.3 µs about 2 to 6 seconds of computing for 10 million blocks **[A]**, spread over its workers, never on a tick. With `may_area` it is next to nothing.
 

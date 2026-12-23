@@ -6,15 +6,31 @@
 
 use std::path::Path;
 
-use soulkit::config::{self, Choice, Switch, Whole};
+use soulkit::config::{self, ChatColor, Choice, Switch, Whole};
 use soulkit::files::Problem;
+use soulkit::message::Tone;
+use soulkit::palette::{Color, Palette};
 use soulkit::settings;
 
 /// The name of the file.
 pub const FILE: &str = "config.toml";
 
 /// The settings that exist only for the whole server. In the file of a world they are mistakes.
-pub const ONLY_SERVER: &[&str] = &["commands.familiar-names"];
+pub const ONLY_SERVER: &[&str] = &[
+    "commands.familiar-names",
+    "colors.result",
+    "colors.error",
+    "colors.hint",
+    "colors.heading",
+    "colors.heading-line",
+    "colors.text",
+    "colors.label",
+    "colors.value",
+    "colors.name",
+    "colors.in-answers",
+    "colors.command",
+    "colors.parent",
+];
 
 settings! {
     /// SoulGuard's settings. A wrong value is reported with its line, and its default stays in force.
@@ -27,6 +43,8 @@ settings! {
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
+        regions: Regions,
+        colors: Colors,
     }
 }
 
@@ -70,6 +88,69 @@ settings! {
         /// Where regions overlap, only those with the highest priority there say who is a member.
         /// Advisable for plots in a town, whose people shall not count as members of the plots.
         use_max_priority_association: bool = false => Switch,
+    }
+}
+
+settings! {
+    pub struct Regions {
+        /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
+        /// at each step of fire and fluids costs time as soon as a region has one of them.
+        high_frequency_flags: bool = false => Switch,
+        /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
+        /// soulguard.region.locationoverride may set others all the same.
+        location_flags_only_inside_regions: bool = false => Switch,
+    }
+}
+
+settings! {
+    /// Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green,
+    /// dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple,
+    /// yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it.
+    pub struct Colors {
+        /// What a command has done or found.
+        result: Option<Color> = Some(Color::LightPurple) => ChatColor,
+        /// What went wrong, warnings, and "none" and "nobody" in /rg info.
+        error: Option<Color> = Some(Color::Red) => ChatColor,
+        /// Hints and explanations.
+        hint: Option<Color> = Some(Color::Gray) => ChatColor,
+        /// Titles of lists.
+        heading: Option<Color> = Some(Color::White) => ChatColor,
+        /// The lines on both sides of a title and of the page number. "none" leaves them out.
+        heading_line: Option<Color> = Some(Color::Yellow) => ChatColor,
+        /// What stands between the values in lists and in /rg info, and descriptions in the help.
+        text: Option<Color> = Some(Color::White) => ChatColor,
+        /// What a value belongs to, such as "Owners" in /rg info.
+        label: Option<Color> = Some(Color::Blue) => ChatColor,
+        /// Values in lists and in /rg info: players, corners, numbers, what a flag is set to.
+        value: Option<Color> = Some(Color::Yellow) => ChatColor,
+        /// Names of regions, flags and commands in lists, most of them to click on.
+        name: Option<Color> = Some(Color::Gold) => ChatColor,
+        /// Names and values in the answer of a command, such as the region that was made.
+        in_answers: Option<Color> = None => ChatColor,
+        /// Commands a message offers to type or click.
+        command: Option<Color> = Some(Color::Aqua) => ChatColor,
+        /// The parents of a region in /rg info.
+        parent: Option<Color> = Some(Color::Green) => ChatColor,
+    }
+}
+
+impl Colors {
+    /// Which tone has which colour.
+    pub const fn palette(&self) -> Palette {
+        Palette::new()
+            .with(Tone::Plain, self.result)
+            .with(Tone::Error, self.error)
+            .with(Tone::Marked, self.error)
+            .with(Tone::Quiet, self.hint)
+            .with(Tone::Heading, self.heading)
+            .with(Tone::Line, self.heading_line)
+            .with(Tone::Neutral, self.text)
+            .with(Tone::Label, self.label)
+            .with(Tone::Value, self.value)
+            .with(Tone::Accent, self.name)
+            .with(Tone::Saved, self.in_answers)
+            .with(Tone::Command, self.command)
+            .with(Tone::Place, self.parent)
     }
 }
 
@@ -120,7 +201,8 @@ mod tests {
         let folder = folder("settings-world");
         fs::write(folder.join(FILE), "commands.familiar-names = false").unwrap();
         let (server, problems) = load(&folder);
-        assert!(problems.is_empty() && !server.commands.familiar_names);
+        // The setting the file lacks is added, which is no mistake.
+        assert!(problems.iter().all(Problem::is_notice) && !server.commands.familiar_names);
         let world = folder.join("worlds/world");
         assert_eq!(load_world(&server, &world, ""), (server.clone(), vec![]));
 
