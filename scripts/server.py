@@ -4,6 +4,9 @@
 usage: server.py run [--wasm]                     starts it with its console; `stop` ends it
        server.py test                             tries both builds: commands, settings, files, and
                                                   what players may do
+       server.py tricks [--native|--wasm] [<case>...]
+                                                  the cases of docs/known-tricks.md, both builds side by
+                                                  side; takes minutes
        server.py measure [--wasm] <command>...    tick time and peak memory after each command
 
 Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the server you accept
@@ -12,6 +15,7 @@ Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux.
 
 import atexit
 import hashlib
+import json
 import os
 import pathlib
 import platform
@@ -24,8 +28,10 @@ import threading
 import time
 import urllib.request
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 import fights
+import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
 
@@ -81,10 +87,11 @@ def server_program():
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False, again=False):
-        """With `again` everything stays as the server before it left it."""
+    def __init__(self, wasm, console=False, again=False, part=""):
+        """With `again` everything stays as the server before it left it. Servers side by side are a
+        `part` of the run each."""
         kind = "wasm" if wasm else "native"
-        self.folder = TARGET / "server" / kind
+        self.folder = TARGET / "server" / (kind + part)
         if again:
             properties = (self.folder / "server.properties").read_text()
             self.port = int(re.search(r"server-port=(\d+)", properties)[1])
@@ -849,6 +856,56 @@ def try_restart(ask):
     ask(info, r"Parents: .*town")
 
 
+def try_tricks(builds, names):
+    """All cases or those named, without stopping at a failure. The topics run side by side, each on servers
+    of its own. The results of a build are in target/server/tricks-<build>.json."""
+    build_tester()
+    found = {}
+
+    def one(wasm, topic):
+        results = found[wasm, topic] = []
+        for settings, text in tricks.SETTINGS.items():
+            cases = tricks.chosen(topic, names, settings)
+            if cases:
+                try:
+                    results += try_topic(wasm, topic, settings, text, cases)
+                except (SystemExit, Exception) as end:
+                    results.append({"case": topic, "what": f"the run itself: {end!r}", "right": False})
+
+    with ThreadPoolExecutor(int(os.environ.get("SERVERS", "4"))) as pool:
+        list(pool.map(lambda job: one(*job), [(wasm, topic) for topic in tricks.TOPICS for wasm in builds]))
+    wrong = 0
+    for wasm in builds:
+        build = "wasm" if wasm else "native"
+        results = [one for topic in tricks.TOPICS for one in found[wasm, topic]]
+        (TARGET / "server" / f"tricks-{build}.json").write_text(json.dumps(results, indent=1))
+        for one in results:
+            if not one["right"]:
+                wrong += 1
+                report("FAILED", build, one["case"], one["what"], one.get("why", ""))
+    report(sum(map(len, found.values())), "tried,", wrong, "not as expected")
+    if wrong:
+        sys.exit(1)
+
+
+def try_topic(wasm, topic, settings, text, cases):
+    server = Server(wasm, part=f"-{topic}")
+    config = next((server.folder / "plugins").rglob("config.toml"))
+    server.stop()
+    for world in ("world", "world_nether", "world_the_end"):
+        folder = config.parent / "worlds" / world
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "config.toml").write_text(tricks.ALWAYS + text)
+    (config.parent / "worlds/world/regions.yml").write_text(tricks.regions())
+    server = Server(wasm, again=True, part=f"-{topic}")
+    anna, ben = Player(server, "Anna"), Player(server, "Ben")
+    trial = tricks.Trial(server, anna, ben, "WASM" if wasm else "native", settings, sys.stdout)
+    trial.ready()
+    trial.run(cases)
+    server.stop()
+    return trial.results
+
+
 def measure(wasm, commands):
     server = Server(wasm)
     for command in commands:
@@ -869,6 +926,13 @@ def measure(wasm, commands):
 
 def main():
     match sys.argv[1:]:
+        case ["tricks", *rest]:
+            builds = [False] * ("--wasm" not in rest) + [True] * ("--native" not in rest)
+            names = [a for a in rest if not a.startswith("--")]
+            if not os.environ.get("SKIP_BUILD"):
+                subprocess.run([ROOT / "scripts/package.sh"], check=True)
+            try_tricks(builds, names)
+            return
         case ["run" | "test" | "measure" as mode, *rest]:
             wasm = "--wasm" in rest
             commands = [a for a in rest if a != "--wasm"]

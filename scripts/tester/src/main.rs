@@ -5,9 +5,11 @@
 //! - `slot <0-8>`, `look <yaw> <pitch>`
 //! - `use main|off`: a right click in the air
 //! - `click main|off <dx> <dy> <dz>`: a right click on the block so far from the feet
+//! - `against main|off <dx> <dy> <dz> <side>`: the same on another side than the top: 0 bottom, 2 north,
+//!   3 south, 4 west, 5 east
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
-//! - `sneak on|off`
+//! - `sneak on|off`, `respawn`
 
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
@@ -31,6 +33,7 @@ struct Player {
     at: [f64; 3],
     look: [f32; 2],
     sequence: i32,
+    sneaks: bool,
 }
 
 fn say(what: &str) {
@@ -48,6 +51,26 @@ fn hand(word: &str) -> Hand {
         "main" => Hand::MainHand,
         "off" => Hand::OffHand,
         _ => panic!("not a hand: {word}"),
+    }
+}
+
+/// A right click on the middle of one side of a block.
+fn click(hand: Hand, pos: BlockPos, face: u8, sequence: i32) -> to::UseItemOn {
+    let at = |low, high| match face {
+        f if f == low => 0.0,
+        f if f == high => 1.0,
+        _ => 0.5,
+    };
+    to::UseItemOn {
+        hand,
+        pos,
+        face: face.into(),
+        cursor_x: at(4, 5),
+        cursor_y: at(0, 1),
+        cursor_z: at(2, 3),
+        inside: false,
+        world_border_hit: false,
+        sequence,
     }
 }
 
@@ -90,17 +113,15 @@ impl Player {
                 y_rot,
                 x_rot,
             }),
-            ["click", side, dx, dy, dz] => self.client.send(&to::UseItemOn {
-                hand: hand(side),
-                pos: self.block([dx, dy, dz]),
-                face: 1,
-                cursor_x: 0.5,
-                cursor_y: 1.0,
-                cursor_z: 0.5,
-                inside: false,
-                world_border_hit: false,
-                sequence,
-            }),
+            ["click", side, dx, dy, dz] => {
+                let on = self.block([dx, dy, dz]);
+                self.client.send(&click(hand(side), on, 1, sequence))
+            }
+            ["against", side, dx, dy, dz, face] => {
+                let on = self.block([dx, dy, dz]);
+                self.client
+                    .send(&click(hand(side), on, number(face), sequence))
+            }
             ["break", dx, dy, dz] => self.client.send(&to::PlayerActionPacket {
                 action: DigAction::StartDestroyBlock,
                 pos: self.block([dx, dy, dz]),
@@ -111,15 +132,21 @@ impl Player {
                 entity_id: number(id),
                 hand: hand(side),
                 location: LpVec3(Vec3::new(0.0, 0.5, 0.0)),
-                using_secondary_action: false,
+                using_secondary_action: self.sneaks,
             }),
             ["hit", id] => self.client.send(&to::Attack {
                 entity_id: number(id),
             }),
-            ["sneak", how] => self.client.send(&to::PlayerInput(to::Input {
-                shift: how == "on",
-                ..to::Input::default()
-            })),
+            ["respawn"] => self.client.send(&to::ClientCommand {
+                action: to::ClientCommandAction::PerformRespawn,
+            }),
+            ["sneak", how] => {
+                self.sneaks = how == "on";
+                self.client.send(&to::PlayerInput(to::Input {
+                    shift: self.sneaks,
+                    ..to::Input::default()
+                }))
+            }
             _ => {
                 let command = line
                     .strip_prefix('/')
@@ -200,6 +227,7 @@ fn main() {
         at: [0.0; 3],
         look: [0.0; 2],
         sequence: 0,
+        sneaks: false,
     };
 
     let (sender, lines) = channel();
