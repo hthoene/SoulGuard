@@ -3,6 +3,7 @@
 use soulguard_core::rule::access;
 use soulkit::command::Sender;
 use soulkit::message::Message;
+use soulkit_server::by_target;
 use soulkit_server::sdk::event::{Event as _, LoginEvent, PlayerCommand, PlayerJoin, PlayerLogin};
 use soulkit_server::sdk::{OfflinePlayer, Result, Text, error};
 
@@ -38,7 +39,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
 /// In a sandbox the server does this only if an admin has granted it. Said at the start, because
 /// nothing else would tell.
 pub fn ask_for_grants(plugin: &SoulGuard) {
-    if !cfg!(target_arch = "wasm32") {
+    if by_target(true, false) {
         return;
     }
     let settings = &plugin.worlds.settings().security;
