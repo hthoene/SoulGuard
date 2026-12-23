@@ -383,6 +383,18 @@ def test_using(server, anna, ben, check):
     def passes(condition):
         return "passed" in server.ask(f"execute {around} {condition}", r"Test (passed|failed)")
 
+    # A plate refuses without a word.
+    server.say(f"setblock 207 {y} 206 stone_pressure_plate")
+    for player, may in ((ben, False), (anna, True)):
+        start = len(player.heard)
+        player.go(207.5, y, 206.5)
+        player.do("look 0 45")
+        is_down = "passed" in server.ask(f"execute if block 207 {y} 206 stone_pressure_plate[powered=true]", r"Test (passed|failed)")
+        said = [text for text in player.heard[start:] if "Protected!" in text]
+        check(is_down == may and not said, f"{player.name} may {'' if may else 'not '}press a plate")
+        player.go(x + 0.5, y, z + 0.5)
+    server.say(f"setblock 207 {y} 206 air")
+
     def tries(name, before, item, line, after, what, alone=False):
         """`before` are commands, `after` is what is so if it happened: a condition, or "screen"."""
         for command in (f"kill {beings}", "fill ~-2 ~ ~ ~2 ~2 ~2 air", *before):
@@ -446,18 +458,6 @@ def test_using(server, anna, ben, check):
     server.say(f"execute {around} run fill ~-1 ~-1 ~ ~1 ~-1 ~2 grass_block")
     tries("open a barrel", ["setblock ~ ~ ~ barrel"], "stone", click, "screen", "open containers")
     server.say(f"execute {around} run setblock ~ ~ ~ air")
-
-    # A plate refuses without a word.
-    server.say(f"setblock 207 {y} 206 stone_pressure_plate")
-    for player, may in ((ben, False), (anna, True)):
-        start = len(player.heard)
-        player.go(207.5, y, 206.5)
-        player.do("look 0 45")
-        is_down = "passed" in server.ask(f"execute if block 207 {y} 206 stone_pressure_plate[powered=true]", r"Test (passed|failed)")
-        said = [text for text in player.heard[start:] if "Protected!" in text]
-        check(is_down == may and not said, f"{player.name} may {'' if may else 'not '}press a plate")
-        player.go(x + 0.5, y, z + 0.5)
-    server.say(f"setblock 207 {y} 206 air")
 
     # A chest beside one in the region would become one with it.
     server.say(f"setblock 205 {y} 209 chest[facing=east]")
