@@ -7,6 +7,7 @@ mod few;
 pub mod flag;
 pub mod region;
 pub mod rule;
+pub mod say;
 pub mod set;
 pub mod settings;
 pub mod store;

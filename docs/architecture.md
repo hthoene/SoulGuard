@@ -102,7 +102,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 |---|---|
 | `protects` | the shared protection's trait for SoulGuard: the present state, bypass, what a refusal does besides, what a region wants of a player |
 | `handler` | the events only SoulGuard needs, one file per topic: event in, question to the core, answer out |
-| `needs` | which flag, region or setting wakes which handler |
+| `needs` | which flag, region or setting wakes which handler; follows every change of the state |
+| `identity` | names and permission groups of players, as regions name members |
 | `worlds` | names of worlds, reading and saving their files |
 | `messages` | greetings, farewells, titles, notices, the texts of refusals |
 | `contract` | `may_area`, placeholders, our own events |
@@ -123,7 +124,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 
 | `soulkit-protect-server` | Holds |
 |---|---|
-| `protects` | `Protects`: what a plugin gives and is told |
+| `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
+| `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
 | `handler` | one file per topic: `blocks`, `using`, `pistons`, `fluids`, `hoppers`, `dispensers`, `falling`, `fire`, `explosions`, `growth`, `fighting`, `spawning`, `vehicles`, `portals`, `items`, `movement` |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
@@ -262,17 +264,28 @@ pub struct Case {
 pub trait Protects: Send + Sync + 'static {
     type Why: Copy;
     type Ground<'a>: Ground<Why = Self::Why>;
-    type Here: PartialEq + Default + Send;        // where a player is: regions, a plot
+    type Own: Default + Send + Sync;              // what the plugin itself remembers of a player online
+    type Here: PartialEq + Default + Send;        // where a player is: regions, a plot (G10)
+    /// The players online and the catalog, which the shared part keeps for the plugin.
+    fn kept(&self) -> &Kept<Self>;
     /// Runs `ask` on a world's ground. `None`: nothing is protected in this world.
     fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Self::Ground<'_>) -> R) -> Option<R>;
     /// Only after a refusal and only for players: bypass, or another plugin that permits it.
-    fn overrule(&self, player: u128, case: &Case, why: Self::Why) -> bool;
-    /// After the refusal has been carried out: message, side effects.
-    fn refused(&self, ctx: &Ctx<'_>, case: &Case, places: &[BlockPos], why: Self::Why);
+    fn overrule(&self, player: u128, refusal: &Refusal<'_, Self::Why>) -> bool;
+    /// After every refusal: side effects such as a hopper that breaks. By default nothing.
+    fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>);
+    /// Whether the player is to be told, knowing what they were told last and how long ago.
+    /// By default at most every half second.
+    fn tells(&self, refusal: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool;
+    /// Message and particles for the player who tried it.
+    fn tell(&self, ctx: &Ctx<'_>, player: u128, refusal: &Refusal<'_, Self::Why>);
     // Movement: `here` (is this another place than before?), `enter` (may the player?),
     // `wants` (game mode, time … that hold there), `crossed` (greetings and the like).
     // Mobs: `place_of` (the block a mob belongs to; by default where it is).
 }
+
+/// Something that may not happen.
+pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub places: &'a [BlockPos], pub why: W }
 ```
 
 **How the two fill it**
@@ -286,7 +299,8 @@ pub trait Protects: Send + Sync + 'static {
 | `sift` | bits per set of regions (3.4); an error for the explosion's flag at its centre and for the strict creepers | flag `explosion`, then the plot it started in |
 | `Why` | number of the region and of the flag | which right is missing |
 | `overrule` | `soulguard.region.bypass.<world>`; the event for `pvp` | `soulplots.admin.…` for this kind of action and place |
-| `refused` | message, particles; a hopper breaks | message |
+| `refused` | a hopper breaks | nothing |
+| `tells`, `tell` | after `refusals.repeat-after-ms`; message and smoke | the same text after 5 seconds, another one at once; message |
 | `Here` | regions at the block and number of the state | plot id |
 | `place_of` | with `use-entity-origin` where the mob was created | the default |
 
@@ -456,7 +470,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 - **Handlers are shared or SoulGuard's own** (2.4). Both stand in lists of the same form; what wakes them is SoulGuard's matter in either case and stands in `needs`.
 - **For each handler `needs` names what wakes it:** any protecting region, one of some flags, a setting. Example: the handler for leaves wakes for the flag `leaf-decay` or the setting `dynamics.disable-leaf-decay` and for nothing else. The handler for fluids needs `high-frequency-flags` **and** a flag for fluids or `protect-against-liquid-flow`.
-- **`Needs`** of a world is counted along with every change. The shared `wake` compares the needs of all worlds with what is awake and calls `set_armed` for the difference.
+- **`Needs`** of a world is counted along with every change. SoulGuard's `Handlers` is the `Follow` of the state (3.1) and hands the needs to the shared `wake`. That one compares them with what is awake, calls `set_armed` for the difference and names it in the log at the level `debug`.
 - **Order:** wake first, then swap in the new state; for resting the other way round. So no action slips through between the two. One thread at a time does the switching; if another one has a new wish meanwhile, the first repeats until wish and state agree. No lock is held during the calls.
 - **The protection contract rests, too.** SoulEdit asks per block as soon as any protection plugin is registered. SoulGuard therefore registers with the first protecting region and leaves with the last.
 - A handler can still be called for a world without regions, because Soulshale rests kinds of events and not worlds. It then ends after looking at the world's entry, some 10 ns **[A]** plus the call itself (70 ns, for hoppers 1.3 µs).
@@ -496,13 +510,17 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and a small table for items and beings. A handler then finds the action with one look. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
+Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and, with the packages that need them, a small table for items and beings. A handler then finds the action with one look. The same byte says where the other half of a door, a bed, a tall plant or a double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both. Blocks and tags the server does not know are named on the console. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
 
 **What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Till` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
 
 ### 4.3 Refusing and telling
 
 A rule permits, or refuses with the region and the flag (`Why`, two numbers). The shared `refuse` turns that into cancelling, giving back and sending again, and calls SoulGuard for message and particles as often as `tells` permits (R2): by default at most once every half second per player, for silent actions never. The text of a refusal is only put together when it is sent.
+
+SoulGuard's text comes from the first place that refuses: its `deny-message`, or our own, a red word and the rest grey. `refusals.show` puts it above the hotbar or switches it off, `refusals.repeat-after-ms` is the interval, `use-particle-effects` the smoke; each can differ in one world. `%what%` in a `deny-message` is in the server's language, because the text around it has only one.
+
+Groups are asked only where a region names one, and remembered per player until the group service reports a change. Without such a service nothing is remembered, because one that comes later need not report itself.
 
 ### 4.4 What the events say
 
@@ -867,19 +885,23 @@ So calling a handler is cheap, building an event need not be: the item of a hopp
 
 From section 19 of the specification, for the reference machine. All are goals **[A]** until G16 has measured them.
 
-**Measured so far** with `benches/decide.rs` and `benches/store.rs` on a build server (32 cores, load 3 to 5), 50,000 regions, random places:
+**Measured so far** with `benches/decide.rs`, `benches/store.rs` and `benches/shared.rs` on a build server (32 cores, load 2 to 5), 50,000 regions, random places:
 
 | | Result |
 |---|---|
 | S2 no region here | 0.06 µs, 340 instructions |
-| S3 up to four regions | 0.28 µs, 1,210 instructions |
+| S3 up to four regions | 0.28 to 0.32 µs, 1,210 instructions |
 | S5 1,000 blocks, regions and decisions only | 9 µs |
 | S8 a flag; a new region | 9 µs; about 30 µs |
 | S9 reading the file (17 MB, 32 MB/s) and building the state | 0.54 s |
 | S10 | 16 MB; 28 MB if each region has a text of its own |
 | S11 writing the file, without the disk | 31 ms in the background; below 1 MB more memory |
 | S12 | none |
-| S14 from reading the state to the answer, without catalog and handler: a player breaks; a piston pushes two blocks | 0.30 µs; 0.33 µs |
+| S14 from the catalog to the answer, without Soulshale's call: a player breaks; without the catalog: a piston pushes two blocks | 0.31 µs; 0.33 µs |
+| S15 catalog and shared part, with rules that permit everything | 0.009 µs |
+| Reading the catalog, 30,000 states, without Soulshale's calls | 2.5 ms |
+
+**S1 on a server** (beta.37, nobody online, three servers side by side on a loaded machine, processor time of the whole program per tick): 0.37 to 0.40 ms without a plugin, 0.44 to 0.54 ms with SoulGuard, which has no handler awake but the ones that are always awake. The difference is in the server's main thread, 0.03 to 0.09 ms, and an empty plugin that listens to PLAYER_JOIN or PLAYER_LEAVE costs as much: with such a handler Soulshale handles the input of all players in one phase of its own in every tick. That is reported to Soulshale; handlers at rest, for worlds and for groups cost nothing. In the WASM build the runtime's clock adds 0.2 ms per tick on a thread of its own. Reading the catalog took 40 to 90 ms at the start in both builds, on the same loaded machine.
 
 | | Target | Measured by |
 |---|---|---|
@@ -1053,7 +1075,7 @@ L1 and L2 do not depend on each other and can run side by side.
 | `Priority::LOW` fits together with other plugins | 4.1 | not tried in G2; users |
 | Names `world_nether` and `world_the_end` for the default world | import, permissions | G4 for the server's side; G15 for the import |
 | Reading in `enable` is allowed to take a second | 6.2 | confirmed in G4: no limit for native, 10 seconds for the WASM build |
-| The shared part stays within S15, and `spot` before `cause` avoids most questions to the server | 2.7 | G6; otherwise the handler concerned gets a shorter way, the interface stays |
+| The shared part stays within S15, and `spot` before `cause` avoids most questions to the server | 2.7 | confirmed in G6: 0.009 µs; how many questions are avoided shows with the beings (G9) |
 | What the interface offers is enough for SoulPlots | 2.6 | SoulPlots' architecture plan: yes, with R1 to R6; the squares in G6 to G10 |
 | An event of our own is answered within the same call | 5.3 | G10 |
 

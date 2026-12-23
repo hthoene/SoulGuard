@@ -1,0 +1,97 @@
+//! Names and groups of players, as regions name them as members.
+
+use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use soulguard_core::decide::Identity;
+use soulkit_protect_server::Kept;
+use soulkit_server::sdk::{Result, Uuid, services};
+
+use crate::plugin::SoulGuard;
+
+/// Knows the players online, and the groups of everybody. Copies share it.
+#[derive(Clone)]
+pub struct Known(Arc<Shared>);
+
+struct Shared {
+    kept: Kept<SoulGuard>,
+    /// Counts the changes of groups, so that older ones do not count any more.
+    changes: AtomicU64,
+}
+
+/// What is remembered of a player as long as they are online.
+#[derive(Debug, Default)]
+pub struct Own {
+    /// Their groups in lower case, and at which change they were read.
+    groups: Mutex<Option<(u64, Arc<[String]>)>>,
+}
+
+impl Known {
+    /// Nobody yet. Belongs into `load`, once.
+    pub fn new() -> Result<Self> {
+        let shared = Arc::new(Shared {
+            kept: Kept::default(),
+            changes: AtomicU64::new(0),
+        });
+        let changing = Arc::clone(&shared);
+        services::on_groups_changed(move |_| {
+            changing.changes.fetch_add(1, Ordering::Release);
+        })?;
+        Ok(Self(shared))
+    }
+
+    /// What the handlers keep.
+    pub fn kept(&self) -> &Kept<SoulGuard> {
+        &self.0.kept
+    }
+
+    /// The groups of a player online, read at most once per change.
+    fn groups(&self, player: u128, own: &Own) -> Arc<[String]> {
+        let groups = || own.groups.lock().unwrap_or_else(PoisonError::into_inner);
+        // Read before the groups are, so that a change meanwhile makes them count as old.
+        let change = self.0.changes.load(Ordering::Acquire);
+        if let Some((at, known)) = &*groups()
+            && *at == change
+        {
+            return Arc::clone(known);
+        }
+        // Without a plugin for groups nothing is remembered: one that comes later may not say so.
+        let Some(read) = read_groups(player) else {
+            return Arc::default();
+        };
+        let read: Arc<[String]> = read.into();
+        *groups() = Some((change, Arc::clone(&read)));
+        read
+    }
+}
+
+/// The groups of a player in lower case; `None` if nobody knows any.
+fn read_groups(player: u128) -> Option<Vec<String>> {
+    let mut groups = services::Groups::of(Uuid::from_u128(player), "").ok()?;
+    for group in &mut groups {
+        *group = group.to_lowercase();
+    }
+    Some(groups)
+}
+
+impl Identity for Known {
+    fn is_named(&self, player: u128, name: &str) -> bool {
+        let online = self.0.kept.players.get(player);
+        online.is_some_and(|online| online.name().eq_ignore_ascii_case(name))
+    }
+
+    fn is_in_group(&self, player: u128, group: &str) -> bool {
+        let is_it = |known: &String| known == group;
+        match self.0.kept.players.get(player) {
+            Some(online) => self.groups(player, &online.own).iter().any(is_it),
+            None => read_groups(player).is_some_and(|groups| groups.iter().any(is_it)),
+        }
+    }
+}
+
+impl fmt::Debug for Known {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("Known").field(&self.0.kept).finish()
+    }
+}

@@ -9,6 +9,7 @@
 mod blocks;
 mod explosions;
 mod machines;
+mod using;
 
 use soulkit_protect::Action;
 
@@ -51,6 +52,20 @@ pub fn of(action: Action) -> &'static Rule {
     match action {
         Action::Break => &blocks::BREAK,
         Action::Place => &blocks::PLACE,
+        Action::Operate | Action::PressPlate | Action::CrossTripwire | Action::SetOffSensor => {
+            &using::OPERATE
+        }
+        Action::UseWorkstation => &using::USE_WORKSTATION,
+        Action::OpenContainer => &using::OPEN_CONTAINER,
+        Action::UseAnvil => &using::USE_ANVIL_BLOCK,
+        Action::AdjustBlock | Action::PutOutCandle | Action::EditSign => &using::ADJUST,
+        Action::TurnStatue => &using::TURN_STATUE,
+        Action::Sleep => &using::SLEEP_IN_BED,
+        Action::UseAnchor => &using::USE_ANCHOR,
+        Action::UseBlock => &using::USE_BLOCK,
+        Action::TiltDripleaf => &using::TILT_DRIPLEAF,
+        Action::LightOre => &using::LIGHT_ORE,
+        Action::Trample => &using::TRAMPLE,
         Action::PushBlock => &machines::PUSH_BLOCK,
         Action::Explode => &explosions::EXPLODE,
     }
@@ -105,5 +120,51 @@ impl Rule {
             flags,
             asks_build,
         }
+    }
+
+    /// Whether nobody can forbid it, also where the regions are not known.
+    #[inline]
+    pub(crate) const fn is_free(&self) -> bool {
+        self.questions.is_empty() && self.source.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The flags as section 5 of the specification writes them.
+    fn written(action: Action) -> String {
+        let questions = of(action).questions.iter().map(|question| {
+            let flags: Vec<_> = question.flags.iter().map(|flag| flag.name()).collect();
+            flags.join(", ")
+        });
+        questions.collect::<Vec<_>>().join(" + ")
+    }
+
+    #[test]
+    fn using_blocks_asks_the_flags_of_the_specification() {
+        for (action, flags) in [
+            (Action::Operate, "interact, use"),
+            (Action::PressPlate, "interact, use"),
+            (Action::CrossTripwire, "interact, use"),
+            (Action::SetOffSensor, "interact, use"),
+            (Action::OpenContainer, "chest-access"),
+            (Action::UseAnvil, "use-anvil"),
+            (Action::AdjustBlock, ""),
+            (Action::PutOutCandle, ""),
+            (Action::EditSign, ""),
+            (Action::TurnStatue, "interact + block-place + block-break"),
+            (Action::Sleep, "interact, sleep"),
+            (Action::UseAnchor, "interact, respawn-anchors"),
+            (Action::UseBlock, "interact"),
+            (Action::TiltDripleaf, "use-dripleaf"),
+            (Action::LightOre, "block-place + block-break"),
+            (Action::Trample, "block-trampling"),
+        ] {
+            assert_eq!(written(action), flags, "{action:?}");
+            assert!(of(action).asks_build, "{action:?}");
+        }
+        assert!(of(Action::UseWorkstation).questions.is_empty());
     }
 }

@@ -1,0 +1,13 @@
+{
+  "soulguard.refused.closed": "The regions of this world cannot be read right now, so everything here is protected. Please tell an admin.",
+  "soulguard.refused.head": "Protected!",
+  "soulguard.refused.here": "You are not allowed to %s here.",
+  "soulguard.refused.what.anchor": "use respawn anchors",
+  "soulguard.refused.what.break": "break blocks",
+  "soulguard.refused.what.open": "open containers",
+  "soulguard.refused.what.other": "do that",
+  "soulguard.refused.what.place": "place blocks",
+  "soulguard.refused.what.sign": "write on signs",
+  "soulguard.refused.what.sleep": "sleep",
+  "soulguard.refused.what.use": "use that"
+}

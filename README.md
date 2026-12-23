@@ -2,7 +2,7 @@
 
 Region protection for [Soulshale](https://soulshale.org) servers, as a native plugin written in Rust. It is meant to replace WorldGuard with the commands, flags and settings its users know; it is not connected to WorldGuard or EngineHub.
 
-**State:** at the beginning. Regions can be made, changed and saved; **they do not protect anything yet.**
+**State:** at the beginning. Regions can be made, changed and saved. They protect against players **breaking and placing blocks, and against nothing else yet**: chests, doors, pistons, explosions and all the rest go on as without SoulGuard.
 
 ## Install
 

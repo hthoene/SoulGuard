@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use soulkit::config::{self, ChatColor, Switch};
+use soulkit::config::{self, ChatColor, Choice, Switch, Whole};
 use soulkit::files::Problem;
 use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette};
@@ -38,7 +38,10 @@ settings! {
     /// They hold for all worlds. What differs in one world goes into worlds/<world>/config.toml below
     /// this folder, under the same names; everything that is not there stays as it is here.
     pub struct Settings {
+        /// Whether a player sees a little smoke at the block or being that was refused to them.
+        use_particle_effects: bool = true => Switch,
         commands: Commands,
+        refusals: Refusals,
         protection: Protection,
         regions: Regions,
         colors: Colors,
@@ -51,6 +54,32 @@ settings! {
         /// Whether SoulGuard also answers to the names admins know from elsewhere: /worldguard and /wg.
         /// A name another plugin has already taken stays with it. Takes effect after a restart.
         familiar_names: bool = true => Switch,
+    }
+}
+
+/// Where a player reads something.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Show {
+    /// In the chat.
+    Chat,
+    /// Above the hotbar.
+    ActionBar,
+    /// Not at all.
+    Nowhere,
+}
+
+settings! {
+    /// How a player learns that something was refused. The text itself is in the language files, for
+    /// single regions in the flag deny-message.
+    pub struct Refusals {
+        /// Where the text stands: "chat", "action-bar" (above the hotbar) or "nowhere".
+        show: Show = Show::Chat => Choice(&[
+            ("chat", Show::Chat),
+            ("action-bar", Show::ActionBar),
+            ("nowhere", Show::Nowhere),
+        ]),
+        /// After how many thousandths of a second a player is told again at the earliest. 0: every time.
+        repeat_after_ms: u32 = 500 => Whole(0, 600_000),
     }
 }
 

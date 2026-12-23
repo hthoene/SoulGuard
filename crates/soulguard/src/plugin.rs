@@ -6,18 +6,24 @@ use soulguard_commands::{COMMANDS, Effect, Seen, Server};
 use soulguard_core::settings;
 use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
+use soulkit_protect_server::{Wake, handler};
 use soulkit_server::Kit;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir};
+use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
+use crate::identity::Known;
+use crate::needs::Handlers;
 use crate::worlds::Worlds;
 
 /// The plugin while it is loaded.
 #[derive(Debug)]
 pub struct SoulGuard {
-    kit: Kit<soulguard_commands::SoulGuard>,
-    worlds: Worlds,
+    pub(crate) kit: Kit<soulguard_commands::SoulGuard>,
+    pub(crate) worlds: Worlds,
+    /// Who the players are.
+    pub(crate) known: Known,
 }
 
 impl ConcurrentPlugin for SoulGuard {
@@ -29,11 +35,15 @@ impl ConcurrentPlugin for SoulGuard {
         } else {
             Familiar::Without
         };
+        let known = Known::new()?;
+        let mut wake = Wake::default();
+        handler::register(load, &mut wake)?;
         let palette = settings.colors.palette();
-        let worlds = Worlds::new(folder, settings);
+        let worlds = Worlds::new(folder, settings, Handlers(wake));
         let (own, performing) = (worlds.clone(), worlds.clone());
         let server: Arc<dyn Server> = Arc::new(Around {
             worlds: worlds.clone(),
+            known: known.clone(),
         });
         let select = load.event_kind(around::SELECT)?;
         let kit = Kit::with(
@@ -77,6 +87,8 @@ impl ConcurrentPlugin for SoulGuard {
         kit.texts().use_palette(palette);
         kit.log(&problems);
         kit.load(load)?;
+        // Flags have the colours admins know from elsewhere.
+        kit.texts().read_markup_as(Markup::Legacy);
         worlds.tell(kit.texts());
         load.on::<event::WorldLoad>()
             .priority(Priority::LOWEST)
@@ -88,11 +100,12 @@ impl ConcurrentPlugin for SoulGuard {
                 plugin.worlds.unloaded(event.world());
                 Ok(())
             })?;
-        Ok(Self { kit, worlds })
+        Ok(Self { kit, worlds, known })
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
         self.kit.enable()?;
+        self.known.kept().enable()?;
         self.worlds.enable()
     }
 

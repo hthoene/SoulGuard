@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use soulkit::testing::Rng;
-use soulkit_protect::testing::{ANNA, BEN, BLOCKS, answers};
+use soulkit_protect::testing::{ANNA, BEN, BLOCKS, USING, answers};
 use soulkit_protect::{Subject, What, ask};
 
 use super::*;
@@ -280,6 +280,27 @@ fn a_closed_world_refuses_everything() {
 }
 
 #[test]
+fn a_text_for_refusals_comes_from_the_place_that_refuses() {
+    let mut world = world(regions(&[
+        "a 0..4 deny-message=quiet",
+        "b 5..9 +3 deny-message=hello",
+        "c 10..14",
+    ]));
+    let mut case = Case::new(BREAK, What::Nothing);
+    case.subject = player(KIM);
+    let text = |world: &World, places: &[i32]| {
+        let places: Vec<_> = places.iter().copied().map(at).collect();
+        let text = Protection::new(world, &Nobody).deny_message(&case, &places);
+        text.map(str::to_owned)
+    };
+    // Kim is a member of `b`, so what it says is not meant.
+    assert_eq!(text(&world, &[5, 4]).as_deref(), Some("quiet"));
+    assert_eq!(text(&world, &[5, 10]), None);
+    world.is_open = false;
+    assert_eq!(text(&world, &[4]), None);
+}
+
+#[test]
 fn the_explanation_names_every_step() {
     let town = world(regions(&[
         "town 0..15 block-break=allow:members",
@@ -501,6 +522,38 @@ fn blocks() {
         ("an explosion in between", "all but 0, 2".to_owned()),
     ];
     assert_eq!(answers(&Protection::new(&world, &Nobody), BLOCKS), expected);
+}
+
+#[test]
+fn using() {
+    let mut world = world(regions(&[
+        &format!("anna 0..15 *{ANNA}"),
+        &format!("ben 20..35 *{BEN}"),
+    ]));
+    let ben = world.regions.find(&id("ben")).unwrap();
+    let no = format!("no: {:?}", Why::NotMember { region: ben });
+    let expected = [
+        ("a player opens a chest at home", "yes".to_owned()),
+        ("a player opens a chest next door", no.clone()),
+        ("a player opens a chest far away", "yes".to_owned()),
+        (
+            "a player opens a double chest over the edge",
+            "yes".to_owned(),
+        ),
+        ("a player uses a crafting table next door", "yes".to_owned()),
+        ("a player steps on a plate next door", no),
+    ];
+    assert_eq!(answers(&Protection::new(&world, &Nobody), USING), expected);
+
+    // What nobody can forbid is not refused in a closed world either.
+    world.is_open = false;
+    let allowed = answers(&Protection::new(&world, &Nobody), USING);
+    let allowed: Vec<_> = allowed
+        .iter()
+        .filter(|(_, answer)| answer == "yes")
+        .collect();
+    assert_eq!(allowed.len(), 1);
+    assert_eq!(allowed[0].0, "a player uses a crafting table next door");
 }
 
 /// Section 4 of the specification word for word: through all regions, without order or shortcut.

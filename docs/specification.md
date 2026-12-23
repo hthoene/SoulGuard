@@ -90,7 +90,7 @@ Commands look like this:
 
 - All texts are ours, in language files, English by default, the client's language where a file exists. Placeholders stand in braces.
 - When an action is refused, the player gets one message and, if `use-particle-effects` is on, a small particle effect at the block or entity. Actions the player does not start knowingly (walking over a pressure plate or crops, picking up items) are refused silently [RN 7.0.3].
-- The same refusal message is sent at most once every half second per player [T].
+- The same refusal message is sent at most once every half second per player [T]. `refusals.repeat-after-ms` changes that, `refusals.show` puts the message above the hotbar or switches it off.
 - Colours are those of the original, seen in 7.0.22: results light purple, mistakes and warnings red, hints gray, titles white between yellow lines, names in lists gold, values yellow, labels blue, parents green. Section `colors` of the settings changes them (12.13).
 - `deny-message` of the region replaces the text; `%what%` in it names the refused action **[A]**. An empty text means silence.
 - Texts in flags accept the colour codes the original documents (`&a`, `` `r ``), `\n`, and `%name%`, `%world%`, `%online%`, `%id%`, `%health%` [F]. They also accept placeholders of other plugins through Soulshale's placeholder service.
@@ -697,6 +697,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `security.deop-everyone-on-join` **S** | false | Section 15. | rare |
 | `security.block-in-game-op-command` **S** | false | Section 15. | rare |
 | `commands.familiar-names` **S** | true | Ours, section 2.1. | common |
+| `refusals.show`, `.repeat-after-ms` | `chat`, 500 | Ours, section 2.6: where a refusal is told (`chat`, `action-bar`, `nowhere`) and how soon again. | common |
 | `build-permission-nodes.enable`, `.deny-message` | false, our text | Section 14. | later |
 
 ### 12.3 `protection`

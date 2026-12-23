@@ -12,6 +12,7 @@ use soulkit_server::sdk::services::{self, Contract, Groups};
 use soulkit_server::sdk::{Ctx, Owner, Player, Result, Uuid, World, WorldHandle, raw, scheduler};
 use soulkit_server::{Reply, worlds as server_worlds};
 
+use crate::identity::Known;
 use crate::names;
 use crate::worlds::{Worlds, handle, key};
 
@@ -24,17 +25,17 @@ pub const SELECT: &str = "souledit:select";
 #[derive(Clone, Debug)]
 pub struct Around {
     pub worlds: Worlds,
+    /// Who the players are.
+    pub known: Known,
 }
 
 impl Identity for Around {
     fn is_named(&self, player: u128, name: &str) -> bool {
-        let known = Player::new(Uuid::from_u128(player)).name();
-        known.is_ok_and(|known| known.eq_ignore_ascii_case(name))
+        self.known.is_named(player, name)
     }
 
     fn is_in_group(&self, player: u128, group: &str) -> bool {
-        let groups = Groups::of(Uuid::from_u128(player), "").unwrap_or_default();
-        groups.iter().any(|known| known.to_lowercase() == group)
+        self.known.is_in_group(player, group)
     }
 }
 

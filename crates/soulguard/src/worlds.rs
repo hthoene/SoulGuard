@@ -22,6 +22,8 @@ use soulkit_protect::State;
 use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, scheduler};
 use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
 
+use crate::needs::Handlers;
+
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
 
@@ -45,6 +47,8 @@ struct Shared {
     folder: PathBuf,
     settings: Arc<Settings>,
     state: State<View>,
+    /// Follow every change of the state.
+    handlers: Handlers,
     /// The files of each world, by its name, also of worlds that are gone.
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     texts: OnceLock<Arc<Texts>>,
@@ -110,11 +114,12 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Worlds {
     /// No worlds yet, with the settings of the server.
-    pub fn new(folder: PathBuf, settings: Settings) -> Self {
+    pub fn new(folder: PathBuf, settings: Settings, handlers: Handlers) -> Self {
         let shared = Arc::new(Shared {
             folder,
             settings: Arc::new(settings),
             state: State::new(View::default()),
+            handlers,
             files: Mutex::default(),
             texts: OnceLock::new(),
         });
@@ -131,6 +136,13 @@ impl Worlds {
     /// The present state of all worlds.
     pub fn view(&self) -> Arc<View> {
         self.shared.state.get()
+    }
+
+    /// Runs `ask` on the present state of a world, without a lock. For one question; `None`: the
+    /// world is not known.
+    #[inline]
+    pub fn with<R>(&self, key: WorldKey, ask: impl FnOnce(&World) -> R) -> Option<R> {
+        self.shared.state.read().world(key).map(ask)
     }
 
     /// Reads all worlds of the server. Touches files: for the start, when nothing ticks yet.
@@ -267,7 +279,7 @@ impl Shared {
             .next();
         let name = world_name(&about.id, &about.folder, &default.unwrap_or_default());
         let key = key(world);
-        let taken = self.state.change(&(), |view| {
+        let taken = self.state.change(&self.handlers, |view| {
             if view.world(key).is_some() {
                 return Err(());
             }
@@ -294,7 +306,7 @@ impl Shared {
 
     /// Lets go of a world. Answers whether something is left to save.
     fn leave(&self, key: WorldKey) -> bool {
-        let world = self.state.change(&(), |view| {
+        let world = self.state.change(&self.handlers, |view| {
             let world = view.world(key).ok_or(())?;
             let left = (
                 Arc::clone(&world.name),
@@ -360,7 +372,7 @@ impl Shared {
         gone: impl Fn() -> E,
         edit: impl FnOnce(&mut World) -> std::result::Result<R, E>,
     ) -> std::result::Result<R, E> {
-        self.state.change(&(), |view| {
+        self.state.change(&self.handlers, |view| {
             let key = find(view).ok_or_else(&gone)?;
             let mut next = view.clone();
             let result = edit(next.world_mut(key).ok_or_else(&gone)?)?;

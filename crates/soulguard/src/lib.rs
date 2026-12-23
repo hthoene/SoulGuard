@@ -3,8 +3,12 @@
 #![deny(unsafe_code)]
 
 mod around;
+mod identity;
+mod messages;
 mod names;
+mod needs;
 mod plugin;
+mod protects;
 mod worlds;
 
 soulkit_server::sdk::export_plugin!(concurrent plugin::SoulGuard);
