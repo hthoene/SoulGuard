@@ -6,9 +6,11 @@
 
 use std::sync::Arc;
 
-use crate::flag::FlagSet;
+use soulkit_protect::Action;
+
+use crate::rule::{self, Forbidden};
 use crate::set::RegionSet;
-use crate::settings::Settings;
+use crate::settings::{Blocks, Settings};
 
 /// The server's number for a loaded world. An unloaded world's index is used again, with another
 /// generation.
@@ -41,16 +43,8 @@ pub struct World {
     pub is_open: bool,
     /// Its settings; worlds without a difference share those of the server.
     pub settings: Arc<Settings>,
-}
-
-/// What wakes handlers.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Needs {
-    /// Something is protected: there is a region with a place, one for a whole world, or a world
-    /// that is not open.
-    pub protection: bool,
-    /// The flags that are set anywhere.
-    pub flags: FlagSet,
+    /// The blocks the settings name.
+    pub blocks: Arc<Blocks>,
 }
 
 impl World {
@@ -62,6 +56,7 @@ impl World {
             regions: RegionSet::default(),
             is_open: false,
             settings: Arc::default(),
+            blocks: Arc::default(),
         }
     }
 
@@ -72,12 +67,16 @@ impl World {
         self.settings.protection.use_max_priority_association
     }
 
-    /// What this world needs.
-    pub fn needs(&self) -> Needs {
-        Needs {
-            protection: !self.is_open || self.regions.protects(),
-            flags: *self.regions.used(),
-        }
+    /// Whether something here has a say in this action: a region, a flag of one, or a setting.
+    /// If not, whoever hears of it need not listen.
+    pub fn asks(&self, action: Action) -> bool {
+        let rule = rule::of(action, &self.settings);
+        let is_protected = || {
+            let flags = self.regions.used();
+            self.regions.protects() && (rule.asks_build || flags.meets(&rule.flags))
+        };
+        rule::forbidden(action, self) != Forbidden::Nothing
+            || !rule.is_free() && (!self.is_open || is_protected())
     }
 }
 
@@ -122,13 +121,9 @@ impl View {
         worlds.find(|world| world.name.eq_ignore_ascii_case(name))
     }
 
-    /// What all worlds together need.
-    pub fn needs(&self) -> Needs {
-        let worlds = self.worlds().map(World::needs);
-        worlds.fold(Needs::default(), |all, one| Needs {
-            protection: all.protection || one.protection,
-            flags: all.flags.union(&one.flags),
-        })
+    /// Whether something in one of the worlds has a say in this action.
+    pub fn asks(&self, action: Action) -> bool {
+        self.worlds().any(|world| world.asks(action))
     }
 }
 
@@ -160,15 +155,31 @@ mod tests {
     }
 
     #[test]
-    fn a_view_needs_what_its_worlds_need() {
+    fn a_view_asks_what_one_of_its_worlds_asks() {
+        // Breaking, leaves, water, and what nobody can forbid.
+        let asks = |view: &View| {
+            let actions = [
+                Action::Break,
+                Action::DecayLeaves,
+                Action::FlowWater,
+                Action::Trade,
+            ];
+            actions.map(|action| view.asks(action))
+        };
+        let nothing = [false; 4];
         let mut view = View::default();
-        assert_eq!(view.needs(), Needs::default());
+        assert_eq!(asks(&view), nothing);
         view.insert(World::closed(KEY, "world"));
-        assert!(view.needs().protection);
+        assert_eq!(asks(&view), [true, true, false, false]);
         let old = view.clone();
         let world = view.world_mut(KEY).unwrap();
         world.is_open = true;
-        assert_eq!(view.needs(), Needs::default());
+        assert_eq!(asks(&view), nothing);
+        let mut settings = Settings::default();
+        settings.dynamics.disable_leaf_decay = true;
+        view.world_mut(KEY).unwrap().settings = Arc::new(settings);
+        assert_eq!(asks(&view), [false, true, false, false]);
+        view.world_mut(KEY).unwrap().settings = Arc::default();
 
         // A template alone protects nothing.
         let mut template = Region::new(RegionId::parse("template").unwrap(), Shape::Nowhere);
@@ -179,12 +190,11 @@ mod tests {
             .regions
             .insert(template)
             .unwrap();
-        let needs = view.needs();
-        assert!(!needs.protection && needs.flags.has(flag::LEAF_DECAY));
+        assert_eq!(asks(&view), nothing);
         assert!(old.world(KEY).unwrap().regions.is_empty());
 
         let global = Region::new(RegionId::global(), Shape::Nowhere);
         view.world_mut(KEY).unwrap().regions.insert(global).unwrap();
-        assert!(view.needs().protection);
+        assert_eq!(asks(&view), [true, true, false, false]);
     }
 }

@@ -22,6 +22,9 @@ pub fn refused(
     if refusal.why == Why::Closed {
         return Some(ours(Message::new("refused.closed")));
     }
+    if refusal.why == Why::Setting {
+        return Some(ours(Message::new("refused.setting").arg(what)));
+    }
     let protection = Protection::new(world, &plugin.known);
     let Some(text) = protection.deny_message(refusal.case, refusal.places) else {
         return Some(ours(Message::new("refused.here").arg(what)));
@@ -59,7 +62,8 @@ const fn what(action: Action) -> &'static str {
         Action::Sleep => "refused.what.sleep",
         Action::UseAnchor => "refused.what.anchor",
         Action::Light | Action::LightTnt | Action::LightCandle => "refused.what.light",
-        Action::Fertilize | Action::FertilizeGround => "refused.what.fertilize",
+        // By a player only with bone meal.
+        Action::Fertilize | Action::FertilizeGround | Action::GrowTree => "refused.what.fertilize",
         Action::Rework | Action::ShearBlock | Action::ChangeFrame | Action::ChangeArmorStand => {
             "refused.what.change"
         }
@@ -96,6 +100,37 @@ const fn what(action: Action) -> &'static str {
         | Action::LightOre
         | Action::Trample
         | Action::PushBlock
+        | Action::MoveItem
+        | Action::Land
+        | Action::BurstWind
+        | Action::FlowWater
+        | Action::FlowLava
+        | Action::HardenLava
+        | Action::HardenConcrete
+        | Action::SpreadFire
+        | Action::Burn
+        | Action::LightByLava
+        | Action::LightByLightning
+        | Action::GrowCrop
+        | Action::GrowKelp
+        | Action::GrowVine
+        | Action::GrowRock
+        | Action::SpreadGrass
+        | Action::SpreadMycelium
+        | Action::SpreadMushroom
+        | Action::SpreadSculk
+        | Action::SettleSnow
+        | Action::MeltSnow
+        | Action::FreezeWater
+        | Action::MeltIce
+        | Action::FreezeUnderfoot
+        | Action::MeltFrostedIce
+        | Action::TrailSnow
+        | Action::DecayLeaves
+        | Action::WeatherCopper
+        | Action::DryCoral
+        | Action::DryFarmland
+        | Action::MoistenFarmland
         | Action::Explode => "refused.what.other",
     }
 }

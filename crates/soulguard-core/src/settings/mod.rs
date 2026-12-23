@@ -4,6 +4,10 @@
 //! A world can have a file of its own with what differs there, [`load_world`]. A setting that
 //! exists only for the whole server is named in [`ONLY_SERVER`] as well.
 
+mod blocks;
+mod mobs;
+mod nature;
+
 use std::path::Path;
 
 use soulkit::config::{self, ChatColor, Choice, Switch, Whole};
@@ -11,6 +15,10 @@ use soulkit::files::Problem;
 use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette};
 use soulkit::settings;
+
+pub use blocks::{BlockSet, Blocks};
+pub use mobs::Mobs;
+pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
 
 /// The name of the file.
 pub const FILE: &str = "config.toml";
@@ -43,6 +51,12 @@ settings! {
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
+        event_handling: EventHandling,
+        physics: Physics,
+        ignition: Ignition,
+        fire: Fire,
+        mobs: Mobs,
+        dynamics: Dynamics,
         regions: Regions,
         colors: Colors,
     }
@@ -96,6 +110,9 @@ settings! {
         /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
         /// at each step of fire and fluids costs time as soon as a region has one of them.
         high_frequency_flags: bool = false => Switch,
+        /// Whether water and lava flow into a region only from places that belong to it, as with
+        /// pistons. Works only together with high-frequency-flags.
+        protect_against_liquid_flow: bool = false => Switch,
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,

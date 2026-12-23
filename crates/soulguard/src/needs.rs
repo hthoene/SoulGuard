@@ -1,31 +1,28 @@
 //! Which handlers the regions and settings in use need.
 
-use soulguard_core::view::{Needs, View};
+use soulguard_core::view::View;
 use soulkit_protect::Follow;
 use soulkit_protect_server::Wake;
 use soulkit_protect_server::handler::Topic;
 
-/// The handlers, which follow the state: each is awake as long as something needs it.
+/// The handlers, which follow the state: each is awake as long as something has a say in what it
+/// asks for.
 #[derive(Debug)]
 pub struct Handlers(pub Wake<Topic>);
 
 impl Follow<View> for Handlers {
     fn before(&self, next: &View) {
-        let needs = next.needs();
-        self.0.wake(|topic| wants(&needs, topic));
+        self.0.wake(|topic| wants(next, topic));
     }
 
     fn after(&self, now: &View) {
-        let needs = now.needs();
-        self.0.rest(|topic| wants(&needs, topic));
+        self.0.rest(|topic| wants(now, topic));
     }
 }
 
 /// Whether handlers of this topic have something to do.
-const fn wants(needs: &Needs, topic: Topic) -> bool {
-    match topic {
-        Topic::Break | Topic::Place => needs.protection,
-    }
+fn wants(view: &View, topic: Topic) -> bool {
+    topic.actions().iter().any(|&action| view.asks(action))
 }
 
 #[cfg(test)]
@@ -34,25 +31,18 @@ mod tests {
 
     use super::*;
 
-    /// Every topic. A new one makes `wants` fail to compile and belongs here as well.
-    const ALL: [Topic; 2] = [Topic::Break, Topic::Place];
-
-    fn wanted(view: &View) -> usize {
-        let needs = view.needs();
-        ALL.iter().filter(|topic| wants(&needs, **topic)).count()
-    }
-
     #[test]
     fn nothing_is_awake_unless_a_world_is_closed_or_has_a_region() {
         let key = WorldKey {
             index: 0,
             generation: 0,
         };
+        let is_awake = |view: &View| [Topic::Break, Topic::Place].map(|topic| wants(view, topic));
         let mut view = View::default();
-        assert_eq!(wanted(&view), 0);
+        assert_eq!(is_awake(&view), [false; 2]);
         view.insert(World::closed(key, "world"));
-        assert_eq!(wanted(&view), ALL.len());
+        assert_eq!(is_awake(&view), [true; 2]);
         view.world_mut(key).unwrap().is_open = true;
-        assert_eq!(wanted(&view), 0);
+        assert_eq!(is_awake(&view), [false; 2]);
     }
 }

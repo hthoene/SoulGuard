@@ -14,8 +14,6 @@ const INTERACTS: Question = Question::build(&[INTERACT]);
 const OPERATES: Question = Question::build(&[INTERACT, USE]);
 const LIGHTS: Question = Question::build(&[BLOCK_PLACE, LIGHTER]);
 
-/// Nobody can forbid it.
-pub(super) static FREE: Rule = Rule::new(&[]);
 pub(super) static OPERATE: Rule = Rule::new(&[OPERATES]);
 pub(super) static PUT_BOOK: Rule = Rule::new(&[OPERATES, PLACE]);
 pub(super) static OPEN_CONTAINER: Rule = Rule::new(&[Question::build(&[CHEST_ACCESS])]);
