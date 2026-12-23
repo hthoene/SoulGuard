@@ -55,6 +55,7 @@
   "soulguard.region.flag.global-group": "This means members and owners of __global__ itself, not those of other regions.",
   "soulguard.region.flag.help": "Sets a flag of a region, or takes it away if there is no value.",
   "soulguard.region.flag.high-frequency": "This flag works only with the setting regions.high-frequency-flags.",
+  "soulguard.region.flag.namespace": "%s never matches, because commands count without their namespace. Use: %s",
   "soulguard.region.flag.nature-group": "Nobody is behind what this flag is about, so it never holds for members or owners.",
   "soulguard.region.flag.no-commands": "The list is empty, so it says nothing about any command, but hides what a region below says.",
   "soulguard.region.flag.no-group": "%s always holds for everybody, so -g does not go with it.",

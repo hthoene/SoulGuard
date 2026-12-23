@@ -129,6 +129,17 @@ impl<'a> Here<'a> {
             .map_or(default, |state| state == State::Allow)
     }
 
+    /// Whether the flag permits it, and why not. For flags whose default is allow.
+    pub fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
+        if !self.ranked.set.used().has(flag) {
+            return Ok(());
+        }
+        match self.ranked.find_state(flag, acting) {
+            Some((State::Deny, holder)) => Err(holder.why(flag)),
+            _ => Ok(()),
+        }
+    }
+
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
     /// priority the first one in the alphabet counts.
     pub fn value(&self, flag: Flag, acting: &Acting<'_>) -> Option<&'a Value> {

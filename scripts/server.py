@@ -28,6 +28,7 @@ import uuid
 import fights
 from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
+from trial_movement import test_movement
 
 RELEASE = "0.1.0-beta.38"
 GAME = "26.4.1"
@@ -83,6 +84,7 @@ class Server:
 
     def __init__(self, wasm, console=False, again=False):
         """With `again` everything stays as the server before it left it."""
+        self.wasm = wasm
         kind = "wasm" if wasm else "native"
         self.folder = TARGET / "server" / kind
         if again:
@@ -100,6 +102,9 @@ class Server:
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             self.port = 25565 if console else free.getsockname()[1]
+        if wasm:
+            # Without it nobody asks the plugin about commands.
+            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch"]\n')
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
@@ -118,6 +123,7 @@ class Server:
             # The plugin says which handlers wake and rest.
             env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
         )
+        # Left behind after a failure, it would go on writing to the folder of the next one.
         atexit.register(self.process.kill)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
@@ -293,6 +299,7 @@ def protected():
 # For the world where players try things, stricter than by default: refusals follow each other quickly, and every one is to
 # be heard. It is read at the start.
 WORLD_SETTINGS = """refusals.repeat-after-ms = 0
+refusals.repeat-entry-after-ms = 0
 event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
 strict.double-chests = true
 strict.spawn-eggs-on-fluids = true
@@ -736,6 +743,7 @@ def test_build(wasm):
     nether.write_text(regions(1))
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
+    server = test_movement(server, worlds, check, Player)
     test_players(server, worlds, ask, check)
     ben = Player(server, "Ben")
     server.ask("deop Ben", "operator")

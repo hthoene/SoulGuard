@@ -7,7 +7,8 @@ use soulguard_core::settings;
 use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
 use soulkit::message::Message;
-use soulkit_protect_server::Wake;
+use soulkit_protect_server::movement::Walks;
+use soulkit_protect_server::{Wake, handler, movement};
 use soulkit_server::Kit;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir, scheduler};
@@ -15,11 +16,15 @@ use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
 use crate::bypass::Bypass;
-use crate::handler::{self, Causes};
+use crate::handler::Causes;
 use crate::identity::Known;
+use crate::movement::Movement;
 use crate::needs::Handlers;
 use crate::wand;
 use crate::worlds::Worlds;
+
+/// Below the plugin's folder: the earlier game modes of players a region has given another one.
+const PLAYERS: &str = "players";
 
 /// The plugin while it is loaded.
 #[derive(Debug)]
@@ -32,6 +37,8 @@ pub struct SoulGuard {
     pub(crate) causes: Causes,
     /// Whom regions do not hold up.
     pub(crate) bypass: Bypass,
+    /// Follows players.
+    pub(crate) movement: Movement,
     /// The server as commands see it.
     around: Around,
 }
@@ -48,8 +55,11 @@ impl ConcurrentPlugin for SoulGuard {
         let known = Known::new()?;
         let mut wake = Wake::default();
         handler::register(load, &mut wake)?;
+        movement::register(load, &mut wake, |plugin: &Self| &plugin.movement)?;
+        crate::handler::register(load, &mut wake)?;
+        let walks = Walks::new(load, folder.join(PLAYERS))?;
         let palette = settings.colors.palette();
-        let worlds = Worlds::new(folder, settings, Handlers(wake));
+        let worlds = Worlds::new(folder, settings, Handlers::new(wake));
         let (own, performing) = (worlds.clone(), worlds.clone());
         let bypass = Bypass {
             worlds: worlds.clone(),
@@ -113,6 +123,12 @@ impl ConcurrentPlugin for SoulGuard {
         // Flags have the colours admins know from elsewhere.
         kit.texts().read_markup_as(Markup::Legacy);
         worlds.tell(kit.texts());
+        let movement = Movement {
+            bypass: bypass.clone(),
+            texts: Arc::clone(kit.texts()),
+            walks,
+        };
+        worlds.follow_with(movement.clone());
         load.on::<event::WorldLoad>()
             .priority(Priority::LOWEST)
             .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
@@ -136,6 +152,7 @@ impl ConcurrentPlugin for SoulGuard {
             known,
             causes: Causes::read(),
             bypass,
+            movement,
             around,
         })
     }
@@ -148,10 +165,11 @@ impl ConcurrentPlugin for SoulGuard {
         if settings.perform_on_next_start {
             self.migrate_uuids()?;
         }
-        Ok(())
+        movement::enable(&self.movement)
     }
 
-    fn disable(&self, _: &Ctx<'_>) -> Result<()> {
+    fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
+        movement::disable(&self.movement, ctx);
         self.worlds.disable();
         Ok(())
     }

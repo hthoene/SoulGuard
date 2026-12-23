@@ -485,7 +485,7 @@ All are state flags with default allow, for nature without a subject. Existing p
 | Flag | Value | Default | Importance | What it does |
 |---|---|---|---|---|
 | `item-pickup`, `item-drop` | state | allow | common | Items; pickup also for allays and arrows. |
-| `exp-drops` | state | allow | common | Experience from mobs, blocks, furnaces, bottles. |
+| `exp-drops` | state | allow | common | Experience from mobs, blocks, furnaces, fishing, bottles. Not from breeding and trading, whose experience Soulshale does not report. |
 | `deny-message` | text | our text | common | Section 2.6. |
 | `invincible` | state | none | common | allow: no damage of any kind. deny: takes `/god` away inside, except with `soulguard.god.override-regions`. |
 | `fall-damage` | state | allow | common | Falling, also flying into a wall [RN 6.2.1]. |
@@ -519,7 +519,7 @@ Healing and feeding steps raise but never lower the value of a player who is inv
 - **Entry:** if `entry` at the new block is deny, the step is refused, whether the region is new for the player or not [T]. **Exit:** if the player leaves at least one region and `exit` at the old place is deny, it is refused, unless the new place has `exit-override = true`.
 - Refused: the player is set back to the last permitted place, facing the same way, with the message of the flag. A vehicle stops and the player gets off. This also catches mounts and seats that other plugins make.
 - **Getting on and off:** `entry` is asked at the place of the boat, minecart, animal, cushion or bed before the player gets on it, and where the player lands when getting off. So a seat just behind the border is no way in.
-- **Teleports** are asked at the target before they happen, also those by a command of the console [T]; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition. `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
+- **Teleports** are asked at the target before they happen, also those by a command of the console [T]; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition (section 22 on chorus fruit; `entry` stops it all the same). `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
 - **Already inside** when `entry` becomes deny, or joining there: the player may stay, but **every step onto another block where `entry` is deny is refused, with the message, also on the way out** [T]. Only from the outermost block can the player step out; a teleport out works. `flushstates` changes nothing about it. The same holds for a step into a neighbouring region with `entry deny`.
 - **Dying** and respawning never fail because of `entry` or `exit`.
 - Players with bypass are not held up, but see greetings.
@@ -734,7 +734,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | Setting | Default | Effect | |
 |---|---|---|---|
 | `item-durability` | true | false: tools and armour never wear out. | common |
-| `disable-xp-orb-drops` | false | No experience at all. | rare |
+| `disable-xp-orb-drops` | false | No experience, from the same sources as with the flag `exp-drops`. | rare |
 | `use-max-priority-association` | false | Section 4.3. Advisable for plots in a town. | common |
 
 ### 12.4 `event-handling`

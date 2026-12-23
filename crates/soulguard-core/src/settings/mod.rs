@@ -31,6 +31,7 @@ pub const FILE: &str = "config.toml";
 pub const ONLY_SERVER: &[&str] = &[
     "auto-invincible",
     "auto-invincible-group",
+    "use-player-move-event",
     "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
@@ -63,6 +64,12 @@ settings! {
         auto_invincible: bool = false => Switch,
         /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
         auto_invincible_group: bool = false => Switch,
+        /// Whether SoulGuard follows players at all. false: no entry and exit, no greetings, titles, game
+        /// modes, healing, time or weather of regions. Only here, not for single worlds.
+        use_player_move_event: bool = true => Switch,
+        /// Whether the flags entry and exit, and those for ender pearls and chorus fruits, also hold for
+        /// teleports to this world.
+        use_player_teleports: bool = true => Switch,
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
@@ -111,11 +118,15 @@ settings! {
         ]),
         /// After how many thousandths of a second a player is told again at the earliest. 0: every time.
         repeat_after_ms: u32 = 500 => Whole(0, 600_000),
+        /// The same for whoever keeps walking against a region they may not enter or leave.
+        repeat_entry_after_ms: u32 = 2000 => Whole(0, 600_000),
     }
 }
 
 settings! {
     pub struct Protection {
+        /// Whether nothing gives experience any more: no being, block, furnace, bottle or catch.
+        disable_xp_orb_drops: bool = false => Switch,
         /// Where regions overlap, only those with the highest priority there say who is a member.
         /// Advisable for plots in a town, whose people shall not count as members of the plots.
         use_max_priority_association: bool = false => Switch,
@@ -187,6 +198,12 @@ settings! {
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,
+        /// Whether a chat message that nobody is left to receive, because of the flag receive-chat, is
+        /// not sent at all. Otherwise the console and other plugins still get it.
+        cancel_chat_without_recipients: bool = false => Switch,
+        /// Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they
+        /// keep the times another plugin has set last.
+        titles_always_use_default_times: bool = true => Switch,
         /// How many blocks a region can have that a player makes with /rg claim. Whoever has
         /// soulguard.region.unlimited needs to heed neither this nor the number of regions.
         max_claim_volume: u32 = 30_000 => Whole(0, u32::MAX),

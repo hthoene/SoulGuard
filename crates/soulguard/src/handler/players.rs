@@ -8,18 +8,16 @@ use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit::pos::BlockPos;
 use soulkit_protect::Subject;
-use soulkit_protect_server::{Protects as _, Wake};
+use soulkit_protect_server::Protects as _;
 use soulkit_server::sdk::abi::blocks::heightmap;
 use soulkit_server::sdk::event::{
     CombustEvent, EntityCombust, EntityDamage, EntityDamageEvent, Event as _, PlayerDeath,
     PlayerJoin,
 };
-use soulkit_server::sdk::{
-    Concurrent, Ctx, Key, Load, Location, Player, Result, Text, Uuid, Vec3, raw,
-};
+use soulkit_server::sdk::{Ctx, Key, Location, Player, Result, Text, Uuid, Vec3, raw};
 use soulkit_server::worlds;
 
-use super::{Topic, add};
+use super::{Handlers, Topic};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
@@ -85,16 +83,13 @@ impl Causes {
     }
 }
 
-pub(super) fn register(
-    load: &mut Load<SoulGuard, Concurrent>,
-    wake: &mut Wake<Topic>,
-) -> Result<()> {
-    add::<EntityDamage>(load, wake, Topic::Safety, damage)?;
-    add::<EntityCombust>(load, wake, Topic::Safety, ignite)?;
-    add::<PlayerJoin>(load, wake, Topic::Joining, |plugin, _, event| {
+pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
+    handlers.add::<EntityDamage>(Topic::Safety, damage)?;
+    handlers.add::<EntityCombust>(Topic::Safety, ignite)?;
+    handlers.add::<PlayerJoin>(Topic::Joining, |plugin, _, event| {
         join(plugin, event.player());
     })?;
-    add::<PlayerDeath>(load, wake, Topic::Deaths, |plugin, _, event| {
+    handlers.add::<PlayerDeath>(Topic::Deaths, |plugin, _, event| {
         let is_quiet = |world: &World| world.settings.player_damage.disable_death_messages;
         if plugin.worlds.with(key(event.world()), is_quiet) == Some(true) {
             event.set_message(&Text::from(""));

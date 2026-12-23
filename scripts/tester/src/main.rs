@@ -8,29 +8,43 @@
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
 //! - `sneak on|off`
+//! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
+//! - `drive <x> <y> <z>`: the vehicle the player steers is there now
+//! - `say <text>`, `respawn`
 
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
 use std::str::FromStr;
 use std::sync::mpsc::{TryRecvError, channel};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use soulshale_protocol::chat::LastSeenUpdate;
 use soulshale_protocol::client::{ClientError, TestClient};
-use soulshale_protocol::codec::Reader;
+use soulshale_protocol::codec::{DecodeLimited as _, Reader};
 use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags};
 use soulshale_protocol::sets::ClientboundPlay as From;
+use soulshale_protocol::text::Component;
 use soulshale_protocol::types::{BlockPos, LpVec3, Vec3};
 
 /// So long a line may wait while the server sends nothing.
 const PATIENCE: Duration = Duration::from_millis(2);
+const TICK: Duration = Duration::from_millis(50);
 
 struct Player {
     client: TestClient<TcpStream>,
     at: [f64; 3],
     look: [f32; 2],
     sequence: i32,
+    walk: Walk,
+}
+
+/// The steps a player still has to take.
+struct Walk {
+    step: [f64; 2],
+    left: u32,
+    next: Instant,
 }
 
 fn say(what: &str) {
@@ -120,6 +134,35 @@ impl Player {
                 shift: how == "on",
                 ..to::Input::default()
             })),
+            ["walk", dx, dz, steps] => {
+                self.walk = Walk {
+                    step: [number(dx), number(dz)],
+                    left: number(steps),
+                    next: Instant::now(),
+                };
+                Ok(())
+            }
+            ["drive", x, y, z] => {
+                self.client.send(&to::MoveVehicle {
+                    x: number(x),
+                    y: number(y),
+                    z: number(z),
+                    y_rot,
+                    x_rot,
+                    on_ground: true,
+                })?;
+                self.client.send(&to::ClientTickEnd)
+            }
+            ["say", ..] => self.client.send(&to::Chat {
+                message: line["say ".len()..].into(),
+                timestamp: 0,
+                salt: 0,
+                signature: None,
+                last_seen: LastSeenUpdate::default(),
+            }),
+            ["respawn"] => self.client.send(&to::ClientCommand {
+                action: to::ClientCommandAction::PerformRespawn,
+            }),
             _ => {
                 let command = line
                     .strip_prefix('/')
@@ -128,6 +171,32 @@ impl Player {
                 self.client.send(&to::ChatCommand { command })
             }
         }
+    }
+
+    fn walk_on(&mut self) -> Result<(), ClientError> {
+        if self.walk.left == 0 || Instant::now() < self.walk.next {
+            return Ok(());
+        }
+        self.walk.left -= 1;
+        self.walk.next += TICK;
+        let [dx, dz] = self.walk.step;
+        self.at[0] += dx;
+        self.at[2] += dz;
+        let [x, y, z] = self.at;
+        self.client.send(&to::MovePlayerPos {
+            x,
+            y,
+            z,
+            flags: MoveFlags {
+                on_ground: true,
+                horizontal_collision: false,
+            },
+        })?;
+        self.client.send(&to::ClientTickEnd)?;
+        if self.walk.left == 0 {
+            say("walked");
+        }
+        Ok(())
     }
 
     fn hear(&mut self, packet: &[u8]) -> Result<(), ClientError> {
@@ -167,15 +236,36 @@ impl Player {
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
+            Ok(From::PlayerChat(message)) => say(&format!("heard {}", message.content)),
+            Ok(From::DisguisedChat(message)) => {
+                say(&format!("heard {}", message.message.plain()));
+            }
+            Ok(From::GameEvent(event)) => say(&format!("event {} {}", event.event, event.param)),
+            Ok(From::SetHealth(new)) => say(&format!("health {} {}", new.health, new.food)),
+            Ok(From::SetTime(time)) => {
+                for clock in &time.clocks {
+                    say(&format!("time {} {}", clock.total_ticks, clock.rate));
+                }
+            }
             Ok(From::Disconnect(why)) => {
                 say(&format!("kicked {why:?}"));
                 std::process::exit(1);
             }
-            _ => match Reader::new(packet).varint() {
-                Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
-                Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
-                _ => {}
-            },
+            _ => {
+                let mut rest = Reader::new(packet);
+                let id = rest.varint();
+                let mut text = |kind: &str| {
+                    let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();
+                    say(&format!("{kind} {}", text.plain()));
+                };
+                match id {
+                    Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
+                    Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
+                    Ok(clientbound::SET_TITLE_TEXT) => text("title"),
+                    Ok(clientbound::SET_SUBTITLE_TEXT) => text("subtitle"),
+                    _ => {}
+                }
+            }
         }
         Ok(())
     }
@@ -200,6 +290,11 @@ fn main() {
         at: [0.0; 3],
         look: [0.0; 2],
         sequence: 0,
+        walk: Walk {
+            step: [0.0; 2],
+            left: 0,
+            next: Instant::now(),
+        },
     };
 
     let (sender, lines) = channel();
@@ -217,6 +312,7 @@ fn main() {
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => return,
         }
+        player.walk_on().unwrap();
         match player.client.recv_raw() {
             Ok(packet) => player.hear(&packet).unwrap(),
             Err(ClientError::Io(e))

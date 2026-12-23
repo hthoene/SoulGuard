@@ -11,11 +11,14 @@
 
 mod beings;
 mod blocks;
+pub mod chat;
 mod explosions;
 mod fighting;
 mod forbid;
+mod items;
 mod machines;
 mod mobs;
+pub mod movement;
 mod nature;
 mod using;
 
@@ -111,6 +114,8 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::PlaceThing
         | Action::HurtArmorStand
         | Action::HurtCrystal => &beings::ONLY_BUILDERS,
+        Action::PickUp => &items::PICK_UP,
+        Action::Drop => &items::DROP,
         Action::PushBlock => &machines::PUSH_BLOCK,
         Action::MoveItem if settings.event_handling.ignore_hopper_item_move_events => &FREE,
         Action::MoveItem => &machines::MOVE_ITEM,
@@ -360,6 +365,10 @@ mod tests {
         ] {
             assert_eq!(written(action), flags, "{action:?}");
             assert!(of(action, &Settings::default()).asks_build, "{action:?}");
+        }
+        for (action, flags) in [(Action::PickUp, "item-pickup"), (Action::Drop, "item-drop")] {
+            assert_eq!(written(action), flags, "{action:?}");
+            assert!(!of(action, &Settings::default()).asks_build, "{action:?}");
         }
         for action in [
             Action::UseWorkstation,

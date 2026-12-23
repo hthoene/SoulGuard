@@ -3,15 +3,15 @@
 use soulguard_core::view::World;
 use soulkit_protect::catalog::Harm;
 use soulkit_protect::{Action, Being, Case, Origin, Subject, What};
-use soulkit_protect_server::{Protects as _, Wake, refuse};
+use soulkit_protect_server::{Protects as _, refuse};
 use soulkit_server::sdk::event::{
     EntityTransform, Event as _, LightningEvent, LightningStrike, PreCreatureSpawn, PreSpawnEvent,
     TransformEvent, VehicleEnter, VehicleEvent,
 };
-use soulkit_server::sdk::{Concurrent, Ctx, Key, Load, Result};
+use soulkit_server::sdk::{Ctx, Key, Result};
 use soulkit_server::worlds;
 
-use super::{Topic, add};
+use super::{Handlers, Topic};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
@@ -19,14 +19,11 @@ use crate::worlds::key;
 const GROUND: i32 = 60;
 const SLIME: &str = "minecraft:slime";
 
-pub(super) fn register(
-    load: &mut Load<SoulGuard, Concurrent>,
-    wake: &mut Wake<Topic>,
-) -> Result<()> {
-    add::<LightningStrike>(load, wake, Topic::Lightning, strike)?;
-    add::<EntityTransform>(load, wake, Topic::Transform, transform)?;
-    add::<VehicleEnter>(load, wake, Topic::Board, board)?;
-    add::<PreCreatureSpawn>(load, wake, Topic::Slimes, attempt)
+pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
+    handlers.add::<LightningStrike>(Topic::Lightning, strike)?;
+    handlers.add::<EntityTransform>(Topic::Transform, transform)?;
+    handlers.add::<VehicleEnter>(Topic::Board, board)?;
+    handlers.add::<PreCreatureSpawn>(Topic::Slimes, attempt)
 }
 
 fn strike(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut LightningEvent<'_>) {
