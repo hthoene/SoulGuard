@@ -1,6 +1,6 @@
 # SoulGuard: architecture plan
 
-Basis: the [behaviour specification](specification.md) ("the specification") with the scope decided in its section 24, and SoulEdit's architecture plan, conventions and code. The plan is approved; the original was tried on a test server (T1), results in section 21 of the specification. State: 2026-12-23; Soulshale `dev` at `628c2a696`, its WASM layer at `ed7e217`, SoulEdit `main` at `25ac208`. Everything about Soulshale was read, nothing was built, run or measured.
+Basis: the [behaviour specification](specification.md) ("the specification") with the scope decided in its section 24, and SoulEdit's architecture plan, conventions and code. The plan is approved; the original was tried on a test server (T1), results in section 21 of the specification. State: 2026-12-23; Soulshale `dev` at `628c2a696`, its WASM layer at `ed7e217`, SoulEdit `main` at `25ac208`. Everything about Soulshale was read, nothing was built, run or measured. Sections 2.4 to 2.8, the protection shared with SoulPlots, were added on the same day against Soulshale `dev` at `3ddc39295` and SoulPlots' [specification](https://github.com/hthoene/SoulPlots/blob/main/docs/specification.md).
 
 **Marks**
 
@@ -9,13 +9,13 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 | **[A]** | Assumption or calculated figure, not measured. Section 12 lists those that matter with the package that confirms them. |
 | ***Proposal*** | Not decided yet; the text says what changes if the answer is another one. |
 | **[O1]** … **[O13]** | Follows from this point of the specification's section 21, seen on the original in T1. |
-| **G1** …, **K1** …, **L1** … | Work packages: SoulGuard, shared library, later; **E1** in SoulEdit, **T1** trying the original. Section 10. |
+| **G1** …, **K1** …, **L1** … | Work packages: SoulGuard, shared library, later; **E1** in SoulEdit, **T1** trying the original, **P1** moving the shared protection. Section 10. |
 
 ## Contents
 
-0. The plan in ten sentences
+0. The plan in eleven sentences
 1. Crates and modules
-2. The shared library
+2. The shared parts
 3. How a decision is made
 4. Events: handlers that rest
 5. Movement and what is kept per player
@@ -30,18 +30,19 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 
 ---
 
-## 0. The plan in ten sentences
+## 0. The plan in eleven sentences
 
 1. Three crates as in SoulEdit: a core with regions, rules and files, the commands, and a thin plugin crate that alone knows Soulshale.
-2. What both plugins need moves into a library in a repository of its own, SoulKit. SoulGuard builds on it from the start, SoulEdit moves over right after it.
-3. All regions and settings form one unchangeable state. A question reads it without a lock; a change makes a new state that shares nearly everything with the old one.
-4. Regions are found through a grid with several cell sizes, so a question touches a handful of memory places, however many regions there are.
-5. There is one function that decides. Single blocks, explosions, whole areas and `/soulguard why` all go through it.
-6. No answers are cached. Changes therefore count from the next action on.
-7. Each handler says what wakes it: any region, a flag, a setting. Without regions and settings every handler rests, and SoulGuard does not even register as a protection plugin.
-8. Region files keep the original's format, are written in the background into a new file and swapped, and are never written over when damaged.
-9. A new flag, setting, command or event is one entry in one list plus its logic in one file.
-10. After four starting packages four developers work side by side, each in folders of their own.
+2. What every plugin needs comes from the library SoulKit, a repository of its own.
+3. What protects regions and plots alike, from the event to the question and from the answer to the refusal, is written once, in two crates that know no regions; they grow in this repository and move to SoulKit before SoulPlots' code begins.
+4. All regions and settings form one unchangeable state. A question reads it without a lock; a change makes a new state that shares nearly everything with the old one.
+5. Regions are found through a grid with several cell sizes, so a question touches a handful of memory places, however many regions there are.
+6. There is one function that decides. Single blocks, explosions, whole areas and `/soulguard why` all go through it.
+7. No answers are cached. Changes therefore count from the next action on.
+8. Each handler says what wakes it: any region, a flag, a setting. Without regions and settings every handler rests, and SoulGuard does not even register as a protection plugin.
+9. Region files keep the original's format, are written in the background into a new file and swapped, and are never written over when damaged.
+10. A new flag, setting, command or event is one entry in one list plus its logic in one file.
+11. After four starting packages four developers work side by side, each in folders of their own.
 
 ---
 
@@ -52,19 +53,25 @@ flowchart TD
     plugin["soulguard (cdylib)<br/>handlers, players, files' timing, contracts"]
     commands["soulguard-commands (rlib)<br/>commands, texts"]
     core["soulguard-core (rlib)<br/>regions, flags, decision, rules, settings, storage"]
+    psrv["soulkit-protect-server (rlib)<br/>handlers, waking, players, refusing"]
+    prot["soulkit-protect (rlib)<br/>actions, catalog, who acts, the interface"]
     kitserver["soulkit-server (rlib)<br/>registration, texts, background work, SDK"]
     kit["soulkit (rlib)<br/>positions, command frame, configuration, messages"]
     sdk["soulshale-plugin (SDK)"]
-    plugin --> commands --> core --> kit
-    plugin --> kitserver --> kit
+    plugin --> commands --> core --> prot --> kit
+    plugin --> psrv --> prot
+    psrv --> kitserver --> kit
+    plugin --> kitserver
     kitserver --> sdk
 ```
 
 | Crate | Responsibility | Must not |
 |---|---|---|
-| `soulguard-core` | Everything that can be decided without a server: regions, index, flags, decision, what counts as which action, settings, file formats, import | know Soulshale, clocks or threads; `unsafe` (`forbid`) |
+| `soulguard-core` | Everything about regions that can be decided without a server: regions, index, flags, decision, which flags permit which action, settings, file formats, import | know Soulshale, clocks or threads; `unsafe` (`forbid`) |
 | `soulguard-commands` | The commands of the specification's sections 9 to 11, who may use them on which region, suggestions, answers | know Soulshale; `unsafe` (`forbid`) |
-| `soulguard` | Subscribes to events and translates them, keeps players, loads and saves at the right time, answers contracts, runs the commands' results | hold a rule that could be tested without a server |
+| `soulguard` | Ties the shared protection to the regions, handles the events only SoulGuard needs, loads and saves at the right time, runs the commands' results | hold a rule that could be tested without a server |
+| `soulkit-protect` | What counts as which action, who is behind it, the interface to a plugin's rules (2.4 to 2.6) | know Soulshale, regions, flags or plots; `unsafe` (`forbid`) |
+| `soulkit-protect-server` | Subscribes to the events both plugins need, turns them into questions and the answers into refusals, keeps players | know regions, flags or plots; depend on a crate of SoulGuard; `unsafe` (`forbid`) |
 
 The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in SoulKit) hold.
 
@@ -76,9 +83,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `flag` | the list of flags, their values, region groups, compact sets of flags |
 | `set` | `RegionSet`: all regions of a world, the grid, the table of names, changes |
 | `view` | `View`: the state of all worlds with regions and settings; `Needs`: what they require from events |
-| `decide` | who acts, which regions count, the decision for a block and for a box, the explanation |
-| `rule` | one file per topic: `blocks`, `using`, `pistons`, `fluids`, `hoppers`, `dispensers`, `falling`, `fire`, `explosions`, `growth`, `fighting`, `spawning`, `vehicles`, `movement`, `chat`, `world` |
-| `catalog` | which blocks, items and beings belong to which class: door, container, table, plant, peaceful being … |
+| `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
+| `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `movement`); the topics only SoulGuard has (`chat`, `health`, `world`) |
 | `settings` | the list of all settings and their values per world |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
 | `import` | data of the original |
@@ -92,22 +98,45 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 
 | `soulguard` | Holds |
 |---|---|
-| `handler` | one file per topic, as in `core::rule`: event in, question to the core, answer out |
-| `wake` | which handlers rest |
-| `players` | what is kept per player online |
+| `protects` | the shared protection's trait for SoulGuard: the present state, bypass, what a refusal does besides, what a region wants of a player |
+| `handler` | the events only SoulGuard needs, one file per topic: event in, question to the core, answer out |
+| `needs` | which flag, region or setting wakes which handler |
 | `worlds` | names of worlds, reading and saving their files |
-| `effects` | what a region does to a player: messages, game mode, time, healing |
-| `contract` | protection, placeholders, our own events |
+| `messages` | greetings, farewells, titles, notices, the texts of refusals |
+| `contract` | `may_area`, placeholders, our own events |
 | `selection` | asking SoulEdit |
 | `input` | commands, suggestions, wand |
 
+| `soulkit-protect` | Holds |
+|---|---|
+| `action` | `Action`: everything a player or a thing can do that a plugin may want to answer differently; `ActionSet` |
+| `case` | `Case`: action, subject, what it is about, where it comes from; classes of beings; kinds of explosions |
+| `cause` | the chain back to whoever is behind an arrow, a potion, a burning TNT, a mob |
+| `catalog` | which action using a block is, what an item in the hand makes of it, which class a being belongs to |
+| `ground` | `Ground` and `Spot`: how a plugin answers |
+| `ask` | the way from an action and its places to the answer, in the order of 2.4; which places a piston, a door, a bed or a double chest has |
+| `state` | `State`: a state that is read without a lock and swapped as a whole |
+| `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
+
+| `soulkit-protect-server` | Holds |
+|---|---|
+| `protects` | `Protects`: what a plugin gives and is told |
+| `handler` | one file per topic: `blocks`, `using`, `pistons`, `fluids`, `hoppers`, `dispensers`, `falling`, `fire`, `explosions`, `growth`, `fighting`, `spawning`, `vehicles`, `portals`, `items`, `movement` |
+| `wake` | which handlers rest |
+| `refuse` | cancelling, giving back, sending again, at most one message per half second |
+| `players` | who is online and where, the last step |
+| `effects` | game mode, time, weather, healing and feeding: applied, taken back, also after a crash |
+| `contract` | registering at Soulshale's protection contract, translating `may` |
+
 **Settings live in the core,** unlike in SoulEdit, because the rules read them.
 
-**Decision: rules in the core, translation in the plugin.** A handler could also decide by itself; that would be shorter. But then what counts as which action, the largest part of SoulGuard, could be tested only on a running server.
+**Decision: rules without a server, translation with one.** A handler could also decide by itself; that would be shorter. But then what counts as which action, the largest part of SoulGuard, could be tested only on a running server.
 
 ---
 
-## 2. The shared library
+## 2. The shared parts
+
+Two things are shared: what every plugin needs comes from SoulKit (2.1 to 2.3), what every *protecting* plugin needs from two crates on top of it (2.4 to 2.8).
 
 What SoulGuard has in common with SoulEdit and later plugins comes from **SoulKit**, a repository of its own. Its [design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md) decides on everything in it; this section only says what SoulGuard uses and what stays here.
 
@@ -143,9 +172,162 @@ SoulGuard names one version of SoulKit, which brings its SDK along. If SoulGuard
 
 **K1** builds the library and comes before G1. **K2** moves SoulEdit over, directly after K1 and before SoulEdit's next wave of commands, at the latest before the first release of either plugin. How that goes without disturbing open branches is part of the library's design. Until K2 a bug found in a copied file is fixed in both places.
 
+### 2.4 Protection: what SoulPlots shares
+
+SoulGuard and SoulPlots differ in one thing: **who may do what where.** Everything before that question and after its answer is the same work.
+
+```mermaid
+flowchart LR
+    e["Event"] --> t["what is done, to what,<br/>at which places"]
+    t --> f{"anything<br/>here?"}
+    f -- "no" --> end1["done"]
+    f -- "yes" --> w["who is behind it"]
+    w --> d{"may it?"}
+    d -- "yes" --> end1
+    d -- "no" --> b{"overruled?"}
+    b -- "yes" --> end1
+    b -- "no" --> x["cancel, give back,<br/>tell once"]
+    subgraph plugin["the plugin's own"]
+        f
+        d
+        b
+    end
+```
+
+| | Shared | Each plugin's own |
+|---|---|---|
+| **What is done** | the catalog: which block is a door, a container, a note block; what the item in the hand adds; which being is an animal, tamed, a villager, a monster, a vehicle | which flags permit it; lists such as `interaction-whitelist` or `use` |
+| **Who does it** | arrow → bow → player, TNT → who lit it, mob → its target or its place, dispenser → its block | who is owner, member, trusted, stranger |
+| **At which places** | old and new place of each block a piston moves, both halves of doors, beds and chests, the blocks of an explosion | how regions or plots at a place are found |
+| **Refusing** | cancelling, giving an item back, sending a block again, taking single blocks out of an explosion, silence for plates and sensors, one message per half second | the text, bypass permissions, side effects such as a hopper that breaks |
+| **Resting** | putting handlers to rest and waking them in the right order | what wakes which handler |
+| **State** | reading without a lock, swapping as a whole | what is in it |
+| **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
+| **Effects on players** | game mode, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
+| **Contract** | registering while something is protected, translating `may` | the answer, `may_area` |
+
+**Not shared, although both have it,** because the rules differ and the common rest is a few lines: greetings and titles (SoulGuard compares texts, SoulPlots tells every change of plot), `blocked-cmds` (whether an alias counts), flags with their kinds and storage, bypass permissions, commands. **Only one has it:** flight, music, caps of beings, redstone, beacons, dropped blocks (SoulPlots); chat, experience, hunger, lightning, host keys, the settings of a world (SoulGuard). If the second plugin gets one of these later, it moves then.
+
+### 2.5 Where it lives
+
+Two crates, `soulkit-protect` (without a server) and `soulkit-protect-server`, split as SoulKit itself is.
+
+- **Now in SoulGuard's repository**, under `crates/`, with their final names. They depend on SoulKit and on nothing of SoulGuard; so the compiler enforces from the first day what a rule on paper would only ask for.
+- **Before SoulPlots' first code in SoulKit's repository** (package P1): the folders move with their history, SoulGuard's manifest then names SoulKit's tag instead of a path. No line of code that uses them changes. From then on they have SoulKit's version.
+
+| Alternative | Why not |
+|---|---|
+| In SoulKit from the start | While G6 to G10 are written, nearly every change touches both sides. Two repositories would mean a tag of SoulKit for each step and changes that cannot land together. |
+| Modules inside `soulkit` and `soulkit-server` | Most plugins protect nothing; they would compile it and get its version changes. |
+| A repository of its own | A third version to keep in step with SDK, SoulKit and plugin, and nothing gained over a crate in SoulKit's. |
+| A plugin that both ask at run time | A second file to install, a call between plugins per event, and no generics across that border. |
+| SoulPlots depends on SoulGuard's repository | One plugin's changes would hold up the other. |
+
+Each plugin links its own copy. On a server with both, each hears an event for itself and one refusal is enough; the second copy costs its catalog, about 40 KB.
+
+### 2.6 The interface
+
+The shapes below were compiled, native and for `wasm32-wasip2`, with a small region rule and a small plot rule behind the same handler. Names may still change in G1, the division does not. Shortened:
+
+```rust
+/// Where a plugin's rules hold: one world in one consistent state.
+pub trait Ground {
+    type Why: Copy;                               // why not: numbers, no text
+    type Spot<'a>: Spot<Why = Self::Why> where Self: 'a;
+    /// What lies in this box. `None`: nothing here has a say in this action, the handler ends.
+    fn spot(&self, action: Action, within: BlockBox) -> Option<Self::Spot<'_>>;
+}
+
+/// What was found there, asked as often as needed without searching again.
+pub trait Spot {
+    type Why: Copy;
+    /// All places together: one refusal refuses.
+    fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Self::Why>;
+    /// Each place on its own: marks what has to stay. An error refuses all of it.
+    fn sift(&self, case: &Case, places: &[BlockPos], stay: &mut Bits) -> Result<(), Self::Why>;
+}
+
+/// What happens, in terms neither regions nor plots appear in.
+pub struct Case {
+    pub action: Action,             // Break, OpenContainer, Till, PushBlock, HurtAnimal, Flow …
+    pub what: What,                 // block state, item, or being with its class
+    pub subject: Subject,           // Player(uuid), Place(block) or Unknown
+    pub from: Option<BlockPos>,     // piston, hopper, source of a fluid, centre of an explosion
+}
+
+/// What the plugin gives and is told; its plugin type implements it.
+pub trait Protects: Send + Sync + 'static {
+    type Why: Copy;
+    type Ground<'a>: Ground<Why = Self::Why>;
+    type Here: PartialEq + Default + Send;        // where a player is: regions, a plot
+    /// Runs `ask` on a world's ground. `None`: nothing is protected in this world.
+    fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Self::Ground<'_>) -> R) -> Option<R>;
+    /// Only after a refusal and only for players: bypass, or another plugin that permits it.
+    fn overrule(&self, player: Uuid, case: &Case, why: Self::Why) -> bool;
+    /// After the refusal has been carried out: message, side effects.
+    fn refused(&self, ctx: &Ctx<'_>, case: &Case, places: &[BlockPos], why: Self::Why);
+    // Movement: `here` (is this another place than before?), `enter` (may the player?),
+    // `wants` (game mode, time … that hold there), `crossed` (greetings and the like).
+    // Mobs: `place_of` (the block a mob belongs to; by default where it is).
+}
+```
+
+**How the two fill it**
+
+| | SoulGuard | SoulPlots |
+|---|---|---|
+| `spot` | the regions of the box from the grid (3.2), up to 16 on the stack | the grid's arithmetic and one look per plot touched |
+| `None` | no region, nothing set on the global region, no setting of the world for this action | outside every plot area |
+| `may` | the flags of the action, then `build` (3.3) | road, tier of the player, then the flag of the action |
+| `may` for a piston, hopper, fluid | is the place a member of the target | is it the same plot |
+| `sift` | bits per set of regions (3.4); an error for the explosion's flag at its centre and for the strict creepers | flag `explosion`, then the plot it started in |
+| `Why` | number of the region and of the flag | which right is missing |
+| `overrule` | `soulguard.region.bypass.<world>`; the event for `pvp` | `soulplots.admin.…` for this kind of action and place |
+| `refused` | message, particles; a hopper breaks | message |
+| `Here` | regions at the block and number of the state | plot id |
+| `place_of` | with `use-entity-origin` where the mob was created | the default |
+
+**Rules for the shared side**
+
+- **An action is as fine as the finer of the two plugins needs.** Repeaters and doors are two actions because SoulGuard tells them apart, animals and tamed animals because SoulPlots does. An action never says what permits it.
+- **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action neither plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
+- **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
+- **A plugin adds handlers of its own** in the same form (event, function, number for resting) and has them put to rest with the shared ones.
+- **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the plugins' names and for `region` and `plot`.
+
+### 2.7 What it costs
+
+**On hot paths nothing worth measuring,** by construction:
+
+- **No indirect call.** The handlers are generic over the plugin and compiled into it; `may` of the regions is called directly and can be inlined, as if it stood in the handler. No `dyn`, no message between plugins.
+- **One search per event.** `spot` finds, `may` and `sift` only look at what was found.
+- **The expensive part comes last.** Catalog (one byte per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
+- **No heap, no lock.** A `Case` is about 64 bytes on the stack, the places of a piston or a door are a short array there, too; the blocks of an explosion are read from the event.
+- **One more step than in a plugin of its own:** the class of a block leads to an action and the action to its flags, instead of straight to the flags. That is one load from a small constant table, about 1 ns **[A]**.
+- **At rest nothing:** the same handlers rest under the same conditions as before; the crates have no task and no thread of their own.
+
+| One check, 50,000 regions, up to four here | Time **[A]** |
+|---|---|
+| present state, world, catalog | 0.03 µs |
+| `spot` | 0.1 µs |
+| `may` | 0.2 µs |
+| **from the handler's first line to its answer** | **about 0.35 µs; the target is below 1 µs (S14)** |
+
+Not contained: the call by Soulshale and, for arrows, potions and mobs, its answers to who is behind them. G2 measures both.
+
+*Alternative: decide by event in each plugin and share only the catalog.* That saves the interface, but leaves the larger half, some 50 events with their special cases, to be written and corrected twice.
+
+### 2.8 How it stays general
+
+- `testing::Squares` are rules of about 150 lines that have nothing to do with regions: squares with one owner each and paths between them that belong to nobody. They are the second user of the interface until SoulPlots comes.
+- **Each topic has one table of situations** (who, what, from where to where), which goes through `ask` without a server. It runs with the squares in `soulkit-protect` and with regions in `soulguard-core`, each with its own expected answers. If a package needs something the squares cannot answer sensibly, it belongs into SoulGuard.
+- A wish that only one plugin has becomes a default in the trait (as `place_of`) or stays outside, never a switch in the shared code.
+
 ---
 
 ## 3. How a decision is made
+
+This section is SoulGuard's side of the interface in 2.6: `view` and `set` are behind `Ground`, `near` behind `spot`, the deciding function behind `may`, the bits of 3.4 behind `sift`.
 
 ### 3.1 One unchangeable state
 
@@ -164,6 +346,7 @@ flowchart LR
 - A `View` holds for each world its regions, its settings, what they need, and whether the world is open. A handler takes it once per event and sees one consistent state to the end.
 - **Reading takes no lock** and does not write to memory that other threads read: the pointer is swapped with the crate `arc-swap` (MIT or Apache-2.0, used very widely). Worlds tick in parallel, and a normal read lock would make them fight for one cache line. *Alternative: our own unsafe code for the same.* No reason to.
 - **Worlds are found by the number of their handle,** an index into a short list, checked against the handle's generation.
+- **`State` of `soulkit-protect`** holds the pointer, the lock for writers and the order with waking handlers (4); what a `View` contains is SoulGuard's.
 - **Changing:** one change after the other per world, under a lock that only writers take: read the state, build the new one, swap. Two claims at the same moment are thus one after the other, and the second sees the first.
 - Old states disappear by themselves when the last reader is done.
 
@@ -218,7 +401,7 @@ More than 64 regions in one box: the box is halved. `may_area` asks for breaking
 
 **Decision: one deciding function for all.** Working with whole bit sets per region would be a little faster for areas, but would be a second version of the rules that has to agree with the first in every special case.
 
-**No cache.** The original keeps answers for one or two seconds. Our question costs less than keeping and checking a stored answer would, and nothing has to be thrown away when something changes. If a benchmark shows otherwise, the place for one is `decide::at`, and only there.
+**No cache.** The original keeps answers for one or two seconds. Our question costs less than keeping and checking a stored answer would, and nothing has to be thrown away when something changes. If a benchmark shows otherwise, the place for one is `decide`, and only there.
 
 ### 3.5 Threads
 
@@ -253,8 +436,9 @@ Speed goes first: the boxes in the cells cost 60 bytes per region and save a jum
 
 SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale does not even build an event while all its handlers rest (`events.set_armed`), so resting costs nothing at all.
 
-- **Each handler names what wakes it:** any protecting region, one of some flags, a setting. Example: the handler for leaves wakes for the flag `leaf-decay` or the setting `dynamics.disable-leaf-decay` and for nothing else. The handler for fluids needs `high-frequency-flags` **and** a flag for fluids or `protect-against-liquid-flow`.
-- **`Needs`** of a world is counted along with every change. `wake` compares the needs of all worlds with what is awake and calls `set_armed` for the difference.
+- **Handlers are shared or SoulGuard's own** (2.4). Both stand in lists of the same form; what wakes them is SoulGuard's matter in either case and stands in `needs`.
+- **For each handler `needs` names what wakes it:** any protecting region, one of some flags, a setting. Example: the handler for leaves wakes for the flag `leaf-decay` or the setting `dynamics.disable-leaf-decay` and for nothing else. The handler for fluids needs `high-frequency-flags` **and** a flag for fluids or `protect-against-liquid-flow`.
+- **`Needs`** of a world is counted along with every change. The shared `wake` compares the needs of all worlds with what is awake and calls `set_armed` for the difference.
 - **Order:** wake first, then swap in the new state; for resting the other way round. So no action slips through between the two. One thread at a time does the switching; if another one has a new wish meanwhile, the first repeats until wish and state agree. No lock is held during the calls.
 - **The protection contract rests, too.** SoulEdit asks per block as soon as any protection plugin is registered. SoulGuard therefore registers with the first protecting region and leaves with the last.
 - A handler can still be called for a world without regions, because Soulshale rests kinds of events and not worlds. It then ends after looking at the world's entry, some 10 ns **[A]** plus the call itself.
@@ -285,41 +469,48 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, WEATHER_CHANGE, CREEPER_POWER, PLAYER_DEATH | its setting | G11 | |
 | Always awake | PLAYER_JOIN, PLAYER_LEAVE, PLAYER_LOGIN (only with host keys), WORLD_INIT, WORLD_LOAD, WORLD_UNLOAD | rare events | G6 | |
 
+**Shared** (2.4) are the rows from "Blocks by players" to "Refusing a step", except LIGHTNING_STRIKE and ENTITY_TRANSFORM, and of the items picking up and dropping. SoulGuard's own are the rest: experience and health, commands and chat, settings of a world, worlds and host keys. Joining and leaving belong to the shared table of players.
+
 **A server with one region** wakes about 35 handlers, among them pistons, hoppers and damage. That is the usual state, so the cost per question matters more than the resting.
 
 **Priority:** all protecting handlers decide early (`Priority::LOW`) and skip events that are already cancelled; so later plugins, such as loggers, see the outcome **[A]**. Handlers that only react (messages, drops of a broken hopper) run late.
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: `core::catalog` names classes with their blocks, preferably by Minecraft's tags. At the start and after a reload of data packs the plugin turns them into one byte per block state (32 KB) and a small table for items and beings. A handler then finds the class with one look. **A class is a short list of questions, each with its flags** (`+` and commas in section 5 of the specification) **[O4]**: most have one, tilling has three, and an empty list means "always permitted", as for crafting tables. What the item in the hand adds (shears, dye, bucket, bone meal) is a second small table by item, looked at only for classes that react to items.
+Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags. At the start and after a reload of data packs it becomes one byte per block state (32 KB) and a small table for items and beings. A handler then finds the action with one look. What the item in the hand makes of it (shears, dye, bucket, bone meal) is a second small table by item, looked at only for blocks that react to items: a hoe on dirt is `Till`.
+
+**What an action asks is SoulGuard's:** `core::rule` gives for each `Action` a short list of questions, each with its flags (`+` and commas in section 5 of the specification) **[O4]**: most have one, `Till` has three, and an empty list means "always permitted", as for crafting tables. It is a constant table made from the one `match` of 2.6.
 
 ### 4.3 Refusing and telling
 
-A rule answers `Allow`, or `Deny` with the region, the flag and whether the player is told. One place in the plugin crate turns that into cancelling, message and particles, at most one message every half second per player. The text of a refusal is only put together when it is sent.
+A rule permits, or refuses with the region and the flag (`Why`, two numbers). The shared `refuse` turns that into cancelling, giving back and sending again, and calls SoulGuard for message and particles at most once every half second per player, for silent actions never. The text of a refusal is only put together when it is sent.
 
 ---
 
 ## 5. Movement and what is kept per player
 
+Table, steps and game mode are shared (`players`, `movement`, `effects`); regions, messages and the decision about `entry` and `exit` are SoulGuard's.
+
 ### 5.1 Per player online
 
 Kept in a table that is replaced when somebody joins or leaves, so looking somebody up takes no lock either.
 
-| Kept | For |
-|---|---|
-| Block and regions of the last step, number of the state it was taken from | 5.2 |
-| Name, permission groups | members by name or group; groups are read again when the group service reports a change |
-| Bypass on or off, `/god`, time of the last refusal message | commands, messages |
-| Effects in force: earlier game mode, time, weather | taking them back |
+| Kept | For | Whose |
+|---|---|---|
+| Block of the last step, time of the last refusal message | 5.2, 4.3 | shared |
+| Effects in force: earlier game mode, time, weather | taking them back | shared |
+| Regions of the last step, number of the state they were taken from | 5.2 | SoulGuard, as `Here` |
+| Name, permission groups | members by name or group; groups are read again when the group service reports a change | SoulGuard |
+| Bypass on or off, `/god` | commands | SoulGuard |
 
 ### 5.2 A step
 
 1. Same block as before: done. That is most packets, some ns each.
-2. Search the regions at the new block. The same as before and the same state: done, unless the player already stands where it may not enter. That is one bit kept from the last step; the original refuses every step inside, too **[O3]**.
+2. The shared part asks `here`. SoulGuard searches the regions at the new block. The same as before and the same state: done, unless the player already stands where it may not enter. That is one bit kept from the last step; the original refuses every step inside, too **[O3]**.
 3. **May the player do this?** Only while `entry` or `exit` is used in any region; `PLAYER_MOVE` asks before the step and sets the player back.
 4. **What changes?** `PLAYERS_MOVED` brings all moved players of a world once per tick; for each player with new regions the effects compare old and new value of their flag.
 
-An **effect** is one file with "value changed from … to …": greeting and farewell, titles, notices, game mode, time, weather. Healing and feeding run from one task per second that exists only while somebody stands in such a region.
+An **effect** compares the value at the old and the new place. Game mode, time, weather, healing and feeding are shared: SoulGuard says in `wants` what its regions want, the shared part applies the difference and takes it back. Healing and feeding run from one task per second that exists only while somebody stands in such a region. Greeting and farewell, titles and notices are SoulGuard's, one file each, called from `crossed`.
 
 When a region or flag with an effect changes, the players in this world are looked at once, also those who stand still. `/soulguard flushstates` does the same on demand.
 
@@ -329,7 +520,7 @@ When a region or flag with an effect changes, the players in this world are look
 
 ### 5.3 Game mode
 
-The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, first the mode goes back, then the file, also if a command changed the mode inside **[O7]**. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region.
+The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, first the mode goes back, then the file, also if a command changed the mode inside **[O7]**. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region. The shared part writes the file into the folder the plugin names; SoulPlots adds flight as a further line in it.
 
 ---
 
@@ -398,15 +589,15 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Blocks the ender dragon breaks; the End's exit portal | no event (L6) |
 | `may` telling containers, doors, animals, monsters and players apart | missing; it carries a position or a UUID. Our own handlers are not affected |
 | A copper golem moving items between chests; refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
-| A typed form of `set_armed` in the SDK | missing; the raw call and the public handle of a subscription are enough |
+| Resting handlers and asking for listeners in the SDK | there in `dev` (`Subscription::set_armed`, `has_handlers`), newer than the version SoulKit names (`v0.1.0-beta.37`) |
 
 What waits is handled as the specification says: a tree that could cross a border does not grow; flags without an event can be set and the answer says that they do nothing yet.
 
-**Three more things are missing.** None blocks the first version.
+**Three more things were missing.** N1 is there by now; none blocks the first version.
 
 | | Today | Use case | Proposal |
 |---|---|---|---|
-| **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. Until then `regions.region-events` (off by default) switches our movement events on. |
+| **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, G12 uses it; until then `regions.region-events` (off by default) switches our movement events on. |
 | **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Needed for L2, not before. |
 | **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins. | Host keys compare exactly this address. | a function that gives the host name of a login; until then the WASM build has no host keys. |
 
@@ -436,14 +627,14 @@ Making and reading a text costs some µs, once per typed command. If nobody answ
 
 ### 7.3 Other plugins
 
-- **Contract:** `contract::protection` translates `may` and `may_area` into questions to `decide`. It abstains where no region decides. New actions, once `may` can tell containers from doors, are one line each.
+- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides. New actions, once `may` can tell containers from doors, are one line each. `may_area` is SoulGuard's own (3.4).
 - **Placeholders:** a list like the flags; answers come from the `View` and the player table, from any thread, without waiting.
 - **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described in the documentation.
 - **Table of functions for native plugins** (L7) comes later. Prepared for it: flags have numbers only in memory and names in files, and there are 256 places, about 150 of them free for flags of others.
 
 ### 7.4 Native and WASM
 
-Both from the same code; the only difference is one file of the library. What Soulshale's WASM layer offers:
+Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
 | | WASM layer 0.1.2 (`ed7e217`) |
 |---|---|
@@ -459,7 +650,7 @@ Both from the same code; the only difference is one file of the library. What So
 | Reading 50,000 regions | `load` may take 10 seconds, warned after 1; memory 128 MiB requested |
 | **A crash** | the plugin stops and starts again after 10 seconds, after the fourth crash not at all. Meanwhile only events named in `cancel-on-crash` stay refused |
 
-- `package/wasm-plugin.toml` names under `cancel-on-crash` the events of players and machines that change something: breaking, placing, buckets, interacting, containers, pistons, explosions, damage by players. Generated from the handlers' list, so that no new one is forgotten.
+- `package/wasm-plugin.toml` names under `cancel-on-crash` the events of players and machines that change something: breaking, placing, buckets, interacting, containers, pistons, explosions, damage by players. Generated from the lists of shared and own handlers, so that no new one is forgotten.
 - **The native build pays nothing:** no check at run time and no smaller limit; the handlers are the same functions.
 - **Advice in the documentation:** native for protection. A native handler that fails refuses one action; a WASM plugin that fails is gone for 10 seconds.
 
@@ -472,9 +663,11 @@ Both from the same code; the only difference is one file of the library. What So
 | **Flag** | one line in `core/flag/<section>.rs`: name, kind of value, default, group | its use in one rule or effect; its text in `lang/flags/` |
 | **Setting** | one entry of `settings!` in `core/settings/<section>.rs`: comment, name, kind, default; a word in the list beside it if it holds only for the whole server | its use in one rule |
 | **Command** | one file in `commands/<area>/`, one word in the list there | as in SoulEdit |
-| **Event** | one entry in `handler/<topic>.rs`: kind, what wakes it, function | a function in `core/rule/<topic>.rs` |
-| **Effect on a player** | one file in `effects/`, one word in the list | the change from old to new value |
-| **Kind of block or being** | one line in `core/catalog` | nothing |
+| **Event of both plugins** | one entry in `handler/<topic>.rs` of `soulkit-protect-server`: kind, function; one line in SoulGuard's `needs` | rows in the topic's table of situations |
+| **Event only for SoulGuard** | one entry in `soulguard`'s `handler/<topic>.rs`; one line in `needs` | a function in `core/rule/<topic>.rs` |
+| **Action** | one word in `Action`, one line in the `match` of `core/rule/<topic>.rs`; the compiler asks for it | its blocks in the catalog |
+| **Effect on a player** | one file in `messages/`, one word in the list; shared only if SoulPlots has it, too | the change from old to new value |
+| **Block or being of an existing kind** | one line in the shared `catalog` | nothing |
 | **Placeholder** | one line in `contract/placeholders.rs` | nothing |
 
 **What comes for free**
@@ -482,7 +675,7 @@ Both from the same code; the only difference is one file of the library. What So
 - From a flag's line: reading and writing, `/rg flag` with checks and suggestions, `/rg flags`, permission nodes, placeholder, `Needs`, the reference in the documentation, the import.
 - From a setting's line: the typed field, reading with key and line of a mistake, the world's file over the server's, the shipped `config.toml` with its comment, `Needs`, the import.
 - From an event's entry: resting and waking, the line under `cancel-on-crash`, the count in `/soulguard report`.
-- From tests over all lists: names are unique, every text exists, every flag and setting is used by at least one rule, every handler has something that wakes it, no handler wakes for a flag it does not read.
+- From tests over all lists: names are unique, every text exists, every flag and setting is used by at least one rule, every shared and own handler has something that wakes it, no handler wakes for a flag it does not read.
 
 **What it costs on hot paths:** nothing for a new flag that no region uses. The lists are constants; numbers of flags are set by the compiler.
 
@@ -499,7 +692,7 @@ Both from the same code; the only difference is one file of the library. What So
 | Decision | sections 4 and 6 of the specification | the table of examples (4.7) line by line; random regions, parents, priorities and groups against a slow version that goes through all regions and follows the text word for word |
 | Many blocks | `near`, `may_area` | against single questions for every block of random boxes |
 | Grid and changes | `RegionSet` | random changes against a plain list; an old state stays as it was |
-| Rules | pistons, hoppers, explosions, movement … | tables "situation, expected answer", without a server |
+| Rules | pistons, hoppers, explosions, movement … | tables "situation, expected answer", without a server; the shared topics also with the squares of 2.8 |
 | Files | `regions.yml`, settings, import | read what was written; random and damaged files: no panic, bounded memory, world closed; writing cut off after every step leaves a whole file |
 | Commands | each command | line, expected change and answer, as in SoulEdit |
 | Memory | | counting allocator: a question requests none; 50,000 regions stay below the target |
@@ -518,10 +711,12 @@ Everything about events is read, not seen. A throwaway plugin that writes down e
 | **Wind charges** of players, dispensers and breezes: explosion, use of doors, push | three flags |
 | Steps, teleports, vehicles, mounts, portals: which of PLAYER_MOVE, PLAYERS_MOVED, PLAYER_TELEPORT comes when, and with which positions | section 5.2 |
 | Doors, beds, tall plants: one event or two | both halves |
+| **Source and target:** do fluids, spreading, growth, falling blocks and mobs name the place they come from; what names the shooter, thrower or igniter, and what does asking cost | subject and `from` of a `Case` (2.6); regions often need only the target, plots always both |
+| **An empty boat or minecart** that rolls over a border; a being a dispenser, spawner or egg makes: which event, with which cause | SoulPlots lets neither out nor in; the shared part has to pass it on |
 | Refused hopper: may the handler remove the hopper block in the same call | "the hopper breaks" |
 | Cost of an event with an empty handler, of a resting one, of `has_permission`, of waking 40 handlers | the targets below |
 
-The result goes into this plan as a table; what differs from section 4.1 is corrected here and, where it is a gap or a mistake, reported to Soulshale.
+The result goes into this plan as a table, one row per event: what is done, to what, by whom, from where, at which places. The shared handlers (2.4) are written from it. What differs from section 4.1 is corrected here and, where it is a gap or a mistake, reported to Soulshale.
 
 ### 9.3 Targets
 
@@ -542,8 +737,10 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S11 saving them | nothing on a tick; below 1 MB of additional memory | counting allocator, server |
 | S12 memory requested by a question | none with up to 16 regions at a place | test |
 | S13 WASM | at most five times the time per event, no call above 25 ms | server |
+| S14 one whole check, from the handler's first line to its answer, 50,000 regions, up to four here | below 1 µs, 0.35 µs expected; no memory requested; without Soulshale's own calls | benchmark with recorded events |
+| S15 the shared part alone, with rules that permit everything | 0.05 µs; at rest nothing: S1 holds with it | benchmark; S1 |
 
-`near`, `decide`, `set`, `rule::pistons`, `rule::fluids`, `rule::hoppers` and `rule::movement` are the marked hot paths: a change states before and after.
+`near`, `decide`, `set` and the shared `pistons`, `fluids`, `hoppers`, `movement` and `state` are the marked hot paths: a change states before and after.
 
 ---
 
@@ -556,8 +753,8 @@ Code starts after SoulEdit's first trial version.
 | Package | Goal | Needs |
 |---|---|---|
 | **K1** SoulKit | the first version of the library, as its design describes | |
-| **G1** Foundation | SoulGuard's repository like SoulEdit's: crates, conventions, scripts, packages of both kinds, all on top of SoulKit; the plugin loads and answers `/soulguard version`. Specification and plan go in with it. | scripts at once, the frame from K1 |
-| **G2** Trial of events | 9.2, as a throwaway plugin | nothing |
+| **G1** Foundation | SoulGuard's repository like SoulEdit's: conventions, scripts, packages of both kinds, all on top of SoulKit; the plugin loads and answers `/soulguard version`. **Five crates instead of three:** `soulkit-protect` and `soulkit-protect-server` with the interface of 2.6 (`action`, `case`, `ground`, `ask`, `protects`), the squares of 2.8 as its first user in a test, and the handler for BLOCK_BREAK; the lint that keeps them free of SoulGuard. G3 and G6 build on it. | K1 |
+| **G2** Trial of events | 9.2, as a throwaway plugin; records for each event also what plots need: source and target, who is behind it | nothing |
 | **E1** Selection for other plugins, in SoulEdit | 7.2 | nothing |
 | **T1** The original on a test server | the 13 open points; done, section 21 of the specification | |
 
@@ -565,20 +762,22 @@ Code starts after SoulEdit's first trial version.
 
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
-| **G3** Regions and decision | `region`, `flag`, `set`, `view`, `decide` with explanation, all flags in the list. The types of `region` and `flag` land first and on their own; G4 and G5 build on them. | G1 | O5, O6 |
+| **G3** Regions and decision | `region`, `flag`, `set`, `view`, `decide` with explanation, all flags in the list; `decide` is SoulGuard's `Ground` and `Spot`; `state` in `soulkit-protect`. The types of `region` and `flag` land first and on their own; G4 and G5 build on them. | G1 | O5, O6 |
 | **G4** Storage | `store`, saving in the background, backups, conflicts, names of worlds, reading in `load`; the settings' list with server and world files | types of G3 | O13 |
 | **G5** Region commands 1 | `access`; `define`, `redefine`, `remove`, owners and members, `flag`, `flags`, `info`, `list`, `setpriority`, `setparent`, `load`, `save`; `-b` and the selection; names to UUIDs | types of G3, K1; selection from E1 | O8 |
-| **G6** Handlers and players | `wake`, table of players, refusing and telling, catalog; BLOCK_BREAK and BLOCK_PLACE as proof | G3, G2 helps | |
+| **G6** Handlers and players | shared: `wake`, `players`, `refuse`, `catalog`, `cause`; SoulGuard's: `protects`, `needs`, messages of refusals; BLOCK_BREAK and BLOCK_PLACE as proof | G3, G2 helps | |
 
-**M1:** `/rg define -b`, a stranger cannot break or place, a member can, a restart keeps everything. S1 to S3 and S8 measured.
+**M1:** `/rg define -b`, a stranger cannot break or place, a member can, a restart keeps everything. S1 to S3, S8, S14 and S15 measured.
 
 ### 10.3 The protection
+
+Each of these packages has two halves that land together: the shared handlers with their table of situations for the squares, and SoulGuard's `rule` with the flags. Their work does not grow by it, it is only divided differently.
 
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand | M1, G2 | O4 |
 | **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics` | M1, G2 | O6, O11 |
-| **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `near` for many blocks, with the settings `mobs`, `player-damage` | M1, G2 | O1, O2, O12 |
+| **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
 **M2:** the first version to try on a real server. S4 to S6 measured.
@@ -588,11 +787,12 @@ Code starts after SoulEdit's first trial version.
 | Package | Goal | Needs |
 |---|---|---|
 | **G11** Remaining settings | `gameplay`, `weather`, crops and eggs, item durability, host keys, operator security | G6 |
-| **G12** Other plugins | protection contract, `may_area` as soon as it exists, placeholders, events | G3, G9 for `near` |
+| **G12** Other plugins | protection contract (shared: registering, `may`), `may_area` as soon as it exists, placeholders, events | G3, G9 for `near` |
 | **G13** Region commands 2 | `claim`, `select`, `teleport`, `bypass`, `migrateheights`, `migrateuuid` | G5 |
 | **G14** Players' and admins' commands | `/god`, `/heal`, `/slay`, `/stack`, `/stopfire`, `reload`, `flushstates`, `running`, `report`, `why` | G6, G9 for `/god`; O10 |
 | **G15** Import | 6.5 | G4 |
 | **G16** Measurements and server tests | S1 to S13, a prepared world with 50,000 regions and machines, tests with bots | M1; grows with each package |
+| **P1** Shared protection moves to SoulKit | 2.5: folders with history, manifests, SoulKit's conventions and changelog, a new version of SoulKit that SoulGuard names | M2; before SoulPlots' first code, not tied to M3 |
 | **G17** WASM build | grants, `cancel-on-crash`, comparison run, S13 | M2 |
 | **K2** SoulEdit uses the library | 2.3 | K1; right after it |
 | **G18** Documentation and release | README, generated reference for commands, permissions, flags and settings, table for changing over, release for all platforms | all |
@@ -631,6 +831,7 @@ flowchart LR
     M1 --> G9["G9 Fighting"] --> M2
     M1 --> G10["G10 Movement"] --> M2
     M2 --> M3(("M3<br/>release"))
+    M2 --> P1["P1 Move to SoulKit"] --> SP["SoulPlots' code"]
 ```
 
 ### 10.7 Four developers at once
@@ -645,11 +846,11 @@ flowchart LR
 | 4 | G12, G14 | G15, G16 | G13 | G11, G17 |
 | 5 | help with G18 | help with G16 | | G18 |
 | **M3** after K2 and G18 | | | | |
-| 6 | L1 | L2 | | |
+| 6 | L1 | L2 | P1, at the latest | |
 
 With fewer developers the order within a step is A, B, C, D from left to right; K1 to G6 can also be done by one or two.
 
-**Without collisions:** a package owns its files in `core::rule`, `handler` and `lang/`. Shared are the lists (one line per addition) and the types of G3, whose changes land on their own.
+**Without collisions:** a package owns its files in `core::rule`, in both `handler` folders and in `lang/`. Common to all are the lists (one line per addition, `Action` and the catalog among them), the interface of G1 and the types of G3, whose changes land on their own.
 
 **The open points** O1 to O13 are settled by T1. They hold up no package; the column "Results of T1" names the results a package has to build in.
 
@@ -694,6 +895,9 @@ L1 and L2 do not depend on each other and can run side by side.
 | Names `world_nether` and `world_the_end` for the default world | import, permissions | G4 |
 | Reading in `load` is allowed to take a second | 6.2 | G4 |
 
+| The shared part stays within S15, and `spot` before `cause` avoids most questions to the server | 2.7 | G6; otherwise the handler concerned gets a shorter way, the interface stays |
+| What the interface offers is enough for SoulPlots | 2.6 | the squares in G1 and G6 to G10, SoulPlots' architecture plan |
+
 None of them changes the structure.
 
 ---
@@ -706,6 +910,8 @@ None of them changes the structure.
 | Handlers of a server with one region are too expensive in Soulshale itself | S4 missed although our part is quick | measured apart from ours in G2; then a wish with numbers |
 | A mistake in a handler refuses everything | nobody can build | the answer "refused" always names region and flag, or "SoulGuard failed", on the console at most once a minute |
 | Two copies of the shared parts drift apart | double work, different behaviour | no new features in SoulEdit's copy, K2 right after K1 |
+| The shared part bends towards regions, because only SoulGuard uses it for months | SoulPlots needs a second version after all | crates of their own, the squares as second user, the lint (2.6, 2.8); SoulPlots' plan is written before P1 and checks the interface |
+| Both plugins on one server change a player's game mode where a region reaches over a plot's edge | the wrong mode comes back | each gives back what it found; SoulPlots' plan decides on it, the documentation advises to set the mode in one of the two |
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
 | Admins trust the WASM build like the native one | 10 seconds without protection after a crash | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
