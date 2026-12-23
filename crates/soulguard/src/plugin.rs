@@ -2,14 +2,15 @@
 
 use std::sync::Arc;
 
-use soulguard_commands::{COMMANDS, Effect, Seen, Server};
+use soulguard_commands::{COMMANDS, Effect, Seen, Server, migrate_uuids};
 use soulguard_core::settings;
 use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
+use soulkit::message::Message;
 use soulkit_protect_server::{Wake, handler};
 use soulkit_server::Kit;
 use soulkit_server::sdk::prelude::*;
-use soulkit_server::sdk::{Concurrent, data_dir};
+use soulkit_server::sdk::{Concurrent, data_dir, scheduler};
 use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
@@ -27,6 +28,8 @@ pub struct SoulGuard {
     pub(crate) known: Known,
     /// Whom regions do not hold up.
     pub(crate) bypass: Bypass,
+    /// The server as commands see it.
+    around: Around,
 }
 
 impl ConcurrentPlugin for SoulGuard {
@@ -48,11 +51,13 @@ impl ConcurrentPlugin for SoulGuard {
             worlds: worlds.clone(),
             known: known.clone(),
         };
-        let server: Arc<dyn Server> = Arc::new(Around {
+        let around = Around {
             worlds: worlds.clone(),
             known: known.clone(),
             bypass: bypass.clone(),
-        });
+        };
+        let server: Arc<dyn Server> = Arc::new(around.clone());
+        let asked = around.clone();
         let select = load.event_kind(around::SELECT)?;
         let kit = Kit::with(
             "soulguard",
@@ -87,6 +92,11 @@ impl ConcurrentPlugin for SoulGuard {
                             vec![around::cannot_select()]
                         });
                     }
+                    Effect::Teleport { to, line, text } => {
+                        if let Sender::Player(player) = ask.sender() {
+                            asked.teleport(player, to, line, text, ask.later())?;
+                        }
+                    }
                 }
                 Ok(Vec::new())
             },
@@ -120,17 +130,46 @@ impl ConcurrentPlugin for SoulGuard {
             worlds,
             known,
             bypass,
+            around,
         })
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
         self.kit.enable()?;
         self.known.kept().enable()?;
-        self.worlds.enable()
+        self.worlds.enable()?;
+        let settings = &self.worlds.settings().regions.uuid_migration;
+        if settings.perform_on_next_start {
+            self.migrate_uuids()?;
+        }
+        Ok(())
     }
 
     fn disable(&self, _: &Ctx<'_>) -> Result<()> {
         self.worlds.disable();
+        Ok(())
+    }
+}
+
+impl SoulGuard {
+    /// Does what the setting `perform-on-next-start` asks for, in the background, and says on the
+    /// console how it went.
+    fn migrate_uuids(&self) -> Result<()> {
+        let texts = Arc::clone(self.kit.texts());
+        let worlds = self.worlds.clone();
+        let seen = Seen {
+            view: worlds.view(),
+            server: Arc::new(self.around.clone()),
+        };
+        let folder = data_dir()?;
+        scheduler::run_async(move || {
+            let done = migrate_uuids(&seen);
+            texts.send(Sender::Console, done.lines);
+            // Whoever Mojang did not answer for gets another try at the next start.
+            if done.is_complete && !settings::end_uuid_migration(&folder).unwrap_or(false) {
+                worlds.warn(Message::new("region.migrateuuid.still-set"));
+            }
+        })?;
         Ok(())
     }
 }

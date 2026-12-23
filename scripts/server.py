@@ -346,6 +346,8 @@ def test_players(server, worlds, ask, check):
     ben = Player(server, "Ben")
     said = ben.wait_for("chat Regions")
     check(said.startswith("do not hold you up"), "Ben is told on joining that the bypass is on again")
+    try_teleports(server, ben, ask, check)
+    ask("rg save -w world", r"world is saved")
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text("regions: {}\n")
     server.ask("rg load -w world", r"world is loaded\. Regions: 0\.")
@@ -353,6 +355,34 @@ def test_players(server, worlds, ask, check):
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
+
+
+def try_teleports(server, ben, ask, check):
+    """Where `/rg teleport` leads an operator: within a world and to another one."""
+
+    def goes(line, place, said, world="overworld"):
+        start = len(ben.heard)
+        ben.do(line)
+        ben.wait_for("chat", start)
+        told = [text[5:] for text in ben.heard[start:] if text.startswith("chat ")]
+        x, y, z = place
+        near = f"execute in minecraft:{world} positioned {x} {y} {z} if entity @a[name=Ben,distance=..1]"
+        answer = server.ask(near, r"Test (passed|failed)")
+        check("passed" in answer and said in told, f"{line} leads to {place}: {told}")
+
+    ask("rg flag -w world home teleport 205.5,-60,205.5,90,0", r"teleport of home is now")
+    ask("rg flag -w world home spawn 201.5,-60,201.5", r"spawn of home is now")
+    goes("/rg tp home", (205.5, -60, 205.5), "You are at home now.")
+    ask("rg flag -w world home teleport-message Hi %name%", r"teleport-message of home is now")
+    goes("/rg teleport home -s", (201.5, -60, 201.5), "Hi Ben")
+    ask("rg define -w world_nether -b 40,40,40,60,99,60 away", r"away is a region now")
+    ask("rg flag -w world_nether away teleport 50.5,90,50.5", r"teleport of away is now")
+    goes("/rg tp -w world_nether away", (50.5, 90, 50.5), "You are at away now.", "the_nether")
+    told = ben.do("/rg tp -w world home -c")
+    check("chat Only spectators can go to the middle of a region." in told, "the middle is for spectators")
+    server.ask("gamemode spectator Ben", "game mode")
+    goes("/rg tp -w world home -c", (205, 18, 205), "Hi Ben")
+    ask("rg remove -w world_nether away", r"away is removed")
 
 
 def test_build(wasm):
@@ -432,8 +462,14 @@ def test_build(wasm):
     saw(r"world is loaded\. Regions: 20000\.")
     try_regions(ask, check, nether)
     server.stop()
+    migrates = "\nperform-on-next-start = {}\n".format
+    settings = config.read_text()
+    check(migrates("false") in settings, "names stay names unless an admin wants it")
+    config.write_text(settings.replace(migrates("false"), migrates("true")))
     server = Server(wasm, again=True)
+    saw(r"Names in regions of world_nether that are UUIDs now: 1\.")
     try_restart(ask)
+    check(config.read_text() == settings, "names are replaced only once")
     server.stop()
     report("ok ", build, "stopped")
 
@@ -460,6 +496,9 @@ def try_regions(ask, check, file):
     ask(f"rg list {there}", r"Regions of world_nether")
     ask(f"rg flags {there} market", r"Flags of market")
     ask(f"rg remove {there} town", r"town has children")
+    ask("rg define -w world -b 0,0,0,9,255,9 old", r"old is a region now")
+    ask("rg migrateheights -w world", r"reach from border to border again, from -64 to 319: 1\.")
+    ask("rg info -w world old", r"from 0, ?-64, ?0 to 9, ?319, ?9")
     ask(f"rg remove {there} shape", r"shape is removed")
     # Saved by itself, a moment after the last change.
     end = time.monotonic() + 15
@@ -475,7 +514,8 @@ def try_restart(ask):
     ask(info, r"Place: 5 × 5 × 5 blocks.*, from 0, ?0, ?0 to 4, ?4, ?4")
     # In offline mode the server knows no name of a player it has never seen.
     ask(info, r"Owners: bc4b4923-e34d-3367-a0e7-f642f34b0a9d")
-    ask(info, r"Members: ben")
+    # The server has replaced his name by his UUID and knows him from before.
+    ask(info, r"Members: Ben")
     ask(info, r"Flags: .*greeting: Hello, %name%!")
     ask(info, r"Parents: .*town")
 

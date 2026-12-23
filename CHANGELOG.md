@@ -6,6 +6,9 @@
 - Regions are read from `plugins/soulguard/worlds/<world>/regions.yml`, in the format WorldGuard's users know, and saved in the background. A broken file is never written over, the last five versions are kept, and an edit by hand while the server runs is noticed.
 - `/rg load` reads the regions again, `/rg save` writes them now.
 - `/rg define`, `redefine`, `remove`, `addowner`, `addmember`, `removeowner`, `removemember`, `flag`, `flags`, `info`, `list`, `setpriority` and `setparent` with the aliases, switches and permissions WorldGuard's users know. A region comes from the selection in SoulEdit or, with `-b x1,y1,z1,x2,y2,z2`, from two corners.
+- `/rg claim` lets players make regions of their own from their selection, within `max-claim-volume` and `max-region-count-per-player` and not over regions of others. `claim-only-inside-existing-regions` and `set-parent-on-claim` as WorldGuard's users know them.
+- `/rg select` makes a region the selection in SoulEdit, `/rg teleport` leads to its flag `teleport`, `spawn` (`-s`) or its middle (`-c`, for spectators).
+- `/rg migrateheights` stretches regions from the time before higher worlds, `/rg migrateuuid` turns names of owners and members into UUIDs; both keep a copy of the file first.
 - The colours of messages are WorldGuard's; the section `colors` in `config.toml` changes them.
 - Regions protect against breaking and placing blocks: strangers cannot, members and owners can, by name, UUID or permission group. The flags `build`, `block-break`, `block-place` and `passthrough` count. `soulguard.region.bypass.<world>` lifts it.
 - `/rg bypass` (`toggle-bypass`) switches that off and on for oneself, so that operators can feel the protection as well. `regions.disable-bypass-by-default = true` lets everybody begin without it, and `regions.announce-bypass-status = true` tells on joining whether it is on.
