@@ -8,5 +8,6 @@
 - `/rg define`, `redefine`, `remove`, `addowner`, `addmember`, `removeowner`, `removemember`, `flag`, `flags`, `info`, `list`, `setpriority` and `setparent` with the aliases, switches and permissions WorldGuard's users know. A region comes from the selection in SoulEdit or, with `-b x1,y1,z1,x2,y2,z2`, from two corners.
 - The colours of messages are WorldGuard's; the section `colors` in `config.toml` changes them.
 - Regions protect against breaking and placing blocks: strangers cannot, members and owners can, by name, UUID or permission group. The flags `build`, `block-break`, `block-place` and `passthrough` count. `soulguard.region.bypass.<world>` lifts it.
+- `/rg bypass` (`toggle-bypass`) switches that off and on for oneself, so that operators can feel the protection as well. `regions.disable-bypass-by-default = true` lets everybody begin without it, and `regions.announce-bypass-status = true` tells on joining whether it is on.
 - Whoever is refused is told why and sees a little smoke. The flag `deny-message` replaces the text; `refusals.show`, `refusals.repeat-after-ms` and `use-particle-effects` change where, how often and whether.
 - Each world can have a `config.toml` of its own with what differs there. `protection.use-max-priority-association = true` lets only the regions with the highest priority at a place say who is a member.

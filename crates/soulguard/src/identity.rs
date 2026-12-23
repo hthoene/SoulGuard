@@ -8,6 +8,7 @@ use soulguard_core::decide::Identity;
 use soulkit_protect_server::Kept;
 use soulkit_server::sdk::{Result, Uuid, services};
 
+use crate::bypass::Chosen;
 use crate::plugin::SoulGuard;
 
 /// Knows the players online, and the groups of everybody. Copies share it.
@@ -25,6 +26,8 @@ struct Shared {
 pub struct Own {
     /// Their groups in lower case, and at which change they were read.
     groups: Mutex<Option<(u64, Arc<[String]>)>>,
+    /// Whether they pass regions.
+    pub bypass: Chosen,
 }
 
 impl Known {

@@ -13,6 +13,7 @@ use soulkit_server::sdk::{Concurrent, data_dir};
 use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
+use crate::bypass::Bypass;
 use crate::identity::Known;
 use crate::needs::Handlers;
 use crate::worlds::Worlds;
@@ -24,6 +25,8 @@ pub struct SoulGuard {
     pub(crate) worlds: Worlds,
     /// Who the players are.
     pub(crate) known: Known,
+    /// Whom regions do not hold up.
+    pub(crate) bypass: Bypass,
 }
 
 impl ConcurrentPlugin for SoulGuard {
@@ -41,9 +44,14 @@ impl ConcurrentPlugin for SoulGuard {
         let palette = settings.colors.palette();
         let worlds = Worlds::new(folder, settings, Handlers(wake));
         let (own, performing) = (worlds.clone(), worlds.clone());
+        let bypass = Bypass {
+            worlds: worlds.clone(),
+            known: known.clone(),
+        };
         let server: Arc<dyn Server> = Arc::new(Around {
             worlds: worlds.clone(),
             known: known.clone(),
+            bypass: bypass.clone(),
         });
         let select = load.event_kind(around::SELECT)?;
         let kit = Kit::with(
@@ -100,7 +108,19 @@ impl ConcurrentPlugin for SoulGuard {
                 plugin.worlds.unloaded(event.world());
                 Ok(())
             })?;
-        Ok(Self { kit, worlds, known })
+        load.on::<event::PlayerJoin>().handle(|plugin, _, event| {
+            let player = event.player().to_u128();
+            if let Some(line) = plugin.bypass.announcement(player) {
+                plugin.kit.send(Sender::Player(player), vec![line]);
+            }
+            Ok(())
+        })?;
+        Ok(Self {
+            kit,
+            worlds,
+            known,
+            bypass,
+        })
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
