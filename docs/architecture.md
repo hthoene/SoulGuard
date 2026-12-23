@@ -8,7 +8,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 |---|---|
 | **[A]** | Assumption or calculated figure, not measured. Section 12 lists those that matter with the package that confirms them. |
 | ***Proposal*** | Not decided yet; the text says what changes if the answer is another one. |
-| **[O1]** … **[O13]** | Follows from this point of the specification's section 21, seen on the original in T1. |
+| **[O1]** … **[O15]** | Follows from this point of the specification's section 21, seen on the original in T1. |
 | **G1** …, **K1** …, **L1** … | Work packages: SoulGuard, shared library, later; **E1** in SoulEdit, **T1** trying the original, **P1** moving the shared protection. Section 10. |
 
 ## Contents
@@ -381,7 +381,7 @@ A **grid with several cell sizes**: 16, 64, 256, 1024 … blocks. A region is en
 The function follows section 4 of the specification literally:
 
 1. World closed: refused. No region here and nothing set on the global region: permitted.
-2. Order the regions found by priority, insertion sort on the stack.
+2. Add the parents that do not lie here but have a say (below), and order all by priority, insertion sort on the stack.
 3. For each flag of the action: find its value level by level.
 4. No flag decided: the `build` answer.
 5. Refused, and the subject is a player: only now ask for bypass and, for `pvp`, other plugins.
@@ -395,11 +395,15 @@ What makes it quick:
 - **The explanation** is the same function with something that writes down its steps; everybody else passes nothing, which the compiler removes.
 - **Permissions are asked last.** `soulguard.region.bypass.<world>` is only asked when the answer would be "no". Whoever may build costs no permission question, and no permission is cached, so a change by a permission plugin counts at once.
 
-**A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal and no flag of the action is used.
+**A place as subject** (piston, fluid, hopper): its regions come from the same search. For the usual case, source and target in the same regions, the answer is "permitted" as soon as both lists are equal, no flag of the action is used and no parent from elsewhere was added in step 2: a place in the child does not belong to such a parent [O15].
 
 **Nature** (leaves, snow, spreading): only the flags are asked, never `build`.
 
-**Groups in step 3 [O5], [O6]:** a parent is left out only if its child has a value *for this subject*. A member of a child counts as a member of the parent only if the parent's priority is not higher; so the walk through the levels carries along which children it has already seen. An event of nature has no subject and counts as non-member.
+**Parents in step 2 [O14]:** a parent counts with its own priority, wherever it lies. Most of the time a child covers it, and then it is not needed: everything it says is found by the walk from the child upwards. It is added only if its priority is higher than that of every child here, or, for the `build` answer, if the children that would cover it have `passthrough allow`. So a region without a parent costs nothing more, one with a parent a comparison of priorities per step, and the second case is only looked at in worlds that use `passthrough`. Parents have no entry in the grid's cell, so the list for the decision holds number and priority only. Adding depends on nothing but the regions found; "same regions, same answer" (3.4) stays true.
+
+**Groups in step 3 [O5], [O6], [O14]:** the group of a flag is asked of the region whose turn it is, also if the flag comes from one of its parents. There is no search for children in which the subject might be a member.
+
+An event of nature has no subject and counts as non-member.
 
 ### 3.4 Many blocks at once
 
@@ -917,7 +921,7 @@ Code starts after SoulEdit's first trial version.
 
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
-| **G3** Regions and decision | `region`, `flag`, `set`, `view`, `decide` with explanation, all flags in the list; `decide` is SoulGuard's `Ground` and `Spot`; `state` in `soulkit-protect`. The types of `region` and `flag` land first and on their own; G4 and G5 build on them. | G1 | O5, O6 |
+| **G3** Regions and decision | `region`, `flag`, `set`, `view`, `decide` with explanation, all flags in the list; `decide` is SoulGuard's `Ground` and `Spot`; `state` in `soulkit-protect`. The types of `region` and `flag` land first and on their own; G4 and G5 build on them. | G1 | O5, O6, O14 |
 | **G4** Storage | `store`, saving in the background, backups, conflicts, names of worlds, reading in `enable`; the settings' list with server and world files; `/rg load`, `/rg save` | types of G3 | O13 |
 | **G5** Region commands 1 | `access`; `define`, `redefine`, `remove`, owners and members, `flag`, `flags`, `info`, `list`, `setpriority`, `setparent`; `-b` and the selection; names to UUIDs | types of G3, K1; selection from E1 | O8 |
 | **G6** Handlers and players | shared: `wake`, `players`, `refuse`, `catalog`, `cause`; SoulGuard's: `protects`, `needs`, messages of refusals; BLOCK_BREAK and BLOCK_PLACE as proof | G3, G2 helps | |
@@ -931,7 +935,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand | M1, G2 | O4 |
-| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics` | M1, G2 | O6, O11 |
+| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics` | M1, G2 | O6, O11, O15 |
 | **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
