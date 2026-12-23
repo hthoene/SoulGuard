@@ -161,6 +161,7 @@ SoulGuard follows the chain back to the first cause: arrow → bow → player, p
 - **TNT in a minecart** belongs to whoever lit it, otherwise to the place where the minecart was put down, not to the place it rolled to [T].
 - **TNT inside a sulfur cube** belongs to whoever lit it. If that is not known, the subject is unknown, wherever the cube comes from [T].
 - **A creeper** keeps the player it hunted when its explosion begins, even if this player dies of it or leaves [RN 7.0.21]. Lit with flint and steel it has no player and counts by its place **[A]**.
+- **What was shot, thrown or lit** by a player belongs to them also after they have left; a tame animal acts for its owner. An end crystal belongs to whoever hit it, otherwise to its place.
 - **Whatever comes through a portal** keeps the place it started from. A place in another world is a member of nothing here.
 
 ### 4.2 Which regions count
@@ -286,13 +287,17 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Open the inventory of a chest or hopper minecart | only `build`; `chest-access` does not count |
 | Place a boat or minecart | `vehicle-place`; `block-place` does not count |
 | Damage or break a boat or minecart, also without destroying it [RN 7.0.13] | `vehicle-destroy`; `block-break` does not count |
-| Hurt a peaceful being, among them villagers, golems, wolves, polar bears and bees | `damage-animals` |
+| Hurt a peaceful being, among them villagers, golems, wolves, polar bears and bees; for a mob as for a player | `damage-animals` |
 | Hurt a monster or a bat | always permitted |
 | Hurt a player | `pvp` (5.1) |
 | Turn an item in a frame | `item-frame-rotation` |
 | Put an item into a frame or take it out; place or break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place or break a cushion [T]; hit a mannequin **[A]**; give an item to an allay | only `build` |
 | Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
-| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity |
+| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity. *For the push of explosions, wind and a mace Soulshale has no event yet.* |
+| Shoot at a button, a target block or a bell | `interact`, `use` |
+| Shoot down a pot, a chorus flower or dripstone | `block-break` |
+| Set a candle or campfire on fire with a burning arrow; light TNT with one | `block-place`, `lighter`; `interact`, `tnt` |
+| Hurt somebody with a firework | as hurting them, and `firework-damage` |
 | Right click on another player | always permitted |
 | Take up or drop an item | `item-pickup`, `item-drop`, both permitted by default |
 
@@ -338,10 +343,10 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
 | Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14); an item that has fallen into the hopper lies at the hopper's own place. |
-| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
+| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) lights none as soon as one block stays, because Soulshale does not say where it would **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
 | **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it. Players: `pvp`, if a player caused it. |
 | **Falling blocks** of every kind: sand, gravel, anvils, concrete powder, dripstone, sulfur spikes, icicles, scaffolding, the dragon egg | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it [T]. A block thrown by TNT or slime, or falling through an end portal, is the same case. |
-| **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button. |
+| **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button; at a block the shot flies on. |
 | **Wind charge** that bursts outside | Doors, trapdoors, buttons and beings inside are asked at their own place, not where it bursts. |
 | Projectile without a known shooter | Its place of launch is the subject. |
 | **Fire** spreads | The burning block's place is the subject. `fire-spread` at the place that would burn (`high-frequency-flags` needed). |
@@ -355,7 +360,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
 | **Mob that comes from outside** and changes blocks | Counts as a member of the place where it now stands; with `use-entity-origin` as one of the place where it was created. So a creeper that walked in destroys blocks, but not while it hunts a stranger; if it hunts a member, it does [T]. |
 | **Nether portal** | With `nether-portal-protection` (on): if arriving would make a new portal where the traveller may not build, the journey is refused. |
-| **Lightning** | `lightning` at the place; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. |
+| **Lightning** | `lightning` at the place: deny means no bolt; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. *Soulshale does not name the thrower yet; until then `mob-spawning` and `deny-spawn` decide whether the new being appears, and the old one stays if not.* |
 | Leash across a border | Leading an animal out needs `interact` at the animal's place when leashing it; walking out with it afterwards is permitted **[A]**. |
 | **Item thrown over a border** | `item-drop` at the thrower's place, `item-pickup` at the taker's. |
 | Command blocks, other plugins, `/setblock`, `/fill` | Not held up. SoulEdit and others that ask Soulshale's protection service get an answer (17.1). |
@@ -480,7 +485,7 @@ All are state flags with default allow, for nature without a subject. Existing p
 | Flag | Value | Default | Importance | What it does |
 |---|---|---|---|---|
 | `item-pickup`, `item-drop` | state | allow | common | Items; pickup also for allays and arrows. |
-| `exp-drops` | state | allow | common | Experience from mobs, blocks, furnaces, bottles. |
+| `exp-drops` | state | allow | common | Experience from mobs, blocks, furnaces, fishing, bottles. Not from breeding and trading, whose experience Soulshale does not report. |
 | `deny-message` | text | our text | common | Section 2.6. |
 | `invincible` | state | none | common | allow: no damage of any kind. deny: takes `/god` away inside, except with `soulguard.god.override-regions`. |
 | `fall-damage` | state | allow | common | Falling, also flying into a wall [RN 6.2.1]. |
@@ -514,7 +519,7 @@ Healing and feeding steps raise but never lower the value of a player who is inv
 - **Entry:** if `entry` at the new block is deny, the step is refused, whether the region is new for the player or not [T]. **Exit:** if the player leaves at least one region and `exit` at the old place is deny, it is refused, unless the new place has `exit-override = true`.
 - Refused: the player is set back to the last permitted place, facing the same way, with the message of the flag. A vehicle stops and the player gets off. This also catches mounts and seats that other plugins make.
 - **Getting on and off:** `entry` is asked at the place of the boat, minecart, animal, cushion or bed before the player gets on it, and where the player lands when getting off. So a seat just behind the border is no way in.
-- **Teleports** are asked at the target before they happen, also those by a command of the console [T]; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition. `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
+- **Teleports** are asked at the target before they happen, also those by a command of the console [T]; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition (section 22 on chorus fruit; `entry` stops it all the same). `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
 - **Already inside** when `entry` becomes deny, or joining there: the player may stay, but **every step onto another block where `entry` is deny is refused, with the message, also on the way out** [T]. Only from the outermost block can the player step out; a teleport out works. `flushstates` changes nothing about it. The same holds for a step into a neighbouring region with `entry deny`.
 - **Dying** and respawning never fail because of `entry` or `exit`.
 - Players with bypass are not held up, but see greetings.
@@ -536,6 +541,7 @@ Healing and feeding steps raise but never lower the value of a player who is inv
 
 - `/god` holds until logout or `/ungod`. `auto-invincible` gives it on joining to those with the permission `soulguard.auto-invincible`.
 - An invincible player takes no damage, does not burn, starve or drown.
+- The flag `invincible` deny takes god mode away at this place, except from those with `soulguard.god.override-regions`.
 - With `invincibility-removes-mobs` a mob that attacks someone who is invincible because of a **region** disappears.
 
 ### 8.5 Respawn
@@ -548,7 +554,7 @@ If a player dies in a region with `spawn` and belongs to its group, it respawns 
 - An entry matches whole words from the beginning: `/tp` also covers `/tp Kim` but not `/tpa`; `/region flag` covers only this subcommand. `/minecraft:tp` counts as `/tp`. Aliases must be listed on their own: `/msg` stops neither `/tell` nor `/w` [T].
 - Spaces between slash and name are left out first, so `/ tp` counts as `/tp`. Entries are stored in lower case and with a slash, `Msg` becomes `/msg`; upper and lower case of the typed command do not matter. An entry with a namespace (`/minecraft:msg`) never matches anything [T]; `/rg flag` says so and names the form without it.
 - `/soulguard` and `/rg bypass` are never blocked for those who have the permission for them (difference, section 20).
-- `send-chat deny`: the player's messages do not go out. `receive-chat deny`: the player gets none. If nobody is left to receive one, it is still passed on (console, chat bridges) unless `cancel-chat-without-recipients` is on.
+- `send-chat deny`: the player's messages do not go out. `receive-chat deny`: the player gets none. If nobody is left to receive one, it is not sent at all; with `cancel-chat-without-recipients = false` it is still passed on (console, chat bridges).
 - Private messages (`/msg`) are commands, not chat.
 
 ## 9. Region commands
@@ -709,7 +715,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 | Setting | Default | Effect | |
 |---|---|---|---|
-| `op-permissions` **S** | true | Operators have all of SoulGuard's permissions, even if the permission plugin says nothing. | common |
+| `op-permissions` **S** | true | Operators have all of SoulGuard's permissions, even if the permission plugin says nothing. false: they need each of them like everybody else. Takes effect after a restart. | common |
 | `auto-invincible` **S** | false | God mode on joining with `soulguard.auto-invincible`. | rare |
 | `auto-invincible-group` **S** | false | The same for the group `wg-invincible`. | rare |
 | `auto-no-drowning-group` **S** | false | Group `wg-amphibious` breathes under water. | rare |
@@ -728,7 +734,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | Setting | Default | Effect | |
 |---|---|---|---|
 | `item-durability` | true | false: tools and armour never wear out. | common |
-| `disable-xp-orb-drops` | false | No experience at all. | rare |
+| `disable-xp-orb-drops` | false | No experience, from the same sources as with the flag `exp-drops`. | rare |
 | `use-max-priority-association` | false | Section 4.3. Advisable for plots in a town. | common |
 
 ### 12.4 `event-handling`
@@ -743,9 +749,9 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 | Setting | Default | Effect | |
 |---|---|---|---|
-| `gameplay.block-potions` | empty | These effects cannot be drunk, thrown or shot, except with `soulguard.override.potions`. | common |
-| `gameplay.block-potions-overly-reliably` | false | Also refuses every other potion bottle of the same kind in the hand. | rare |
-| `gameplay.disable-conduit-effects` | false | No effect from conduits. | rare |
+| `gameplay.block-potions` | empty | These effects cannot be drunk, thrown or shot, except with `soulguard.override.potions`. A dispenser does not put them out either, whoever filled it **[A]**. | common |
+| `gameplay.block-potions-overly-reliably` | false | Whoever holds such a potion in one hand cannot use another one of the same kind (drink, splash or lingering potion, arrow) in the other hand either **[A]**. | rare |
+| `gameplay.disable-conduit-effects` | false | No effect from conduits. *Waits until Soulshale names the conduit as the cause; today it names a beacon.* | rare |
 | `default.pumpkin-scuba` | false | A carved pumpkin on the head lets breathe under water. | rare |
 | `default.disable-health-regain` | false | No healing by itself. | rare |
 | `physics.no-physics-gravel`, `.no-physics-sand` | false | Gravel; sand and red sand do not fall. | rare |
@@ -783,7 +789,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 ### 12.7 `player-damage`
 
-All false by default, all common: `disable-fall-damage`, `-lava-`, `-fire-`, `-lightning-`, `-drowning-`, `-suffocation-`, `-contact-`, `-void-`, `-explosion-`, `-mob-damage`, and `disable-death-messages`. Rare: `teleport-on-suffocation` (to the nearest free place above), `teleport-on-void-falling` (to the highest safe place of the column, else to the spawn), `reset-fall-on-void-teleport`.
+All false by default, all common: `disable-fall-damage` (flying into a wall included), `-lava-`, `-fire-`, `-lightning-`, `-drowning-`, `-suffocation-`, `-contact-`, `-void-`, `-explosion-`, `-mob-damage`, and `disable-death-messages`. Rare: `teleport-on-suffocation` (to the nearest free place above), `teleport-on-void-falling` (to the highest safe place of the column, else to the spawn), `reset-fall-on-void-teleport`.
 
 Both teleports obey `entry deny`, unlike the original, which only warns that they let players past barriers **[A]**.
 
@@ -791,19 +797,21 @@ Both teleports obey `entry deny`, unlike the original, which only warns that the
 
 `disable-creature-trampling` and `disable-player-trampling` in each of the three, false, common.
 
+Soulshale beta.38 asks nobody when turtle eggs are trampled; its next version does, and the settings work then without a change here. Nothing in the game tramples sniffer eggs; the settings are there for the import and for what may come.
+
 ### 12.9 `weather`
 
 | Setting | Default | Effect | |
 |---|---|---|---|
-| `prevent-lightning-strike-blocks` | empty | No lightning on these blocks. | rare |
+| `prevent-lightning-strike-blocks` | empty | No lightning on these blocks: asked for the block a bolt ends in and the one below it. | rare |
 | `disable-lightning-strike-fire` | false | | common |
-| `disable-thunderstorm`, `disable-weather` | false | No thunder; no rain either. | common |
+| `disable-thunderstorm`, `disable-weather` | false | No thunder; no rain either. Rain that falls already stops when the world's settings are read. `/weather` cannot bring it back. | common |
 | `always-raining`, `always-thundering` | false | If set together with the ones above, those win **[A]**. | rare |
-| `disable-pig-zombification`, `disable-villager-witchification`, `disable-powered-creepers` | false | Lightning does not change them. | rare |
+| `disable-pig-zombification`, `disable-villager-witchification`, `disable-powered-creepers` | false | Lightning does not change them. It still hurts them. | rare |
 
 ### 12.10 `dynamics`
 
-All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-formation`, `-ice-formation`, `-leaf-decay`, `-grass-growth`, `-mycelium-spread`, `-vine-growth`, `-rock-growth`, `-sculk-growth`, `-crop-growth`, `-soil-dehydration`, `-coral-block-fade`, `-copper-block-fade`, and `disable-moisture-change` (named only in the release notes, its exact name is **[A]**). They do in a whole world what the flags of section 7.4 do in a region, and also hold where a region allows it. Common: ice, snow, leaves, vines, soil. `snow-fall-blocks` (empty): if filled, snow lies only on these; rare.
+All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-formation`, `-ice-formation`, `-leaf-decay`, `-grass-growth`, `-mycelium-spread`, `-vine-growth`, `-rock-growth`, `-sculk-growth`, `-crop-growth`, `-soil-dehydration`, `-coral-block-fade`, `-copper-block-fade`, `-lava-harden` and `-soil-moisture-change` (the last two stand in no table of settings, but in the file the original writes). They do in a whole world what the flags of section 7.4 do in a region, and also hold where a region allows it. Common: ice, snow, leaves, vines, soil. `snow-fall-blocks` (empty): if filled, snow lies only on these; rare.
 
 ### 12.11 `regions`
 
@@ -822,7 +830,7 @@ All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-fo
 | `claim-only-inside-existing-regions` | false | Section 10. | rare |
 | `max-region-count-per-player.<group>` | `default = 7` | Section 10. | common |
 | `set-parent-on-claim` | empty | Section 10. Only in the release notes [RN 7.0.7]. | rare |
-| `cancel-chat-without-recipients` | false | Section 8.6. | rare |
+| `cancel-chat-without-recipients` | true | Section 8.6. | rare |
 | `nether-portal-protection` | true | Section 6. | common |
 | `location-flags-only-inside-regions` | false | Section 7.7. | rare |
 | `region-events` **S** | false | Ours: tells other plugins when players enter or leave regions (17.3). Needed only until Soulshale can say whether anybody listens. | rare |
@@ -841,7 +849,7 @@ An import names each of them if it was changed, with the reason.
 | `protection.remove-infinite-stacks` | Soulshale cannot have such stacks. |
 | `event-handling.block-entity-spawns-with-untraceable-cause` | Soulshale always names the reason why a being appears; for spawn eggs there is `strict.spawn-eggs-on-fluids` (12.14). |
 | `event-handling.emit-block-use-at-feet`, `regions.fake-player-build-override` | For server mods and their pretended players; Soulshale has none. |
-| `regions.use-creature-spawn-event` | Switches an inner detail of the original. |
+| `regions.use-creature-spawn-event`, `regions.use-pre-creature-spawn-event` | Switch inner details of the original. |
 | `security.host-keys-allow-forge-clients` | Soulshale hands over the address without the addition of such clients. |
 | `regions.sql.*`, `blacklist.logging.database.*` | Section 20. |
 | `simulation.sponge.*`, `chest-protection.*` | Section 22; the original is about to remove both. |
@@ -910,9 +918,10 @@ A setting that waits can be set already; the console says at the start that it d
 
 ## 15. Host keys and operator security
 
-- **Host keys:** `host-keys.<name or uuid> = "secret.play.example.com"`: this player may join only through this address, otherwise it is refused with a text that does not name the address. UUIDs are advisable. Upper and lower case do not matter. Behind a proxy the address is what the proxy passes on; the file says so [H]. **Not in the WASM build:** Soulshale does not hand this address to WASM plugins. If host keys are set there, the console says at the start that they have no effect.
+- **Host keys:** `host-keys.<name or uuid> = "secret.play.example.com"`: this player may join only through this address, otherwise it is refused with a text that does not name the address. UUIDs are advisable. Upper and lower case do not matter. Port and a dot at the end do not count. Behind a proxy the address is what the proxy passes on; the file says so [H]. The console says who was refused.
 - `deop-everyone-on-join`: takes operator rights from everybody who joins.
-- `block-in-game-op-command`: `/op` works only from the console, also as `/minecraft:op` and through `/execute`.
+- `block-in-game-op-command`: players cannot use `/op`, also not as `/minecraft:op` or through `/execute` and `/return`. The console can.
+- **In the WASM build** the last two need a grant of the admin, `server.access` and `commands.watch`. Without it they do nothing, and the console says so at the start, with the name of the grant.
 
 ## 16. Storage and bringing WorldGuard data over
 
@@ -952,28 +961,38 @@ Plugins known to build on WorldGuard, and what they use (from their public pages
 
 ### 17.1 Soulshale's protection contract
 
-SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no knowledge of SoulGuard.
+SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no knowledge of SoulGuard. [For developers](for-developers.md) describes this section for authors of plugins, and which edits of plugins regions cannot stop.
 
 | Question | SoulGuard's answer |
 |---|---|
 | `may` BREAK, PLACE | as `block-break`, `block-place` for this player (section 4) |
 | `may` INTERACT | as `use` with `interact`. The question does not say what the block is, so contents are protected only by our own handling |
 | `may` DAMAGE | as an attack on this being; SoulGuard knows players, everything else counts as a peaceful being, because the question does not say more |
-| `may_area` (agreed, not there yet) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
+| `may` ENTER | the flag `entry`; `exit` is not part of it, because the question does not say where the player comes from |
+| `may_area` (agreed, not there yet; the answer is ready) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
 
 - With bypass, `pvp` excepted: allowed.
-- Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked.
+- Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked. A region with `passthrough` decides nothing either.
+- Priority `High`. As "allowed" ends the question at the server, the highest priority stays free for plugins that only refuse.
+- Without any region SoulGuard is no provider, so whoever asks costs nothing.
 - Without a player (a machine, a plugin): abstains outside regions, refuses inside, like an unknown subject.
 - Refuses everything in a closed world (2.7).
 - Every answer is possible from any thread and sees a consistent state of the regions.
 
 ### 17.2 Placeholders
 
-`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones), each for the player asked. In the first version.
+`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones in this world), each for the player asked, at their place. Empty where there is nothing to say and for players who are offline. In the first version.
 
 ### 17.3 Events
 
-Custom Soulshale events: player enters or leaves a region (before and after); region made, changed, removed; PvP refused, which a listener may permit after all, as in the original [D-E].
+Custom Soulshale events with short text in lines `key=value`:
+
+| Event | When |
+|---|---|
+| `soulguard:region` | region made, changed, removed, with all its data; one event for the whole world after loading and after more than a hundred changes at once |
+| `soulguard:cross` | before a player comes into regions or out of them, once `entry` and `exit` permit it; whoever cancels it keeps the player back |
+| `soulguard:crossed` | afterwards; not on joining and leaving the server |
+| `soulguard:pvp` | PvP refused, which a listener may permit after all, as in the original [D-E] |
 
 Entering and leaving is told only with `regions.region-events = true`. A plugin cannot find out yet whether anybody listens to its events, and following every player without a listener would cost time for nothing. Once Soulshale can say so, the setting goes away.
 
@@ -1042,7 +1061,6 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Teleports against suffocation and the void obey `entry deny`.** | The original warns that they let players past barriers. |
 | **Hoppers do not break while a world is closed** (2.7). | Players would lose their machines because of a slow disk or a damaged file. |
 | **Entering and leaving is told to other plugins only with `regions.region-events`** (17.3). | Speed: a plugin cannot find out whether anybody listens. |
-| **No host keys in the WASM build** (15). | Soulshale does not hand the address of a login to WASM plugins. |
 | **Switches inside the value of `/rg flag` are text** (2.2). | A greeting may contain `-e` or `-w` without quotes. |
 | **Limits:** 255 characters per name, 4,096 entries per list, 1,024 people per region **[A]**, 100,000 regions per world. | Memory; adjustable. |
 
@@ -1117,6 +1135,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | `/stoplag` | **later** | Deletes beings of a whole server; Soulshale limits its load by itself. |
 | `/locate` | **later** | Rare; waits for a call that sets one player's compass. |
 | `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
+| `gameplay.disable-conduit-effects` | **as soon as Soulshale names the cause** | It reports the effect of a conduit as that of a beacon. The setting is there and off by default. |
 | `chorus-fruit-teleport` | **later, as soon as Soulshale has the event** | Eating chorus fruit reports no teleport today. The flag can be set already; the answer says that it does nothing yet. |
 | `strict.copper-golems`, `strict.jukeboxes`, `strict.spreading` (12.14) | **later, as soon as Soulshale has the event or names the source** | Golems and jukeboxes move items without any event; plants name only where they grow to. All three are off by default, so nothing the original offers is missing. |
 | A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |

@@ -480,13 +480,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
-name = "player"
-version = "0.1.0"
-dependencies = [
- "soulshale-protocol",
-]
-
-[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -697,6 +690,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulshale-abi"
+version = "0.1.0-beta.36"
+source = "git+https://github.com/hthoene/soulshale?rev=a609e2e48f6e94fc8b5ad57a520ee400d2973df6#a609e2e48f6e94fc8b5ad57a520ee400d2973df6"
+
+[[package]]
 name = "soulshale-base"
 version = "0.1.0-beta.36"
 source = "git+https://github.com/hthoene/soulshale?rev=a609e2e48f6e94fc8b5ad57a520ee400d2973df6#a609e2e48f6e94fc8b5ad57a520ee400d2973df6"
@@ -732,6 +730,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "soulshale-keys"
+version = "1.0.0"
+source = "git+https://github.com/hthoene/soulshale?rev=a609e2e48f6e94fc8b5ad57a520ee400d2973df6#a609e2e48f6e94fc8b5ad57a520ee400d2973df6"
+
+[[package]]
 name = "soulshale-macros"
 version = "0.1.0-beta.36"
 source = "git+https://github.com/hthoene/soulshale?rev=a609e2e48f6e94fc8b5ad57a520ee400d2973df6#a609e2e48f6e94fc8b5ad57a520ee400d2973df6"
@@ -765,6 +768,15 @@ dependencies = [
  "tokio",
  "ureq",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "soulshale-plugin"
+version = "1.0.1"
+source = "git+https://github.com/hthoene/soulshale?rev=a609e2e48f6e94fc8b5ad57a520ee400d2973df6#a609e2e48f6e94fc8b5ad57a520ee400d2973df6"
+dependencies = [
+ "soulshale-abi",
+ "soulshale-keys",
 ]
 
 [[package]]
@@ -809,6 +821,14 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tester"
+version = "0.1.0"
+dependencies = [
+ "soulshale-plugin",
+ "soulshale-protocol",
 ]
 
 [[package]]

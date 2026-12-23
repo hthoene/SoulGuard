@@ -9,15 +9,23 @@
 //! Settings have two ways to change that: some choose another rule in [`of`], others forbid an
 //! action in the whole world before any region is asked, see [`forbidden`].
 
+pub mod access;
 mod beings;
 mod blocks;
+pub mod chat;
 mod explosions;
+mod fighting;
 mod forbid;
+mod items;
 mod machines;
+mod mobs;
+pub mod movement;
 mod nature;
+pub mod potions;
 mod using;
+pub mod weather;
 
-use soulkit_protect::Action;
+use soulkit_protect::{Action, Origin, Shot};
 
 use crate::flag::{BUILD, Flag, FlagSet, PASSTHROUGH};
 use crate::settings::Settings;
@@ -35,6 +43,10 @@ pub struct Rule {
     pub(crate) flags: FlagSet,
     /// Whether membership matters.
     pub(crate) asks_build: bool,
+    /// Whether one place where a question of the source refuses keeps all others as well.
+    pub(crate) is_strict: bool,
+    /// A list of beings that are refused.
+    pub(crate) list: Option<Flag>,
 }
 
 /// One deny among its flags refuses. Otherwise one allow permits.
@@ -63,7 +75,8 @@ static FREE: Rule = Rule::new(&[]);
 pub fn of(action: Action, settings: &Settings) -> &'static Rule {
     match action {
         Action::Break => &blocks::BREAK,
-        Action::Place => &blocks::PLACE,
+        Action::MakePortal if !settings.regions.nether_portal_protection => &FREE,
+        Action::Place | Action::MakePortal => &blocks::PLACE,
         Action::Operate | Action::PressPlate | Action::CrossTripwire | Action::SetOffSensor => {
             &using::OPERATE
         }
@@ -101,7 +114,11 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::ChangeFrame
         | Action::UseKnot
         | Action::BreakHanging
-        | Action::PlaceThing => &beings::ONLY_BUILDERS,
+        | Action::PlaceThing
+        | Action::HurtArmorStand
+        | Action::HurtCrystal => &beings::ONLY_BUILDERS,
+        Action::PickUp => &items::PICK_UP,
+        Action::Drop => &items::DROP,
         Action::PushBlock => &machines::PUSH_BLOCK,
         Action::MoveItem if settings.event_handling.ignore_hopper_item_move_events => &FREE,
         Action::MoveItem => &machines::MOVE_ITEM,
@@ -118,6 +135,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SoakUp if settings.strict.sponges => &blocks::BREAK,
         Action::Trade if settings.strict.trading => &beings::USE,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
+        Action::PushVehicle if settings.strict.pushing_vehicles => &beings::MOUNT,
         Action::UseWorkstation
         | Action::CopyBlock
         | Action::JoinChest
@@ -127,7 +145,10 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::SoakUp
         | Action::Trade
         | Action::LightCreeper
-        | Action::HardenConcrete => &FREE,
+        | Action::HardenConcrete
+        | Action::HurtMonster
+        | Action::RollVehicle
+        | Action::PushVehicle => &FREE,
         Action::SpreadFire | Action::Burn => nature::frequent(settings, &nature::SPREAD_FIRE),
         Action::LightByLava => nature::frequent(settings, &nature::LIGHT_BY_LAVA),
         Action::LightByLightning => &nature::LIGHT_BY_LIGHTNING,
@@ -150,7 +171,25 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::DryCoral => &nature::DRY_CORAL,
         Action::DryFarmland => &nature::DRY_FARMLAND,
         Action::MoistenFarmland => &nature::MOISTEN_FARMLAND,
-        Action::Explode => &explosions::EXPLODE,
+        Action::Explode(blast) => explosions::explode(blast),
+        Action::HurtByBlast(blast) => explosions::hurt(blast, settings),
+        Action::HurtPlayer => &fighting::PLAYER,
+        Action::HurtPlayerFrom => &fighting::PLAYER_FROM,
+        Action::HurtAnimal | Action::HurtTamed | Action::HurtVillager => &fighting::ANIMAL,
+        Action::HurtVehicle => &fighting::VEHICLE,
+        Action::MobHurtsPlayer => &fighting::BY_MOB,
+        Action::HurtByFirework => &fighting::BY_FIREWORK,
+        Action::SplashPotion => &fighting::SPLASH,
+        Action::Appear(Origin::Tame) if settings.mobs.allow_tamed_spawns => &FREE,
+        Action::Appear(Origin::Plugin) if !settings.mobs.block_plugin_spawning => &FREE,
+        Action::Appear(_) => &mobs::APPEAR,
+        Action::MobBreaks(mob) => mobs::breaks(mob),
+        Action::MobPlaces(mob) => mobs::places(mob),
+        Action::MobChanges(mob) => mobs::changes(mob),
+        Action::DestroyThing(thing) => mobs::destroys(thing),
+        Action::Shoot(Shot::Operates) => &fighting::SHOOT_ON,
+        Action::Shoot(Shot::Breaks) => &fighting::SHOOT_DOWN,
+        Action::Shoot(Shot::Lights) => &fighting::SHOOT_ALIGHT,
     }
 }
 
@@ -234,7 +273,22 @@ impl Rule {
             source,
             flags,
             asks_build,
+            is_strict: false,
+            list: None,
         }
+    }
+
+    /// Where a question of the source refuses one place, none of the others is touched either.
+    const fn all_or_nothing(mut self) -> Self {
+        self.is_strict = true;
+        self
+    }
+
+    /// The same, but refuses the beings this flag names.
+    const fn but_not(mut self, list: Flag) -> Self {
+        self.flags = self.flags.with(list);
+        self.list = Some(list);
+        self
     }
 
     /// Whether nobody can forbid it, also where the regions are not known.
@@ -246,6 +300,8 @@ impl Rule {
 
 #[cfg(test)]
 mod tests {
+    use soulkit_protect::{Blast, Mob, Thing};
+
     use super::*;
 
     /// The flags of a question as section 5 of the specification writes them.
@@ -313,6 +369,10 @@ mod tests {
             assert_eq!(written(action), flags, "{action:?}");
             assert!(of(action, &Settings::default()).asks_build, "{action:?}");
         }
+        for (action, flags) in [(Action::PickUp, "item-pickup"), (Action::Drop, "item-drop")] {
+            assert_eq!(written(action), flags, "{action:?}");
+            assert!(!of(action, &Settings::default()).asks_build, "{action:?}");
+        }
         for action in [
             Action::UseWorkstation,
             Action::Trade,
@@ -330,6 +390,7 @@ mod tests {
         strict.strict.spawn_eggs_on_fluids = true;
         strict.strict.trading = true;
         strict.strict.lighting_creepers = true;
+        strict.strict.pushing_vehicles = true;
         strict.strict.sponges = true;
         strict.strict.hoppers_taking_items = true;
         for (action, like) in [
@@ -338,6 +399,7 @@ mod tests {
             (Action::SpawnInFluid, Action::SpawnBeing),
             (Action::Trade, Action::UseBeing),
             (Action::LightCreeper, Action::Light),
+            (Action::PushVehicle, Action::Mount),
             (Action::TakeItem, Action::MoveItem),
             (Action::SoakUp, Action::Break),
         ] {
@@ -392,8 +454,106 @@ mod tests {
     }
 
     #[test]
+    fn fighting_asks_the_flags_of_the_specification() {
+        for (action, flags) in [
+            (Action::HurtPlayer, "pvp"),
+            (Action::HurtPlayerFrom, "pvp"),
+            (Action::HurtAnimal, "damage-animals"),
+            (Action::HurtTamed, "damage-animals"),
+            (Action::HurtVillager, "damage-animals"),
+            (Action::HurtArmorStand, ""),
+            (Action::HurtCrystal, ""),
+            (Action::HurtVehicle, "vehicle-destroy"),
+            (Action::MobHurtsPlayer, "mob-damage"),
+            (Action::HurtByFirework, "firework-damage"),
+            (Action::SplashPotion, "potion-splash"),
+            (Action::Shoot(Shot::Operates), "interact, use"),
+            (Action::Shoot(Shot::Breaks), "block-break"),
+            (Action::Shoot(Shot::Lights), "block-place, lighter"),
+            (Action::Appear(Origin::Nature), "mob-spawning"),
+            (
+                Action::MobBreaks(Mob::Enderman),
+                "enderman-grief + block-break",
+            ),
+            (
+                Action::MobPlaces(Mob::Enderman),
+                "enderman-grief + block-place",
+            ),
+            (
+                Action::MobBreaks(Mob::Ravager),
+                "ravager-grief + block-break",
+            ),
+            (
+                Action::MobBreaks(Mob::Wither),
+                "wither-damage + block-break",
+            ),
+            (Action::MobChanges(Mob::Other), "block-place + block-break"),
+            (
+                Action::DestroyThing(Thing::Frame),
+                "entity-item-frame-destroy + ",
+            ),
+            (
+                Action::DestroyThing(Thing::Painting),
+                "entity-painting-destroy + ",
+            ),
+            (Action::DestroyThing(Thing::ArmorStand), ""),
+            (
+                Action::Explode(Blast::Creeper),
+                "creeper-explosion + block-break",
+            ),
+            (Action::Explode(Blast::Tnt), "block-break, tnt"),
+            (
+                Action::Explode(Blast::Fireball),
+                "ghast-fireball + block-break",
+            ),
+            (
+                Action::Explode(Blast::WitherSkull),
+                "ghast-fireball + block-break",
+            ),
+            (
+                Action::Explode(Blast::Wither),
+                "wither-damage + block-break",
+            ),
+            (
+                Action::Explode(Blast::Dragon),
+                "enderdragon-block-damage + block-break",
+            ),
+            (
+                Action::Explode(Blast::Breeze),
+                "breeze-charge-explosion + interact, use",
+            ),
+            (Action::Explode(Blast::WindCharge), "interact, use"),
+            (
+                Action::Explode(Blast::Crystal),
+                "other-explosion + block-break",
+            ),
+            (Action::HurtByBlast(Blast::Creeper), "creeper-explosion"),
+            (Action::HurtByBlast(Blast::Tnt), "tnt"),
+        ] {
+            assert_eq!(written(action), flags, "{action:?}");
+        }
+        for action in [
+            Action::HurtMonster,
+            Action::RollVehicle,
+            Action::MakePortal,
+            Action::HurtByBlast(Blast::WindCharge),
+        ] {
+            let is_free = of(action, &Settings::default()).is_free();
+            assert_eq!(is_free, action != Action::MakePortal, "{action:?}");
+        }
+    }
+
+    #[test]
     fn some_rules_depend_on_settings() {
         let mut settings = Settings::default();
+        settings.regions.explosion_flags_block_entity_damage = false;
+        assert!(of(Action::HurtByBlast(Blast::Creeper), &settings).is_free());
+        settings.regions.nether_portal_protection = false;
+        assert!(of(Action::MakePortal, &settings).is_free());
+        let tame = Action::Appear(Origin::Tame);
+        assert!(of(tame, &settings).is_free());
+        settings.mobs.allow_tamed_spawns = false;
+        assert!(!of(tame, &settings).is_free());
         let frequent = [
             Action::FlowWater,
             Action::FlowLava,

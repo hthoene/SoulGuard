@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit_protect::few::Few;
 
 use super::grid::{Entry, Grid};
 use super::names::Names;
@@ -16,7 +17,7 @@ use crate::region::{Region, RegionId, Shape};
 pub const MAX_REGIONS: usize = 100_000;
 
 /// Regions that are copied together when one of them changes.
-const BLOCK: usize = 64;
+pub(super) const BLOCK: usize = 64;
 
 /// A region of one [`RegionSet`], as a number. It stays the same as long as the region exists,
 /// and later belongs to another one.
@@ -26,7 +27,7 @@ pub struct RegionNo(u32);
 /// All regions of a world in one consistent state. Copies are cheap and independent.
 #[derive(Clone, Default)]
 pub struct RegionSet {
-    blocks: Arc<[Arc<Block>]>,
+    pub(super) blocks: Arc<[Arc<Block>]>,
     /// The first unused place; each one names the next.
     free: Option<RegionNo>,
     count: usize,
@@ -39,10 +40,10 @@ pub struct RegionSet {
     uses: Arc<[u32]>,
 }
 
-type Block = [Slot; BLOCK];
+pub(super) type Block = [Slot; BLOCK];
 
 #[derive(Clone, Debug)]
-enum Slot {
+pub(super) enum Slot {
     Free(Option<RegionNo>),
     Used(Node),
 }
@@ -102,7 +103,7 @@ impl RegionNo {
     }
 
     #[allow(clippy::cast_possible_truncation, reason = "at most 100,000 regions")]
-    const fn at(block: usize, place: usize) -> Self {
+    pub(super) const fn at(block: usize, place: usize) -> Self {
         Self((block * BLOCK + place) as u32)
     }
 
@@ -226,6 +227,39 @@ impl RegionSet {
             (priority, self.get(number).map(|region| &region.id))
         });
         found.into_iter().map(|(_, number)| number).collect()
+    }
+
+    /// Whether every region at `then` is one at `now` as well. Without memory of its own as long as
+    /// no more than 16 lie there.
+    #[inline]
+    pub fn has_all_of(&self, now: BlockPos, then: BlockPos) -> bool {
+        now == then || {
+            let (now, then) = (self.numbers(now), self.numbers(then));
+            then.as_slice()
+                .iter()
+                .all(|one| now.as_slice().contains(one))
+        }
+    }
+
+    /// Whether the same regions lie at both blocks.
+    #[inline]
+    pub fn is_alike(&self, one: BlockPos, other: BlockPos) -> bool {
+        one == other || self.grid.is_empty() || {
+            let (one, other) = (self.numbers(one), self.numbers(other));
+            let (one, other) = (one.as_slice(), other.as_slice());
+            one.len() == other.len() && one.iter().all(|number| other.contains(number))
+        }
+    }
+
+    #[inline]
+    fn numbers(&self, at: BlockPos) -> Few<u32, 16> {
+        let mut numbers = Few::new();
+        self.at(at, |entry| {
+            if self.is_in(&entry, at) {
+                numbers.push(entry.number());
+            }
+        });
+        numbers
     }
 
     /// The regions with a block in this box, in no particular order.

@@ -1,0 +1,7 @@
+id = "neighbour"
+name = "Neighbour"
+version = "0.1.0"
+api = "1.0"
+library = "neighbour"
+threading = "concurrent"
+description = "Asks SoulGuard and listens to it as any other plugin can, for tests."

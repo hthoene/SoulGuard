@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use soulkit_protect::Action;
 
-use crate::rule::{self, Forbidden};
+use crate::flag::FlagSet;
+use crate::rule::{self, Forbidden, movement};
 use crate::set::RegionSet;
 use crate::settings::{Blocks, Settings};
 
@@ -47,6 +48,28 @@ pub struct World {
     pub blocks: Arc<Blocks>,
 }
 
+/// What wakes the handlers that ask for no [`Action`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Needs {
+    /// The flags that are set anywhere.
+    pub flags: FlagSet,
+    /// What is asked and followed of players who move.
+    pub moves: Moves,
+    /// Nothing gives experience.
+    pub takes_experience: bool,
+}
+
+/// What players who move are heard for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Moves {
+    /// Steps can be refused.
+    pub refuses_steps: bool,
+    /// Teleports can be refused.
+    pub refuses_teleports: bool,
+    /// Something can be different for a player who reaches another place.
+    pub follows: bool,
+}
+
 impl World {
     /// A world whose regions are not known yet.
     pub fn closed(key: WorldKey, name: impl Into<Arc<str>>) -> Self {
@@ -77,6 +100,29 @@ impl World {
         };
         rule::forbidden(action, self) != Forbidden::Nothing
             || !rule.is_free() && (!self.is_open || is_protected())
+    }
+
+    /// What this world needs besides.
+    pub fn needs(&self) -> Needs {
+        // A template alone lies nowhere.
+        let flags = if self.regions.protects() {
+            *self.regions.used()
+        } else {
+            FlagSet::EMPTY
+        };
+        let is_heard = self.settings.use_player_move_event;
+        let any = |of: &FlagSet| is_heard && flags.meets(of);
+        let is_told = is_heard && self.settings.regions.region_events && self.regions.protects();
+        let refuses_steps = is_told || any(&movement::REFUSES);
+        Needs {
+            flags,
+            moves: Moves {
+                refuses_steps,
+                refuses_teleports: refuses_steps || any(&movement::REFUSES_TELEPORTS),
+                follows: is_told || any(&movement::CHANGES),
+            },
+            takes_experience: self.settings.protection.disable_xp_orb_drops,
+        }
     }
 }
 
@@ -124,6 +170,20 @@ impl View {
     /// Whether something in one of the worlds has a say in this action.
     pub fn asks(&self, action: Action) -> bool {
         self.worlds().any(|world| world.asks(action))
+    }
+
+    /// What all worlds together need besides.
+    pub fn needs(&self) -> Needs {
+        let worlds = self.worlds().map(World::needs);
+        worlds.fold(Needs::default(), |all, one| Needs {
+            flags: all.flags.union(&one.flags),
+            moves: Moves {
+                refuses_steps: all.moves.refuses_steps || one.moves.refuses_steps,
+                refuses_teleports: all.moves.refuses_teleports || one.moves.refuses_teleports,
+                follows: all.moves.follows || one.moves.follows,
+            },
+            takes_experience: all.takes_experience || one.takes_experience,
+        })
     }
 }
 
@@ -196,5 +256,25 @@ mod tests {
         let global = Region::new(RegionId::global(), Shape::Nowhere);
         view.world_mut(KEY).unwrap().regions.insert(global).unwrap();
         assert_eq!(asks(&view), [true, true, false, false]);
+    }
+
+    #[test]
+    fn players_are_followed_for_others_only_where_there_are_regions() {
+        let mut world = World::closed(KEY, "world");
+        world.is_open = true;
+        let mut settings = Settings::default();
+        settings.regions.region_events = true;
+        world.settings = Arc::new(settings);
+        assert_eq!(world.needs().moves, Moves::default());
+        let global = Region::new(RegionId::global(), Shape::Nowhere);
+        world.regions.insert(global).unwrap();
+        let all = Moves {
+            refuses_steps: true,
+            refuses_teleports: true,
+            follows: true,
+        };
+        assert_eq!(world.needs().moves, all);
+        world.settings = Arc::default();
+        assert_eq!(world.needs().moves, Moves::default());
     }
 }

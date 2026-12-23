@@ -8,14 +8,15 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use landscape::{KEY, places, world};
-use soulguard_core::decide::{Nobody, Protection};
-use soulguard_core::flag::{self, Value};
+use soulguard_core::decide::{Acting, Nobody, Protection};
+use soulguard_core::flag::{self, State as Says, Value};
 use soulguard_core::region::{Region, RegionId, Shape};
+use soulguard_core::rule::movement::{self, At, How};
 use soulguard_core::set::{Children, RegionNo};
 use soulguard_core::view::{View, World};
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::testing::Doors;
-use soulkit_protect::{Action, BlockState, Case, Catalog, State, Subject, What, ask};
+use soulkit_protect::{Action, Blast, BlockState, Case, Catalog, State, Subject, What, ask};
 
 const REGIONS: u32 = 50_000;
 const PLACES: usize = 1 << 18;
@@ -84,7 +85,7 @@ fn questions(c: &mut Criterion) {
     group.bench_function("explosion_1000_blocks", |b| {
         b.iter(|| {
             let from = next(&town, &mut at);
-            let mut case = Case::new(Action::Explode, What::Nothing).from(from);
+            let mut case = Case::new(Action::Explode(Blast::Other), What::Nothing).from(from);
             let blocks: [BlockPos; 1000] = std::array::from_fn(|i| {
                 let i = i32::try_from(i).unwrap_or(0);
                 from.offset([i % 10 - 5, i / 100 - 5, i / 10 % 10 - 5])
@@ -94,6 +95,35 @@ fn questions(c: &mut Criterion) {
             (answer, stays)
         });
     });
+    group.finish();
+}
+
+/// S6: a player walks onto the next block, in a world that refuses steps and greets.
+#[allow(clippy::expect_used, reason = "a benchmark may stop")]
+fn steps(c: &mut Criterion) {
+    let mut world = world(REGIONS, false);
+    let first = world.regions.iter().next().expect("a region").0;
+    let shut =
+        |region: &mut Region| assert!(region.flags.set(flag::ENTRY, Value::State(Says::Deny)));
+    world.regions.change(first, shut).expect("a region");
+    let mut group = c.benchmark_group("step");
+    for (name, inside) in [("no_region", false), ("up_to_four_regions", true)] {
+        let places = places(REGIONS, PLACES, inside);
+        let mut at = 0;
+        group.bench_function(name, |b| {
+            b.iter(|| {
+                let from = next(&places, &mut at);
+                let to = from.offset([1, 0, 0]);
+                let at = |block| At {
+                    world: &world,
+                    block,
+                };
+                let acting = Acting::player(1, &Nobody);
+                let may = movement::enter(Some(&at(from)), &at(to), How::Step, &acting);
+                (may.is_ok(), world.regions.is_alike(from, to))
+            });
+        });
+    }
     group.finish();
 }
 
@@ -154,5 +184,5 @@ fn changes(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, questions, changes);
+criterion_group!(benches, questions, steps, changes);
 criterion_main!(benches);

@@ -43,6 +43,8 @@ pub enum Why {
     Closed,
     /// A setting forbids it in the whole world.
     Setting,
+    /// Another plugin refuses it, which was asked, and says so itself.
+    Plugin,
     /// A flag says deny.
     Flag {
         /// The flag.
@@ -127,6 +129,17 @@ impl<'a> Here<'a> {
         let default = flag.default() == crate::flag::Default::State(State::Allow);
         self.state(flag, acting)
             .map_or(default, |state| state == State::Allow)
+    }
+
+    /// Whether the flag permits it, and why not. For flags whose default is allow.
+    pub fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
+        if !self.ranked.set.used().has(flag) {
+            return Ok(());
+        }
+        match self.ranked.find_state(flag, acting) {
+            Some((State::Deny, holder)) => Err(holder.why(flag)),
+            _ => Ok(()),
+        }
     }
 
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
@@ -234,6 +247,30 @@ impl<'a> Ranked<'a> {
                 self.may_build(acting, note)?;
             }
         }
+        Ok(())
+    }
+
+    /// Whether this list flag refuses something: `is_it` says whether an entry means it.
+    pub(super) fn is_listed(
+        &self,
+        flag: Flag,
+        acting: &Acting<'_>,
+        is_it: impl Fn(&str) -> bool,
+        note: &mut impl FnMut(Step),
+    ) -> Result<(), Why> {
+        if !self.set.used().has(flag) {
+            return Ok(());
+        }
+        for holder in self.holders(flag, acting).as_slice().iter().flatten() {
+            let region = self.set.get(holder.from);
+            if let Some(Value::List(list)) = region.and_then(|region| region.flags.value(flag))
+                && list.iter().any(|entry| is_it(entry))
+            {
+                note(holder.step(flag, State::Deny));
+                return Err(holder.why(flag));
+            }
+        }
+        note(Step::Unset(flag));
         Ok(())
     }
 

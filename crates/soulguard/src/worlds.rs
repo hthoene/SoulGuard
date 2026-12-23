@@ -19,9 +19,14 @@ use soulguard_core::view::{View, World, WorldKey};
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
-use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
+use soulkit_protect_server::Contract;
+use soulkit_server::sdk::{self, Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
 use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
 
+use crate::contract::Answering;
+use crate::contract::events::Events;
+use crate::handler::weather;
+use crate::movement::Movement;
 use crate::needs::Handlers;
 
 /// Below the plugin's folder.
@@ -51,6 +56,8 @@ struct Shared {
     state: State<View>,
     /// Follow every change of the state.
     handlers: Handlers,
+    /// Tell other plugins.
+    events: Events,
     /// The files of each world, by its name, also of worlds that are gone.
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     texts: OnceLock<Arc<Texts>>,
@@ -89,6 +96,8 @@ enum Done {
 enum Kept {
     /// There are changes that are not in the file.
     Unsaved,
+    /// The settings want none in this world.
+    Off,
     /// The world is gone.
     Gone,
 }
@@ -109,6 +118,11 @@ pub const fn handle(world: WorldKey) -> WorldHandle {
     }
 }
 
+/// Said of a world without regions.
+fn off(name: &str) -> Message {
+    Message::new("region.off").arg(name)
+}
+
 /// What is behind a lock is whole at any time.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -116,19 +130,36 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Worlds {
     /// No worlds yet, with the settings of the server.
-    pub fn new(folder: PathBuf, settings: Settings, handlers: Handlers) -> Self {
+    pub fn new(folder: PathBuf, settings: Settings, handlers: Handlers, events: Events) -> Self {
         let shared = Arc::new(Shared {
             folder,
             settings: Arc::new(settings),
             blocks: OnceLock::new(),
             state: State::new(View::default()),
             handlers,
+            events,
             files: Mutex::default(),
             texts: OnceLock::new(),
         });
         let saved = Arc::clone(&shared);
         let saving = Soon::new("A regions.yml", WAIT, move || saved.save_changed());
         Self { shared, saving }
+    }
+
+    /// Who follows players through these worlds. Once, before the first world.
+    pub fn follow_with(&self, movement: Movement) {
+        self.shared.handlers.follow_with(movement);
+    }
+
+    /// Who answers other plugins. Once, before the first world.
+    pub fn answer_with(&self, contract: Contract<Answering>) {
+        self.shared.handlers.answer_with(contract);
+    }
+
+    /// Another number than before once anything about the worlds has changed. To be read before
+    /// the state it belongs to.
+    pub fn changes(&self) -> u64 {
+        self.shared.handlers.changes()
     }
 
     /// Where problems are told. Once, before the first world.
@@ -153,11 +184,18 @@ impl Worlds {
         self.shared.state.read().world(key).map(ask)
     }
 
+    /// The same for a question about several worlds.
+    #[inline]
+    pub fn look<R>(&self, ask: impl FnOnce(&View) -> R) -> R {
+        ask(&self.shared.state.read())
+    }
+
     /// Reads all worlds of the server. Touches files: for the start, when nothing ticks yet.
     pub fn enable(&self) -> Result<()> {
         for world in ServerWorld::all()? {
             if let Some(name) = self.shared.come(world.0) {
                 self.shared.open(&name);
+                weather::settle(self, world.0);
             }
         }
         Ok(())
@@ -166,8 +204,11 @@ impl Worlds {
     /// A world was loaded: it stays closed until its files are read in the background.
     pub fn loaded(&self, world: WorldHandle) -> Result<()> {
         if let Some(name) = self.shared.come(world) {
-            let shared = Arc::clone(&self.shared);
-            scheduler::run_async(move || shared.open(&name))?;
+            let worlds = self.clone();
+            scheduler::run_async(move || {
+                worlds.shared.open(&name);
+                weather::settle(&worlds, world);
+            })?;
         }
         Ok(())
     }
@@ -195,12 +236,16 @@ impl Worlds {
     /// error changes nothing.
     pub fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
         let gone = || Message::new("region.no-world").tone(Tone::Error);
-        self.shared.edit_at(
+        let (old, new) = self.shared.edit_at(
             |_| Some(world),
             gone,
             |world| {
-                if world.is_open {
-                    edit(&mut world.regions)
+                if !world.settings.regions.enable {
+                    Err(off(&world.name))
+                } else if world.is_open {
+                    let old = world.regions.clone();
+                    edit(&mut world.regions)?;
+                    Ok((old, world.regions.clone()))
                 } else {
                     Err(Message::new("region.closed")
                         .arg(&*world.name)
@@ -209,6 +254,7 @@ impl Worlds {
             },
         )?;
         self.saving.ask();
+        self.shared.events.changed(world, &old, &new);
         Ok(())
     }
 
@@ -331,19 +377,27 @@ impl Shared {
         Some(name)
     }
 
-    /// The blocks these settings name. Says which of them the server does not have, and which
-    /// settings do nothing yet.
+    /// The blocks these settings name. Says which of them, and of the effects, the server does not
+    /// have, and which settings do nothing yet.
     fn find_blocks(&self, settings: &Settings, file: &str) -> Arc<Blocks> {
         let states = (0..).map_while(|state| raw::blocks::state_text(state).ok());
         let (blocks, unknown) = Blocks::find(settings, states);
-        let problem = |name: String| {
-            let what = Message::new("store.unknown-block").arg(name);
-            Problem::of(file, what)
+        let effects = &settings.gameplay.block_potions;
+        let known = if effects.is_empty() {
+            Vec::new()
+        } else {
+            sdk::registry_entries("minecraft:mob_effect").unwrap_or_default()
         };
-        let waits = |name| Problem::of(file, Message::new("store.waits").arg(name));
-        let mut problems: Vec<_> = unknown.into_iter().map(problem).collect();
-        problems.extend(settings::waiting(settings).map(waits));
-        self.log(&problems);
+        let effects = effects.iter().filter(|name| !known.contains(name));
+        let problem = |key, name| Problem::of(file, Message::new(key).arg(name));
+        let blocks_missing = unknown
+            .into_iter()
+            .map(|name| problem("store.unknown-block", name));
+        let effects_missing = effects.map(|name| problem("store.unknown-effect", name.clone()));
+        let waiting =
+            settings::waiting(settings).map(|name| problem("store.waits", name.to_owned()));
+        let problems = blocks_missing.chain(effects_missing).chain(waiting);
+        self.log(&problems.collect::<Vec<_>>());
         Arc::new(blocks)
     }
 
@@ -353,7 +407,7 @@ impl Shared {
             let world = view.world(key).ok_or(())?;
             let left = (
                 Arc::clone(&world.name),
-                world.is_open,
+                world.is_open && world.settings.regions.enable,
                 world.regions.clone(),
             );
             let mut next = view.clone();
@@ -401,6 +455,13 @@ impl Shared {
         }
     }
 
+    /// Whether the settings of a world want regions there.
+    fn has_regions(&self, name: &str) -> bool {
+        let state = self.state.read();
+        let world = state.find(name);
+        world.is_none_or(|world| world.settings.regions.enable)
+    }
+
     fn edit<R>(
         &self,
         name: &str,
@@ -432,6 +493,14 @@ impl Shared {
         name: &Arc<str>,
         force: bool,
     ) -> std::result::Result<(usize, Vec<Problem>), Failed> {
+        if !self.has_regions(name) {
+            // Nothing to protect, but the settings count.
+            let _ = self.edit(name, |world| {
+                world.is_open = true;
+                Ok(())
+            });
+            return Err(Failed::Kept(Kept::Off));
+        }
         let files = self.files(name);
         let mut disk = lock(&files.disk);
         // From a world of this name that was unloaded a moment ago.
@@ -452,9 +521,9 @@ impl Shared {
             }
             world.regions = regions.clone();
             world.is_open = true;
-            Ok(())
+            Ok(world.key)
         });
-        taken.map_err(Failed::Kept)?;
+        self.events.read(taken.map_err(Failed::Kept)?);
         let count = regions.len();
         *disk = Disk {
             file,
@@ -480,6 +549,9 @@ impl Shared {
 
     /// Saves a world. Without `always` only if something has changed.
     fn save(&self, name: &Arc<str>, always: bool) -> io::Result<Done> {
+        if !self.has_regions(name) {
+            return Ok(Done::Nothing);
+        }
         let files = self.files(name);
         let mut disk = lock(&files.disk);
         self.save_left(&files, &mut disk)?;
@@ -580,6 +652,7 @@ impl Shared {
             Err(Failed::Kept(Kept::Unsaved)) => {
                 lines.push(line("region.load.unsaved").tone(Tone::Error));
             }
+            Err(Failed::Kept(Kept::Off)) => lines.push(off(name).tone(Tone::Error)),
             Err(Failed::Kept(Kept::Gone)) => {
                 lines.push(Message::new("region.no-world").tone(Tone::Error));
             }
@@ -601,6 +674,7 @@ impl Shared {
     fn answer_save(&self, name: &Arc<str>, lines: &mut Vec<Message>) {
         let line = |key: &'static str| Message::new(key).arg(&**name);
         lines.push(match self.save(name, true) {
+            Ok(Done::Nothing) if !self.has_regions(name) => off(name).tone(Tone::Error),
             Ok(Done::Saved(count)) => line("region.save.done").arg(count),
             Ok(Done::Beside(beside)) => line("region.save.conflict").arg(beside).tone(Tone::Error),
             Ok(Done::Nothing) => line("region.save.closed").tone(Tone::Error),

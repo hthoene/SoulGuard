@@ -10,13 +10,19 @@ use crate::region::People;
 use crate::set::{Entry, RegionNo, RegionSet};
 use crate::view::World;
 
-/// What only the server knows about players. Asked only where a region names somebody by name or
-/// by permission group.
+/// What only the server knows about players and types of beings. Asked only where a region or a
+/// setting names somebody by name or by permission group, or a type.
 pub trait Identity {
     /// Whether the player has this name, given in lower case.
     fn is_named(&self, player: u128, name: &str) -> bool;
     /// Whether the player is in this permission group, given in lower case.
     fn is_in_group(&self, player: u128, group: &str) -> bool;
+
+    /// Whether the server's number for a type of being stands for this name, given with its
+    /// namespace in lower case. Without a server no type is known.
+    fn is_type(&self, _number: u32, _name: &str) -> bool {
+        false
+    }
 }
 
 /// Knows neither names nor groups.

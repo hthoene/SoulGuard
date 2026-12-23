@@ -1,51 +1,22 @@
 //! Regions as the ones who answer the handlers of the shared protection.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use soulguard_core::decide::{Protection, Why};
-use soulguard_core::rule;
-use soulguard_core::settings::{Settings, Show};
+use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit_protect::catalog::Machine;
-use soulkit_protect::{Action, BlockState, Subject, What};
+use soulkit_protect::{Action, BlockState, Subject};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
 use soulkit_server::sdk::abi::blocks::destroy_flag;
-use soulkit_server::sdk::{self, Ctx, Key, Player, Uuid, Vec3, WorldHandle, abi, error, raw};
+use soulkit_server::sdk::{
+    self, Ctx, EntityMut, Location, Player, Uuid, Vec3, WorldHandle, abi, error, raw,
+};
 
 use crate::identity::Own;
 use crate::messages;
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
-
-/// Whoever has it lights fires although `ignition.block-lighter` is set.
-const LIGHTER: &str = "soulguard.override.lighter";
-impl SoulGuard {
-    /// Whether it only uses something from `event-handling.interaction-whitelist`.
-    fn is_whitelisted(&self, refusal: &Refusal<'_, Why>) -> bool {
-        if !rule::is_use(refusal.case.action) {
-            return false;
-        }
-        let list = |world: &World| {
-            let settings = &world.settings;
-            let is_empty = settings.event_handling.interaction_whitelist.is_empty();
-            (!is_empty).then(|| Arc::clone(settings))
-        };
-        let Some(settings) = self.worlds.with(key(refusal.world), list).flatten() else {
-            return false;
-        };
-        let name = match refusal.case.what {
-            What::Block(state) => raw::blocks::state_text(state.0).ok(),
-            What::Being(being) => Key::from_raw(being.number).name().ok(),
-            What::Nothing => None,
-        };
-        name.is_some_and(|name| {
-            let name = name.split('[').next().unwrap_or_default();
-            let mut list = settings.event_handling.interaction_whitelist.iter();
-            list.any(|known| known == name)
-        })
-    }
-}
 
 impl Protects for SoulGuard {
     type Why = Why;
@@ -58,24 +29,26 @@ impl Protects for SoulGuard {
 
     #[inline]
     fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Protection<'_>) -> R) -> Option<R> {
-        self.worlds.with(key(world), |world| {
-            ask(&Protection::new(world, &self.known))
-        })
+        self.bypass.ground(world, ask)
     }
 
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
-        // What a setting forbids holds for admins as well.
-        if refusal.why == Why::Setting {
-            let player = Player::new(Uuid::from_u128(player));
-            return refusal.case.action == Action::Light
-                && player.has_permission(LIGHTER).unwrap_or(false);
+        self.bypass.overrules(player, refusal)
+    }
+
+    fn is_let(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Why>) -> bool {
+        self.events.is_let(ctx, &self.worlds.view(), refusal)
+    }
+
+    fn place_of(&self, being: &EntityMut<'_>) -> Option<Location> {
+        let place = being.location().ok()?;
+        let by_origin = |world: &World| world.settings.regions.use_entity_origin;
+        if self.worlds.with(key(place.world), by_origin) != Some(true) {
+            return Some(place);
         }
-        if self.is_whitelisted(refusal) {
-            return true;
-        }
-        let passes = |world: &World| !self.bypass.is_held_up(player, world);
-        let world = key(refusal.world);
-        self.worlds.with(world, passes).unwrap_or(false)
+        // One whose origin nobody knows counts where it is.
+        let origin = being.origin().ok().flatten();
+        Some(origin.map_or(place, |pos| Location { pos, ..place }))
     }
 
     /// A hopper that may not move something breaks, or it would try again in every tick. One whose
@@ -130,16 +103,15 @@ impl Protects for SoulGuard {
         };
         let uuid = Uuid::from_u128(player);
         let to = Player::new(uuid);
-        let show = world.settings.refusals.show;
-        if show != Show::Nowhere
-            && let Some(message) = messages::refused(self, ctx, world, player, refusal)
-        {
-            let text = self.kit.texts().text(&message, Some(uuid));
-            // Whoever leaves in this moment reads nothing.
-            let _ = match show {
-                Show::ActionBar => to.action_bar(text),
-                Show::Chat | Show::Nowhere => to.send(text),
-            };
+        let told = messages::Told {
+            texts: self.kit.texts(),
+            known: &self.known,
+            ctx,
+            player,
+            world: &world.name,
+        };
+        if let Some(message) = messages::refused(self, &told, world, refusal) {
+            told.show(world.settings.refusals.show, &message);
         }
         if world.settings.use_particle_effects
             && let Some(at) = refusal.places.first()

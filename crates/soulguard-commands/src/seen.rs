@@ -52,6 +52,10 @@ pub trait Server: Identity + Send + Sync {
     /// The same, but asks Mojang if the server does not know them: only for work off the tick.
     fn look_up_name(&self, player: u128) -> Option<String>;
 
+    /// Lets the server know a permission no command has, right before it is asked for: operators
+    /// have every one it does not know, whatever the settings say.
+    fn know(&self, node: &str);
+
     /// Whether the player passes regions where they have the permission to.
     fn bypass(&self, player: u128) -> bool;
 
@@ -120,7 +124,9 @@ impl Seen {
     pub fn open(&self, key: WorldKey) -> Result<&World, Message> {
         let world = self.view.world(key);
         let world = world.ok_or_else(|| Message::new("region.no-world"))?;
-        if world.is_open {
+        if !world.settings.regions.enable {
+            Err(Message::new("region.off").arg(&*world.name))
+        } else if world.is_open {
             Ok(world)
         } else {
             Err(Message::new("region.closed").arg(&*world.name))

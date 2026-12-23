@@ -4,11 +4,14 @@
 
 mod around;
 mod bypass;
+mod contract;
 mod handler;
 mod identity;
 mod messages;
+mod movement;
 mod names;
 mod needs;
+mod nodes;
 mod plugin;
 mod protects;
 mod wand;

@@ -1,12 +1,13 @@
 //! Names and groups of players, as regions name them as members.
 
 use std::fmt;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use soulguard_core::decide::Identity;
+use soulguard_core::view::WorldKey;
 use soulkit_protect_server::Kept;
-use soulkit_server::sdk::{Result, Uuid, services};
+use soulkit_server::sdk::{Key, Result, Uuid, services};
 
 use crate::bypass::Chosen;
 use crate::plugin::SoulGuard;
@@ -28,7 +29,26 @@ pub struct Own {
     groups: Mutex<Option<(u64, Arc<[String]>)>>,
     /// Whether they pass regions.
     pub bypass: Chosen,
+    /// How many regions they own, and in which state of which world that was counted.
+    owned: Mutex<Option<(Counted, usize)>>,
+    /// God mode, until they leave.
+    is_god: AtomicBool,
 }
+
+impl Own {
+    /// Whether they have god mode.
+    pub fn is_god(&self) -> bool {
+        self.is_god.load(Ordering::Relaxed)
+    }
+
+    /// Gives or takes god mode.
+    pub fn set_god(&self, on: bool) {
+        self.is_god.store(on, Ordering::Relaxed);
+    }
+}
+
+/// A state of the worlds, one of them, and the state of the groups.
+type Counted = ((u64, WorldKey), u64);
 
 impl Known {
     /// Nobody yet. Belongs into `load`, once.
@@ -47,6 +67,35 @@ impl Known {
     /// What the handlers keep.
     pub fn kept(&self) -> &Kept<SoulGuard> {
         &self.0.kept
+    }
+
+    /// How many regions a player owns in one state of a world. `count` looks at every region, so
+    /// for a player online this happens at most once per change.
+    pub fn owned(
+        &self,
+        player: u128,
+        state: (u64, WorldKey),
+        count: impl FnOnce() -> usize,
+    ) -> usize {
+        let Some(online) = self.0.kept.players.get(player) else {
+            return count();
+        };
+        let owned = || {
+            online
+                .own
+                .owned
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+        };
+        let state = (state, self.0.changes.load(Ordering::Acquire));
+        if let Some((at, count)) = *owned()
+            && at == state
+        {
+            return count;
+        }
+        let count = count();
+        *owned() = Some((state, count));
+        count
     }
 
     /// The groups of a player online, read at most once per change.
@@ -90,6 +139,10 @@ impl Identity for Known {
             Some(online) => self.groups(player, &online.own).iter().any(is_it),
             None => read_groups(player).is_some_and(|groups| groups.iter().any(is_it)),
         }
+    }
+
+    fn is_type(&self, number: u32, name: &str) -> bool {
+        Key::of(name).is_ok_and(|key| key.raw() == number)
     }
 }
 

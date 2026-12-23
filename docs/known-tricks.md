@@ -44,7 +44,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 19 | Lead a creeper in and let it blow up | §21, row on creepers [T] | Flag `creeper-explosion`, setting `use-entity-origin`. While it hunts a stranger it breaks nothing |
 | 20 | Die from the creeper, so that it has no target when it explodes | [WG 2284], 7.0.17 | Stopped, §4.1 |
 | 21 | Light a creeper inside with flint and steel | [T] | Setting `strict.lighting-creepers`; flag `creeper-explosion` |
-| 22 | Explosions made by other plugins | [WG 505], 2012; [WG 1403], 2017 | Stopped where the plugin explodes through the server, §4.1: subject unknown |
+| 22 | Explosions made by other plugins | [WG 505], 2012; [WG 1403], 2017 | Stopped where the plugin explodes through the server, §4.1: subject unknown. One that removes blocks itself is not seen: [for developers](for-developers.md#what-regions-protect-by-themselves) |
 | 23 | Explosion that breaks half of a door or bed, or what hangs on a refused block | [T 7154], 2024 | Stopped, §5: both halves are asked |
 | 24 | TNT minecart or explosion lights TNT lying inside | [GP 540], 2019 | Stopped: TNT inside is a block to destroy and is asked as one |
 
@@ -152,7 +152,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 87 | Pass regions to friends to get round the number of claims | [WG 819], 2013 | Setting `strict.limit-added-owners` |
 | 88 | Take the name of a member | §2.4 | Stopped with UUIDs. An entry made with `-n` follows the name, as in the original; the answer to the command warns |
 | 89 | Join under an admin's name past the proxy | [Gate] | Server: modern forwarding with a secret and a firewall. In addition `host-keys`, §15 |
-| 90 | Tree tools, drills, vein miners, enchantments of other plugins | [WG 560], 2012; [WG 2140], 2024; [PS 3009], 2021 | Stopped if the plugin breaks as the player or asks Soulshale's contract (§17.1); one that sets blocks directly is not seen by anybody |
+| 90 | Tree tools, drills, vein miners, enchantments of other plugins | [WG 560], 2012; [WG 2140], 2024; [PS 3009], 2021 | Stopped if the plugin breaks as the player or asks Soulshale's contract (§17.1); one that sets blocks directly is not seen by anybody: [for developers](for-developers.md#what-regions-protect-by-themselves) |
 | 91 | World editing commands across a border | [WG 2091], 2024 | Stopped with SoulEdit, §18 |
 | 92 | Act while the plugin has failed or its data cannot be read | §2.7 | Stopped: the world is closed |
 
