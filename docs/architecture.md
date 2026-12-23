@@ -1,6 +1,6 @@
 # SoulGuard: architecture plan
 
-Basis: the [behaviour specification](specification.md) ("the specification") with the scope decided in its section 24, and SoulEdit's architecture plan, conventions and code. The plan is approved; only trying the original on a test server (T1) is still a proposal. State: 2026-12-23; Soulshale `dev` at `628c2a696`, its WASM layer at `ed7e217`, SoulEdit `main` at `25ac208`. Everything about Soulshale was read, nothing was built, run or measured.
+Basis: the [behaviour specification](specification.md) ("the specification") with the scope decided in its section 24, and SoulEdit's architecture plan, conventions and code. The plan is approved; the original was tried on a test server (T1), results in section 21 of the specification. State: 2026-12-23; Soulshale `dev` at `628c2a696`, its WASM layer at `ed7e217`, SoulEdit `main` at `25ac208`. Everything about Soulshale was read, nothing was built, run or measured.
 
 **Marks**
 
@@ -8,7 +8,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 |---|---|
 | **[A]** | Assumption or calculated figure, not measured. Section 12 lists those that matter with the package that confirms them. |
 | ***Proposal*** | Not decided yet; the text says what changes if the answer is another one. |
-| **[O1]** … **[O13]** | Depends on this open point of the specification's section 21, tried in T1. |
+| **[O1]** … **[O13]** | Follows from this point of the specification's section 21, seen on the original in T1. |
 | **G1** …, **K1** …, **L1** … | Work packages: SoulGuard, shared library, later; **E1** in SoulEdit, **T1** trying the original. Section 10. |
 
 ## Contents
@@ -201,7 +201,7 @@ What makes it quick:
 
 **Nature** (leaves, snow, spreading): only the flags are asked, never `build`.
 
-**[O5], [O6]** (a flag with a group on parent and child; groups on events of nature) change one condition each in step 3.
+**Groups in step 3 [O5], [O6]:** a parent is left out only if its child has a value *for this subject*. A member of a child counts as a member of the parent only if the parent's priority is not higher; so the walk through the levels carries along which children it has already seen. An event of nature has no subject and counts as non-member.
 
 ### 3.4 Many blocks at once
 
@@ -265,23 +265,23 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Topic | Events | Awake with | Package | Open |
 |---|---|---|---|---|
 | Blocks by players | BLOCK_BREAK, BLOCK_PLACE, BLOCK_DAMAGE, PLAYER_BUCKET, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE, BLOCK_FERTILIZE | a protecting region | G7 | names only one block |
-| Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN, LECTERN_TAKE, LECTERN_INSERT, PLAYER_BED_ENTER, PLAYER_SPAWN_CHANGE, PLAYER_ITEM_FRAME_CHANGE, actions for hanging things, armour stands, placed entities | a protecting region | G7 | **[O4]**; refuses block and item together |
+| Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN, LECTERN_TAKE, LECTERN_INSERT, PLAYER_BED_ENTER, PLAYER_SPAWN_CHANGE, PLAYER_ITEM_FRAME_CHANGE, actions for hanging things, armour stands, placed entities | a protecting region | G7 | refuses block and item together; for some blocks the item in the hand adds questions **[O4]** |
 | Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | |
-| Hoppers | INVENTORY_MOVE_ITEM, INVENTORY_PICKUP_ITEM | a protecting region, not with `ignore-hopper-item-move-events` | G8 | **[O11]** |
+| Hoppers | INVENTORY_MOVE_ITEM, INVENTORY_PICKUP_ITEM | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]** |
 | Dispensers, crafters, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, CRAFTER_CRAFT, ENTITY_CHANGE_BLOCK | a protecting region | G8 | |
 | Fluids | BLOCK_FLUID_FLOW | `high-frequency-flags` with a flag or `protect-against-liquid-flow`; `disable-water-damage-blocks`, `lava-spread-blocks` | G8 | |
 | Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | |
-| Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE, SCULK_BLOOM, ENTITY_BLOCK_FORM | its flag or its setting in `dynamics` | G8 | **[O6]** |
+| Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE, SCULK_BLOOM, ENTITY_BLOCK_FORM | its flag or its setting in `dynamics` | G8 | |
 | Trees | STRUCTURE_GROW | a protecting region | G8 | names only the sapling |
-| Explosions | ENTITY_EXPLODE, EXPLOSION_PRIME, TNT_PRIME | a protecting region, an explosion flag or setting | G9 | **[O2]**; no event for the dragon |
-| Fighting | ENTITY_DAMAGE, PLAYER_ATTACK_ENTITY, KNOCKBACK, PLAYER_FISH, ENTITY_COMBUST, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, PLAYER_LAUNCH_PROJECTILE | a protecting region, `invincible`, a setting of `player-damage`, somebody with `/god` | G9 | **[O1]**, **[O2]**, **[O12]** |
+| Explosions | ENTITY_EXPLODE, EXPLOSION_PRIME, TNT_PRIME | a protecting region, an explosion flag or setting | G9 | a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny` **[O2]**; no event for the dragon |
+| Fighting | ENTITY_DAMAGE, PLAYER_ATTACK_ENTITY, KNOCKBACK, PLAYER_FISH, ENTITY_COMBUST, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, PLAYER_LAUNCH_PROJECTILE | a protecting region, `invincible`, a setting of `player-damage`, somebody with `/god` | G9 | attacker asked at the victim's place **[O1]** |
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK, LIGHTNING_STRIKE, ENTITY_TRANSFORM | its flag or setting | G9 | |
 | Vehicles | VEHICLE_CREATE, VEHICLE_ENTER, VEHICLE_DAMAGE, VEHICLE_DESTROY | a protecting region | G9 | |
 | Portals | PORTAL_CREATE | a protecting region with `nether-portal-protection` | G9 | no event for the End's exit portal |
 | Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering | G10 | no riders of living mounts |
-| Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_MOVE | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | **[O3]**, **[O7]** |
+| Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_MOVE | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]** |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | |
-| Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | **[O9]** |
+| Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
 | Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, WEATHER_CHANGE, CREEPER_POWER, PLAYER_DEATH | its setting | G11 | |
 | Always awake | PLAYER_JOIN, PLAYER_LEAVE, PLAYER_LOGIN (only with host keys), WORLD_INIT, WORLD_LOAD, WORLD_UNLOAD | rare events | G6 | |
 
@@ -291,11 +291,11 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: `core::catalog` names classes with their blocks, preferably by Minecraft's tags. At the start and after a reload of data packs the plugin turns them into one byte per block state (32 KB) and a small table for items and beings. A handler then finds the class with one look. **[O4]** changes only lines in this file.
+Which block is a door, a container or a crafting table is data, not code: `core::catalog` names classes with their blocks, preferably by Minecraft's tags. At the start and after a reload of data packs the plugin turns them into one byte per block state (32 KB) and a small table for items and beings. A handler then finds the class with one look. **A class is a short list of questions, each with its flags** (`+` and commas in section 5 of the specification) **[O4]**: most have one, tilling has three, and an empty list means "always permitted", as for crafting tables. What the item in the hand adds (shears, dye, bucket, bone meal) is a second small table by item, looked at only for classes that react to items.
 
 ### 4.3 Refusing and telling
 
-A rule answers `Allow`, or `Deny` with the region, the flag and whether the player is told. One place in the plugin crate turns that into cancelling, message and particles, at most one message every 2 seconds per player. The text of a refusal is only put together when it is sent.
+A rule answers `Allow`, or `Deny` with the region, the flag and whether the player is told. One place in the plugin crate turns that into cancelling, message and particles, at most one message every half second per player. The text of a refusal is only put together when it is sent.
 
 ---
 
@@ -315,7 +315,7 @@ Kept in a table that is replaced when somebody joins or leaves, so looking someb
 ### 5.2 A step
 
 1. Same block as before: done. That is most packets, some ns each.
-2. Search the regions at the new block. The same as before and the same state: done.
+2. Search the regions at the new block. The same as before and the same state: done, unless the player already stands where it may not enter. That is one bit kept from the last step; the original refuses every step inside, too **[O3]**.
 3. **May the player do this?** Only while `entry` or `exit` is used in any region; `PLAYER_MOVE` asks before the step and sets the player back.
 4. **What changes?** `PLAYERS_MOVED` brings all moved players of a world once per tick; for each player with new regions the effects compare old and new value of their flag.
 
@@ -323,13 +323,13 @@ An **effect** is one file with "value changed from … to …": greeting and far
 
 When a region or flag with an effect changes, the players in this world are looked at once, also those who stand still. `/soulguard flushstates` does the same on demand.
 
-**[O3], [O7]:** who may stay when `entry` becomes deny, and which effects hold with bypass, are one condition each in `rule::movement`.
+**With bypass [O7]:** all effects hold except the game mode; that is one condition in `rule::movement`.
 
 **Riders of living mounts** are not covered until Soulshale reports their movement (7.1). No replacement of our own.
 
 ### 5.3 Game mode
 
-The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, first the mode goes back, then the file. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region.
+The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, first the mode goes back, then the file, also if a command changed the mode inside **[O7]**. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region.
 
 ---
 
@@ -357,7 +357,7 @@ plugins/soulguard/
 - **Worlds opened later:** read in the background from `WORLD_INIT` on. Until then the world is closed; hoppers are refused but **not broken** while a world is closed, or a slow disk would cost the players their machines. The same holds for a world whose file is damaged.
 - **How:** `saphyr-parser` (MIT or Apache-2.0, maintained, pure Rust), which hands over one element after another with its line. No tree of the whole file is built. *Alternatives:* `serde_yaml` is no longer maintained; a reader of our own would have to know all of YAML, because people edit these files by hand.
 - Whole regions are kept or refused, never half: one region with a wrong value keeps the value as text and does not apply it; a file that is no YAML closes the world.
-- **[O13]:** the key for the parent and the form of places are two lines in `store`; both ways of writing are read.
+- **[O13]:** the parent stands as `parent: <id>`, a place as a map of `world`, `x`, `y`, `z`, `pitch`, `yaw`; the original writes them so, and so do we.
 
 ### 6.3 Writing
 
@@ -511,7 +511,7 @@ Everything about events is read, not seen. A throwaway plugin that writes down e
 
 | Question | Why |
 |---|---|
-| **Hopper minecarts:** which event, from where to where, when emptying and when filling | the subject is the minecart's place **[O11]** |
+| **Hopper minecarts:** which event, from where to where, when emptying and when filling | pulling out of a container is asked with an unknown subject, not with the minecart's place **[O11]** |
 | **Dispensers** with each kind of item: which event comes before the effect, is refusing without loss of the item | each kind may take another path |
 | **Connected chests, copper chests:** which position does opening and moving items name | both halves have to be asked |
 | **Copper:** weathering, waxing, scraping: BLOCK_FORM or BLOCK_FADE | `copper-fade` |
@@ -559,11 +559,11 @@ Code starts after SoulEdit's first trial version.
 | **G1** Foundation | SoulGuard's repository like SoulEdit's: crates, conventions, scripts, packages of both kinds, all on top of SoulKit; the plugin loads and answers `/soulguard version`. Specification and plan go in with it. | scripts at once, the frame from K1 |
 | **G2** Trial of events | 9.2, as a throwaway plugin | nothing |
 | **E1** Selection for other plugins, in SoulEdit | 7.2 | nothing |
-| **T1** The original on a test server (*proposal*) | the 13 open points | its approval; without it the assumptions of the specification stay |
+| **T1** The original on a test server | the 13 open points; done, section 21 of the specification | |
 
 ### 10.2 The core and the first protected region
 
-| Package | Goal | Needs | Open points |
+| Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G3** Regions and decision | `region`, `flag`, `set`, `view`, `decide` with explanation, all flags in the list. The types of `region` and `flag` land first and on their own; G4 and G5 build on them. | G1 | O5, O6 |
 | **G4** Storage | `store`, saving in the background, backups, conflicts, names of worlds, reading in `load`; the settings' list with server and world files | types of G3 | O13 |
@@ -574,7 +574,7 @@ Code starts after SoulEdit's first trial version.
 
 ### 10.3 The protection
 
-| Package | Goal | Needs | Open points |
+| Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand | M1, G2 | O4 |
 | **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics` | M1, G2 | O6, O11 |
@@ -651,7 +651,7 @@ With fewer developers the order within a step is A, B, C, D from left to right; 
 
 **Without collisions:** a package owns its files in `core::rule`, `handler` and `lang/`. Shared are the lists (one line per addition) and the types of G3, whose changes land on their own.
 
-**What the open points hold up:** none of them stops G1 to G6. They settle single conditions or lines of the catalog, so G7 to G10 can start without them; the affected rows are finished when T1 has its results. O1 (PvP between strangers) should be known before G9 is released, because so much depends on it.
+**The open points** O1 to O13 are settled by T1. They hold up no package; the column "Results of T1" names the results a package has to build in.
 
 ---
 
@@ -707,6 +707,5 @@ None of them changes the structure.
 | A mistake in a handler refuses everything | nobody can build | the answer "refused" always names region and flag, or "SoulGuard failed", on the console at most once a minute |
 | Two copies of the shared parts drift apart | double work, different behaviour | no new features in SoulEdit's copy, K2 right after K1 |
 | Four developers wait for the types of G3 | idle time | types land first and alone |
-| The open points turn out differently than assumed | rows are done twice | they are single conditions; O1 first |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
 | Admins trust the WASM build like the native one | 10 seconds without protection after a crash | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
