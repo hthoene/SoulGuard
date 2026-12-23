@@ -10,6 +10,7 @@ Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the ser
 Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux.
 """
 
+import atexit
 import hashlib
 import os
 import pathlib
@@ -25,6 +26,7 @@ import urllib.request
 import uuid
 
 from project import ID, ROOT, TARGET, VERSION
+from trial_movement import test_movement
 
 RELEASE = "0.1.0-beta.38"
 GAME = "26.4.1"
@@ -80,6 +82,7 @@ class Server:
 
     def __init__(self, wasm, console=False, again=False):
         """With `again` everything stays as the server before it left it."""
+        self.wasm = wasm
         kind = "wasm" if wasm else "native"
         self.folder = TARGET / "server" / kind
         if again:
@@ -97,6 +100,9 @@ class Server:
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             self.port = 25565 if console else free.getsockname()[1]
+        if wasm:
+            # Without it nobody asks the plugin about commands.
+            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch"]\n')
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
@@ -115,6 +121,8 @@ class Server:
             # The plugin says which handlers wake and rest.
             env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
         )
+        # Left behind after a failure, it would go on writing to the folder of the next one.
+        atexit.register(self.process.kill)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
             self.wait_for(r"Done \(", START_SECONDS)
@@ -289,6 +297,7 @@ def protected():
 # For the world where players try things, stricter than by default: refusals follow each other quickly, and every one is to
 # be heard. It is read at the start.
 WORLD_SETTINGS = """refusals.repeat-after-ms = 0
+refusals.repeat-entry-after-ms = 0
 event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
 strict.double-chests = true
 strict.spawn-eggs-on-fluids = true
@@ -302,7 +311,7 @@ def test_players(server, worlds, ask, check):
     for world in ("world", "world_nether"):
         (worlds / world / "regions.yml").write_text("regions: {}\n")
         server.ask(f"rg load -f -w {world}", rf"{world} is loaded\. Regions: 0\.")
-    server.wait_for(r"handlers that rest: \[Break, Place, .*Pass\]", 10)
+    server.wait_for(r"handlers that rest: \[Shared\(Break\), Shared\(Place\), .*Pass\)", 10)
     server.ask("forceload add 200 200 239 209", "force loaded")
     while "failed" in server.ask("execute if loaded 239 0 209", r"Test (passed|failed)"):
         time.sleep(0.1)
@@ -336,7 +345,7 @@ def test_players(server, worlds, ask, check):
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text(protected())
     ask("rg load -w world", r"world is loaded\. Regions: 3\.")
-    server.wait_for(r"handlers that wake: \[Break, Place, .*Pass\]", 10, start)
+    server.wait_for(r"handlers that wake: \[Shared\(Break\), Shared\(Place\), .*Pass\)", 10, start)
     tries(anna, 201, True)
     tries(ben, 203, False, ours)
     tries(anna, 211, True)
@@ -372,7 +381,7 @@ def test_players(server, worlds, ask, check):
     start = len(server.lines)
     (worlds / "world/regions.yml").write_text("regions: {}\n")
     server.ask("rg load -w world", r"world is loaded\. Regions: 0\.")
-    server.wait_for(r"handlers that rest: \[Break, Place, .*Pass\]", 10, start)
+    server.wait_for(r"handlers that rest: \[Shared\(Break\), Shared\(Place\), .*Pass\)", 10, start)
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
@@ -565,6 +574,7 @@ def test_build(wasm):
     nether.write_text(regions(1))
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
+    server = test_movement(server, worlds, check, Player)
     test_players(server, worlds, ask, check)
 
     # Killed while it writes a large file.
