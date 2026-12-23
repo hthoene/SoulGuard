@@ -16,6 +16,8 @@ use soulkit_server::texts::Markup;
 
 use crate::around::{self, Around};
 use crate::bypass::Bypass;
+use crate::contract::events::Events;
+use crate::contract::{self, placeholders};
 use crate::handler::{Causes, access};
 use crate::identity::Known;
 use crate::movement::Movement;
@@ -40,6 +42,8 @@ pub struct SoulGuard {
     pub(crate) bypass: Bypass,
     /// Follows players.
     pub(crate) movement: Movement,
+    /// Tells other plugins.
+    pub(crate) events: Events,
     /// The server as commands see it.
     around: Around,
 }
@@ -58,9 +62,10 @@ impl ConcurrentPlugin for SoulGuard {
         handler::register(load, &mut wake)?;
         movement::register(load, &mut wake, |plugin: &Self| &plugin.movement)?;
         crate::handler::register(load, &mut wake)?;
+        let events = Events::new(load)?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let palette = settings.colors.palette();
-        let worlds = Worlds::new(folder, settings, Handlers::new(wake));
+        let worlds = Worlds::new(folder, settings, Handlers::new(wake), events);
         let (own, performing) = (worlds.clone(), worlds.clone());
         let bypass = Bypass {
             worlds: worlds.clone(),
@@ -129,8 +134,11 @@ impl ConcurrentPlugin for SoulGuard {
             bypass: bypass.clone(),
             texts: Arc::clone(kit.texts()),
             walks,
+            events,
         };
         worlds.follow_with(movement.clone());
+        worlds.answer_with(contract::contract(bypass.clone()));
+        placeholders::register(bypass.clone())?;
         load.on::<event::WorldLoad>()
             .priority(Priority::LOWEST)
             .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
@@ -155,6 +163,7 @@ impl ConcurrentPlugin for SoulGuard {
             causes: Causes::read(),
             bypass,
             movement,
+            events,
             around,
         })
     }

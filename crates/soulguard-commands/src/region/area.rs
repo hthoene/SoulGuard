@@ -65,22 +65,6 @@ fn selection(call: &Call<'_>, world: WorldKey, or_corners: bool) -> Result<Shape
     }
 }
 
-/// The shape as other plugins read it; `None` without a place.
-pub fn as_selection(shape: &Shape, world: &str) -> Option<Selection> {
-    let area = match shape {
-        Shape::Box(area) => Area::Cuboid([area.min(), area.max()]),
-        Shape::Prism(prism) => Area::Polygon {
-            heights: prism.heights(),
-            corners: prism.outline().corners().to_vec(),
-        },
-        Shape::Nowhere => return None,
-    };
-    Some(Selection::Area {
-        world: world.to_owned(),
-        area,
-    })
-}
-
 /// A block as it is typed.
 pub fn block(at: BlockPos) -> Message {
     look::value(format!("{},{},{}", at.x, at.y, at.z))

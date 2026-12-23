@@ -234,6 +234,10 @@ settings! {
         /// Whether nobody comes through a nether portal who would make a new one where they may not
         /// build.
         nether_portal_protection: bool = true => Switch,
+        /// Whether SoulGuard tells other plugins when players come into regions and leave them, with the
+        /// events soulguard:cross and soulguard:crossed. Following every player costs a little time, so
+        /// switch it on only if one of your plugins wants it.
+        region_events: bool = false => Switch,
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,

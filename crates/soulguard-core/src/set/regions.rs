@@ -17,7 +17,7 @@ use crate::region::{Region, RegionId, Shape};
 pub const MAX_REGIONS: usize = 100_000;
 
 /// Regions that are copied together when one of them changes.
-const BLOCK: usize = 64;
+pub(super) const BLOCK: usize = 64;
 
 /// A region of one [`RegionSet`], as a number. It stays the same as long as the region exists,
 /// and later belongs to another one.
@@ -27,7 +27,7 @@ pub struct RegionNo(u32);
 /// All regions of a world in one consistent state. Copies are cheap and independent.
 #[derive(Clone, Default)]
 pub struct RegionSet {
-    blocks: Arc<[Arc<Block>]>,
+    pub(super) blocks: Arc<[Arc<Block>]>,
     /// The first unused place; each one names the next.
     free: Option<RegionNo>,
     count: usize,
@@ -40,10 +40,10 @@ pub struct RegionSet {
     uses: Arc<[u32]>,
 }
 
-type Block = [Slot; BLOCK];
+pub(super) type Block = [Slot; BLOCK];
 
 #[derive(Clone, Debug)]
-enum Slot {
+pub(super) enum Slot {
     Free(Option<RegionNo>),
     Used(Node),
 }
@@ -103,7 +103,7 @@ impl RegionNo {
     }
 
     #[allow(clippy::cast_possible_truncation, reason = "at most 100,000 regions")]
-    const fn at(block: usize, place: usize) -> Self {
+    pub(super) const fn at(block: usize, place: usize) -> Self {
         Self((block * BLOCK + place) as u32)
     }
 

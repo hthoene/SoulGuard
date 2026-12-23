@@ -32,6 +32,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import fights
+import trial_neighbour
 import trial_settings
 import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
@@ -119,8 +120,8 @@ class Server:
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
         self.port = 25565 if console else free_port()
         if wasm:
-            # Without it nobody asks the plugin about commands.
-            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch"]\n')
+            # Without them nobody asks the plugin about commands, and other plugins get no answers.
+            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch", "services.provide"]\n')
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
@@ -277,7 +278,8 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    trials = [(trial, wasm) for trial in (test_build, test_settings) for wasm in (False, True)]
+    tried = (test_build, test_settings, test_neighbour)
+    trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
         thread.start()
@@ -800,6 +802,10 @@ def test_build(wasm):
 
 def test_settings(wasm):
     trial_settings.Trial(wasm, Server, Player, report).run()
+
+
+def test_neighbour(wasm):
+    trial_neighbour.Trial(wasm, Server, Player, report).run()
 
 
 def try_import(server, wasm, config, ask, check):

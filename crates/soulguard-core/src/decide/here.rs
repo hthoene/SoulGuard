@@ -43,6 +43,8 @@ pub enum Why {
     Closed,
     /// A setting forbids it in the whole world.
     Setting,
+    /// Another plugin refuses it, which was asked, and says so itself.
+    Plugin,
     /// A flag says deny.
     Flag {
         /// The flag.

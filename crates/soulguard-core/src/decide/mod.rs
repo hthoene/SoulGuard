@@ -5,6 +5,7 @@
 //! | `acting` | [`Acting`]: who or what acts, and how it belongs to a region |
 //! | `here` | [`Here`]: the regions at a block, the values of flags there, the decision |
 //! | `ground` | [`Protection`]: answers the questions of [`soulkit_protect`] with it |
+//! | `area` | [`Protection::area`]: the answer for a whole box, for editors |
 //!
 //! Single blocks, many blocks at once and the explanation all end in [`Here`].
 //!
@@ -28,9 +29,11 @@
 //! ```
 
 mod acting;
+mod area;
 mod ground;
 mod here;
 
 pub use acting::{Acting, Identity, Nobody};
+pub use area::Area;
 pub use ground::{Near, Protection};
 pub use here::{Here, Step, Why};

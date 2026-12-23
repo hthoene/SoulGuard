@@ -19,9 +19,12 @@ use soulguard_core::view::{View, World, WorldKey};
 use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
+use soulkit_protect_server::Contract;
 use soulkit_server::sdk::{self, Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
 use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
 
+use crate::contract::Answering;
+use crate::contract::events::Events;
 use crate::handler::weather;
 use crate::movement::Movement;
 use crate::needs::Handlers;
@@ -55,6 +58,8 @@ struct Shared {
     state: State<View>,
     /// Follow every change of the state.
     handlers: Handlers,
+    /// Tell other plugins.
+    events: Events,
     /// The files of each world, by its name, also of worlds that are gone.
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     texts: OnceLock<Arc<Texts>>,
@@ -130,13 +135,14 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Worlds {
     /// No worlds yet, with the settings of the server.
-    pub fn new(folder: PathBuf, settings: Settings, handlers: Handlers) -> Self {
+    pub fn new(folder: PathBuf, settings: Settings, handlers: Handlers, events: Events) -> Self {
         let shared = Arc::new(Shared {
             folder,
             settings: Arc::new(settings),
             base: Mutex::default(),
             state: State::new(View::default()),
             handlers,
+            events,
             files: Mutex::default(),
             texts: OnceLock::new(),
         });
@@ -148,6 +154,17 @@ impl Worlds {
     /// Who follows players through these worlds. Once, before the first world.
     pub fn follow_with(&self, movement: Movement) {
         self.shared.handlers.follow_with(movement);
+    }
+
+    /// Who answers other plugins. Once, before the first world.
+    pub fn answer_with(&self, contract: Contract<Answering>) {
+        self.shared.handlers.answer_with(contract);
+    }
+
+    /// Another number than before once anything about the worlds has changed. To be read before
+    /// the state it belongs to.
+    pub fn changes(&self) -> u64 {
+        self.shared.handlers.changes()
     }
 
     /// Where problems are told. Once, before the first world.
@@ -250,14 +267,16 @@ impl Worlds {
     /// error changes nothing.
     pub fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
         let gone = || Message::new("region.no-world").tone(Tone::Error);
-        self.shared.edit_at(
+        let (old, new) = self.shared.edit_at(
             |_| Some(world),
             gone,
             |world| {
                 if !world.settings.regions.enable {
                     Err(off(&world.name))
                 } else if world.is_open {
-                    edit(&mut world.regions)
+                    let old = world.regions.clone();
+                    edit(&mut world.regions)?;
+                    Ok((old, world.regions.clone()))
                 } else {
                     Err(Message::new("region.closed")
                         .arg(&*world.name)
@@ -266,6 +285,7 @@ impl Worlds {
             },
         )?;
         self.saving.ask();
+        self.shared.events.changed(world, &old, &new);
         Ok(())
     }
 
@@ -561,9 +581,9 @@ impl Shared {
             }
             world.regions = regions.clone();
             world.is_open = true;
-            Ok(())
+            Ok(world.key)
         });
-        taken.map_err(Failed::Kept)?;
+        self.events.read(taken.map_err(Failed::Kept)?);
         let count = regions.len();
         *disk = Disk {
             file,

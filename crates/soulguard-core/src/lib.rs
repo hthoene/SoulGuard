@@ -5,6 +5,7 @@
 pub mod decide;
 pub mod flag;
 pub mod import;
+pub mod outside;
 pub mod region;
 pub mod rule;
 pub mod say;

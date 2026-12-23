@@ -79,6 +79,12 @@ impl Entry {
         self.0[7]
     }
 
+    /// Where the box begins and ends along x, y or z, which are 0, 1 and 2.
+    #[inline]
+    pub(crate) const fn along(&self, axis: usize) -> [i32; 2] {
+        [self.0[axis], self.0[axis + 3]]
+    }
+
     /// Whether the block lies in the box.
     #[inline]
     pub(crate) const fn contains(&self, at: BlockPos) -> bool {

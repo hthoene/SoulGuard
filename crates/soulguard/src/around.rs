@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use soulguard_commands::Server;
 use soulguard_commands::seen::{Edit, Location, NoPlayer};
-use soulguard_commands::{Server, as_selection};
 use soulguard_core::decide::Identity;
 use soulguard_core::region::Shape;
 use soulguard_core::say;
@@ -194,7 +194,7 @@ pub fn select(ctx: &Ctx<'_>, event: u32, player: u128, world: WorldKey, shape: &
     let Some(name) = server_worlds::name(World(handle(world))) else {
         return false;
     };
-    let selection = as_selection(shape, &name.id);
+    let selection = shape.selection(&name.id);
     let request = Request { player, selection }.to_string();
     ctx.fire(event, request.as_bytes()).unwrap_or(false)
 }
