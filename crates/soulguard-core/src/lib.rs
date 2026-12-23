@@ -2,4 +2,6 @@
 
 #![forbid(unsafe_code)]
 
+pub mod flag;
+pub mod region;
 pub mod settings;
