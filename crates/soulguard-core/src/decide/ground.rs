@@ -8,6 +8,7 @@ use soulkit_protect::{Action, Case, Ground, Spot};
 use super::here::{Ranked, silent, sort};
 use super::{Acting, Here, Identity, Step, Why};
 use crate::few::Few;
+use crate::flag::{self, Value};
 use crate::rule::{self, Rule};
 use crate::set::Entry;
 use crate::view::World;
@@ -39,10 +40,13 @@ impl<'a> Protection<'a> {
     /// from is asked first, if the case says so.
     pub fn explain(&self, case: &Case, place: BlockPos) -> (Vec<Step>, Result<(), Why>) {
         let mut steps = Vec::new();
+        let rule = rule::of(case.action);
+        if rule.is_free() {
+            return (steps, Ok(()));
+        }
         if !self.world.is_open {
             return (steps, Err(Why::Closed));
         }
-        let rule = rule::of(case.action);
         let acting = Acting::new(case.subject, self.world, self.identity);
         let mut note = |step| steps.push(step);
         let source = case.from.map_or(Ok(()), |from| {
@@ -56,6 +60,21 @@ impl<'a> Protection<'a> {
                 .decide(rule.questions, &acting, &mut note)
         });
         (steps, answer)
+    }
+
+    /// What an admin has written for refusals like this one, from the first of these places that
+    /// refuses. `None`: nothing, also in a closed world.
+    pub fn deny_message(&self, case: &Case, places: &[BlockPos]) -> Option<&'a str> {
+        if !self.world.is_open || !self.world.regions.used().has(flag::DENY_MESSAGE) {
+            return None;
+        }
+        let refuses = |place: &BlockPos| self.explain(case, *place).1.is_err();
+        let place = places.iter().copied().find(refuses)?;
+        let acting = Acting::new(case.subject, self.world, self.identity);
+        match Here::new(self.world, place).value(flag::DENY_MESSAGE, &acting) {
+            Some(Value::Text(text)) => Some(text),
+            _ => None,
+        }
     }
 
     /// Whether the region for the whole world has a say in this action.
@@ -83,7 +102,7 @@ impl Ground for Protection<'_> {
         let rule = rule::of(action);
         let set = &self.world.regions;
         let is_asked = rule.asks_build || set.used().meets(&rule.flags);
-        if self.world.is_open && !is_asked {
+        if self.world.is_open && !is_asked || rule.is_free() {
             return None;
         }
         let mut entries = Few::new();

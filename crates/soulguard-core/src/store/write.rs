@@ -184,8 +184,8 @@ fn write_list(
     if is_empty { Ok(()) } else { writeln!(out, "]") }
 }
 
-/// A UUID in its usual form.
-fn uuid(player: u128) -> String {
+/// The UUID of a player as Minecraft writes it.
+pub fn uuid(player: u128) -> String {
     let hex = format!("{player:032x}");
     let parts = [
         &hex[..8],

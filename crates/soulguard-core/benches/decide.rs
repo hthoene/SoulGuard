@@ -14,10 +14,12 @@ use soulguard_core::region::{Region, RegionId, Shape};
 use soulguard_core::set::{Children, RegionNo};
 use soulguard_core::view::{View, World};
 use soulkit::pos::{BlockBox, BlockPos};
-use soulkit_protect::{Action, Case, State, Subject, What, ask};
+use soulkit_protect::{Action, BlockState, Case, Catalog, State, Subject, What, ask};
 
 const REGIONS: u32 = 50_000;
 const PLACES: usize = 1 << 18;
+/// About as many states of blocks as the game has.
+const STATES: u32 = 30_000;
 
 /// The next place on each call.
 fn next(places: &[BlockPos], at: &mut usize) -> BlockPos {
@@ -50,18 +52,25 @@ fn questions(c: &mut Criterion) {
         });
     }
 
-    // S14: everything between an event and its answer.
+    // S14: everything between an event and its answer. One block in eight has another half.
+    let doors = |number: u32| match number % 8 {
+        0 => "minecraft:oak_door[half=lower]",
+        _ => "minecraft:stone",
+    };
+    let (catalog, _) = Catalog::new((0..STATES).map(doors), |_| {
+        Some(vec!["minecraft:oak_door".to_owned()])
+    });
+    let catalog = State::new(catalog);
+    let mut number = 0;
     group.bench_function("whole_check_player", |b| {
         b.iter(|| {
+            number = (number + 7919) % STATES;
+            let block = BlockState(number);
+            let places = catalog.read().halves(block, next(&town, &mut at));
             let view = state.read();
             let ground = Protection::new(view.world(black_box(KEY))?, &Nobody);
-            let mut case = Case::new(Action::Break, What::Nothing);
-            Some(ask::all(
-                &ground,
-                &mut case,
-                &[next(&town, &mut at)],
-                player,
-            ))
+            let mut case = Case::new(Action::Break, What::Block(block));
+            Some(ask::all(&ground, &mut case, places.as_slice(), player))
         });
     });
     group.bench_function("whole_check_piston", |b| {
