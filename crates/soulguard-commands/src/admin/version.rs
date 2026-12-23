@@ -3,11 +3,11 @@
 use soulkit::command::spec::all;
 use soulkit::message::Message;
 
-use crate::{COMMANDS, Command};
+use crate::{COMMANDS, Command, access};
 
 /// For everybody who may use any command of SoulGuard.
 pub const COMMAND: Command = Command::new(&["version"], "soulguard.version", |_, call| {
-    if !all(COMMANDS).any(|command| call.may(command.permission)) {
+    if !may_any(|node| access::holds(call.caller(), node)) {
         return Err(Message::new("common.unknown-command").into());
     }
     let about = call.about();
@@ -20,6 +20,11 @@ pub const COMMAND: Command = Command::new(&["version"], "soulguard.version", |_,
 .within(&super::SOULGUARD)
 .asks_itself()
 .text("admin.version");
+
+/// Whether somebody with these permissions may use any command of SoulGuard.
+pub fn may_any(may: impl Fn(&str) -> bool) -> bool {
+    all(COMMANDS).any(|command| may(command.permission))
+}
 
 #[cfg(test)]
 mod tests {

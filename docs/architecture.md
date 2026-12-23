@@ -84,7 +84,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `set` | `RegionSet`: all regions of a world, the grid, the table of names, changes |
 | `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
-| `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `movement`); the topics only SoulGuard has (`chat`, `health`, `world`) |
+| `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`) |
 | `settings` | the list of all settings and their values per world |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
 | `import` | data of the original |
@@ -106,7 +106,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `identity` | names and permission groups of players, as regions name members |
 | `bypass` | whom regions do not hold up: the permission and `/rg bypass` |
 | `worlds` | names of worlds, reading and saving their files |
-| `messages` | greetings, farewells, titles, notices, the texts of refusals |
+| `messages` | the texts of refusals, and the placeholders in texts of admins |
+| `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
 | `contract` | `may_area`, placeholders, our own events |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
@@ -121,17 +122,18 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `ground` | `Ground` and `Spot`: how a plugin answers |
 | `ask` | the way from an action and its places to the answer, in the order of 2.4; which places a piston, a door, a bed or a double chest has |
 | `state` | `State`: a state that is read without a lock and swapped as a whole |
+| `effect` | game mode, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
 | `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
 
 | `soulkit-protect-server` | Holds |
 |---|---|
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
-| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`; to come: `explosions`, `fighting`, `spawning`, `vehicles`, `portals`, `items`, `movement`. `Topic::actions`: which actions each handler asks for |
+| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `items`; to come: `explosions`, `fighting`, `spawning`, `vehicles`, `portals`. `Topic::actions`: which actions each handler asks for |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
-| `effects` | game mode, time, weather, healing and feeding: applied, taken back, also after a crash |
+| `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk (5.3) |
 | `contract` | registering at Soulshale's protection contract, translating `may` |
 
 **Settings live in the core,** unlike in SoulEdit, because the rules read them.
@@ -266,7 +268,6 @@ pub trait Protects: Send + Sync + 'static {
     type Why: Copy;
     type Ground<'a>: Ground<Why = Self::Why>;
     type Own: Default + Send + Sync;              // what the plugin itself remembers of a player online
-    type Here: PartialEq + Default + Send;        // where a player is: regions, a plot (G10)
     /// The players online and the catalog, which the shared part keeps for the plugin.
     fn kept(&self) -> &Kept<Self>;
     /// Runs `ask` on a world's ground. `None`: nothing is protected in this world.
@@ -282,9 +283,27 @@ pub trait Protects: Send + Sync + 'static {
     fn tells(&self, refusal: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool;
     /// Message and particles for the player who tried it.
     fn tell(&self, ctx: &Ctx<'_>, player: u128, refusal: &Refusal<'_, Self::Why>);
-    // Movement: `here` (is this another place than before?), `enter` (may the player?),
-    // `wants` (game mode, time … that hold there), `crossed` (greetings and the like).
     // Mobs: `place_of` (the block a mob belongs to; by default where it is).
+}
+
+/// A plugin whose places decide who comes in, or do something with the players there. A handle on
+/// the plugin's state, because tasks ask it, too. A trait of its own: not every plugin that
+/// protects follows players.
+pub trait Follows: Clone + Send + Sync + 'static {
+    type Plugin: Protects;
+    fn kept(&self) -> &Kept<Self::Plugin>;
+    /// The event, the notes of game modes and whether anybody is followed; made in `load`.
+    fn walks(&self) -> &Walks;
+    /// Whether the same holds at both blocks for everybody: then nothing is compared.
+    fn is_same(&self, world: WorldHandle, from: BlockPos, to: BlockPos) -> bool;
+    /// Whether the player may take this step. `Step`: from, to, and how (walk, ride, teleport, respawn).
+    fn enter(&self, player: u128, step: &Step) -> Result<(), Why>;
+    fn tells(&self, step: &Step, last: Option<Told<Why>>) -> bool;
+    fn tell(&self, ctx: &Ctx<'_>, player: u128, step: &Step, why: Why);
+    /// Game mode, time, weather, healing and feeding that hold for the player there.
+    fn wants(&self, player: u128, at: Place) -> Wants;
+    /// The player has reached a place that is not the same: greetings and the like.
+    fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step);
 }
 
 /// Something that may not happen.
@@ -304,7 +323,7 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 | `overrule` | `soulguard.region.bypass.<world>`; the event for `pvp` | `soulplots.admin.…` for this kind of action and place |
 | `refused` | a hopper breaks | nothing |
 | `tells`, `tell` | after `refusals.repeat-after-ms`; message and smoke | the same text after 5 seconds, another one at once; message |
-| `Here` | regions at the block and number of the state | plot id |
+| `is_same` | the same regions at both blocks | the same plot, or none |
 | `place_of` | with `use-entity-origin` where the mob was created | the default |
 
 **Rules for the shared side**
@@ -505,17 +524,20 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Vehicles | VEHICLE_CREATE, VEHICLE_ENTER, VEHICLE_DAMAGE, VEHICLE_DESTROY | a protecting region | G9 | |
 | Portals | PORTAL_CREATE | a protecting region with `nether-portal-protection` | G9 | names the traveller, but nobody for a portal lit by hand; no event for the End's exit portal |
 | Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering | G10 | no riders of living mounts |
-| Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
+| Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | |
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
-| Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, WEATHER_CHANGE, CREEPER_POWER, PLAYER_DEATH | its setting | G11 | |
+| Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting | G11 | conduits are reported as beacons; no event for trampled turtle eggs in beta.38 |
+| Operator security | PLAYER_JOIN, PLAYER_COMMAND | its setting | G11 | |
 | Always awake | PLAYER_JOIN, PLAYER_LEAVE, PLAYER_LOGIN (only with host keys), WORLD_INIT, WORLD_LOAD, WORLD_UNLOAD | rare events | G6 | |
 
-**A click is decided once, when it begins** (PLAYER_INTERACT, PLAYER_INTERACT_ENTITY). BLOCK_DAMAGE, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE by hand, NOTE_PLAY, LECTERN_INSERT, PLAYER_BED_ENTER, PLAYER_SPAWN_CHANGE and ARMOR_STAND_MANIPULATE follow such a click, so they would only ask the same again and have no handler. Asked later are only things whose place or item the click does not tell: blocks, fluids, frames, boats, bone meal. Cushions have no event of their own and are decided at the click; so is a dragon egg at the left click, since it jumps before anything else is reported.
+**A handler that rests is still called** as long as another one of the same event is awake, also one of another plugin: resting only saves the server the event. So each handler asks its flag or setting itself.
+
+**A click is decided once, when it begins** (PLAYER_INTERACT, PLAYER_INTERACT_ENTITY). BLOCK_DAMAGE, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE by hand, NOTE_PLAY, LECTERN_INSERT, PLAYER_SPAWN_CHANGE and ARMOR_STAND_MANIPULATE follow such a click, so they would only ask the same again and have no handler; PLAYER_BED_ENTER has one for `entry` alone (5.2). Asked later are only things whose place or item the click does not tell: blocks, fluids, frames, boats, bone meal. Cushions have no event of their own and are decided at the click; so is a dragon egg at the left click, since it jumps before anything else is reported.
 
 **The region wand** has a handler of its own before the protection; it looks at right clicks on blocks only and never rests, because it also answers where no region is.
 
-**Shared** (2.4) are the rows from "Blocks by players" to "Refusing a step", except LIGHTNING_STRIKE and ENTITY_TRANSFORM, and of the items picking up and dropping. SoulGuard's own are the rest: experience and health, commands and chat, settings of a world, worlds and host keys. Joining and leaving belong to the shared table of players.
+**Shared** (2.4) are the rows from "Blocks by players" to "Refusing a step", except LIGHTNING_STRIKE and ENTITY_TRANSFORM, and of the items picking up and dropping. SoulGuard's own are the rest: experience and health, commands and chat, settings of a world, worlds, host keys and operator security. Joining and leaving belong to the shared table of players.
 
 **A server with one region** wakes about 35 handlers, among them pistons, hoppers and damage. That is the usual state, so the cost per question matters more than the resting.
 
@@ -641,7 +663,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 
 ## 5. Movement and what is kept per player
 
-Table, steps and game mode are shared (`players`, `movement`, `effects`); regions, messages and the decision about `entry` and `exit` are SoulGuard's.
+Table, steps and game mode are shared (`players`, `movement`, `effect`); regions, messages and the decision about `entry` and `exit` are SoulGuard's.
 
 ### 5.1 Per player online
 
@@ -651,18 +673,17 @@ Kept in a table that is replaced when somebody joins or leaves, so looking someb
 |---|---|---|
 | Block of the last step, time of the last refusal message | 5.2, 4.3 | shared |
 | Effects in force: earlier game mode, time, weather | taking them back | shared |
-| Regions of the last step, number of the state they were taken from | 5.2 | SoulGuard, as `Here` |
 | Name, permission groups | members by name or group; groups are read again when the group service reports a change | SoulGuard |
 | Bypass on or off, `/god` | commands | SoulGuard |
 
 ### 5.2 A step
 
 1. Same block as before: done. That is most packets, some ns each.
-2. The shared part asks `here`. SoulGuard searches the regions at the new block. The same as before and the same state: done, unless the player already stands where it may not enter. That is one bit kept from the last step; the original refuses every step inside, too **[O3]**.
-3. **May the player do this?** Only while `entry` or `exit` is used in any region; `PLAYER_MOVE` asks before the step and sets the player back. Boats and minecarts report a step only after it (`VEHICLE_MOVE`): the shared part moves the vehicle back to the old place and lets the player get off there. Chorus fruit reports no teleport: the flag `chorus-fruit-teleport` waits for Soulshale (7.1).
-4. **What changes?** `PLAYERS_MOVED` brings all moved players of a world once per tick; for each player with new regions the effects compare old and new value of their flag.
+2. **May the player do this?** Only while `entry` or `exit` is used in any region; `PLAYER_MOVE` asks before the step and sets the player back. Every step inside is asked as well, because the original refuses those, too **[O3]**. Boats and minecarts report a step only after it (`VEHICLE_MOVE`): the shared part moves the vehicle back to the old place and lets the player get off there. Getting on a vehicle or into a bed is asked at the place of that; who may not get off where the server puts them gets off where the vehicle is. Chorus fruit reports no teleport, but a step to the new place, so `entry` and `exit` hold for it; the flag `chorus-fruit-teleport` waits for Soulshale (7.1).
+3. **Is it another place?** `PLAYERS_MOVED` brings all moved players of a world once per tick. `is_same` compares the regions at the old and the new block, both searched anew: keeping them per player would cost memory for each and a check whether the state is still the same. The same regions: done.
+4. **What changes?** Greetings compare the old and the new value of their flags, the effects what holds with what is wanted now.
 
-An **effect** compares the value at the old and the new place. Game mode, time, weather, healing and feeding are shared: SoulGuard says in `wants` what its regions want, the shared part applies the difference and takes it back. Healing and feeding run from one task per second that exists only while somebody stands in such a region. Greeting and farewell, titles and notices are SoulGuard's, one file each, called from `crossed`.
+An **effect** compares the value at the old and the new place. Game mode, time, weather, healing and feeding are shared: SoulGuard says in `wants` what its regions want, the shared part applies the difference and takes it back. Healing and feeding run from one task per second for each player who stands in such a region, and for nobody else. Greeting and farewell, titles and notices are SoulGuard's, called from `crossed`.
 
 When a region or flag with an effect changes, the players in this world are looked at once, also those who stand still. `/soulguard flushstates` does the same on demand.
 
@@ -672,13 +693,13 @@ When a region or flag with an effect changes, the players in this world are look
 
 ### 5.3 Game mode
 
-The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, first the mode goes back, then the file, also if a command changed the mode inside **[O7]**. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region. The shared part writes the file into the folder the plugin names; SoulPlots adds flight as a further line in it.
+The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, the mode goes back, also if a command changed it inside **[O7]**; the file is marked as over and deleted once the server has saved the player. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region. The shared part writes the file into the folder the plugin names; SoulPlots adds flight as a further line in it.
 
-**Two plugins that change it (R4).** A region over a plot could otherwise give back the wrong mode, for example creative. Each plugin has its own copy of `effects`; the copies talk through one event of their own, fired only when an effect begins or ends and only if somebody listens:
+**Two plugins that change it (R4).** A region over a plot could otherwise give back the wrong mode, for example creative. Each plugin has its own copy of `effect`; the copies talk through one event of their own, fired only when an effect begins or ends and only if somebody listens:
 
 - **Beginning:** "does somebody hold this effect for this player?" If so, the newcomer sets its value and notes that the earlier one lies with the other. If not, it writes down the present one as described above.
 - **Ending:** it hands over the earlier value. Whoever still holds the effect takes it and sets its own value again; if nobody does, the plugin that ends gives it back.
-- So the place entered last wins, and in the end the player has what was there before both, in whichever order they are left. The file is deleted some seconds after handing over, so a crash in between finds at least one.
+- So the place entered last wins, and in the end the player has what was there before both, in whichever order they are left. The file is deleted only later, so a crash in between finds at least one.
 - Time and weather go the same way, without an earlier value.
 - **The base:** a plugin that sets the normal game mode of a whole world changes the earlier value if somebody holds the effect, otherwise the mode itself.
 
@@ -753,6 +774,7 @@ A reader for the old folder that produces the same types as `store` and `setting
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
 | The world a falling block comes from, in WASM | the interface of the WASM host has no `uid` of a world, so there a block that came through a portal counts by the coordinates of its start |
 | Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
+| Experience of breeding and trading | no event; `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | State of a block in events | `NONE` in `dev` since `f53722592`; right in beta.37 |
 | Which hopper acts; the container if it is a minecart; quiet after a refusal; the cost of the item | missing in INVENTORY_MOVE_ITEM |
 | Snowballs, eggs and charges from dispensers | neither ENTITY_SPAWN nor PROJECTILE_LAUNCH nor `ORIGIN`; their hits have an unknown subject |
@@ -779,7 +801,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 |---|---|---|---|
 | **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, G12 uses it; until then `regions.region-events` (off by default) switches our movement events on. |
 | **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Needed for L2, not before. |
-| **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins. | Host keys compare exactly this address. | a function that gives the host name of a login; until then the WASM build has no host keys. |
+| **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins, but `hostname` of PLAYER_LOGIN has the address on both. | Host keys compare exactly this address. | **Nothing is missing:** host keys use `hostname`; tried on beta.38, native and WASM. |
 
 **Perhaps later:** resting per world and not only per kind. A call costs 70 ns (9.2), which speaks against it, except for hoppers; G16 measures.
 
@@ -823,9 +845,9 @@ Both from the same code, the shared protection included; the only difference is 
 | Cost per event | a few hundred ns, more with lists; native a call |
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
 | Protection contract | needs the grant `services.provide` |
-| `blocked-cmds`, `allowed-cmds`, `block-in-game-op-command`, suggestions off the tick | need the grant `commands.watch`; without it the handlers are never called, and SoulGuard says so when such a flag is set |
-| Taking operator rights | needs the grant `server.access` |
-| Host keys | **not possible**, the address is empty (N3) |
+| `blocked-cmds`, `allowed-cmds`, `block-in-game-op-command`, suggestions off the tick | need the grant `commands.watch`; without it the handlers are never called. SoulGuard does not demand it, since the layer would then not load the plugin at all; the layer names the missing grant at each start |
+| Taking operator rights | needs the grant `server.access`; SoulGuard says so when the setting is on |
+| Host keys | work: PLAYER_LOGIN names the address (N3) |
 | Tables of functions | not there; that is why 7.2 avoids them |
 | Reading 50,000 regions | `load` may take 10 seconds, warned after 1; memory 128 MiB requested |
 | **A crash** | the plugin stops and starts again after 10 seconds, after the fourth crash not at all. Meanwhile only events named in `cancel-on-crash` stay refused |
@@ -926,6 +948,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S3 up to four regions | 0.28 to 0.32 µs, 1,210 instructions |
 | S5 1,000 blocks, regions and decisions only | 9 µs |
 | S8 a flag; a new region | 9 µs; about 30 µs |
+| S6 one step onto the next block, asked for `entry` and compared: no region here; up to four | 0.15 µs; 0.48 µs |
 | S9 reading the file (17 MB, 32 MB/s) and building the state | 0.54 s |
 | S10 | 16 MB; 28 MB if each region has a text of its own |
 | S11 writing the file, without the disk | 31 ms in the background; below 1 MB more memory |
@@ -939,6 +962,8 @@ From section 19 of the specification, for the reference machine. All are goals *
 **What fluids and pistons cost on a server** (native, beta.38, load about 50 on 32 cores; processor time of the whole program, handlers awake compared with handlers at rest, 44 short windows of each; Soulshale's calls included): **0.12 µs per flowing fluid**, 0.30 ± 0.18 ms per tick with 2,570 events each tick, and **0.8 µs per piston**, 0.47 ± 0.20 ms per tick with 600 events each tick. The load makes both rough.
 
 **What clicks cost on a server** (native, beta.37, single clicks of two players, load 59 on 32 cores; the time from the event to the answer): a permitted click 2 to 15 µs, most of it calls into the server for item, place and sneaking; a refused one 50 to 250 µs with message and smoke, 1.2 ms for the first of all. GAMEPLAY_ACTION carries 41 kinds of actions, of which three matter: the others cost 0.1 µs each, 400 of them in 20 seconds with two players. ENTITY_SPAWN with the setting for spawn eggs costs 0.1 µs for all others.
+
+**What walking costs on a server (S6)** (native, beta.38, 200 scripted players who walk without crossing a border, `entry` and `greeting` in use, load 27 to 50 on 32 cores; time inside the handlers, the clock included): PLAYER_MOVE 0.1 µs per packet with the regions elsewhere and 0.15 µs inside three of them, PLAYERS_MOVED 0.1 µs per player. Together 0.04 to 0.05 ms per tick, so 0.1 to 0.13 ms for 500 players; at the higher load up to twice that. The time of a whole tick varied by several ms with and without the handlers, so no difference could be seen there.
 
 | | Target | Measured by |
 |---|---|---|

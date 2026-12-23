@@ -2,10 +2,14 @@
 
 use std::sync::Arc;
 
+use soulguard_core::decide::{Acting, Identity as _};
 use soulguard_core::region::{MAX_PEOPLE, People, Person, Region, RegionId};
+use soulguard_core::set::RegionSet;
+use soulguard_core::view::World;
 use soulkit::command::{Caller, Failure, Outcome};
 use soulkit::message::Message;
 
+use super::claim::{Asked, UNLIMITED, owns_all};
 use super::kind::Typed;
 use crate::seen::{NoPlayer, find, find_or_global, refused};
 use crate::{Answer, Call, SoulGuard, access, look};
@@ -180,6 +184,61 @@ pub fn advice(
     lines
 }
 
+/// How many regions somebody can own who becomes an owner, with `strict.limit-added-owners`.
+struct Limit<'a> {
+    person: &'a Person,
+    name: &'a str,
+    known: Asked,
+    most: usize,
+}
+
+impl<'a> Limit<'a> {
+    /// `None` for groups, which have no limit.
+    fn of(
+        caller: &dyn Caller<SoulGuard>,
+        world: &World,
+        person: &'a Person,
+        name: &'a str,
+    ) -> Option<Self> {
+        let server = &caller.own().server;
+        let uuid = match person {
+            Person::Player(uuid) => Some(*uuid),
+            Person::Name(_) => None,
+            Person::Group(_) => return None,
+        };
+        // The groups of somebody of whom only the name is known are not known either.
+        let is_in = |group: &str| uuid.is_some_and(|uuid| server.is_in_group(uuid, group));
+        let is_named = |other: &str| other == name.to_lowercase();
+        let most = world.settings.regions.max_region_count(is_in);
+        Some(Self {
+            person,
+            name,
+            known: Asked::new(&world.regions, is_named, is_in),
+            most: usize::try_from(most).unwrap_or(usize::MAX),
+        })
+    }
+
+    /// Refuses somebody who is not one of the owners yet and has no region left.
+    fn check(&self, regions: &RegionSet, owners: &People) -> Result<(), Message> {
+        let (uuid, is_owner) = match self.person {
+            Person::Player(uuid) => (*uuid, owners.has_player(*uuid)),
+            // Nobody has this UUID, so the name alone counts.
+            _ => (
+                0,
+                owners
+                    .names()
+                    .iter()
+                    .any(|name| self.known.is_named(0, name)),
+            ),
+        };
+        if is_owner || !owns_all(regions, &Acting::player(uuid, &self.known), self.most) {
+            return Ok(());
+        }
+        let what = Message::new("region.addowner.too-many");
+        Err(what.arg(look::said(self.name)).arg(self.most))
+    }
+}
+
 /// Puts people into a list of a region.
 pub fn put_in(call: &Call<'_>, role: Role, given: Given) -> Answer {
     if given.who.is_empty() {
@@ -189,11 +248,22 @@ pub fn put_in(call: &Call<'_>, role: Role, given: Given) -> Answer {
     let id = access::region(call, world, &given.id)?.id().clone();
     let (key, named) = (world.key, given.named);
     known(call.caller(), given.who, named, move |meant, caller| {
+        let world = caller.own().open(key)?;
+        let is_limited = role == Role::Owner
+            && world.settings.strict.limit_added_owners
+            && !access::holds(caller, UNLIMITED);
+        let limits = meant.iter().filter(|_| is_limited);
+        let limits: Vec<_> = limits
+            .filter_map(|(person, name)| Limit::of(caller, world, person, name))
+            .collect();
         caller.own().change(key, |regions| {
             let number = find_or_global(regions, &id)?;
             let region = regions.get(number);
             let mut people = region.map(|region| role.of(region).clone());
             let mut people = people.take().unwrap_or_default();
+            for limit in &limits {
+                limit.check(regions, &people)?;
+            }
             for (person, _) in &meant {
                 add(&mut people, person.clone())?;
             }

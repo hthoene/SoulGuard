@@ -68,7 +68,8 @@ pub fn forbidden(action: Action, world: &World) -> Forbidden<'_> {
         Action::WeatherCopper => dynamics.disable_copper_block_fade,
         Action::DryCoral => dynamics.disable_coral_block_fade,
         Action::DryFarmland => dynamics.disable_soil_dehydration,
-        Action::MoistenFarmland => dynamics.disable_moisture_change,
+        Action::HardenLava => dynamics.disable_lava_harden,
+        Action::MoistenFarmland => dynamics.disable_soil_moisture_change,
         _ => false,
     })
 }

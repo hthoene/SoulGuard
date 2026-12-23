@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit_protect::few::Few;
 
 use super::grid::{Entry, Grid};
 use super::names::Names;
@@ -226,6 +227,39 @@ impl RegionSet {
             (priority, self.get(number).map(|region| &region.id))
         });
         found.into_iter().map(|(_, number)| number).collect()
+    }
+
+    /// Whether every region at `then` is one at `now` as well. Without memory of its own as long as
+    /// no more than 16 lie there.
+    #[inline]
+    pub fn has_all_of(&self, now: BlockPos, then: BlockPos) -> bool {
+        now == then || {
+            let (now, then) = (self.numbers(now), self.numbers(then));
+            then.as_slice()
+                .iter()
+                .all(|one| now.as_slice().contains(one))
+        }
+    }
+
+    /// Whether the same regions lie at both blocks.
+    #[inline]
+    pub fn is_alike(&self, one: BlockPos, other: BlockPos) -> bool {
+        one == other || self.grid.is_empty() || {
+            let (one, other) = (self.numbers(one), self.numbers(other));
+            let (one, other) = (one.as_slice(), other.as_slice());
+            one.len() == other.len() && one.iter().all(|number| other.contains(number))
+        }
+    }
+
+    #[inline]
+    fn numbers(&self, at: BlockPos) -> Few<u32, 16> {
+        let mut numbers = Few::new();
+        self.at(at, |entry| {
+            if self.is_in(&entry, at) {
+                numbers.push(entry.number());
+            }
+        });
+        numbers
     }
 
     /// The regions with a block in this box, in no particular order.

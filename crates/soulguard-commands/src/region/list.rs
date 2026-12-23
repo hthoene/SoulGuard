@@ -54,8 +54,8 @@ pub const COMMAND: Command = Command::new(&["list"], NODE, |given, call| {
         Sender::Player(player) => Some(player),
         _ => None,
     };
-    let is_own_only = !call.may(NODE);
-    if is_own_only && !call.may(OWN) {
+    let is_own_only = !access::holds(call.caller(), NODE);
+    if is_own_only && !access::holds(call.caller(), OWN) {
         return Err(Message::new("common.unknown-command").into());
     }
     let world = access::world(call, input.world.as_ref())?;

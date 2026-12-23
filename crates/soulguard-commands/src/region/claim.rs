@@ -20,7 +20,7 @@ use crate::seen::refused;
 use crate::{Command, Effect, SoulGuard, access, look};
 
 /// Claims of any size and number.
-const UNLIMITED: &str = "soulguard.region.unlimited";
+pub(super) const UNLIMITED: &str = "soulguard.region.unlimited";
 
 arguments! {
     struct Input for SoulGuard {
@@ -37,8 +37,12 @@ pub const COMMAND: Command = Command::new(&["claim"], "soulguard.region.claim", 
     let settings = &world.settings.regions;
     let claim = Claim {
         player,
-        known: Asked::new(&world.regions, player, &**server),
-        limit: (!call.may(UNLIMITED)).then(|| Limit {
+        known: Asked::new(
+            &world.regions,
+            |name| server.is_named(player, name),
+            |group| server.is_in_group(player, group),
+        ),
+        limit: (!access::holds(call.caller(), UNLIMITED)).then(|| Limit {
             count: settings.max_region_count(|group| server.is_in_group(player, group)),
             is_too_large: shape.is_larger_than(settings.max_claim_volume.into()),
         }),
@@ -109,8 +113,7 @@ impl Claim<'_> {
         let owns = |number: RegionNo| acting.standing(regions, number) == Standing::Owner;
         if let Some(limit) = &self.limit {
             let most = usize::try_from(limit.count).unwrap_or(usize::MAX);
-            let own = regions.iter().filter(|(number, _)| owns(*number));
-            if own.take(most).count() == most {
+            if owns_all(regions, &acting, most) {
                 return Err(Message::new("region.claim.too-many").arg(most));
             }
             if limit.is_too_large {
@@ -147,6 +150,13 @@ impl Claim<'_> {
     }
 }
 
+/// Whether somebody owns as many regions as they can.
+pub(super) fn owns_all(regions: &RegionSet, acting: &Acting<'_>, most: usize) -> bool {
+    let own = regions.iter();
+    let own = own.filter(|(number, _)| acting.standing(regions, *number) == Standing::Owner);
+    own.take(most).count() == most
+}
+
 /// The regions with a block in this shape.
 fn touching(regions: &RegionSet, shape: &Shape) -> Vec<RegionNo> {
     let near = shape.bounds().map(|area| regions.touching(&area));
@@ -161,19 +171,23 @@ fn touching(regions: &RegionSet, shape: &Shape) -> Vec<RegionNo> {
 /// Whether a player has the names and groups that own regions of a world. Asked beforehand,
 /// because nobody may ask the server while regions change. One that has come since then counts as
 /// somebody else's.
-struct Asked {
+pub(super) struct Asked {
     names: BTreeSet<Arc<str>>,
     groups: BTreeSet<Arc<str>>,
 }
 
 impl Asked {
-    fn new(regions: &RegionSet, player: u128, server: &dyn Identity) -> Self {
+    pub(super) fn new(
+        regions: &RegionSet,
+        is_named: impl Fn(&str) -> bool,
+        is_in_group: impl Fn(&str) -> bool,
+    ) -> Self {
         let all = |of: fn(&People) -> &[Arc<str>]| {
             let owners = regions.iter().flat_map(move |(_, region)| of(&region.owners));
             owners.collect::<BTreeSet<_>>().into_iter()
         };
-        let names = all(People::names).filter(|name| server.is_named(player, name));
-        let groups = all(People::groups).filter(|group| server.is_in_group(player, group));
+        let names = all(People::names).filter(|name| is_named(name));
+        let groups = all(People::groups).filter(|group| is_in_group(group));
         Self {
             names: names.cloned().collect(),
             groups: groups.cloned().collect(),

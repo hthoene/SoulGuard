@@ -10,6 +10,7 @@ Builds the packages first; SKIP_BUILD=1 uses those in dist/. By starting the ser
 Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs Linux.
 """
 
+import atexit
 import hashlib
 import os
 import pathlib
@@ -25,7 +26,9 @@ import urllib.request
 import uuid
 
 from borders import SETTINGS as BORDERS, light, test_borders
+import trial_settings
 from project import ID, ROOT, TARGET, VERSION
+from trial_movement import test_movement
 
 RELEASE = "0.1.0-beta.38"
 GAME = "26.4.1"
@@ -79,9 +82,10 @@ def server_program():
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False, again=False):
+    def __init__(self, wasm, console=False, again=False, trial=""):
         """With `again` everything stays as the server before it left it."""
-        kind = "wasm" if wasm else "native"
+        self.wasm = wasm
+        kind = ("wasm" if wasm else "native") + trial
         self.folder = TARGET / "server" / kind
         if again:
             properties = (self.folder / "server.properties").read_text()
@@ -98,6 +102,9 @@ class Server:
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             self.port = 25565 if console else free.getsockname()[1]
+        if wasm:
+            # Without it nobody asks the plugin about commands.
+            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch"]\n')
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
@@ -116,6 +123,8 @@ class Server:
             # The plugin says which handlers wake and rest.
             env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
         )
+        # Left behind after a failure, it would go on writing to the folder of the next one.
+        atexit.register(self.process.kill)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
             self.wait_for(r"Done \(", START_SECONDS)
@@ -173,12 +182,12 @@ class Server:
 class Player:
     """A player on a server. `heard` holds what the server sent, as words."""
 
-    def __init__(self, server, name):
+    def __init__(self, server, name, address="localhost"):
         self.server = server
         self.name = name
         self.heard = []
         self.process = subprocess.Popen(
-            [TARGET / "tester/debug/player", str(server.port), name],
+            [TARGET / "tester/debug/player", str(server.port), name, address],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
@@ -245,14 +254,15 @@ def test():
     # Side by side: most of the time is the start of the servers.
     failed = []
 
-    def one(wasm):
+    def one(trial, wasm):
         try:
-            test_build(wasm)
+            trial(wasm)
         except (SystemExit, Exception) as end:
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    threads = [threading.Thread(target=one, args=(wasm,)) for wasm in (False, True)]
+    trials = [(trial, wasm) for trial in (test_build, test_settings) for wasm in (False, True)]
+    threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -290,6 +300,7 @@ def protected():
 # For the world where players try things, stricter than by default: refusals follow each other quickly, and every one is to
 # be heard. It is read at the start.
 WORLD_SETTINGS = """refusals.repeat-after-ms = 0
+refusals.repeat-entry-after-ms = 0
 event-handling.interaction-whitelist = ["lever", "minecraft:minecart"]
 strict.double-chests = true
 strict.spawn-eggs-on-fluids = true
@@ -634,7 +645,7 @@ def try_teleports(server, ben, ask, check):
     def goes(line, place, said, world="overworld"):
         start = len(ben.heard)
         ben.do(line)
-        ben.wait_for("chat", start)
+        ben.wait_for(f"chat {said}", start)
         told = [text[5:] for text in ben.heard[start:] if text.startswith("chat ")]
         x, y, z = place
         near = f"execute in minecraft:{world} positioned {x} {y} {z} if entity @a[name=Ben,distance=..1]"
@@ -715,6 +726,7 @@ def test_build(wasm):
     nether.write_text(regions(1))
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
+    server = test_movement(server, worlds, check, Player)
     test_players(server, worlds, ask, check)
     ben = Player(server, "Ben")
     server.ask("deop Ben", "operator")
@@ -749,6 +761,10 @@ def test_build(wasm):
     check(config.read_text() == settings, "names are replaced only once")
     server.stop()
     report("ok ", build, "stopped")
+
+
+def test_settings(wasm):
+    trial_settings.Trial(wasm, Server, Player, report).run()
 
 
 def try_regions(ask, check, file):

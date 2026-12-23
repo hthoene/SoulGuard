@@ -7,7 +7,7 @@ use soulkit::command::{Optional, Outcome};
 use soulkit::message::Message;
 
 use super::REGION;
-use crate::{Command, SoulGuard, look};
+use crate::{Command, SoulGuard, access, look};
 
 arguments! {
     struct Input for SoulGuard {
@@ -22,7 +22,7 @@ pub const COMMAND: Command = Command::new(
         let input = Input::read(given)?;
         let player = call.player()?;
         let own = call.own();
-        let may = |node: &str| call.may(node);
+        let may = |node: &str| access::holds(call.caller(), node);
         if !may_bypass(&own.view, may) {
             return Err(Message::new("region.bypass.no-permission").into());
         }
