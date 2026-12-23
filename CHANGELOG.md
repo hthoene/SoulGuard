@@ -9,4 +9,7 @@
 - The colours of messages are WorldGuard's; the section `colors` in `config.toml` changes them.
 - Regions protect against breaking and placing blocks: strangers cannot, members and owners can, by name, UUID or permission group. The flags `build`, `block-break`, `block-place` and `passthrough` count. `soulguard.region.bypass.<world>` lifts it.
 - Whoever is refused is told why and sees a little smoke. The flag `deny-message` replaces the text; `refusals.show`, `refusals.repeat-after-ms` and `use-particle-effects` change where, how often and whether.
+- Regions protect whatever players click: doors, buttons, chests, beds, signs, anvils, tools on blocks, bone meal, buckets, frames, armour stands, animals, boats and more, with the flags `use`, `interact`, `chest-access`, `ride`, `sleep`, `lighter` and the others. Both halves of doors, beds and tall plants count.
+- `event-handling.interaction-whitelist` names blocks and beings everybody may use. The section `strict` closes four gaps WorldGuard leaves open, among them chests placed beside one in a region.
+- The region wand: a right click with leather on a block tells which regions are there and whether you can build. `regions.wand` sets another item; the permission is `soulguard.region.wand`.
 - Each world can have a `config.toml` of its own with what differs there. `protection.use-max-priority-association = true` lets only the regions with the highest priority at a place say who is a member.

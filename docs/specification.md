@@ -262,7 +262,8 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Charge or use a respawn anchor, also where it explodes | `interact`, `respawn-anchors` |
 | Light something with flint and steel or a fire charge | `block-place`, `lighter` |
 | Light TNT | `interact`, `tnt`; `lighter` does not count |
-| Trample farmland, turtle or sniffer eggs | `block-trampling` (refused silently) |
+| Trample farmland, turtle or sniffer eggs; crack brittle ice by walking on it | `block-trampling` (refused silently) |
+| Put out oneself in a cauldron or in powder snow while burning | only `build` (refused silently) **[A]** |
 
 **Beings and things**
 
@@ -280,7 +281,7 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Hurt a monster or a bat | always permitted |
 | Hurt a player | `pvp` (5.1) |
 | Turn an item in a frame | `item-frame-rotation` |
-| Put an item into a frame or take it out; break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; give an item to an allay | only `build` |
+| Put an item into a frame or take it out; place or break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place a cushion; let a being out of a spawn egg; give an item to an allay | only `build` |
 | Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
 | Fishing rod, lead or wind that pulls or pushes an entity | as hurting this entity |
 | Right click on another player | always permitted |
@@ -289,8 +290,10 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 These rows were seen on the original [T], except the following, which come from the documentation or follow from similar rows: buckets with fluids in the world, plates, tripwire and sensors, taking a book from a lectern, the inventory of a horse, explosions of beds and anchors, trampling, paintings and leash knots, potions, rods and wind, other players, items on the ground, and "any other right click".
 
 - **Waterlogged blocks** count as place or break of the water in them.
-- **Doors, beds, tall plants, double chests:** both halves are asked; one refusal refuses all. Opening one half of a double chest asks for the other half, too.
-- **`interaction-whitelist`** (12.4): blocks and entities on this list are never protected against using, only against breaking.
+- **Doors, beds, tall plants:** both halves are asked; one refusal refuses all. **Double chests:** opening asks for both halves, too. Placing a chest beside one in a region and breaking the half outside are asked only at their own place, as in the original, unless `strict.double-chests` is set (12.14).
+- **`interaction-whitelist`** (12.4): blocks and entities on this list are never protected against using, only against breaking. What makes another block of one, such as stripping, tilling, dyeing a sign or lighting something, is not using it here **[A]**.
+- **Spawn eggs aimed at water or lava** are not asked, as in the original, unless `strict.spawn-eggs-on-fluids` is set (12.14).
+- **Sneaking with something in a hand** uses only the item and not the block, as in the game: a stranger who sneaks may place a block at a chest where placing is permitted, but does not open it.
 - **`build deny`** refuses every row that `build` decides, for everybody, except where a flag of the row says allow.
 - **What a player does in the air** (eating, throwing a snowball) is not asked here, but where it hits.
 - **`use` allow opens doors but not chests;** `chest-access allow` opens chests but not doors. `interact allow` opens everything that names `interact` above, mounting included [T], but no contents [RN 7.0.3].
@@ -599,7 +602,7 @@ To the `teleport` place, with `-s` to `spawn`. `-c`: to the middle, only in spec
 
 > **Region wand** · `soulguard.region.wand` · common · player
 
-Right click with the item from `regions.wand` (leather) on a block lists the regions there and says whether the player may build. The click does nothing else.
+Right click with the item from `regions.wand` (leather) in the main hand on a block lists the regions there, those with the highest priority first and each clickable for `/rg info`, and says whether the player may build. Whoever has the bypass permission learns that no region holds them up. The click does nothing else. `minecraft:air` switches the wand off **[A]**.
 
 > **`/rg bypass [on | off]`** (`toggle-bypass`) · `soulguard.region.toggle-bypass` · common · player
 
@@ -712,7 +715,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 | Setting | Default | Effect | |
 |---|---|---|---|
-| `interaction-whitelist` | empty | Blocks and beings (by the name of their item) nobody protects against using. | common |
+| `interaction-whitelist` | empty | Blocks and beings (by the name of their item) nobody protects against using. At most 1,000 names, `minecraft:` can be left out. | common |
 | `ignore-hopper-item-move-events` | false | Hoppers and hopper minecarts are not checked. | common |
 | `break-hoppers-on-denied-move` | true | A refused hopper breaks and drops its contents. | common |
 
@@ -826,6 +829,17 @@ An import names each of them if it was changed, with the reason.
 ### 12.13 `colors` **S**
 
 Ours: `result`, `error`, `hint`, `heading`, `heading-line`, `text`, `label`, `value`, `name`, `in-answers`, `command`, `parent`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the message around it. The defaults are the original's colours (2.6); there `in-answers` is `"none"`, because it does not make names stand out in answers.
+
+### 12.14 `strict` **S**
+
+What the original lets pass although it gets around regions. All false, each can differ in a world.
+
+| Setting | Effect if true | |
+|---|---|---|
+| `double-chests` | A chest placed beside one in a region is asked there as well (`block-place`), and so is breaking one half of a double chest (`block-break`). Otherwise whoever breaks the half outside takes what is in it. | rare |
+| `spawn-eggs-on-fluids` | A spawn egg aimed at water or lava asks for the right to build there, as on a block. | rare |
+| `trading` | Trading asks `interact`. | rare |
+| `lighting-creepers` | Lighting a creeper is asked like lighting a fire (`lighter`). | rare |
 
 ## 13. Blacklist
 
