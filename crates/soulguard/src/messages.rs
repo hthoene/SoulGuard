@@ -8,6 +8,7 @@ use soulkit_protect::Action;
 use soulkit_protect_server::Refusal;
 use soulkit_server::sdk::{Ctx, Uuid};
 
+use crate::identity::Known;
 use crate::plugin::SoulGuard;
 
 /// The text for a refusal; `None` if an admin wants silence there.
@@ -29,21 +30,34 @@ pub fn refused(
     let Some(text) = protection.deny_message(refusal.case, refusal.places) else {
         return Some(ours(Message::new("refused.here").arg(what)));
     };
-    let uuid = Uuid::from_u128(player);
-    let players = &plugin.known.kept().players;
     let value = |name: &str| match name {
         "what" => Some(plugin.kit.texts().plain(&what)),
+        _ => about(&plugin.known, ctx, player, &world.name, name),
+    };
+    (!text.is_empty()).then(|| Message::markup(say::fill(text, value)))
+}
+
+/// What stands in the texts of regions for a name between two `%`, about a player and the world
+/// they are in.
+pub fn about(
+    known: &Known,
+    ctx: &Ctx<'_>,
+    player: u128,
+    world: &str,
+    name: &str,
+) -> Option<String> {
+    let players = &known.kept().players;
+    match name {
         "name" => players.get(player).map(|online| online.name().to_owned()),
-        "world" => Some(world.name.to_string()),
+        "world" => Some(world.to_owned()),
         "online" => Some(players.count().to_string()),
         "id" => Some(store::uuid(player)),
         "health" => {
-            let health = ctx.player(uuid).health().ok()?;
+            let health = ctx.player(Uuid::from_u128(player)).health().ok()?;
             Some(health.round().to_string())
         }
         _ => None,
-    };
-    (!text.is_empty()).then(|| Message::markup(say::fill(text, value)))
+    }
 }
 
 /// Our own texts begin with a word in red, and the rest is grey.
