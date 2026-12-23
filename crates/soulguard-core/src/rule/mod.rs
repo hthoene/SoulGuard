@@ -59,7 +59,9 @@ pub fn of(action: Action) -> &'static Rule {
         Action::UseWorkstation | Action::CopyBlock => &using::FREE,
         Action::OpenContainer | Action::TakeBook => &using::OPEN_CONTAINER,
         Action::UseAnvil => &using::USE_ANVIL_BLOCK,
-        Action::AdjustBlock | Action::PutOutCandle | Action::EditSign => &using::ADJUST,
+        Action::AdjustBlock | Action::PutOutCandle | Action::EditSign | Action::PutOutSelf => {
+            &using::ADJUST
+        }
         Action::Light => &using::LIGHT,
         Action::LightTnt => &using::LIGHT_TNT,
         Action::LightCandle => &using::LIGHT_CANDLE,
@@ -94,6 +96,38 @@ pub fn of(action: Action) -> &'static Rule {
         Action::PushBlock => &machines::PUSH_BLOCK,
         Action::Explode => &explosions::EXPLODE,
     }
+}
+
+/// Whether an action only uses something that is there. `interaction-whitelist` is about these.
+/// Not among them is what breaks, places or makes something else of a block, by whatever item.
+pub const fn is_use(action: Action) -> bool {
+    matches!(
+        action,
+        Action::Operate
+            | Action::OpenContainer
+            | Action::UseAnvil
+            | Action::AdjustBlock
+            | Action::PutOutCandle
+            | Action::EditSign
+            | Action::TakeBook
+            | Action::TurnStatue
+            | Action::Sleep
+            | Action::UseAnchor
+            | Action::UseBlock
+            | Action::PressPlate
+            | Action::CrossTripwire
+            | Action::SetOffSensor
+            | Action::TiltDripleaf
+            | Action::UseBeing
+            | Action::GiveToAllay
+            | Action::Mount
+            | Action::OpenMinecart
+            | Action::UseInteraction
+            | Action::ChangeArmorStand
+            | Action::TurnFrame
+            | Action::ChangeFrame
+            | Action::UseKnot
+    )
 }
 
 impl Question {
@@ -180,6 +214,7 @@ mod tests {
             (Action::AdjustBlock, ""),
             (Action::PutOutCandle, ""),
             (Action::EditSign, ""),
+            (Action::PutOutSelf, ""),
             (Action::DyeSign, " + block-place"),
             (Action::LightCandle, " + block-place, lighter"),
             (Action::Light, "block-place, lighter"),

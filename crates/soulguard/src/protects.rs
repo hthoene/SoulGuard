@@ -1,17 +1,47 @@
 //! Regions as the ones who answer the handlers of the shared protection.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use soulguard_core::decide::{Protection, Why};
+use soulguard_core::rule;
 use soulguard_core::settings::{Settings, Show};
 use soulguard_core::view::World;
+use soulkit_protect::What;
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
-use soulkit_server::sdk::{Ctx, Player, Uuid, Vec3, WorldHandle};
+use soulkit_server::sdk::{Ctx, Key, Player, Uuid, Vec3, WorldHandle, raw};
 
 use crate::identity::Own;
 use crate::messages;
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
+
+impl SoulGuard {
+    /// Whether it only uses something from `event-handling.interaction-whitelist`.
+    fn is_whitelisted(&self, refusal: &Refusal<'_, Why>) -> bool {
+        if !rule::is_use(refusal.case.action) {
+            return false;
+        }
+        let list = |world: &World| {
+            let settings = &world.settings;
+            let is_empty = settings.event_handling.interaction_whitelist.is_empty();
+            (!is_empty).then(|| Arc::clone(settings))
+        };
+        let Some(settings) = self.worlds.with(key(refusal.world), list).flatten() else {
+            return false;
+        };
+        let name = match refusal.case.what {
+            What::Block(state) => raw::blocks::state_text(state.0).ok(),
+            What::Being(being) => Key::from_raw(being.number).name().ok(),
+            What::Nothing => None,
+        };
+        name.is_some_and(|name| {
+            let name = name.split('[').next().unwrap_or_default();
+            let mut list = settings.event_handling.interaction_whitelist.iter();
+            list.any(|known| known == name)
+        })
+    }
+}
 
 impl Protects for SoulGuard {
     type Why = Why;
@@ -30,6 +60,9 @@ impl Protects for SoulGuard {
     }
 
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
+        if self.is_whitelisted(refusal) {
+            return true;
+        }
         let node = |world: &World| format!("soulguard.region.bypass.{}", world.name);
         let Some(node) = self.worlds.with(key(refusal.world), node) else {
             return false;

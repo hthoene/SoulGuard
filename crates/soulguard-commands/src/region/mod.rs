@@ -10,6 +10,7 @@ use crate::{Command, Group, SoulGuard};
 mod area;
 mod kind;
 mod people;
+mod wand;
 
 soulkit::area! {
     Command:
@@ -21,6 +22,7 @@ soulkit::area! {
 }
 
 pub use area::as_selection;
+pub use wand::ask_block;
 
 const REGION: Group = Group::new(&["region", "rg"]);
 

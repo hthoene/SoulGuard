@@ -22,7 +22,7 @@ use soulkit::command::{self, App, run};
 use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
-pub use region::{Worlds, as_selection};
+pub use region::{Worlds, as_selection, ask_block};
 pub use seen::{Seen, Server};
 
 /// The plugin, as its commands and their argument types see it.

@@ -70,10 +70,17 @@ pub fn world_so_far<'a>(
 /// A command as it has to be typed for this world by this sender.
 pub fn typed(caller: &dyn Caller<SoulGuard>, world: &World, words: &str) -> String {
     let usual = usual_world(caller).and_then(|id| caller.own().server.world(&id));
-    let name = &world.name;
     if usual == Some(world.key) {
         format!("/rg {words}")
-    } else if name.contains(char::is_whitespace) {
+    } else {
+        typed_anywhere(world, words)
+    }
+}
+
+/// The same for somebody of whom only the player is known.
+pub fn typed_anywhere(world: &World, words: &str) -> String {
+    let name = &world.name;
+    if name.contains(char::is_whitespace) {
         format!("/rg {words} -w \"{name}\"")
     } else {
         format!("/rg {words} -w {name}")

@@ -95,6 +95,7 @@ const fn what(action: Action) -> &'static str {
         | Action::TiltDripleaf
         | Action::LightOre
         | Action::Trample
+        | Action::PutOutSelf
         | Action::PushBlock
         | Action::Explode => "refused.what.other",
     }

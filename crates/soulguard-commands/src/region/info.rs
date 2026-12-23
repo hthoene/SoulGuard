@@ -19,7 +19,7 @@ use crate::{Command, Effect, SoulGuard, look};
 pub const NODE: &str = "soulguard.region.info";
 const SELECT: &str = "soulguard.region.select";
 /// Together with a world's name: regions hold nobody up who has it.
-const BYPASS: &str = "soulguard.region.bypass";
+pub const BYPASS: &str = "soulguard.region.bypass";
 
 /// People of one list that are shown.
 const SHOWN: usize = 50;

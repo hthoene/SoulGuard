@@ -545,6 +545,10 @@ fn using() {
         ("a player presses a button next door", no.clone()),
         ("a player walks through a tripwire next door", no.clone()),
         ("a player sets off a sensor next door", no.clone()),
+        (
+            "a burning player goes out in powder snow next door",
+            no.clone(),
+        ),
         ("a player lights a candle next door", no.clone()),
         ("a player puts out a candle next door", no.clone()),
         ("a player lights a campfire next door", no.clone()),

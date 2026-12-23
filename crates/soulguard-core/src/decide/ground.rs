@@ -9,7 +9,7 @@ use super::here::{Ranked, silent};
 use super::{Acting, Here, Identity, Step, Why};
 use crate::few::Few;
 use crate::flag::{self, Value};
-use crate::rule::{self, Rule};
+use crate::rule::{self, Question, Rule};
 use crate::set::Entry;
 use crate::view::World;
 
@@ -33,6 +33,17 @@ impl<'a> Protection<'a> {
     #[inline]
     pub const fn new(world: &'a World, identity: &'a dyn Identity) -> Self {
         Self { world, identity }
+    }
+
+    /// Whether the player has the right to build at a place, whatever the flags about single
+    /// actions say.
+    pub fn may_build(&self, player: u128, place: BlockPos) -> bool {
+        const BUILDS: &[Question] = &[Question::build(&[])];
+        let acting = Acting::player(player, self.identity);
+        self.world.is_open && {
+            let here = Here::new(self.world, place);
+            here.ranked().decide(BUILDS, &acting, &mut silent).is_ok()
+        }
     }
 
     /// Every step on the way to the answer for one place, and the answer. Where the action comes

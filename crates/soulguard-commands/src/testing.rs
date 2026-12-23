@@ -131,6 +131,12 @@ impl Town {
         self.state().view.world_mut(WORLD).unwrap().is_open = false;
     }
 
+    /// Asks something of `world` as it is.
+    pub fn look<R>(&self, ask: impl FnOnce(&World) -> R) -> R {
+        let view = self.state().view.clone();
+        ask(view.world(WORLD).unwrap())
+    }
+
     pub fn settings(&self, change: impl FnOnce(&mut Settings)) {
         let mut state = self.state();
         let world = state.view.world_mut(WORLD).unwrap();

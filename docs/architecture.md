@@ -228,7 +228,7 @@ Two crates, `soulkit-protect` (without a server) and `soulkit-protect-server`, s
 | A plugin that both ask at run time | A second file to install, a call between plugins per event, and no generics across that border. |
 | SoulPlots depends on SoulGuard's repository | One plugin's changes would hold up the other. |
 
-Each plugin links its own copy. On a server with both, each hears an event for itself and one refusal is enough; the second copy costs its catalog, about 40 KB.
+Each plugin links its own copy. On a server with both, each hears an event for itself and one refusal is enough; the second copy costs its catalog, about 80 KB.
 
 ### 2.6 The interface
 
@@ -329,7 +329,7 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 
 - **No indirect call.** The handlers are generic over the plugin and compiled into it; `may` of the regions is called directly and can be inlined, as if it stood in the handler. No `dyn`, no message between plugins.
 - **One search per event.** `spot` finds, `may` and `sift` only look at what was found.
-- **The expensive part comes last.** Catalog (one byte per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
+- **The expensive part comes last.** Catalog (two bytes per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
 - **No heap, no lock.** A `Case` is about 64 bytes on the stack, the places of a piston or a door are a short array there, too; the blocks of an explosion are read from the event.
 - **One more step than in a plugin of its own:** the class of a block leads to an action and the action to its flags, instead of straight to the flags. That is one load from a small constant table, about 1 ns **[A]**.
 - **At rest nothing:** the same handlers rest under the same conditions as before; the crates have no task and no thread of their own.

@@ -24,7 +24,20 @@ impl Follow<View> for Handlers {
 /// Whether handlers of this topic have something to do.
 const fn wants(needs: &Needs, topic: Topic) -> bool {
     match topic {
-        Topic::Break | Topic::Place => needs.protection,
+        Topic::Break
+        | Topic::Place
+        | Topic::Bucket
+        | Topic::Fertilize
+        | Topic::Use
+        | Topic::UseBeing
+        | Topic::TakeBook
+        | Topic::OpenMount
+        | Topic::Frame
+        | Topic::Hatch
+        | Topic::Pass
+        | Topic::Thing => needs.protection,
+        // Nobody can forbid it.
+        Topic::Copy => false,
     }
 }
 
@@ -35,7 +48,21 @@ mod tests {
     use super::*;
 
     /// Every topic. A new one makes `wants` fail to compile and belongs here as well.
-    const ALL: [Topic; 2] = [Topic::Break, Topic::Place];
+    const ALL: [Topic; 13] = [
+        Topic::Break,
+        Topic::Place,
+        Topic::Bucket,
+        Topic::Fertilize,
+        Topic::Use,
+        Topic::UseBeing,
+        Topic::TakeBook,
+        Topic::OpenMount,
+        Topic::Frame,
+        Topic::Hatch,
+        Topic::Pass,
+        Topic::Thing,
+        Topic::Copy,
+    ];
 
     fn wanted(view: &View) -> usize {
         let needs = view.needs();
@@ -51,7 +78,8 @@ mod tests {
         let mut view = View::default();
         assert_eq!(wanted(&view), 0);
         view.insert(World::closed(key, "world"));
-        assert_eq!(wanted(&view), ALL.len());
+        // All but copying.
+        assert_eq!(wanted(&view), ALL.len() - 1);
         view.world_mut(key).unwrap().is_open = true;
         assert_eq!(wanted(&view), 0);
     }

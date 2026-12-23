@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use soulkit::config::{self, ChatColor, Choice, Switch, Whole};
+use soulkit::config::{self, ChatColor, Choice, Id, List, Switch, Whole};
 use soulkit::files::Problem;
 use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette};
@@ -43,6 +43,7 @@ settings! {
         commands: Commands,
         refusals: Refusals,
         protection: Protection,
+        event_handling: EventHandling,
         regions: Regions,
         colors: Colors,
     }
@@ -92,7 +93,18 @@ settings! {
 }
 
 settings! {
+    pub struct EventHandling {
+        /// Blocks and beings everybody may use everywhere, such as ["ender_chest", "oak_boat"].
+        /// Breaking and placing them stays protected, and so does changing them with a tool.
+        interaction_whitelist: Vec<String> = Vec::new() => List(Id, 1000),
+    }
+}
+
+settings! {
     pub struct Regions {
+        /// The item with which a right click on a block tells which regions are there. It needs the
+        /// permission soulguard.region.wand. "air": none.
+        wand: String = "minecraft:leather".to_owned() => Id,
         /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
         /// at each step of fire and fluids costs time as soon as a region has one of them.
         high_frequency_flags: bool = false => Switch,
