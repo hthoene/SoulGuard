@@ -114,6 +114,8 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::JoinChest if settings.strict.double_chests => &blocks::PLACE,
         Action::SplitChest if settings.strict.double_chests => &blocks::BREAK,
         Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
+        Action::TakeItem if settings.strict.hoppers_taking_items => &machines::MOVE_ITEM,
+        Action::SoakUp if settings.strict.sponges => &blocks::BREAK,
         Action::Trade if settings.strict.trading => &beings::USE,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
         Action::UseWorkstation
@@ -121,6 +123,8 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::JoinChest
         | Action::SplitChest
         | Action::SpawnInFluid
+        | Action::TakeItem
+        | Action::SoakUp
         | Action::Trade
         | Action::LightCreeper
         | Action::HardenConcrete => &FREE,
@@ -326,12 +330,16 @@ mod tests {
         strict.strict.spawn_eggs_on_fluids = true;
         strict.strict.trading = true;
         strict.strict.lighting_creepers = true;
+        strict.strict.sponges = true;
+        strict.strict.hoppers_taking_items = true;
         for (action, like) in [
             (Action::JoinChest, Action::Place),
             (Action::SplitChest, Action::Break),
             (Action::SpawnInFluid, Action::SpawnBeing),
             (Action::Trade, Action::UseBeing),
             (Action::LightCreeper, Action::Light),
+            (Action::TakeItem, Action::MoveItem),
+            (Action::SoakUp, Action::Break),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
             assert!(std::ptr::eq(of(action, &strict), of(like, &strict)));

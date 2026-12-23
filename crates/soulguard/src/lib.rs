@@ -4,6 +4,7 @@
 
 mod around;
 mod bypass;
+mod handler;
 mod identity;
 mod messages;
 mod names;

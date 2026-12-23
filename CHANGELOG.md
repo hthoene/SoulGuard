@@ -17,3 +17,9 @@
 - `event-handling.interaction-whitelist` names blocks and beings everybody may use. The section `strict` closes four gaps WorldGuard leaves open, among them chests placed beside one in a region.
 - The region wand: a right click with leather on a block tells which regions are there and whether you can build. `regions.wand` sets another item; the permission is `soulguard.region.wand`.
 - Each world can have a `config.toml` of its own with what differs there. `protection.use-max-priority-association = true` lets only the regions with the highest priority at a place say who is a member.
+- Pistons, hoppers, droppers, crafters, dispensers and falling blocks belong to the place they stand on or fell from, and reach over a border only where that place may. A refused hopper breaks (`event-handling.break-hoppers-on-denied-move`), a falling block that may not land becomes an item. The flag `pistons` stops pistons altogether.
+- Nature follows the flags for fluids, fire, snow, ice, plants, leaves, farmland, coral and copper. As in WorldGuard, fluids and fire are asked only with `regions.high-frequency-flags`, and water and lava from outside are kept out with `regions.protect-against-liquid-flow`.
+- Trees, and bone meal on the ground, do not grow where they could reach over a border. What a sticky piston pulls out of a region cannot be refused yet. Both wait for Soulshale to name the blocks.
+- The settings of `fire`, `ignition`, `physics` and `dynamics` and `mobs.disable-snowman-trails` hold for a whole world.
+- `strict.sponges` and `strict.hoppers-taking-items` close two more gaps WorldGuard leaves open. `strict.copper-golems`, `strict.jukeboxes` and `strict.spreading` can be set, but wait for Soulshale; the console says so.
+- Fixed: worlds without a `config.toml` of their own followed the built-in values instead of those in `plugins/soulguard/config.toml`.

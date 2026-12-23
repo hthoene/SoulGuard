@@ -331,7 +331,8 @@ impl Shared {
         Some(name)
     }
 
-    /// The blocks these settings name. Says which of them the server does not have.
+    /// The blocks these settings name. Says which of them the server does not have, and which
+    /// settings do nothing yet.
     fn find_blocks(&self, settings: &Settings, file: &str) -> Arc<Blocks> {
         let states = (0..).map_while(|state| raw::blocks::state_text(state).ok());
         let (blocks, unknown) = Blocks::find(settings, states);
@@ -339,7 +340,10 @@ impl Shared {
             let what = Message::new("store.unknown-block").arg(name);
             Problem::of(file, what)
         };
-        self.log(&unknown.into_iter().map(problem).collect::<Vec<_>>());
+        let waits = |name| Problem::of(file, Message::new("store.waits").arg(name));
+        let mut problems: Vec<_> = unknown.into_iter().map(problem).collect();
+        problems.extend(settings::waiting(settings).map(waits));
+        self.log(&problems);
         Arc::new(blocks)
     }
 
