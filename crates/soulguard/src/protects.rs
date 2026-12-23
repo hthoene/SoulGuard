@@ -7,9 +7,11 @@ use soulguard_core::decide::{Protection, Why};
 use soulguard_core::rule;
 use soulguard_core::settings::{Settings, Show};
 use soulguard_core::view::World;
-use soulkit_protect::{Action, What};
+use soulkit_protect::catalog::Machine;
+use soulkit_protect::{Action, BlockState, Subject, What};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
-use soulkit_server::sdk::{Ctx, Key, Player, Uuid, Vec3, WorldHandle, raw};
+use soulkit_server::sdk::abi::blocks::destroy_flag;
+use soulkit_server::sdk::{self, Ctx, Key, Player, Uuid, Vec3, WorldHandle, abi, error, raw};
 
 use crate::identity::Own;
 use crate::messages;
@@ -74,6 +76,40 @@ impl Protects for SoulGuard {
         let passes = |world: &World| !self.bypass.is_held_up(player, world);
         let world = key(refusal.world);
         self.worlds.with(world, passes).unwrap_or(false)
+    }
+
+    /// A hopper that may not move something breaks, or it would try again in every tick. One whose
+    /// world has no regions yet stays.
+    fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Why>) {
+        let Subject::Place(at) = refusal.case.subject else {
+            return;
+        };
+        if refusal.case.action != Action::MoveItem || refusal.why == Why::Closed {
+            return;
+        }
+        let breaks = |world: &World| world.settings.event_handling.break_hoppers_on_denied_move;
+        if !self
+            .worlds
+            .with(key(refusal.world), breaks)
+            .unwrap_or(false)
+        {
+            return;
+        }
+        let at = sdk::BlockPos {
+            x: at.x,
+            y: at.y,
+            z: at.z,
+        };
+        let state = ctx.world(refusal.world).block(at);
+        let machine = state.map(|state| self.kept().catalog().machine(BlockState(state.0)));
+        if !matches!(machine, Ok(Some((Machine::Hopper, _)))) {
+            return;
+        }
+        let tool = abi::item_stack::EMPTY;
+        let how = destroy_flag::DROP_ITEMS | destroy_flag::EFFECTS;
+        if let Err(error) = raw::blocks::destroy(ctx, refusal.world, at, tool, Uuid::NIL, how) {
+            error!("a hopper does not break: {error}");
+        }
     }
 
     fn tells(&self, refusal: &Refusal<'_, Why>, last: Option<Told<Why>>) -> bool {

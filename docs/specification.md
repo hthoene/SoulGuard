@@ -323,21 +323,21 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 
 | Case | What happens |
 |---|---|
-| **Piston** pushes or pulls | Whatever stands behind it: slime, honey, flying machines. Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
+| **Piston** pushes or pulls | Whatever stands behind it: slime, honey, flying machines. Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. *What a sticky piston pulls over a border waits for Soulshale, section 22; `pistons deny` at the piston stops pulling already.* Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
 | Piston from a parent region into its child | Permitted; the other direction is not, unless `nonplayer-protection-domains` joins them. |
 | **Water and lava** flow across a border | Only with `high-frequency-flags`. `water-flow`, `lava-flow` deny: not into a place with this value. With `protect-against-liquid-flow` too: the source place must be a member of the target place. Without both settings water flows everywhere, as in the original. |
 | Lava lights something | `lava-fire` at the place of the fire (`high-frequency-flags` needed). |
 | Water and lava make stone | `lava-harden` at the place of the new block. |
 | Water washes away a block | The settings `disable-water-damage-blocks`; otherwise as a flow into this place. |
 | **Bucket** from outside, aimed inside | The player is the subject, the place of the fluid counts. |
-| **Dispenser** at a border | The dispenser's place is the subject. Asked at the block in front: water, lava and powder snow buckets, fire, bone meal, shulker boxes, boats, minecarts, armour stands, spawn eggs, TNT, wind charges, buckets with beings, and any item whose data (`dispense_behavior`, since 26.4) makes a dispenser place, light, change or create something; shears and armour ask at the animal or player. Arrows and potions from it carry its place as the subject. |
-| **Hopper** pulls or pushes over a border | The hopper's place is the subject, the container's place is asked with `chest-access`. If refused, nothing moves and the hopper **breaks** (`break-hoppers-on-denied-move`, on by default), so that it does not keep trying; not while the world is closed (2.7). `ignore-hopper-item-move-events` switches this check off. |
+| **Dispenser** at a border | The dispenser's place is the subject. Asked at the block in front: water, lava and powder snow buckets, fire, bone meal, shulker boxes, boats, minecarts, armour stands, spawn eggs, TNT, wind charges, buckets with beings, and any item whose data (`dispense_behavior`, since 26.4) makes a dispenser place, light, change or create something (Soulshale's dispensers do not know this data yet, so nothing of it happens); shears, saddles and armour ask at the being. Players are dressed without being asked, it takes nothing from anybody. Arrows and potions from it carry its place as the subject. |
+| **Hopper** pulls or pushes over a border | The hopper's place is the subject, the container's place is asked with `chest-access`. If refused, nothing moves and the hopper **breaks** (`break-hoppers-on-denied-move`, on by default), so that it does not keep trying; not while the world is closed (2.7). Droppers and crafters that put something into a container count the same, but stay whole. Between two hoppers nobody can tell which one acts; it is refused if neither may. `ignore-hopper-item-move-events` switches this check off. |
 | **Container over a border** (double chest) | Asked at both halves, whichever half the hopper touches [T]. |
 | **Copper golem** carries items | The original does not hold it up: a golem and a chest outside empty a copper chest inside [T]. `strict.copper-golems` closes that (12.14). |
 | **Jukebox** under a chest changes its disc with one from the chest (26.4) | Not held up **[A]**, also over a border. `strict.jukeboxes` closes that (12.14). |
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
-| Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14). |
+| Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14); an item that has fallen into the hopper lies at the hopper's own place. |
 | **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
 | **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it. Players: `pvp`, if a player caused it. |
 | **Falling blocks** of every kind: sand, gravel, anvils, concrete powder, dripstone, sulfur spikes, icicles, scaffolding, the dragon egg | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it [T]. A block thrown by TNT or slime, or falling through an end portal, is the same case. |
@@ -347,7 +347,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Fire** spreads | The burning block's place is the subject. `fire-spread` at the place that would burn (`high-frequency-flags` needed). |
 | **Trees and huge mushrooms** | Only the blocks a subject may not place are left out. The subject is the sapling's place or, with bone meal, the player. *Waits until Soulshale names the blocks of a growing tree; until then a tree that could cross a border does not grow, section 22.* |
 | **Sponge** beside a border | Soaks up the water beyond it, too, as in the original [T]. `strict.sponges` closes that (12.14). |
-| **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Until Soulshale names the blocks: where what grows could reach a block the subject may not place, nothing grows until Soulshale names the blocks. |
+| **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Until Soulshale names the blocks: if a block the subject may not place lies within seven blocks to a side or below and eight above, nothing grows. |
 | Ice under a player or a cold sulfur cube (26.4) | `frosted-ice-form` at the place of the ice; the cube counts by its place. |
 | Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. `strict.spreading` closes that (12.14). |
 | **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out, and walking into it pushes it **[A]** (`strict.pushing-vehicles`, 12.14). A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
@@ -453,7 +453,7 @@ All are state flags with default allow, for nature without a subject. Existing p
 | `vine-growth` | common | Vines, cave and nether vines, kelp. |
 | `rock-growth` | rare | Dripstone, budding amethyst. |
 | `sculk-growth` | rare | Sculk and what grows from it. |
-| `crop-growth` | rare | Crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart. |
+| `crop-growth` | rare | Crops, stems, sugar cane, cactus, bamboo, berries, cocoa, nether wart, chorus **[A]**. |
 | `soil-dry` | rare | Farmland turning to dirt because it is dry. |
 | `moisture-change` | rare | Any change of farmland's moisture. Only in the release notes [RN 7.0.11]. |
 | `coral-fade` | rare | Coral dying without water. |
@@ -803,7 +803,7 @@ Both teleports obey `entry deny`, unlike the original, which only warns that the
 
 ### 12.10 `dynamics`
 
-All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-formation`, `-ice-formation`, `-leaf-decay`, `-grass-growth`, `-mycelium-spread`, `-vine-growth`, `-rock-growth`, `-sculk-growth`, `-crop-growth`, `-soil-dehydration`, `-coral-block-fade`, `-copper-block-fade`, and `disable-moisture-change` (named only in the release notes, its exact name is **[A]**). They do in a whole world what the flags of section 7.4 do in a region. Common: ice, snow, leaves, vines, soil. `snow-fall-blocks` (empty): if filled, snow lies only on these; rare.
+All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-formation`, `-ice-formation`, `-leaf-decay`, `-grass-growth`, `-mycelium-spread`, `-vine-growth`, `-rock-growth`, `-sculk-growth`, `-crop-growth`, `-soil-dehydration`, `-coral-block-fade`, `-copper-block-fade`, and `disable-moisture-change` (named only in the release notes, its exact name is **[A]**). They do in a whole world what the flags of section 7.4 do in a region, and also hold where a region allows it. Common: ice, snow, leaves, vines, soil. `snow-fall-blocks` (empty): if filled, snow lies only on these; rare.
 
 ### 12.11 `regions`
 

@@ -82,7 +82,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `region` | `Region`, its shape, owners and members, ids |
 | `flag` | the list of flags, their values, region groups, compact sets of flags |
 | `set` | `RegionSet`: all regions of a world, the grid, the table of names, changes |
-| `view` | `View`: the state of all worlds with regions and settings; `Needs`: what they require from events |
+| `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `movement`); the topics only SoulGuard has (`chat`, `health`, `world`) |
 | `settings` | the list of all settings and their values per world |
@@ -101,8 +101,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `soulguard` | Holds |
 |---|---|
 | `protects` | the shared protection's trait for SoulGuard: the present state, bypass, what a refusal does besides, what a region wants of a player |
-| `handler` | the events only SoulGuard needs, one file per topic: event in, question to the core, answer out |
-| `needs` | which flag, region or setting wakes which handler; follows every change of the state |
+| `handler` | the events only SoulGuard needs, one file per topic: event in, question to the core, answer out; `Topic`: what wakes each of them |
+| `needs` | wakes and rests all handlers; follows every change of the state |
 | `identity` | names and permission groups of players, as regions name members |
 | `bypass` | whom regions do not hold up: the permission and `/rg bypass` |
 | `worlds` | names of worlds, reading and saving their files |
@@ -127,7 +127,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 |---|---|
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
-| `handler` | one file per topic: `blocks`, `using`, `pistons`, `fluids`, `hoppers`, `dispensers`, `falling`, `fire`, `explosions`, `growth`, `fighting`, `spawning`, `vehicles`, `portals`, `items`, `movement` |
+| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`; to come: `explosions`, `fighting`, `spawning`, `vehicles`, `portals`, `items`, `movement`. `Topic::actions`: which actions each handler asks for |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
@@ -275,6 +275,8 @@ pub trait Protects: Send + Sync + 'static {
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Self::Why>) -> bool;
     /// After every refusal: side effects such as a hopper that breaks. By default nothing.
     fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>);
+    /// Whether a falling block that may not land drops as an item (the default) or disappears.
+    fn drops_fallen(&self, refusal: &Refusal<'_, Self::Why>) -> bool;
     /// Whether the player is to be told, knowing what they were told last and how long ago.
     /// By default at most every half second.
     fn tells(&self, refusal: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool;
@@ -310,7 +312,9 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 - **An action is as fine as the finer of the two plugins needs.** Repeaters and doors are two actions because SoulGuard tells them apart, animals and tamed animals because SoulPlots does. An action never says what permits it.
 - **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action neither plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
 - **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
-- **A plugin adds handlers of its own** in the same form (event, function, number for resting) and has them put to rest with the shared ones.
+- **A plugin adds handlers of its own** in the same form (event, function, topic) and has them put to rest with the shared ones: its topics are a type of its own that contains the shared `Topic` (`IsTopic`).
+- **Each shared `Topic` names the actions its handlers ask for** (`Topic::actions`). A plugin only says whether it has a say in an action, and thus which handlers may rest.
+- **An action that nobody does carries what is known:** always the target, and the source where the event names it (fluids, pistons, hoppers, dispensers, falling blocks). Otherwise the subject is unknown.
 - **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the plugins' names, `scripts/lint_protect.py` for `region` and `plot`.
 
 **What SoulPlots needs besides.** Its [plan](https://github.com/hthoene/SoulPlots/blob/main/docs/architecture.md#4-the-shared-protection-is-the-interface-enough) checked the interface: `Ground`, `Spot` and `Protects` stay as they are. The packages that build the rest take these six points along, because afterwards each of them would be a breaking change:
@@ -469,13 +473,13 @@ Sets are shared when a file is read. A set that is changed later stands alone un
 
 SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale does not even build an event while all its handlers rest (`events.set_armed`), so resting costs nothing at all.
 
-- **Handlers are shared or SoulGuard's own** (2.4). Both stand in lists of the same form; what wakes them is SoulGuard's matter in either case and stands in `needs`.
-- **For each handler `needs` names what wakes it:** any protecting region, one of some flags, a setting. Example: the handler for leaves wakes for the flag `leaf-decay` or the setting `dynamics.disable-leaf-decay` and for nothing else. The handler for fluids needs `high-frequency-flags` **and** a flag for fluids or `protect-against-liquid-flow`.
-- **`Needs`** of a world is counted along with every change. SoulGuard's `Handlers` is the `Follow` of the state (3.1) and hands the needs to the shared `wake`. That one compares them with what is awake, calls `set_armed` for the difference and names it in the log at the level `debug`.
+- **Handlers are shared or SoulGuard's own** (2.4). Both have topics of the same form; what wakes them is SoulGuard's matter in either case.
+- **A handler wakes for the actions it asks for** (`Topic::actions`), as soon as `World::asks` says for one of them that something has a say in it: any protecting region if the rule asks `build`, a region with one of the rule's flags, or a setting that forbids the action (`rule::forbidden`). Rule, setting and waking thus stand in one place, and a new handler needs no line anywhere else. Example: the handler for leaves wakes for the flag `leaf-decay` or the setting `dynamics.disable-leaf-decay` and for nothing else. The handler for fluids needs `high-frequency-flags` **and** a flag for fluids or `protect-against-liquid-flow`.
+- **Which flags are in use** is counted along with every change. SoulGuard's `Handlers` is the `Follow` of the state (3.1) and answers the shared `wake` for each topic. That one compares the answers with what is awake, calls `set_armed` for the difference and names it in the log at the level `debug`.
 - **Order:** wake first, then swap in the new state; for resting the other way round. So no action slips through between the two. One thread at a time does the switching; if another one has a new wish meanwhile, the first repeats until wish and state agree. No lock is held during the calls.
 - **The protection contract rests, too.** SoulEdit asks per block as soon as any protection plugin is registered. SoulGuard therefore registers with the first protecting region and leaves with the last.
 - A handler can still be called for a world without regions, because Soulshale rests kinds of events and not worlds. It then ends after looking at the world's entry, some 10 ns **[A]** plus the call itself (70 ns, for hoppers 1.3 µs).
-- **One handler per kind.** A resting handler is still called while another one of its kind is awake (30 ns each). So a topic that needs a kind another topic has, too, joins its handler: ENTITY_CHANGE_BLOCK, ENTITY_SPAWN and BLOCK_SPREAD have one each.
+- **Few handlers per kind.** A resting handler is still called while another one of its kind is awake (30 ns each). So topics with a frequent kind share one handler. Separate ones are right where the kind is rare or the other topic hardly ever in use: ENTITY_CHANGE_BLOCK for burning players, falling blocks and `no-physics-…`; BLOCK_FLUID_FLOW and BLOCK_FORM a second time for the lists `lava-spread-blocks` and `snow-fall-blocks`.
 - **Failing safely:** a handler that panics counts as refused in Soulshale. On top of that the documentation advises to name SoulGuard under `plugins.required`, so that nobody but operators joins while it does not run.
 
 ### 4.1 Which handlers
@@ -486,13 +490,15 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN for riders, LECTERN_TAKE, PLAYER_ITEM_FRAME_CHANGE, GAMEPLAY_ACTION for hanging things and placed beings | a protecting region | G7 | the client uses the item in its hand on its own after a refused click |
 | Spawn eggs on fluids | ENTITY_SPAWN | a protecting region with `strict.spawn-eggs-on-fluids` | G7 | names no player: the one whose click with an egg came just before on the same thread |
 | Copying a block | PLAYER_PICK_BLOCK | never in SoulGuard, nobody can forbid it | G7 | |
-| Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | names nothing when a sticky piston pulls |
-| Hoppers | INVENTORY_MOVE_ITEM, INVENTORY_PICKUP_ITEM | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; between two hoppers the event does not say which one acts; refused, it comes again every tick |
-| Dispensers, crafters, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, CRAFTER_CRAFT, ENTITY_CHANGE_BLOCK | a protecting region | G8 | everything a dispenser does is asked at BLOCK_DISPENSE; a refused landing needs the item dropped by the handler |
+| Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | names nothing when a sticky piston pulls; then only the piston's own place is asked |
+| Hoppers, droppers and crafters at containers | INVENTORY_MOVE_ITEM, CRAFTER_CRAFT | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; between two hoppers the event does not say which one acts, so it is refused only if neither may; refused, it comes again every tick unless the hopper breaks |
+| Hoppers taking up items | INVENTORY_PICKUP_ITEM | a protecting region with `strict.hoppers-taking-items` | G8 | an item that has fallen into the hopper lies at the hopper's own place |
+| Sponges | SPONGE_ABSORB | a protecting region with `strict.sponges` | G8 | |
+| Dispensers, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, ENTITY_CHANGE_BLOCK | a protecting region; for blocks that shall not fall `no-physics-gravel`, `no-physics-sand` | G8 | what a dispenser does to the block in front of it is asked at BLOCK_DISPENSE, what it does to a being at the other two; a refused landing needs the item dropped by the handler |
 | Fluids | BLOCK_FLUID_FLOW | `high-frequency-flags` with a flag or `protect-against-liquid-flow`; `disable-water-damage-blocks`, `lava-spread-blocks` | G8 | |
 | Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | no source; one spread comes as BLOCK_IGNITE and BLOCK_SPREAD, only the first is asked |
-| Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE, SCULK_BLOOM, ENTITY_BLOCK_FORM | its flag or its setting in `dynamics` | G8 | no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there |
-| Trees | STRUCTURE_GROW | a protecting region | G8 | names only the sapling |
+| Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE; ENTITY_BLOCK_FORM for snow golems and ice underfoot | its flag or its setting in `dynamics`; `snow-fall-blocks`; ice underfoot a protecting region | G8 | no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there; sculk comes as BLOCK_SPREAD, SCULK_BLOOM before it is not needed |
+| Trees | STRUCTURE_GROW | a protecting region | G8 | names only the sapling; asked is the largest box its tree can take, from the catalog |
 | Explosions | ENTITY_EXPLODE, EXPLOSION_PRIME, TNT_PRIME | a protecting region, an explosion flag or setting | G9 | a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny` **[O2]**; who lit the TNT is remembered from TNT_PRIME; no event for the dragon |
 | Fighting | ENTITY_DAMAGE, PLAYER_ATTACK_ENTITY, KNOCKBACK, PLAYER_FISH, ENTITY_COMBUST, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, PLAYER_LAUNCH_PROJECTILE, PROJECTILE_HIT | a protecting region, `invincible`, a setting of `player-damage`, somebody with `/god` | G9 | attacker asked at the victim's place **[O1]** |
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK, LIGHTNING_STRIKE, ENTITY_TRANSFORM | its flag or setting | G9 | |
@@ -517,11 +523,14 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 ### 4.2 The catalog
 
-Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags, and with a property where only some states react, as in `campfire[lit=true]`. At the start and after a reload of data packs it becomes two bytes per block state (76 KB) and two small tables:
+Which block is a door, a container or a crafting table is data, not code: the shared `catalog` names for each `Action` its blocks, preferably by Minecraft's tags, and with a property where only some states react, as in `campfire[lit=true]`. At the start and after a reload of data packs it becomes three bytes per block state (about 110 KB) and a few small tables:
 
 | Table | Says | Example |
 |---|---|---|
 | **blocks**, by state | what a right click, a click with a certain item, a left click and a step are; which tools make another block of it; where the other half of a door, bed, tall plant or double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both; for chests the other half is a question of its own (`JoinChest`, `SplitChest`), because it stays | a lectern with a book is `Operate`, one without a book and a book in the hand `PutBook` |
+| **nature**, by state | what it is when a block appears, vanishes or flows; whether something falls through it; how far the tree of a sapling reaches, alone and as one of four, and bone meal on this ground (`Reach`) | ice that appears is `FreezeWater`, ice that vanishes `MeltIce` |
+| **machines**, by state | dispenser, dropper, hopper, crafter, and which block is in front of it | a hopper facing east |
+| **dispensed**, by item | what a dispenser does with it to the block in front of it; nothing for what it only drops or shoots | a water bucket is `Place`, an empty one `Break` |
 | **hands** (`Held`), by item | what the item does to blocks and beings | flint and steel is a `Lighter`, a hoe on dirt is `Rework` |
 | **beings** (`Kind`), by type | what a click on it and placing it are | a horse is `Mount`, while sneaking `OpenContainer` |
 
@@ -745,6 +754,8 @@ plugins/soulguard/
 | All blocks of a growing tree and of bone meal, to take single ones out | missing; STRUCTURE_GROW and BLOCK_FERTILIZE name one block (L4) |
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
+| Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
+| The world a falling block comes from, in WASM | the interface of the WASM host has no `uid` of a world, so there a block that came through a portal counts by the coordinates of its start |
 | Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
 | State of a block in events | `NONE` in `dev` since `f53722592`; right in beta.37 |
 | Which hopper acts; the container if it is a minecart; quiet after a refusal; the cost of the item | missing in INVENTORY_MOVE_ITEM |
@@ -836,8 +847,8 @@ Both from the same code, the shared protection included; the only difference is 
 | **Flag** | one line in `core/flag/<section>.rs`: name, kind of value, default, group | its use in one rule or effect; its text in `lang/flags/` |
 | **Setting** | one entry of `settings!` in `core/settings/<section>.rs`: comment, name, kind, default; a word in the list beside it if it holds only for the whole server | its use in one rule |
 | **Command** | one file in `commands/<area>/`, one word in the list there | as in SoulEdit |
-| **Event of both plugins** | one entry in `handler/<topic>.rs` of `soulkit-protect-server`: kind, function; one line in SoulGuard's `needs` | rows in the topic's table of situations |
-| **Event only for SoulGuard** | one entry in `soulguard`'s `handler/<topic>.rs`; one line in `needs` | a function in `core/rule/<topic>.rs` |
+| **Event of both plugins** | one entry in `handler/<topic>.rs` of `soulkit-protect-server`: kind, function; its `Topic` with the actions it asks for | rows in the topic's table of situations |
+| **Event only for SoulGuard** | one entry in `soulguard`'s `handler/<topic>.rs`; its `Topic` with what wakes it | a function in `core/rule/<topic>.rs` |
 | **Action** | one word in `Action`, one line in the `match` of `core/rule/<topic>.rs`; the compiler asks for it | its blocks in the catalog |
 | **Effect on a player** | one file in `messages/`, one word in the list; shared only if SoulPlots has it, too | the change from old to new value |
 | **Block or being of an existing kind** | one line in the shared `catalog` | nothing |
@@ -845,8 +856,8 @@ Both from the same code, the shared protection included; the only difference is 
 
 **What comes for free**
 
-- From a flag's line: reading and writing, `/rg flag` with checks and suggestions, `/rg flags`, permission nodes, placeholder, `Needs`, the reference in the documentation, the import.
-- From a setting's line: the typed field, reading with key and line of a mistake, the world's file over the server's, the shipped `config.toml` with its comment, `Needs`, the import.
+- From a flag's line: reading and writing, `/rg flag` with checks and suggestions, `/rg flags`, permission nodes, placeholder, waking the handlers, the reference in the documentation, the import.
+- From a setting's line: the typed field, reading with key and line of a mistake, the world's file over the server's, the shipped `config.toml` with its comment, the import; a setting that forbids an action in `rule::forbidden` also wakes the handlers.
 - From an event's entry: resting and waking, the line under `cancel-on-crash`, the count in `/soulguard report`.
 - From tests over all lists: names are unique, every text exists, every flag and setting is used by at least one rule, every shared and own handler has something that wakes it, no handler wakes for a flag it does not read.
 
@@ -903,7 +914,7 @@ Done on 2026-12-23 with a throwaway plugin that wrote down every event, on `v0.1
 | NBT of a being | 3 to 7 µs | |
 | State of a block | 53 ns | |
 
-So calling a handler is cheap, building an event need not be: the item of a hopper's event travels as text and is read again for each event. That part is reported to Soulshale. Events of fluids and pistons were not measured; fluids do not run on the thread that was measured.
+So calling a handler is cheap, building an event need not be: the item of a hopper's event travels as text and is read again for each event. That part is reported to Soulshale. Fluids and pistons were measured in G8 (9.3), for the whole program, because fluids do not run on the thread that was measured here.
 
 **The build `dev-20261223-1200` cannot be used for SoulGuard:** nearly every event with a block, PLAYER_INTERACT and BLOCK_PLACE among them, gives `NONE` as state (4.4 was read from beta.37 there). Until Soulshale has corrected that, SoulGuard is tested on releases (`v0.1.0-beta.38` now) and on no `dev` build.
 
@@ -929,6 +940,8 @@ From section 19 of the specification, for the reference machine. All are goals *
 
 **S1 on a server** (beta.37, nobody online, three servers side by side on a loaded machine, processor time of the whole program per tick): 0.37 to 0.40 ms without a plugin, 0.44 to 0.54 ms with SoulGuard, which has no handler awake but the ones that are always awake. The difference is in the server's main thread, 0.03 to 0.09 ms, and an empty plugin that listens to PLAYER_JOIN or PLAYER_LEAVE costs as much: with such a handler Soulshale handles the input of all players in one phase of its own in every tick. That is reported to Soulshale; handlers at rest, for worlds and for groups cost nothing. In the WASM build the runtime's clock adds 0.2 ms per tick on a thread of its own. Reading the catalog took 40 to 90 ms at the start in both builds, on the same loaded machine.
 
+**What fluids and pistons cost on a server** (native, beta.38, load about 50 on 32 cores; processor time of the whole program, handlers awake compared with handlers at rest, 44 short windows of each; Soulshale's calls included): **0.12 µs per flowing fluid**, 0.30 ± 0.18 ms per tick with 2,570 events each tick, and **0.8 µs per piston**, 0.47 ± 0.20 ms per tick with 600 events each tick. The load makes both rough.
+
 **What clicks cost on a server** (native, beta.37, single clicks of two players, load 59 on 32 cores; the time from the event to the answer): a permitted click 2 to 15 µs, most of it calls into the server for item, place and sneaking; a refused one 50 to 250 µs with message and smoke, 1.2 ms for the first of all. GAMEPLAY_ACTION carries 41 kinds of actions, of which three matter: the others cost 0.1 µs each, 400 of them in 20 seconds with two players. ENTITY_SPAWN with the setting for spawn eggs costs 0.1 µs for all others.
 
 | | Target | Measured by |
@@ -936,7 +949,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S1 no regions, default settings | 0 handlers awake except joining, leaving and worlds; no task; not registered as protection plugin; tick time with and without SoulGuard equal within the noise | count of awake handlers in a test; server |
 | S2 one question, 50,000 regions, no region here | 0.1 µs | benchmark, places at random so that the caches are cold |
 | S3 the same with up to four regions | 0.3 µs | the same |
-| S4 5,000 questions per tick from pistons, fluids, hoppers | 1.5 ms over all threads, the calls by Soulshale included. In G2 Soulshale's part alone took about 1.3 µs for a hopper, so 6.5 ms for 5,000 of them: **out of reach for hoppers until the event gets cheaper** | server with machines at a border |
+| S4 5,000 questions per tick from pistons, fluids, hoppers | 1.5 ms over all threads, the calls by Soulshale included. After G8: 0.6 ms for fluids, about 4 ms for pistons (9.3 above, on a loaded machine). In G2 Soulshale's part alone took about 1.3 µs for a hopper, so 6.5 ms for 5,000 of them: **out of reach for hoppers until the event gets cheaper** | server with machines at a border |
 | S5 explosion of 1,000 blocks | 0.1 ms more | benchmark, server |
 | S6 500 players walking, `entry` in use | 0.1 ms per tick | benchmark of the rule; server with bots |
 | S7 `may_area`, 131,072 blocks, ten regions | 0.2 ms; no region: 1 µs | benchmark |
@@ -949,7 +962,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S14 one whole check, from the handler's first line to its answer, 50,000 regions, up to four here | below 1 µs, 0.35 µs expected; no memory requested; without Soulshale's own calls | benchmark with recorded events |
 | S15 the shared part alone, with rules that permit everything | 0.05 µs; at rest nothing: S1 holds with it | benchmark; S1 |
 
-`near`, `decide`, `set` and the shared `pistons`, `fluids`, `hoppers`, `movement` and `state` are the marked hot paths: a change states before and after.
+`near`, `decide`, `set` and the shared `pistons`, `nature`, `hoppers`, `movement` and `state` are the marked hot paths: a change states before and after.
 
 ---
 
@@ -985,7 +998,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand, `strict` for double chests, spawn eggs, trading and creepers | M1, G2 | O4 |
-| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading | M1, G2 | O6, O11, O15 |
+| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading (the last three wait for Soulshale) | M1, G2 | O6, O11, O15 |
 | **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage`, and `strict.pushing-vehicles` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
@@ -1100,6 +1113,7 @@ L1 and L2 do not depend on each other and can run side by side.
 | 300 to 400 bytes per region | S10 | confirmed in G3 where sets of flags repeat; 560 if each region has a text of its own |
 | Refusing in the events behaves as the documentation says, without loss of items | all handlers | G2: yes, except for a falling block that lands, and except for armour stands and arrows of dispensers unless refused at BLOCK_DISPENSE |
 | `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | confirmed in G1: both also ran in the WASM build on a server |
+| No tree grows beyond the box the catalog gives its sapling, and bone meal on the ground reaches seven blocks to each side, eight up and seven down | trees and bone meal at borders | our own estimate from known sizes, on the generous side; needless as soon as Soulshale names the blocks |
 | `Priority::LOW` fits together with other plugins | 4.1 | not tried in G2; users |
 | Names `world_nether` and `world_the_end` for the default world | import, permissions | confirmed in G15: the folders of a real WorldGuard 7.0.22 on Paper 26.3 have these names |
 | Reading in `enable` is allowed to take a second | 6.2 | confirmed in G4: no limit for native, 10 seconds for the WASM build |
