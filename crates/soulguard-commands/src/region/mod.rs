@@ -1,0 +1,44 @@
+//! `/region`: the regions of a world.
+
+use std::fmt::Debug;
+use std::sync::Arc;
+
+use soulkit::command::Caller;
+
+use crate::{Command, Group, SoulGuard};
+
+mod area;
+mod kind;
+mod people;
+
+soulkit::area! {
+    Command:
+    define, redefine, remove,
+    addowner, addmember, removeowner, removemember,
+    flag, flags, info, list,
+    setpriority, setparent,
+    load, save,
+}
+
+pub use area::as_selection;
+
+const REGION: Group = Group::new(&["region", "rg"]);
+
+/// The worlds a command is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Worlds {
+    /// All of them.
+    All,
+    /// The one with this name.
+    Named(Arc<str>),
+    /// The one with this dimension, in which the sender is.
+    Here(String),
+}
+
+impl Worlds {
+    /// The named world, else the sender's, else all.
+    fn new(named: Option<Arc<str>>, caller: &dyn Caller<SoulGuard>) -> Self {
+        let here = || caller.world().map(Self::Here);
+        named.map(Self::Named).or_else(here).unwrap_or(Self::All)
+    }
+}

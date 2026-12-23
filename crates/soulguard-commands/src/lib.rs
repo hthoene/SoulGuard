@@ -6,46 +6,118 @@
 
 #![forbid(unsafe_code)]
 
+mod access;
 mod admin;
+mod look;
+mod region;
+pub mod seen;
+mod similar;
+#[cfg(test)]
+mod testing;
+mod value;
 
-use std::convert::Infallible;
+use soulguard_core::region::Shape;
+use soulguard_core::view::WorldKey;
+use soulkit::command::{self, App, run};
+use soulkit::message::Message;
+use soulkit::pos::BlockBox;
 
-use soulkit::command::{self, App};
+pub use region::{Worlds, as_selection};
+pub use seen::{Seen, Server};
 
 /// The plugin, as its commands and their argument types see it.
 #[derive(Clone, Copy, Debug)]
 pub struct SoulGuard;
 
 impl App for SoulGuard {
-    type Own = ();
-    /// No command needs the server for more than its answer yet.
-    type Effect = Infallible;
+    type Own = Seen;
+    type Effect = Effect;
+}
+
+/// What a command can want besides an answer. The plugin does it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// Reads regions from their files.
+    Load {
+        /// Of which worlds.
+        worlds: Worlds,
+        /// Whether changes that are not in the files may be lost.
+        force: bool,
+    },
+    /// Writes regions to their files.
+    Save(Worlds),
+    /// Tells about a region that was made or moved, and adds a word if the game itself protects
+    /// the spawn there.
+    AtSpawn {
+        /// In which world.
+        world: WorldKey,
+        /// The box around the region.
+        area: BlockBox,
+        /// The answer so far.
+        lines: Vec<Message>,
+    },
+    /// Selects a region for the player, then answers.
+    Select {
+        /// In which world.
+        world: WorldKey,
+        /// What to select.
+        shape: Shape,
+        /// The answer.
+        lines: Vec<Message>,
+    },
 }
 
 /// A command of SoulGuard.
 pub type Command = command::Command<SoulGuard>;
 
+/// What a command gets besides its arguments.
+type Call<'a> = run::Call<'a, SoulGuard>;
+
+/// How a command ends.
+type Answer = run::Answer<SoulGuard>;
+
 /// Commands that share a first word.
 pub type Group = command::Group<SoulGuard>;
 
 /// The commands of each area, which has a folder here and in `lang/`.
-pub const COMMANDS: command::Commands<SoulGuard> = &[admin::COMMANDS];
+pub const COMMANDS: command::Commands<SoulGuard> = &[admin::COMMANDS, region::COMMANDS];
 
 #[cfg(test)]
 mod tests {
-    use soulkit::testing::{English, Somebody, check_commands, check_random_lines};
+    use soulkit::testing::{check_commands, check_random_lines};
 
     use super::*;
+    use crate::testing::{anna, english};
 
     #[test]
     fn descriptions_and_texts_are_complete() {
-        let english = English::read(
-            "soulguard",
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang"),
+        // The core and the plugin have texts as well.
+        let source = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        check_commands(COMMANDS, &anna(), &english(), source);
+        check_random_lines(
+            COMMANDS,
+            &anna(),
+            &[
+                "soulguard",
+                "version",
+                "rg",
+                "load",
+                "save",
+                "-w",
+                "-f",
+                "world",
+                "flag",
+                "inn",
+                "pvp",
+                "deny",
+                "g:",
+                "-b",
+                "0,0,0,1,1,1",
+                "-g",
+                "all",
+                "define",
+                "list",
+            ],
         );
-        let source = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
-        let anna = Somebody::player(());
-        check_commands(COMMANDS, &anna, &english, source);
-        check_random_lines(COMMANDS, &anna, &["soulguard", "version"]);
     }
 }

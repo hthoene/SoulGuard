@@ -12,9 +12,11 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
+serde_json.workspace = true
 soulguard-commands.workspace = true
 soulguard-core.workspace = true
 soulkit = { workspace = true, features = ["commands", "config"] }
+soulkit-protect.workspace = true
 soulkit-protect-server.workspace = true
 soulkit-server.workspace = true
 

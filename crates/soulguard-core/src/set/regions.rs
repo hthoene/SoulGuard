@@ -135,6 +135,12 @@ impl RegionSet {
         self.count == 0
     }
 
+    /// Whether nothing has changed between the two: one is a copy of the other. Two sets that
+    /// were made separately differ, whatever they hold.
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.is_empty() && other.is_empty() || Arc::ptr_eq(&self.blocks, &other.blocks)
+    }
+
     /// Whether a region can hold anybody up: one with a place, or that for the whole world.
     #[inline]
     pub const fn protects(&self) -> bool {

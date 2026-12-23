@@ -1,0 +1,151 @@
+//! Values of flags as players type and see them.
+
+use soulguard_core::flag::{Default, Entries, Flag, Group, Kind, Value, Wrong};
+use soulguard_core::region::Region;
+use soulguard_core::set::{RegionNo, RegionSet};
+use soulkit::message::Message;
+
+use crate::look;
+
+/// Characters of a text or list that are shown in one line.
+const SHOWN: usize = 100;
+
+/// What can be typed for a kind, as far as it can be named.
+pub fn offered(kind: Kind) -> &'static [&'static str] {
+    match kind {
+        Kind::State => &["allow", "deny"],
+        Kind::Switch => &["true", "false"],
+        Kind::GameMode => &["survival", "creative", "adventure", "spectator"],
+        Kind::Weather => &["clear", "rain"],
+        Kind::Place => &["here"],
+        Kind::Whole | Kind::Decimal | Kind::Text | Kind::Time | Kind::List(_) => &[],
+    }
+}
+
+/// Reads what a player has typed for a flag.
+pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
+    let kind = flag.kind();
+    let text = if kind == Kind::Text {
+        text.replace("\\n", "\n")
+    } else {
+        text.to_owned()
+    };
+    Value::parse(kind, &text, world).map_err(|wrong| match wrong {
+        Wrong::Form(kind) => Message::new("region.value.wrong")
+            .arg(look::said(flag.name()))
+            .arg(expected(kind)),
+        Wrong::TooMany => {
+            Message::new("region.value.too-many").arg(soulguard_core::flag::MAX_ENTRIES)
+        }
+    })
+}
+
+/// What a kind of values looks like.
+fn expected(kind: Kind) -> Message {
+    let key = match kind {
+        Kind::State | Kind::Switch | Kind::GameMode | Kind::Weather => {
+            return Message::new("common.kind.choice").arg(offered(kind).join(", "));
+        }
+        Kind::Whole => "region.value.whole",
+        Kind::Decimal => "region.value.decimal",
+        Kind::Text => "common.kind.words",
+        Kind::Time => "region.value.time",
+        Kind::Place => "region.value.place",
+        Kind::List(Entries::Names | Entries::Beings | Entries::Commands) => "region.value.list",
+    };
+    Message::new(key)
+}
+
+/// A value in one line.
+pub fn shown(value: &Value) -> Message {
+    let text = value.to_string().replace('\n', "\\n");
+    if text.is_empty() {
+        return look::hint(Message::new("region.value.empty"));
+    }
+    if text.chars().count() <= SHOWN {
+        return look::value(text);
+    }
+    look::value(text.chars().take(SHOWN).chain(['…']).collect::<String>())
+}
+
+/// What holds for a flag where nobody has set it.
+pub fn default(flag: Flag) -> Message {
+    look::hint(match flag.default() {
+        Default::Build => Message::new("region.value.default-build"),
+        Default::State(state) => Message::text(state.name()),
+        Default::Switch(on) => Message::text(on.to_string()),
+        Default::Whole(number) => number.into(),
+        Default::Decimal(number) => number.into(),
+        Default::OurText => Message::new("region.value.default-text"),
+        Default::Nothing => Message::new("region.value.default-nothing"),
+    })
+}
+
+/// What a region says about a flag, by itself or through a parent.
+pub struct Told {
+    /// The value; `None` if only the group is set.
+    pub value: Option<Value>,
+    /// Whose value it is.
+    pub region: RegionNo,
+    /// For whom it holds, if that is not as usual for this flag.
+    pub group: Option<&'static str>,
+}
+
+impl Told {
+    /// What a region and its parents say about a flag.
+    pub fn find(regions: &RegionSet, number: RegionNo, flag: Flag) -> Option<Self> {
+        let told = |(region, about): (RegionNo, &Region)| {
+            let flags = &about.flags;
+            let is_own = region == number && flags.own_group(flag).is_some();
+            (flags.has(flag) || is_own).then(|| Self {
+                value: flags.get(flag),
+                region,
+                group: flags.own_group(flag).map(Group::name),
+            })
+        };
+        regions.line(number).find_map(told)
+    }
+
+    /// The value with its group and, for that of a parent, whose it is.
+    pub fn shown(&self, regions: &RegionSet, number: RegionNo) -> Message {
+        let mut parts = vec![match &self.value {
+            Some(value) => shown(value),
+            None => look::hint(Message::new("region.value.none")),
+        }];
+        if let Some(group) = self.group {
+            parts.push(Message::new("region.value.for").arg(look::value(group)));
+        }
+        if self.region != number
+            && let Some(parent) = regions.get(self.region)
+        {
+            let from = Message::new("region.value.from").arg(look::name(parent.id.as_str()));
+            parts.push(look::hint(from));
+        }
+        Message::join(parts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use soulguard_core::flag;
+
+    #[test]
+    fn everything_offered_is_a_value() {
+        for flag in Flag::all() {
+            for text in offered(flag.kind()) {
+                assert!(
+                    *text == "here" || read(flag, text, "world").is_ok(),
+                    "{flag} {text}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_text_can_have_several_lines() {
+        let value = read(flag::GREETING, "Hi\\nyou", "world").unwrap();
+        assert_eq!(value, Value::Text("Hi\nyou".into()));
+        assert_eq!(shown(&value).render(&|_| None), "Hi\\nyou");
+    }
+}

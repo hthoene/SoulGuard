@@ -1,0 +1,550 @@
+//! The worlds: their names, and when their regions and settings are read and written.
+//!
+//! Files are touched when the server starts and in the background, never while a world ticks. A
+//! world whose regions are not read yet, or cannot be read, is closed: everything regions could
+//! forbid is refused there.
+
+use std::collections::BTreeMap;
+use std::io;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{Duration, SystemTime};
+
+use soulguard_commands::Worlds as Which;
+use soulguard_commands::seen::Edit;
+use soulguard_core::set::RegionSet;
+use soulguard_core::settings::{self, Settings};
+use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
+use soulguard_core::view::{View, World, WorldKey};
+use soulkit::files::Problem;
+use soulkit::message::{Message, Tone};
+use soulkit_protect::State;
+use soulkit_server::sdk::{Result, World as ServerWorld, WorldHandle, error, scheduler};
+use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
+
+/// Below the plugin's folder.
+const FOLDER: &str = "worlds";
+
+/// When regions are saved after a change.
+const WAIT: Wait = Wait {
+    quiet: Duration::from_secs(1),
+    most: Duration::from_secs(10),
+};
+
+/// All worlds with their regions, settings and files. Copies share them.
+#[derive(Clone, Debug)]
+pub struct Worlds {
+    shared: Arc<Shared>,
+    /// Asked after each change of regions.
+    saving: Soon,
+}
+
+#[derive(Debug)]
+struct Shared {
+    /// The plugin's.
+    folder: PathBuf,
+    settings: Arc<Settings>,
+    state: State<View>,
+    /// The files of each world, by its name, also of worlds that are gone.
+    files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
+    texts: OnceLock<Arc<Texts>>,
+}
+
+#[derive(Debug)]
+struct Files {
+    /// Locked as long as somebody reads or writes, so never by whoever owns a world.
+    disk: Mutex<Disk>,
+    /// What a world still had to save when it was unloaded.
+    left: Mutex<Option<RegionSet>>,
+}
+
+#[derive(Clone, Debug)]
+struct Disk {
+    file: RegionFile,
+    /// The regions as the file has them.
+    in_file: RegionSet,
+    /// The regions as they were last written, to that file or, after a conflict, beside it.
+    written: RegionSet,
+    /// Whether the console knows about the conflict.
+    is_told: bool,
+}
+
+/// How saving a world went.
+enum Done {
+    /// So many regions are in the file.
+    Saved(usize),
+    /// They are in the file with this name.
+    Beside(String),
+    /// There is nothing to save.
+    Nothing,
+}
+
+/// Why regions that were read are not taken over.
+enum Kept {
+    /// There are changes that are not in the file.
+    Unsaved,
+    /// The world is gone.
+    Gone,
+}
+
+/// The world as the core names it.
+pub const fn key(world: WorldHandle) -> WorldKey {
+    WorldKey {
+        index: world.index,
+        generation: world.generation,
+    }
+}
+
+/// The world as the server names it.
+pub const fn handle(world: WorldKey) -> WorldHandle {
+    WorldHandle {
+        index: world.index,
+        generation: world.generation,
+    }
+}
+
+/// What is behind a lock is whole at any time.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Worlds {
+    /// No worlds yet, with the settings of the server.
+    pub fn new(folder: PathBuf, settings: Settings) -> Self {
+        let shared = Arc::new(Shared {
+            folder,
+            settings: Arc::new(settings),
+            state: State::new(View::default()),
+            files: Mutex::default(),
+            texts: OnceLock::new(),
+        });
+        let saved = Arc::clone(&shared);
+        let saving = Soon::new("A regions.yml", WAIT, move || saved.save_changed());
+        Self { shared, saving }
+    }
+
+    /// Where problems are told. Once, before the first world.
+    pub fn tell(&self, texts: &Arc<Texts>) {
+        self.shared.texts.get_or_init(|| Arc::clone(texts));
+    }
+
+    /// The present state of all worlds.
+    pub fn view(&self) -> Arc<View> {
+        self.shared.state.get()
+    }
+
+    /// Reads all worlds of the server. Touches files: for the start, when nothing ticks yet.
+    pub fn enable(&self) -> Result<()> {
+        for world in ServerWorld::all()? {
+            if let Some(name) = self.shared.come(world.0) {
+                self.shared.open(&name);
+            }
+        }
+        Ok(())
+    }
+
+    /// A world was loaded: it stays closed until its files are read in the background.
+    pub fn loaded(&self, world: WorldHandle) -> Result<()> {
+        if let Some(name) = self.shared.come(world) {
+            let shared = Arc::clone(&self.shared);
+            scheduler::run_async(move || shared.open(&name))?;
+        }
+        Ok(())
+    }
+
+    /// A world is unloaded. What it still has to save is kept and saved in the background.
+    pub fn unloaded(&self, world: WorldHandle) {
+        if self.shared.leave(key(world)) {
+            self.saving.ask();
+        }
+    }
+
+    /// Saves everything and lets go of all worlds. When the server only sleeps, the next start
+    /// reads them again.
+    pub fn disable(&self) {
+        for world in self.view().worlds() {
+            self.shared.leave(world.key);
+        }
+        self.saving.finish();
+        if let Err(failed) = self.shared.save_changed() {
+            error!("regions are not saved: {failed}");
+        }
+    }
+
+    /// Changes the regions of a world in one step, which counts at once and is saved soon. An
+    /// error changes nothing.
+    pub fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
+        let gone = || Message::new("region.no-world").tone(Tone::Error);
+        self.shared.edit_at(
+            |_| Some(world),
+            gone,
+            |world| {
+                if world.is_open {
+                    edit(&mut world.regions)
+                } else {
+                    Err(Message::new("region.closed")
+                        .arg(&*world.name)
+                        .tone(Tone::Error))
+                }
+            },
+        )?;
+        self.saving.ask();
+        Ok(())
+    }
+
+    /// Reads regions again, in the background, and answers from there.
+    pub fn load(&self, which: Which, force: bool, reply: Reply) -> Result<()> {
+        self.of_each(which, reply, move |shared, name, lines| {
+            shared.answer_load(name, force, lines);
+        })
+    }
+
+    /// Writes regions, in the background, and answers from there.
+    pub fn save(&self, which: Which, reply: Reply) -> Result<()> {
+        self.of_each(which, reply, Shared::answer_save)
+    }
+
+    fn of_each(
+        &self,
+        which: Which,
+        reply: Reply,
+        answer: impl Fn(&Shared, &Arc<str>, &mut Vec<Message>) + Send + 'static,
+    ) -> Result<()> {
+        let shared = Arc::clone(&self.shared);
+        scheduler::run_async(move || {
+            let mut lines = Vec::new();
+            for name in shared.named(&which) {
+                answer(&shared, &name, &mut lines);
+            }
+            if lines.is_empty() {
+                lines.push(Message::new("region.no-world").tone(Tone::Error));
+            }
+            reply.send(lines);
+        })?;
+        Ok(())
+    }
+}
+
+impl Shared {
+    fn log(&self, problems: &[Problem]) {
+        if let Some(texts) = self.texts.get() {
+            texts.log(problems);
+        }
+    }
+
+    /// The files of a world, with the folder as problems name it.
+    fn files(&self, name: &Arc<str>) -> Arc<Files> {
+        let mut files = lock(&self.files);
+        let files = files.entry(Arc::clone(name)).or_insert_with(|| {
+            let (folder, name) = self.folder_of(name);
+            Arc::new(Files {
+                disk: Mutex::new(Disk {
+                    file: RegionFile::new(folder, &name),
+                    in_file: RegionSet::default(),
+                    written: RegionSet::default(),
+                    is_told: false,
+                }),
+                left: Mutex::default(),
+            })
+        });
+        Arc::clone(files)
+    }
+
+    /// The folder of a world, and as problems name it.
+    fn folder_of(&self, name: &str) -> (PathBuf, String) {
+        let folder = folder_name(name);
+        let shown = format!("{FOLDER}/{folder}");
+        (self.folder.join(FOLDER).join(folder), shown)
+    }
+
+    /// Takes a world in, closed, and answers its name; `None` if it is known or gone.
+    fn come(&self, world: WorldHandle) -> Option<Arc<str>> {
+        let about = worlds::name(ServerWorld(world))?;
+        let all = worlds::all().into_iter();
+        let default = all
+            .filter(|world| world.id == "minecraft:overworld")
+            .map(|world| world.folder)
+            .next();
+        let name = world_name(&about.id, &about.folder, &default.unwrap_or_default());
+        let key = key(world);
+        let taken = self.state.change(&(), |view| {
+            if view.world(key).is_some() {
+                return Err(());
+            }
+            // Two worlds must not share a file.
+            let is_taken = |name: &str| {
+                let folder = folder_name(name);
+                let mut worlds = view.worlds();
+                worlds.any(|world| folder_name(&world.name).eq_ignore_ascii_case(&folder))
+            };
+            let other = is_taken(&name).then(|| about.id.replace([':', '/'], "_"));
+            let is_other = other.is_some();
+            let name: Arc<str> = other.unwrap_or_else(|| name.clone()).into();
+            let mut next = view.clone();
+            next.insert(World::closed(key, Arc::clone(&name)));
+            Ok((next, (name, is_other)))
+        });
+        let (name, is_other) = taken.ok()?;
+        if is_other {
+            let what = Message::new("store.same-name").arg(&*name);
+            self.log(&[Problem::of(about.id, what)]);
+        }
+        Some(name)
+    }
+
+    /// Lets go of a world. Answers whether something is left to save.
+    fn leave(&self, key: WorldKey) -> bool {
+        let world = self.state.change(&(), |view| {
+            let world = view.world(key).ok_or(())?;
+            let left = (
+                Arc::clone(&world.name),
+                world.is_open,
+                world.regions.clone(),
+            );
+            let mut next = view.clone();
+            next.remove(key);
+            Ok::<_, ()>((next, left))
+        });
+        let Ok((name, true, regions)) = world else {
+            return false;
+        };
+        *lock(&self.files(&name).left) = Some(regions);
+        true
+    }
+
+    /// Reads the settings and regions of a world that has come, and says what is wrong.
+    fn open(&self, name: &Arc<str>) {
+        let (folder, shown) = self.folder_of(name);
+        let (settings, problems) = settings::load_world(&self.settings, &folder, &shown);
+        self.log(&problems);
+        if settings != *self.settings {
+            let settings = Arc::new(settings);
+            // Without the world there is nothing to set.
+            let _ = self.edit(name, |world| {
+                world.settings = Arc::clone(&settings);
+                Ok(())
+            });
+        }
+        match self.load(name, true) {
+            Ok((count, problems)) => {
+                self.log(&problems);
+                if count > 0
+                    && let Some(texts) = self.texts.get()
+                {
+                    let line = Message::new("region.load.done").arg(&**name).arg(count);
+                    texts.send(soulkit::command::Sender::Console, vec![line]);
+                }
+            }
+            Err(Failed::File(mut problems)) => {
+                let what = Message::new("store.closed");
+                problems.push(Problem::of(format!("{shown}/{REGIONS}"), what));
+                self.log(&problems);
+            }
+            Err(Failed::Kept(_)) => {}
+        }
+    }
+
+    fn edit<R>(
+        &self,
+        name: &str,
+        edit: impl FnOnce(&mut World) -> std::result::Result<R, Kept>,
+    ) -> std::result::Result<R, Kept> {
+        let find = |view: &View| view.find(name).map(|world| world.key);
+        self.edit_at(find, || Kept::Gone, edit)
+    }
+
+    /// Changes the world `find` names; `gone` is the error if there is none.
+    fn edit_at<R, E>(
+        &self,
+        find: impl FnOnce(&View) -> Option<WorldKey>,
+        gone: impl Fn() -> E,
+        edit: impl FnOnce(&mut World) -> std::result::Result<R, E>,
+    ) -> std::result::Result<R, E> {
+        self.state.change(&(), |view| {
+            let key = find(view).ok_or_else(&gone)?;
+            let mut next = view.clone();
+            let result = edit(next.world_mut(key).ok_or_else(&gone)?)?;
+            Ok((next, result))
+        })
+    }
+
+    /// Reads the regions of a world and puts them into force. Answers how many there are and what
+    /// does not count. Without `force` changes that are not in the file stay.
+    fn load(
+        &self,
+        name: &Arc<str>,
+        force: bool,
+    ) -> std::result::Result<(usize, Vec<Problem>), Failed> {
+        let files = self.files(name);
+        let mut disk = lock(&files.disk);
+        // From a world of this name that was unloaded a moment ago.
+        if let Err(error) = self.save_left(&files, &mut disk) {
+            return Err(Failed::File(vec![self.failed(name, &error)]));
+        }
+        let is_unsaved =
+            |world: &World| !force && world.is_open && !world.regions.is_same(&disk.in_file);
+        if self.state.read().find(name).is_some_and(is_unsaved) {
+            return Err(Failed::Kept(Kept::Unsaved));
+        }
+        let mut file = disk.file.clone();
+        let loaded = file.load().map_err(Failed::File)?;
+        let regions = loaded.regions;
+        let taken = self.edit(name, |world| {
+            if is_unsaved(world) {
+                return Err(Kept::Unsaved);
+            }
+            world.regions = regions.clone();
+            world.is_open = true;
+            Ok(())
+        });
+        taken.map_err(Failed::Kept)?;
+        let count = regions.len();
+        *disk = Disk {
+            file,
+            in_file: regions.clone(),
+            written: regions,
+            is_told: false,
+        };
+        Ok((count, loaded.problems))
+    }
+
+    /// Saves what a world had when it was unloaded.
+    fn save_left(&self, files: &Files, disk: &mut Disk) -> io::Result<()> {
+        let left = lock(&files.left).clone();
+        let Some(regions) = left else {
+            return Ok(());
+        };
+        if !regions.is_same(&disk.written) {
+            self.write(disk, &regions)?;
+        }
+        *lock(&files.left) = None;
+        Ok(())
+    }
+
+    /// Saves a world. Without `always` only if something has changed.
+    fn save(&self, name: &Arc<str>, always: bool) -> io::Result<Done> {
+        let files = self.files(name);
+        let mut disk = lock(&files.disk);
+        self.save_left(&files, &mut disk)?;
+        let world = self.state.get();
+        let world = world.find(name).filter(|world| world.is_open);
+        let Some(regions) = world.map(|world| &world.regions) else {
+            return Ok(Done::Nothing);
+        };
+        if !always && regions.is_same(&disk.written) {
+            return Ok(Done::Nothing);
+        }
+        self.write(&mut disk, regions)
+    }
+
+    fn write(&self, disk: &mut Disk, regions: &RegionSet) -> io::Result<Done> {
+        let saved = disk.file.save(regions, SystemTime::now())?;
+        disk.written = regions.clone();
+        match saved {
+            Saved::Done(problem) => {
+                self.log(problem.as_slice());
+                disk.in_file = regions.clone();
+                disk.is_told = false;
+                Ok(Done::Saved(regions.len()))
+            }
+            Saved::Conflict(beside) => {
+                if !disk.is_told {
+                    let what = Message::new("store.conflict").arg(beside.as_str());
+                    self.log(&[Problem::of(disk.file.name(), what)]);
+                    disk.is_told = true;
+                }
+                Ok(Done::Beside(beside))
+            }
+        }
+    }
+
+    /// Saves every world that has changed. What fails does not keep the others from it.
+    fn save_changed(&self) -> std::result::Result<(), String> {
+        let names: Vec<_> = lock(&self.files).keys().cloned().collect();
+        let mut failed = Vec::new();
+        for name in &names {
+            if let Err(error) = self.save(name, false) {
+                failed.push(self.plain(&self.failed(name, &error)));
+            }
+        }
+        if failed.is_empty() {
+            Ok(())
+        } else {
+            Err(failed.join("; "))
+        }
+    }
+
+    fn failed(&self, name: &str, error: &io::Error) -> Problem {
+        Problem::failed(format!("{}/{REGIONS}", self.folder_of(name).1), error)
+    }
+
+    fn plain(&self, problem: &Problem) -> String {
+        let texts = self.texts.get();
+        texts.map_or_else(
+            || problem.file.clone(),
+            |texts| texts.plain(&problem.message()),
+        )
+    }
+
+    /// The names of the worlds somebody means.
+    fn named(&self, which: &Which) -> Vec<Arc<str>> {
+        let view = self.state.get();
+        match which {
+            Which::All => view.worlds().map(|world| Arc::clone(&world.name)).collect(),
+            Which::Named(name) => vec![Arc::clone(name)],
+            Which::Here(id) => {
+                let world = worlds::find(id).and_then(|world| view.world(key(world.0)));
+                world
+                    .map(|world| Arc::clone(&world.name))
+                    .into_iter()
+                    .collect()
+            }
+        }
+    }
+
+    fn answer_load(&self, name: &Arc<str>, force: bool, lines: &mut Vec<Message>) {
+        let line = |key: &'static str| Message::new(key).arg(&**name);
+        match self.load(name, force) {
+            Ok((count, problems)) => {
+                lines.push(line("region.load.done").arg(count));
+                lines.extend(problems.iter().map(Problem::message));
+            }
+            Err(Failed::File(problems)) => {
+                let view = self.state.get();
+                let is_open = view.find(name).is_some_and(|world| world.is_open);
+                let first = if is_open {
+                    "region.load.kept"
+                } else {
+                    "region.load.closed"
+                };
+                lines.push(line(first).tone(Tone::Error));
+                lines.extend(problems.iter().map(Problem::message));
+            }
+            Err(Failed::Kept(Kept::Unsaved)) => {
+                lines.push(line("region.load.unsaved").tone(Tone::Error));
+            }
+            Err(Failed::Kept(Kept::Gone)) => {
+                lines.push(Message::new("region.no-world").tone(Tone::Error));
+            }
+        }
+    }
+
+    fn answer_save(&self, name: &Arc<str>, lines: &mut Vec<Message>) {
+        let line = |key: &'static str| Message::new(key).arg(&**name);
+        lines.push(match self.save(name, true) {
+            Ok(Done::Saved(count)) => line("region.save.done").arg(count),
+            Ok(Done::Beside(beside)) => line("region.save.conflict").arg(beside).tone(Tone::Error),
+            Ok(Done::Nothing) => line("region.save.closed").tone(Tone::Error),
+            Err(error) => line("region.save.failed")
+                .arg(error.to_string())
+                .tone(Tone::Error),
+        });
+    }
+}
+
+/// Why regions were not read.
+enum Failed {
+    /// The file cannot be used.
+    File(Vec<Problem>),
+    Kept(Kept),
+}

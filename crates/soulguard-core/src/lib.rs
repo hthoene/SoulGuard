@@ -9,4 +9,5 @@ pub mod region;
 pub mod rule;
 pub mod set;
 pub mod settings;
+pub mod store;
 pub mod view;

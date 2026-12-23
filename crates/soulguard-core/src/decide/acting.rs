@@ -90,6 +90,11 @@ impl<'a> Acting<'a> {
         Self(Who::Place(regions))
     }
 
+    /// A player, wherever they are.
+    pub const fn player(uuid: u128, identity: &'a dyn Identity) -> Self {
+        Self(Who::Player(uuid, identity))
+    }
+
     /// Something nobody is behind: a non-member everywhere.
     pub const fn nature() -> Self {
         Self(Who::Unknown)

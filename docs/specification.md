@@ -61,7 +61,7 @@ Commands look like this:
 
 ### 2.2 Arguments
 
-- Arguments are separated by spaces; quotes keep spaces together. Switches may stand anywhere. The value of `/rg flag` is the rest of the line, except for the switches `-w`, `-g` and `-e` in it.
+- Arguments are separated by spaces; quotes keep spaces together. Switches may stand anywhere. The value of `/rg flag` is the rest of the line; the switches `-w`, `-g` and `-e` count before it and at its very end, inside it they are text.
 - An unknown switch, a missing or a surplus argument is an error that names the token and shows the usage. Nothing is changed then.
 - Every argument has suggestions: region ids the sender may use, flags, values that fit the flag, region groups, worlds, online players, permission groups after `g:`.
 
@@ -75,7 +75,7 @@ Commands look like this:
 ### 2.4 Players and groups in commands
 
 - Owners and members are given as player names, UUIDs or `g:<permission group>`; several at once, separated by spaces. A comma does not separate: `Kim,Lee` counts as one name [T].
-- Names are turned into UUIDs in the background: online players first, then the server's list of known players, then Mojang's profile service. The command answers at once and reports the result later. An unknown name is an error and changes nothing.
+- Names are turned into UUIDs in the background: online players first, then the server's list of known players, then Mojang's profile service. Nothing waits for that: the answer comes as soon as the names are known. An unknown name is an error and changes nothing.
 - `-n` stores the name itself instead of a UUID [ST]. It exists for servers without online mode; the answer warns that names can change owners.
 - `/god`, `/heal`, `/slay` and `/locate` take a player as the original does [C]: the beginning of a name, `@name` for exactly this name, `*` for everybody, `#<world>` for everybody in a world, `#near` for players near the sender (30 blocks [T]). Upper and lower case do not matter, except after `@`. **If a beginning fits several players, all of them are meant:** `/god kim` reaches KimA and KimB [T]. The answer therefore names everybody it reached.
 
@@ -91,12 +91,14 @@ Commands look like this:
 - All texts are ours, in language files, English by default, the client's language where a file exists. Placeholders stand in braces.
 - When an action is refused, the player gets one message and, if `use-particle-effects` is on, a small particle effect at the block or entity. Actions the player does not start knowingly (walking over a pressure plate or crops, picking up items) are refused silently [RN 7.0.3].
 - The same refusal message is sent at most once every half second per player [T].
+- Colours are those of the original, seen in 7.0.22: results light purple, mistakes and warnings red, hints gray, titles white between yellow lines, names in lists gold, values yellow, labels blue, parents green. Section `colors` of the settings changes them (12.13).
 - `deny-message` of the region replaces the text; `%what%` in it names the refused action **[A]**. An empty text means silence.
 - Texts in flags accept the colour codes the original documents (`&a`, `` `r ``), `\n`, and `%name%`, `%world%`, `%online%`, `%id%`, `%health%` [F]. They also accept placeholders of other plugins through Soulshale's placeholder service.
 
 ### 2.7 When something fails
 
 - **Region data of a world cannot be read:** the world is closed. Everything that a region could forbid is refused for everybody without bypass, with a message that says so, as in the original [SQ]. The damaged file is never written over (difference, section 20). The console names file and line. Hoppers are refused, too, but do **not break** while a world is closed: a slow disk or a damaged file must not cost players their machines.
+- **What closes a world** besides a file that is no YAML: a region whose place cannot be read, a wrong or repeated name, and a file whose end is missing, because nobody could say what is protected then. If `/rg load` fails while the world is open, its regions stay as they were.
 - **An unknown flag in the data** is kept unchanged and shown as unknown [RN 6.2.1]. It works again when the plugin that owns it is back.
 - **A value of a wrong type** is kept in the file, does not take effect, and is named on the console.
 - **An error inside SoulGuard while deciding** means "refused". Soulshale also treats a failed handler as a refusal.
@@ -607,7 +609,7 @@ Switches the own bypass until logout; needs the bypass permission as well. Setti
 
 > **`/rg load [-w]`** (`reload`), **`/rg save [-w]`** (`write`) · `soulguard.region.load`, `soulguard.region.save` · common · any
 
-Without `-w` from the console: all worlds [RN 5.9]. Both work in the background. `load` first asks for `/rg load -f` if changes are not yet saved (difference, section 20).
+Without `-w` the player's world, from the console all worlds [RN 5.9]. Both work in the background. `load` first asks for `/rg load -f` if changes are not yet saved (difference, section 20).
 
 > **`/rg migrateheights [-w]`** · `soulguard.region.migrateheights` · rare · world
 
@@ -820,6 +822,10 @@ An import names each of them if it was changed, with the reason.
 | `regions.sql.*`, `blacklist.logging.database.*` | Section 20. |
 | `simulation.sponge.*`, `chest-protection.*` | Section 22; the original is about to remove both. |
 
+### 12.13 `colors` **S**
+
+Ours: `result`, `error`, `hint`, `heading`, `heading-line`, `text`, `label`, `value`, `name`, `in-answers`, `command`, `parent`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the message around it. The defaults are the original's colours (2.6); there `in-answers` is `"none"`, because it does not make names stand out in answers.
+
 ## 13. Blacklist
 
 *Later, right after the first version.* `worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
@@ -860,7 +866,7 @@ An import names each of them if it was changed, with the reason.
 - **Written safely:** first a new file next to it, then swapped. A crash leaves the old or the new file, never half of one. The five last versions stay as backups, at most one per hour.
 - A file that cannot be read stays untouched (2.7).
 - What SoulGuard does not know in the file (flags, keys) is kept and written back.
-- If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20).
+- If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20). `/rg load -f` then takes the edited file over.
 
 ### 16.2 The format, as far as we read it
 
@@ -978,6 +984,7 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Hoppers do not break while a world is closed** (2.7). | Players would lose their machines because of a slow disk or a damaged file. |
 | **Entering and leaving is told to other plugins only with `regions.region-events`** (17.3). | Speed: a plugin cannot find out whether anybody listens. |
 | **No host keys in the WASM build** (15). | Soulshale does not hand the address of a login to WASM plugins. |
+| **Switches inside the value of `/rg flag` are text** (2.2). | A greeting may contain `-e` or `-w` without quotes. |
 | **Limits:** 255 characters per name, 4,096 entries per list, 1,024 people per region **[A]**, 100,000 regions per world. | Memory; adjustable. |
 
 ## 21. Where the public documentation is silent or contradicts itself
