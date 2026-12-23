@@ -4,4 +4,6 @@
 
 pub mod flag;
 pub mod region;
+pub mod set;
 pub mod settings;
+pub mod view;

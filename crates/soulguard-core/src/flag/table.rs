@@ -1,5 +1,6 @@
 //! The flags of one region.
 
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use super::{Flag, FlagSet, Group, State, Value};
@@ -153,6 +154,21 @@ impl Flags {
     /// Replaces what is kept unread.
     pub fn set_unread(&mut self, unread: Vec<Unread>) {
         self.edit(|table| table.unread = unread.into());
+    }
+
+    /// A hash that equal flags have in common.
+    pub(crate) fn hash_roughly(&self, state: &mut impl Hasher) {
+        let Some(table) = &self.0 else { return };
+        (table.set, table.deny, &table.groups).hash(state);
+        for (_, value) in &table.values {
+            match value {
+                Value::Text(text) => text.hash(state),
+                Value::Whole(number) => number.hash(state),
+                Value::List(list) => list.hash(state),
+                // Rarely the only difference.
+                _ => {}
+            }
+        }
     }
 
     fn edit(&mut self, change: impl FnOnce(&mut Table)) {

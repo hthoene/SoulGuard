@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use soulkit::polygon::Polygon;
+use soulkit::polygon::{Polygon, Row};
 use soulkit::pos::{BlockBox, BlockPos};
 
 /// The shape of a region.
@@ -78,6 +78,23 @@ impl Shape {
             Self::Nowhere => false,
         }
     }
+
+    /// Whether it has a block in common with a box. For a prism this goes through the rows of
+    /// both, so it is nothing for hot paths.
+    pub fn meets(&self, area: &BlockBox) -> bool {
+        let Some(common) = self.bounds().and_then(|bounds| bounds.intersection(area)) else {
+            return false;
+        };
+        let Self::Prism(prism) = self else {
+            return true;
+        };
+        let (min, max) = (i64::from(common.min().x), i64::from(common.max().x));
+        let mut row = Row::default();
+        (common.min().z..=common.max().z).any(|z| {
+            let spans = prism.outline.row(z, &mut row);
+            spans.iter().any(|&[from, to]| from <= max && min <= to)
+        })
+    }
 }
 
 #[cfg(test)]
@@ -94,5 +111,9 @@ mod tests {
         let around = BlockBox::new(BlockPos::new(0, 60, 0), BlockPos::new(8, 70, 8));
         assert_eq!(shape.bounds(), Some(around));
         assert_eq!(Shape::Nowhere.bounds(), None);
+
+        let corner = BlockPos::new(8, 65, 8);
+        assert!(!shape.meets(&BlockBox::new(corner, corner.offset([-3, 0, -3]))));
+        assert!(shape.meets(&BlockBox::new(corner, corner.offset([-4, 0, -4]))));
     }
 }
