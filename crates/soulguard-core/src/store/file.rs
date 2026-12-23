@@ -255,8 +255,13 @@ fn is_backup(name: &str) -> bool {
     })
 }
 
-/// The name of a backup made at this time (UTC), such as `regions-20260131-235959.yml`.
+/// The name of a backup made at this time.
 fn backup_name(time: SystemTime) -> String {
+    format!("regions-{}.yml", time_name(time))
+}
+
+/// A time (UTC) as part of the name of a file, such as `20260131-235959`. Names sort by time.
+pub fn time_name(time: SystemTime) -> String {
     let seconds = time
         .duration_since(UNIX_EPOCH)
         .map_or(0, |time| time.as_secs());
@@ -280,5 +285,5 @@ fn backup_name(time: SystemTime) -> String {
     }
     let day = days.min(30) + 1;
     let (hour, minute, second) = (second / 3600, second / 60 % 60, second % 60);
-    format!("regions-{year}{month:02}{day:02}-{hour:02}{minute:02}{second:02}.yml")
+    format!("{year}{month:02}{day:02}-{hour:02}{minute:02}{second:02}")
 }

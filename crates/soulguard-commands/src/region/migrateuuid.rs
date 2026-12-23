@@ -7,12 +7,11 @@ use soulguard_core::region::{People, Person, Region};
 use soulguard_core::set::RegionSet;
 use soulguard_core::view::World;
 use soulkit::arguments;
-use soulkit::command::Outcome;
 use soulkit::message::Message;
 
 use super::REGION;
 use crate::seen::{NoPlayer, Seen, refused};
-use crate::{Command, SoulGuard, look};
+use crate::{later, Command, SoulGuard, look};
 
 /// Names in one answer; more are only counted.
 const SHOWN: usize = 20;
@@ -24,9 +23,10 @@ arguments! {
 pub const COMMAND: Command = Command::new(
     &["migrateuuid"],
     "soulguard.region.migrateuuid",
-    |given, _| {
+    |given, call| {
         Input::read(given)?;
-        Ok(Outcome::later(|caller| {
+        let work = Message::new("admin.running.uuids");
+        Ok(later(call.own(), work, |caller| {
             Ok(migrate_uuids(caller.own()).lines.into())
         }))
     },

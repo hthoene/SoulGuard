@@ -78,6 +78,13 @@ impl Handlers {
         self.movement.get_or_init(|| movement);
     }
 
+    /// Looks afresh what holds around a player.
+    pub fn look_at(&self, player: u128) {
+        if let Some(movement) = self.movement.get() {
+            movement::look_at(movement, player);
+        }
+    }
+
     /// Who answers other plugins from now on.
     pub fn answer_with(&self, contract: Contract<Answering>) {
         self.contract.get_or_init(|| contract);
@@ -177,7 +184,9 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Hang => names(|blocks| &blocks.hang),
             Topic::LavaSpread => names(|blocks| &blocks.below_lava),
             Topic::SnowFall => names(|blocks| &blocks.below_snow),
-            Topic::Safety => has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe),
+            Topic::Safety => {
+                view.has_gods || has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe)
+            }
             Topic::Joining => any(is_anybody_a_god),
             Topic::Deaths => any(|set| set.player_damage.disable_death_messages),
             Topic::Lightning => view.asks(Action::LightByLightning),
@@ -405,6 +414,10 @@ mod tests {
         assert_eq!(lava, [safety]);
         let gods = needs(|all| all.auto_invincible = true);
         assert_eq!(gods, [safety, Need::Own(Topic::Joining)]);
+        let mut view = View::default();
+        assert!(!wants(&view, &view.needs(), safety));
+        view.has_gods = true;
+        assert!(wants(&view, &view.needs(), safety));
         let bats = needs(|all| all.mobs.block_creature_spawn = vec!["minecraft:bat".into()]);
         let transform = Need::Own(Topic::Transform);
         assert_eq!(bats, [Need::Shared(Shared::Appear), transform]);

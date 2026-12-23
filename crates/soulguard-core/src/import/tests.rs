@@ -147,7 +147,7 @@ op-permissions: true
     assert_eq!(plan.settings.len(), 1);
     assert_eq!(
         plan.settings[0].at_start().collect::<Vec<_>>(),
-        ["regions.uuid-migration.keep-names-that-lack-uuids"]
+        Vec::<&str>::new()
     );
     assert_eq!(plan.settings[0].write().unwrap(), Vec::<String>::new());
     let new = server.settings();

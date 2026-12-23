@@ -7,20 +7,27 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use soulguard_core::decide::Identity;
 use soulguard_core::flag::Flag;
 use soulguard_core::region::{People, Person, Region, RegionId, Shape};
-use soulguard_core::settings::Settings;
+use soulguard_core::settings::{self, Settings};
 use soulguard_core::view::{View, World, WorldKey};
+use soulkit::command::caller::OnlinePlayer;
 use soulkit::command::spec::all;
 use soulkit::message::Message;
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit::testing::{English, Somebody, type_line};
 
-use crate::seen::{Edit, Location, NoPlayer, Seen, Server};
-use crate::{COMMANDS, Effect, SoulGuard};
+use crate::seen::{AboutServer, Edit, Location, NoPlayer, Renewed, Seen, Server, Whereabouts};
+use crate::{COMMANDS, Effect, Running, SoulGuard};
 
 /// A player who is not online. Anna has the UUID 1, Ben 2, and both are.
 pub const KIM: u128 = 7;
 
 const WORLD: WorldKey = key(0);
+const ANNA_AT: [f64; 3] = [10.5, 64.0, -4.5];
+
+fn player(id: u128, name: &str) -> OnlinePlayer {
+    let name = name.to_owned();
+    OnlinePlayer { id, name }
+}
 
 const fn key(index: u32) -> WorldKey {
     WorldKey {
@@ -51,6 +58,10 @@ struct State {
     warnings: Vec<Message>,
     folder: PathBuf,
     report: String,
+    others: Vec<(OnlinePlayer, WorldKey, [f64; 3])>,
+    announced: Vec<Message>,
+    flushed: Vec<u128>,
+    running: Running,
 }
 
 impl Town {
@@ -71,6 +82,10 @@ impl Town {
             warnings: Vec::new(),
             folder: PathBuf::new(),
             report: String::new(),
+            others: vec![(player(2, "Ben"), WORLD, ANNA_AT)],
+            announced: Vec::new(),
+            flushed: Vec::new(),
+            running: Running::default(),
         })))
     }
 
@@ -79,25 +94,61 @@ impl Town {
     }
 
     fn seen(&self) -> Seen {
+        let state = self.state();
         Seen {
-            view: Arc::new(self.state().view.clone()),
+            view: Arc::new(state.view.clone()),
             server: Arc::new(self.clone()),
+            running: state.running.clone(),
         }
     }
 
     /// A player in `world` with all permissions.
     pub fn anna(&self) -> Somebody<SoulGuard> {
-        Somebody::player(self.seen())
+        self.among_others(Somebody::player(self.seen()))
     }
 
     pub fn console(&self) -> Somebody<SoulGuard> {
-        Somebody::console(self.seen())
+        self.among_others(Somebody::console(self.seen()))
+    }
+
+    fn among_others(&self, mut who: Somebody<SoulGuard>) -> Somebody<SoulGuard> {
+        let state = self.state();
+        who.others = state.others.iter().map(|other| other.0.clone()).collect();
+        who
+    }
+
+    /// Who is in the game besides Anna: the name, the number of the world, and how many blocks
+    /// away from her.
+    pub fn online(&self, others: &[(&str, u32, i32)]) {
+        let others = (10..).zip(others).map(|(id, &(name, world, away))| {
+            let [x, y, z] = ANNA_AT;
+            (player(id, name), key(world), [x + f64::from(away), y, z])
+        });
+        self.state().others = others.collect();
+    }
+
+    /// What everybody was told.
+    pub fn announced(&self) -> Vec<String> {
+        let english = english();
+        let announced = &self.state().announced;
+        announced.iter().map(|line| english.text(line)).collect()
+    }
+
+    /// Of whom everything was forgotten last.
+    pub fn flushed(&self) -> Vec<u128> {
+        self.state().flushed.clone()
+    }
+
+    /// The last file written.
+    pub fn written(&self) -> String {
+        self.state().report.clone()
     }
 
     /// Anna with these permissions only, as far as the commands ask for others.
     pub fn anna_with(&self, nodes: &[&str]) -> Somebody<SoulGuard> {
         let flags = ["use.deny", "use.allow", "use.unset", "greeting.unset"];
         let flags = flags.map(|flag| format!("soulguard.region.flag.flags.{flag}"));
+        let players = ["god", "heal", "slay"].map(|name| format!("soulguard.{name}.other"));
         let others = [
             "flag.regions",
             "select",
@@ -114,7 +165,7 @@ impl Town {
             .map(|(_, region)| region.id.as_str().to_lowercase())
             .collect();
         let mut anna = self.anna();
-        for node in commands.chain(flags).chain(others) {
+        for node in commands.chain(flags).chain(others).chain(players) {
             for id in &ids {
                 for through in ["", "own.", "member."] {
                     anna = anna.without(&format!("{node}.{through}{id}"));
@@ -283,7 +334,7 @@ impl Server for Town {
     fn location(&self, _: u128) -> Option<Location> {
         Some(Location {
             world: WORLD,
-            at: [10.5, 64.0, -4.5],
+            at: ANNA_AT,
             yaw: 90.0,
             pitch: 0.0,
         })
@@ -306,7 +357,63 @@ impl Server for Town {
         self.state().folder.clone()
     }
 
-    fn renew_settings(&self) {}
+    fn renew_settings(&self) -> Renewed {
+        let mut state = self.state();
+        let (mut server, mut problems) = settings::load_again(&state.folder);
+        let at_start = server.keep_from_start(&Settings::default());
+        let folder = state.folder.join("worlds/world");
+        let (world, wrong) = settings::load_world(&server, &folder, "worlds/world");
+        problems.extend(wrong);
+        if problems.is_empty() {
+            state.view.settings = Arc::new(server);
+            state.view.world_mut(WORLD).unwrap().settings = Arc::new(world);
+        }
+        Renewed {
+            problems,
+            notes: Vec::new(),
+            at_start,
+        }
+    }
+
+    fn renew_regions(&self) -> Vec<Message> {
+        let line = Message::new("region.load.done").arg("world").arg(0);
+        vec![line]
+    }
+
+    fn stop_fire(&self, world: WorldKey, is_stopped: bool) -> bool {
+        let mut state = self.state();
+        let world = state.view.world_mut(world).unwrap();
+        std::mem::replace(&mut world.is_fire_stopped, is_stopped) != is_stopped
+    }
+
+    fn announce(&self, line: Message) {
+        self.state().announced.push(line);
+    }
+
+    fn whereabouts(&self) -> Vec<Whereabouts> {
+        let place = |player, world, at| Whereabouts { player, world, at };
+        let state = self.state();
+        let others = state.others.iter();
+        let others = others.map(|(other, world, at)| place(other.id, *world, *at));
+        others.chain([place(1, WORLD, ANNA_AT)]).collect()
+    }
+
+    fn flush(&self, players: &[u128]) {
+        self.state().flushed = players.to_vec();
+    }
+
+    fn about(&self) -> AboutServer {
+        AboutServer {
+            system: "linux x86_64".to_owned(),
+            plugins: vec![("souledit".to_owned(), "0.3.0".to_owned())],
+            players: 2,
+        }
+    }
+
+    fn write(&self, _: &str, text: &str) -> Result<(), Message> {
+        text.clone_into(&mut self.state().report);
+        Ok(())
+    }
 
     fn write_report(&self, lines: &[Message]) -> Result<String, Message> {
         let english = english();

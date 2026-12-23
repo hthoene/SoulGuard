@@ -9,7 +9,9 @@
 mod access;
 mod admin;
 mod look;
+mod player;
 mod region;
+mod running;
 pub mod seen;
 mod similar;
 #[cfg(test)]
@@ -20,15 +22,33 @@ use std::sync::Arc;
 
 use soulguard_core::region::Shape;
 use soulguard_core::view::WorldKey;
-use soulkit::command::{self, App, run};
+use soulkit::command::caller::OnlinePlayer;
+use soulkit::command::{self, App, Caller, Outcome, run};
 use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
-pub use admin::may_any;
+pub use admin::{Asked, Decided, Found, Question, Sight, explain, may_any};
+pub use player::{Deed, Pile, join};
 pub use region::{
     Migrated, Worlds, ask_block, bypass_node, bypass_status, may_bypass, migrate_uuids,
 };
+pub use running::{Running, Work};
 pub use seen::{Location, Seen, Server};
+
+/// Declares the modules of commands that are words of their own and exist below `/soulguard` as
+/// well, in case another plugin has the word. Lists the `COMMAND` of each as `COMMANDS`.
+macro_rules! both_ways {
+    ($($name:ident),* $(,)?) => {
+        $(mod $name;)*
+
+        /// The commands of this area.
+        pub const COMMANDS: &[&$crate::Command] = &[$(
+            &$name::COMMAND,
+            &$name::COMMAND.within(&$crate::admin::SOULGUARD),
+        )*];
+    };
+}
+pub(crate) use both_ways;
 
 /// The plugin, as its commands and their argument types see it.
 #[derive(Clone, Copy, Debug)]
@@ -79,6 +99,19 @@ pub enum Effect {
         /// What the region says instead of it; empty for silence.
         text: Option<Arc<str>>,
     },
+    /// Does something to players, then answers with [`Deed::answer`].
+    Do {
+        /// What.
+        deed: Deed,
+        /// To whom.
+        players: Vec<OnlinePlayer>,
+        /// Whether those of them who have not typed the command are told.
+        is_told: bool,
+    },
+    /// Puts equal items of this player together, as [`join`] does.
+    Stack(u128),
+    /// Explains what would happen, with [`explain`].
+    Why(Question),
 }
 
 /// A command of SoulGuard.
@@ -90,11 +123,29 @@ type Call<'a> = run::Call<'a, SoulGuard>;
 /// How a command ends.
 type Answer = run::Answer<SoulGuard>;
 
+/// Work off the tick that `/soulguard running` shows as long as it takes.
+fn later(
+    seen: &Seen,
+    what: Message,
+    job: impl FnOnce(&dyn Caller<SoulGuard>) -> Answer + Send + 'static,
+) -> Outcome<SoulGuard> {
+    let work = seen.running.begin(what);
+    Outcome::later(move |caller| {
+        let _work = work;
+        job(caller)
+    })
+}
+
 /// Commands that share a first word.
 pub type Group = command::Group<SoulGuard>;
 
 /// The commands of each area, which has a folder here and in `lang/`.
-pub const COMMANDS: command::Commands<SoulGuard> = &[admin::COMMANDS, region::COMMANDS];
+pub const COMMANDS: command::Commands<SoulGuard> = &[
+    admin::COMMANDS,
+    admin::FIRE,
+    player::COMMANDS,
+    region::COMMANDS,
+];
 
 #[cfg(test)]
 mod tests {
@@ -131,6 +182,12 @@ mod tests {
                 "all",
                 "define",
                 "list",
+                "god",
+                "why",
+                "break",
+                "#near",
+                "*",
+                "stopfire",
             ],
         );
     }

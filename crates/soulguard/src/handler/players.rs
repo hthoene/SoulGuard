@@ -330,5 +330,6 @@ fn join(plugin: &SoulGuard, player: Uuid) {
         && let Some(online) = plugin.known.kept().players.get(id)
     {
         online.own.set_god(true);
+        plugin.around.count_gods(None);
     }
 }

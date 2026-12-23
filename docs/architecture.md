@@ -93,8 +93,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `soulguard-commands` | Holds |
 |---|---|
 | `region` | one file per subcommand of `/rg` |
-| `player` | `/god`, `/heal`, `/slay`, `/stack` |
-| `admin` | `/soulguard …`, `/stopfire`, `/allowfire` |
+| `player` | `/god`, `/heal`, `/slay`, `/stack`; `whom`: which players a command is about; `Deed`: what is done to them and how it is told |
+| `admin` | `/soulguard …`, `/stopfire`, `/allowfire`; `why`: the explanation as text; `running` (beside it): what works in the background |
 | `access` | which world and region a command is about, and permission for it (`.own.`, `.member.`) |
 | `seen` | what commands know of the server: the trait `Server`, which the plugin fills in and tests replace; the one way to change regions |
 | `look` | how the parts of an answer look; `value`: flags as they are typed and shown; `similar`: names that were perhaps meant |
@@ -110,6 +110,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `messages` | the texts of refusals, and the placeholders in texts of admins |
 | `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
+| `deeds` | what commands do to players, each where the player is |
+| `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
 | `wand` | the region wand |
@@ -131,6 +133,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
 | `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
+| `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for `/soulguard why` |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
@@ -710,7 +713,7 @@ Kept in a table that is replaced when somebody joins or leaves, so looking someb
 | Block of the last step, time of the last refusal message | 5.2, 4.3 | shared |
 | Effects in force: earlier game mode, time, weather | taking them back | shared |
 | Name, permission groups | members by name or group; groups are read again when the group service reports a change | SoulGuard |
-| Bypass on or off, `/god` | commands | SoulGuard |
+| Bypass on or off, `/god`. `View::has_gods` keeps the handlers awake as long as somebody has god mode | commands | SoulGuard |
 
 ### 5.2 A step
 
@@ -788,7 +791,7 @@ plugins/soulguard/
 
 ### 6.4 Settings
 
-`config.toml` of the server is read first, the file of the world over it. A setting that exists only for the whole server is named on the console if it stands in a world's file, and does not count there; the list of them is `ONLY_SERVER` beside the settings. A setting is added with the package that gives it an effect. `/soulguard reload` reads everything in the background, and swaps it in only if all files are right.
+`config.toml` of the server is read first, the file of the world over it. A setting that exists only for the whole server is named on the console if it stands in a world's file, and does not count there; the list of them is `ONLY_SERVER` beside the settings. A setting is added with the package that gives it an effect. `/soulguard reload` reads everything in the background, and swaps it in only if all files are right: settings and blocks of all worlds in one step, then regions that are wanted now, weather and handlers follow. `AT_START` beside the settings names the few that count only at the start; `keep_from_start` puts them back.
 
 ### 6.5 Import
 

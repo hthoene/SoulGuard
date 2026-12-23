@@ -81,7 +81,7 @@ Commands look like this:
 
 ### 2.5 Bypass
 
-- Whoever has `soulguard.region.bypass.<world>` is not held up by regions in that world: building, using, entry and exit, blocked commands, chat flags, item drops. **A `pvp` flag set to deny still holds** [P].
+- Whoever has `soulguard.region.bypass.<world>` is not held up by regions in that world: building, using, entry and exit, blocked commands, chat flags, item drops. **A `pvp` flag set to deny still holds** [P], also for operators: nobody hits another player where a region says `pvp deny`, and nobody shoots out of such a place. This is what the original's page about permissions says of this permission; it was not tried on the original. Where `pvp` is not set and only the missing membership refuses a hit, the bypass counts as everywhere else.
 - `/rg bypass` switches this off and on for oneself (9.4). With `regions.disable-bypass-by-default` it is off after joining.
 - Operators have all permissions unless `op-permissions = false`, so an operator does not notice any protection until `/rg bypass`. As long as the bypass is on, `/rg info` and the region wand say so to an operator, because "protection does not work" often means just this [Q].
 - Flags that are not about protection also hold for bypassing players: greetings, healing, time and weather, invincibility [T]; titles likewise. **The exception is `game-mode`:** it does not change a player with bypass [T].
@@ -674,17 +674,17 @@ Turns names of owners and members in all worlds into UUIDs, in the background an
 |---|---|---|---|
 | `/god [player] [-s]`, `/ungod [player] [-s]` | `soulguard.god`, `soulguard.god.other` | common | Invincible on, off. `-s`: without a message to the other player. |
 | `/heal [player] [-s]` | `soulguard.heal`, `.other` | common | Health, food and saturation full [RN 6.2.1]. |
-| `/slay [player] [-s]` | `soulguard.slay`, `.other` | common | Kills, also invincible players. |
+| `/slay [player] [-s]` | `soulguard.slay`, `.other` | common | Kills, also invincible players. Whoever is dead already is not named in the answer. |
 | `/locate [player]` | `soulguard.locate` | rare | Compass points to this player, without a name to the spawn. *Later, waits for a call that sets one player's compass.* |
 | `/stack` (`/;`) | `soulguard.stack` | common | Joins equal stacks in the inventory up to their normal size. Items with other data stay apart. Nothing is lost if the inventory changes meanwhile. |
 
-With `.other` alone one can also use the command on oneself **[A]**. The console must name a player.
+With `.other` alone one can also use the command on oneself **[A]**. The console must name a player. With `-s` only the others read nothing, the sender still gets the answer. `/stack` leaves armour and the other hand alone.
 
 ### 11.2 In an emergency
 
 | Command | Permission | Importance | Effect |
 |---|---|---|---|
-| `/stopfire [world]`, `/allowfire [world]` | `soulguard.fire-toggle.stop` | common | Fire no longer spreads in this world, until `/allowfire` or a restart. Everybody is told. |
+| `/stopfire [world]`, `/allowfire [world]` | `soulguard.fire-toggle.stop` | common | Fire no longer spreads in this world, until `/allowfire` or a restart. Everybody is told. Works also while the regions of the world cannot be read. A world that is unloaded and comes back begins without it. |
 | `/stoplag` (`/halt-activity`, `/haltactivity`) `[-c] [-i] [-s]` | `soulguard.halt-activity` | rare | After a confirmation: removes entities (not players, tamed or named beings, armour stands, frames, vehicles with players) in all worlds and as chunks load, stops falling blocks and fluids. `-c` ends it, `-i` shows the state, `-s` without a message. *Later.* |
 
 ### 11.3 `/soulguard`
@@ -692,11 +692,11 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | Command | Permission | Importance | Effect |
 |---|---|---|---|
 | `/soulguard version` | everybody with one SoulGuard permission | common | Version, Soulshale's version. |
-| `/soulguard reload` | `soulguard.reload` | common | Settings, blacklist, regions. |
-| `/soulguard flushstates [player]` (`clearstates`) | `soulguard.flushstates` | rare | Forgets what is kept per player, looks afresh. |
+| `/soulguard reload` | `soulguard.reload` | common | Settings of the server and of every world, texts, blacklist, regions (12.1). Regions that are not in the file yet are saved before. |
+| `/soulguard flushstates [player]` (`clearstates`) | `soulguard.flushstates` | rare | Forgets what is kept per player, looks afresh. God mode, `/rg bypass` and the earlier game mode stay, because the player or an admin has chosen them. |
 | `/soulguard running` (`queue`) | `soulguard.running` | rare | Background work: name lookups, loading, saving, import. |
-| `/soulguard report` | `soulguard.report` | rare | Writes a file for support: versions, plugins, settings, numbers of regions. No names, addresses or passwords. Without upload. |
-| `/soulguard why [player] [action]` | `soulguard.debug` | common | **Ours, in place of `/wg debug test…`:** explains for the block or being in the crosshairs what SoulGuard would decide and which region and flag decide it. Changes nothing. The names `debug testbreak`, `testplace`, `testinteract`, `testdamage` with `-t` lead to it. |
+| `/soulguard report` | `soulguard.report` | rare | Writes a file for support, `reports/report-<time>.toml` in SoulGuard's folder: versions, plugins, how many players and regions there are, how often each flag is set, and the settings that differ from the defaults. No names of players, groups, worlds or regions, no addresses, no texts: a setting is shown only if it is a switch, a number or an id of the game, of any other only that it was changed. Without upload. |
+| `/soulguard why [player] [action]` | `soulguard.debug` | common | **Ours, in place of `/wg debug test…`:** explains for the block or being in the crosshairs what SoulGuard would decide and which region, flag and priority decide it. Up to 20 blocks away; for the item in the player's main hand. Without an action everything that fits: `break`, `place`, `use` for a block, `use`, `hurt` for a being. `-t` takes the crosshairs of the player named. Changes nothing and asks no other plugin. The names `debug testbreak`, `testplace`, `testinteract`, `testdamage` lead to it. |
 | `/soulguard import [folder] [-w <old>=<new>] [-n] [-f]` | `soulguard.import` | common | **Ours:** takes over WorldGuard's data, section 16.3. |
 
 ## 12. Settings
@@ -705,7 +705,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 - `config.toml` in SoulGuard's folder holds the settings for all worlds; `worlds/<world>/config.toml` holds only what differs in one world. A key marked **S** exists only for the whole server.
 - Sections and keys have the same names as in the original, so that its documentation and guides still help. The format is TOML instead of YAML, as in all our plugins (difference, section 20). Each key in the shipped file has a comment of ours.
-- `/soulguard reload` takes over changes. A wrong value: the message names file, key and line, the old value or the default stays.
+- `/soulguard reload` takes over changes of all files at once while the server runs, also `regions.enable`. A wrong value: the message names file, key and line, and all settings stay as they were. Only `op-permissions` and `commands.familiar-names` wait for a restart; the answer says so if one of them was changed.
 - Lists of blocks, items, beings and effects use Minecraft's names (`minecraft:` may be left out). Tags such as `#minecraft:logs` are allowed, too.
 - **Everything is off or neutral after installation**, as in the original: without regions and changed settings SoulGuard forbids nothing.
 

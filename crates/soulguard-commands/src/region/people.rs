@@ -6,13 +6,13 @@ use soulguard_core::decide::{Acting, Identity as _};
 use soulguard_core::region::{MAX_PEOPLE, People, Person, Region, RegionId};
 use soulguard_core::set::RegionSet;
 use soulguard_core::view::World;
-use soulkit::command::{Caller, Failure, Outcome};
+use soulkit::command::{Caller, Failure};
 use soulkit::message::Message;
 
 use super::claim::{Asked, UNLIMITED, owns_all};
 use super::kind::Typed;
 use crate::seen::{NoPlayer, find, find_or_global, refused};
-use crate::{Answer, Call, SoulGuard, access, look};
+use crate::{Answer, Call, SoulGuard, access, later, look};
 
 /// People with the names the sender knows them by.
 pub type Meant = Vec<(Person, String)>;
@@ -93,7 +93,8 @@ pub fn known(
     if let Some(meant) = meant {
         return then(meant, caller);
     }
-    Ok(Outcome::later(move |caller| {
+    let work = Message::new("admin.running.names");
+    Ok(later(caller.own(), work, move |caller| {
         let meant = looked_up(caller, typed)?;
         then(meant, caller)
     }))

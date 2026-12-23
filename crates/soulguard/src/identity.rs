@@ -36,6 +36,12 @@ pub struct Own {
 }
 
 impl Own {
+    /// Forgets what was only looked up. God mode and the like stay.
+    pub fn forget(&self) {
+        *self.groups.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *self.owned.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+
     /// Whether they have god mode.
     pub fn is_god(&self) -> bool {
         self.is_god.load(Ordering::Relaxed)

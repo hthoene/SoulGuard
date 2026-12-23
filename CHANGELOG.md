@@ -25,6 +25,10 @@
 - Mobs: `mob-spawning`, `deny-spawn`, `mob-damage`, `enderman-grief`, `ravager-grief`, `lightning`, `entity-painting-destroy` and `entity-item-frame-destroy`, and the settings of the section `mobs`. `regions.use-entity-origin = true` lets mobs belong to where they were created.
 - The flags `invincible` and `fall-damage` and the section `player-damage`: which harm players do not take, and teleports out of walls and the void. `auto-invincible` and `auto-invincible-group` give god mode on joining.
 - `strict.pushing-vehicles` lets only those push boats and minecarts who may ride them.
+- `/god`, `/ungod`, `/heal` and `/slay` for oneself or for others: by the beginning of a name, `@name`, `*`, `#world` or `#near`; the answer names everybody who was reached. `/stack` (`/;`) puts equal items in the inventory together. Each also exists below `/soulguard`.
+- `/stopfire` keeps fire from spreading in a world until `/allowfire` or a restart.
+- `/soulguard reload` takes over settings, texts and regions while the server runs. With a mistake in a file all settings stay as they are, and file, line and reason are named.
+- `/soulguard why` explains for the block or being in the crosshairs what a player may do and which region, flag and priority decide it. `/soulguard flushstates` looks afresh what holds around players, `running` shows work in the background, `report` writes a file for whoever helps you, without names or addresses.
 - The region wand: a right click with leather on a block tells which regions are there and whether you can build. `regions.wand` sets another item; the permission is `soulguard.region.wand`.
 - Each world can have a `config.toml` of its own with what differs there. `protection.use-max-priority-association = true` lets only the regions with the highest priority at a place say who is a member.
 - Pistons, hoppers, droppers, crafters, dispensers and falling blocks belong to the place they stand on or fell from, and reach over a border only where that place may. A refused hopper breaks (`event-handling.break-hoppers-on-denied-move`), a falling block that may not land becomes an item. The flag `pistons` stops pistons altogether.

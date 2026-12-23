@@ -10,7 +10,7 @@ use soulguard_core::decide::Acting;
 use soulguard_core::flag::Standing;
 use soulguard_core::region::{Region, RegionId, Shape};
 use soulguard_core::set::RegionNo;
-use soulguard_core::view::World;
+use soulguard_core::view::{World, WorldKey};
 use soulkit::command::{Caller, Failure, Fault, Sender};
 use soulkit::message::{Click, Message};
 
@@ -46,6 +46,11 @@ pub fn world<'a>(call: &Call<'a>, named: Option<&Arc<str>>) -> Result<&'a World,
     own.open(key.ok_or_else(|| Message::new("region.no-world"))?)
 }
 
+/// The world that counts without a name, also if its regions are not known.
+pub fn world_here(caller: &dyn Caller<SoulGuard>) -> Option<WorldKey> {
+    caller.own().server.world(&usual_world(caller)?)
+}
+
 /// The id of the world that counts without `-w`.
 fn usual_world(caller: &dyn Caller<SoulGuard>) -> Option<String> {
     let chosen = match caller.sender() {
@@ -64,13 +69,12 @@ pub fn world_so_far<'a>(
     if let Some(name) = named {
         return own.view.find(name);
     }
-    own.view.world(own.server.world(&usual_world(caller)?)?)
+    own.view.world(world_here(caller)?)
 }
 
 /// A command as it has to be typed for this world by this sender.
 pub fn typed(caller: &dyn Caller<SoulGuard>, world: &World, words: &str) -> String {
-    let usual = usual_world(caller).and_then(|id| caller.own().server.world(&id));
-    if usual == Some(world.key) {
+    if world_here(caller) == Some(world.key) {
         format!("/rg {words}")
     } else {
         typed_anywhere(world, words)

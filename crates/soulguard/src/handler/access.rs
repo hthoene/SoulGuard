@@ -36,9 +36,9 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
 }
 
 fn log_in(plugin: &SoulGuard, event: &mut LoginEvent<'_>) {
-    let keys = &plugin.worlds.settings().host_keys;
+    let settings = plugin.worlds.settings();
     let (player, name) = (event.player().to_u128(), event.name());
-    if access::is_wrong_host(keys, player, name, event.hostname()) {
+    if access::is_wrong_host(&settings.host_keys, player, name, event.hostname()) {
         event.cancel();
         // Nobody translates texts for somebody who is not in yet.
         let text = plugin.kit.texts().plain(&Message::new("refused.address"));

@@ -293,16 +293,28 @@ def test_borders(server, file, check):
     server.ask("gamerule random_tick_speed 600", "set to")
     server.ask("tick query", "[Pp]ercentiles")
     time.sleep(12)
-    server.ask("gamerule random_tick_speed 3", "set to")
     wrong = [line for line in server.lines[start:] if "Unknown" in line or "<--[HERE]" in line or "/ERROR]" in line]
     check(not wrong, f"all commands are right {wrong}")
-    failed = []
-    for what, conditions in case.probes:
+
+    def misses(probe):
+        """What is not as expected, or None."""
+        what, conditions = probe
         for together, is_so in conditions:
             answers = [server.ask(f"execute if {one}", r"Test (passed|failed)|<--\[HERE\]") for one in together]
             if all("passed" in answer for answer in answers) != is_so:
-                failed.append(f"{what}: {together} {answers}")
-                break
-        else:
+                return f"{what}: {together} {answers}"
+        return None
+
+    # What grows, burns or melts does so by chance, and later on a busy machine. What has happened
+    # against a flag stays wrong however long one waits.
+    until = time.monotonic() + 40
+    left = [(probe, misses(probe)) for probe in case.probes]
+    while (left := [(probe, missed) for probe, missed in left if missed]) and time.monotonic() < until:
+        time.sleep(1)
+        left = [(probe, misses(probe)) for probe, _ in left]
+    failed = [missed for _, missed in left if missed]
+    server.ask("gamerule random_tick_speed 3", "set to")
+    for what, _ in case.probes:
+        if not any(missed.startswith(f"{what}: ") for missed in failed):
             check(True, what)
     check(not failed, "nothing crosses a border: " + "\n    ".join(failed) if failed else "all borders hold")
