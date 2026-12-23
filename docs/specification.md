@@ -697,7 +697,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `/soulguard running` (`queue`) | `soulguard.running` | rare | Background work: name lookups, loading, saving, import. |
 | `/soulguard report` | `soulguard.report` | rare | Writes a file for support: versions, plugins, settings, numbers of regions. No names, addresses or passwords. Without upload. |
 | `/soulguard why [player] [action]` | `soulguard.debug` | common | **Ours, in place of `/wg debug test…`:** explains for the block or being in the crosshairs what SoulGuard would decide and which region and flag decide it. Changes nothing. The names `debug testbreak`, `testplace`, `testinteract`, `testdamage` with `-t` lead to it. |
-| `/soulguard import [folder] [-n]` | `soulguard.import` | common | **Ours:** takes over WorldGuard's data, section 16.3. |
+| `/soulguard import [folder] [-w <old>=<new>] [-n] [-f]` | `soulguard.import` | common | **Ours:** takes over WorldGuard's data, section 16.3. |
 
 ## 12. Settings
 
@@ -931,27 +931,29 @@ A setting that waits can be set already; the console says at the start that it d
 - Changes are saved in the background shortly after they happen (after 10 seconds at the latest **[A]**), on `/rg save` and on stopping. Several changes are one write.
 - **Written safely:** first a new file next to it, then swapped. A crash leaves the old or the new file, never half of one. The five last versions stay as backups, at most one per hour.
 - A file that cannot be read stays untouched (2.7).
-- What SoulGuard does not know in the file (flags, keys) is kept and written back.
+- What SoulGuard does not know in the file (flags, keys) is kept and written back. If the group of a flag is unknown, `deny` holds for everybody and any other value for nobody.
 - If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20). `/rg load -f` then takes the edited file over.
 
 ### 16.2 The format, as far as we read it
 
 `regions.<id>` with `type` (`cuboid`, `poly2d`, `global`); cuboid: `min`, `max` with `x`, `y`, `z`; poly2d: `min-y`, `max-y`, `points` with `x`, `z`; `priority`; `parent` (id) [T]; `flags`, where the group of a flag stands as `<flag>-group` in capitals and a place as a map of `world`, `x`, `y`, `z`, `pitch`, `yaw` [T]; `owners` and `members`, each with `players`, `unique-ids`, `groups`. The documentation's example and two public files of server owners were compared.
 
-### 16.3 `/soulguard import [folder] [-n]`
+### 16.3 `/soulguard import [folder] [-w <old>=<new>] [-n] [-f]`
 
 What an admin has to do to change over:
 
 1. Install SoulGuard and, best, SoulEdit; remove WorldGuard.
-2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen.
+2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen. The WASM build sees only its own folder, so the old one is copied into that first.
 3. Give the new permissions (table in the documentation, section 25).
 
 The command
 
-- reads each world's `regions.yml`, `config.yml`, `blacklist.txt` and the main `config.yml`; the old folder is never changed,
-- shows how the old world names match the worlds of this server and leaves out a world without a match, unless told with `-w <old>=<new>`,
-- refuses if regions exist here already, unless `-f`, which adds the missing ones and never replaces any,
-- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, flags that wait for Soulshale, parents with a higher priority than their children.
+- reads each world's `regions.yml`, `config.yml`, `blacklist.txt` and the main `config.yml`; the old folder is never changed. A folder is looked for beside SoulGuard's own, in it, and in the server's,
+- names old worlds without a match on this server and leaves them out, unless told with `-w <old>=<new>`, several with commas; `-w <old>=` leaves one out. Places in flags get the new names, too,
+- changes nothing at all if one of the files is damaged, a world here is closed, or the regions are in a database,
+- refuses if regions exist here already, unless `-f`, which adds the missing ones and never replaces any. A region whose parent is another one here than there is left out: it would get people and flags it never had,
+- writes the settings the old files have changed into `config.toml` and `worlds/<world>/config.toml`, before the regions. What an admin has set here already stays and is named. They count at once; those for the whole server after a restart,
+- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, flags that wait for Soulshale, parents with a higher priority than their children, places in worlds that are not here, and a blacklist with entries. In the answer the first 15 lines, in `import-report.txt` all of them with all regions.
 
 **Regions in MySQL:** the original has deprecated this form and offers `/rg migratedb mysql yaml` [SD]. SoulGuard does not read MySQL. The admin runs that command in WorldGuard first; the import says so when it finds the setting switched on. **Very old data with names** comes over; `/rg migrateuuid` afterwards.
 

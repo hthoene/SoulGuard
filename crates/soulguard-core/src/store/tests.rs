@@ -168,6 +168,23 @@ fn what_nobody_understands_is_written_back() {
 }
 
 #[test]
+fn what_is_permitted_to_an_unknown_group_is_permitted_to_nobody() {
+    let file = "regions: {a: {type: global, flags: {build: allow, build-group: NONE, \
+        use: deny, use-group: some, greeting: Hi, greeting-group: ALL}}}";
+    let first = loaded(file).regions;
+    for regions in [&first, &loaded(&text(&first)).regions] {
+        let flags = &region(regions, "a").flags;
+        assert!(!flags.has(flag::BUILD) && flags.has(flag::GREETING));
+        assert_eq!(flags.state(flag::USE), Some(State::Deny));
+    }
+    let text = text(&first);
+    assert!(
+        text.contains("build: allow") && text.contains("build-group: NONE"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_wrong_parent_is_kept_until_another_one_is_set() {
     let text_of = |parent: &str| {
         let one = |id, parent| format!("  {id}: {{type: global, parent: {parent}}}\n");

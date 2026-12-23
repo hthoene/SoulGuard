@@ -18,10 +18,10 @@ soulguard-commands = { path = "crates/soulguard-commands" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.7", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.7" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.7" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9" }
 # Reads the profiles of players.
 serde_json = "1.0.157"
 # Swaps a whole state while others read it, without a lock.
