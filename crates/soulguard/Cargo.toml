@@ -15,6 +15,7 @@ crate-type = ["cdylib"]
 soulguard-commands.workspace = true
 soulguard-core.workspace = true
 soulkit = { workspace = true, features = ["commands", "config"] }
+soulkit-protect.workspace = true
 soulkit-protect-server.workspace = true
 soulkit-server.workspace = true
 

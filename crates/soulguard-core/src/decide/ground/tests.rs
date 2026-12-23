@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use soulkit::testing::Rng;
 use soulkit_protect::testing::{ANNA, BEN, BLOCKS, answers};
 use soulkit_protect::{Subject, What, ask};
@@ -8,6 +10,7 @@ use crate::flag::{self, Flag, Group, Standing, State, Value};
 use crate::region::{Person, Region, RegionId, Shape};
 use crate::rule::Otherwise;
 use crate::set::{RegionNo, RegionSet};
+use crate::settings::Settings;
 use crate::view::WorldKey;
 
 const KIM: u128 = 3;
@@ -31,6 +34,13 @@ fn world(regions: RegionSet) -> World {
     world.regions = regions;
     world.is_open = true;
     world
+}
+
+/// With `use-max-priority-association` on or off.
+fn settings(use_max_priority_association: bool) -> Arc<Settings> {
+    let mut settings = Settings::default();
+    settings.protection.use_max_priority_association = use_max_priority_association;
+    Arc::new(settings)
 }
 
 /// Regions written in a few words: `name 0..15`, then what they have: `p5` a priority, `<town` a
@@ -203,7 +213,7 @@ fn things_work_together_across_a_border_with_a_common_name() {
 fn a_place_belongs_only_to_its_highest_regions_if_that_is_set() {
     let mut town = world(regions(&["town 0..15", "plot 5..10 p1"]));
     assert!(may(&town, PUSH, thing(10), 11));
-    town.max_priority_association = true;
+    town.settings = settings(true);
     assert!(!may(&town, PUSH, thing(10), 11) && may(&town, PUSH, thing(9), 10));
 }
 
@@ -624,7 +634,7 @@ fn random_world(random: &mut Rng) -> World {
         }
     }
     let mut world = world(set);
-    world.max_priority_association = random.below(4) == 0;
+    world.settings = settings(random.below(4) == 0);
     world
 }
 

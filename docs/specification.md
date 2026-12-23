@@ -97,6 +97,7 @@ Commands look like this:
 ### 2.7 When something fails
 
 - **Region data of a world cannot be read:** the world is closed. Everything that a region could forbid is refused for everybody without bypass, with a message that says so, as in the original [SQ]. The damaged file is never written over (difference, section 20). The console names file and line. Hoppers are refused, too, but do **not break** while a world is closed: a slow disk or a damaged file must not cost players their machines.
+- **What closes a world** besides a file that is no YAML: a region whose place cannot be read, a wrong or repeated name, and a file whose end is missing, because nobody could say what is protected then. If `/rg load` fails while the world is open, its regions stay as they were.
 - **An unknown flag in the data** is kept unchanged and shown as unknown [RN 6.2.1]. It works again when the plugin that owns it is back.
 - **A value of a wrong type** is kept in the file, does not take effect, and is named on the console.
 - **An error inside SoulGuard while deciding** means "refused". Soulshale also treats a failed handler as a refusal.
@@ -601,7 +602,7 @@ Switches the own bypass until logout; needs the bypass permission as well. Setti
 
 > **`/rg load [-w]`** (`reload`), **`/rg save [-w]`** (`write`) · `soulguard.region.load`, `soulguard.region.save` · common · any
 
-Without `-w` from the console: all worlds [RN 5.9]. Both work in the background. `load` first asks for `/rg load -f` if changes are not yet saved (difference, section 20).
+Without `-w` the player's world, from the console all worlds [RN 5.9]. Both work in the background. `load` first asks for `/rg load -f` if changes are not yet saved (difference, section 20).
 
 > **`/rg migrateheights [-w]`** · `soulguard.region.migrateheights` · rare · world
 
@@ -854,7 +855,7 @@ An import names each of them if it was changed, with the reason.
 - **Written safely:** first a new file next to it, then swapped. A crash leaves the old or the new file, never half of one. The five last versions stay as backups, at most one per hour.
 - A file that cannot be read stays untouched (2.7).
 - What SoulGuard does not know in the file (flags, keys) is kept and written back.
-- If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20).
+- If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20). `/rg load -f` then takes the edited file over.
 
 ### 16.2 The format, as far as we read it
 

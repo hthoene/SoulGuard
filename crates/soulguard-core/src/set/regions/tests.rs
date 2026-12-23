@@ -288,3 +288,14 @@ fn equal_flags_are_shared_when_many_regions_are_built() {
         .collect();
     assert_eq!(texts[0], texts[1]);
 }
+
+#[test]
+fn a_changed_copy_is_told_from_an_unchanged_one() {
+    let mut set = RegionSet::default();
+    assert!(set.is_same(&RegionSet::default()));
+    let one = set.insert(Region::new(id("a"), Shape::Nowhere)).unwrap();
+    let before = set.clone();
+    assert!(set.is_same(&before) && !set.is_same(&RegionSet::default()));
+    set.change(one, |region| region.priority = 1).unwrap();
+    assert!(!set.is_same(&before));
+}

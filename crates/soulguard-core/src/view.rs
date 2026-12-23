@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use crate::flag::FlagSet;
 use crate::set::RegionSet;
+use crate::settings::Settings;
 
 /// The server's number for a loaded world. An unloaded world's index is used again, with another
 /// generation.
@@ -38,9 +39,8 @@ pub struct World {
     /// Whether the regions are known. As long as they are not, everything that a region could
     /// forbid is refused.
     pub is_open: bool,
-    /// The setting `use-max-priority-association`: a place belongs only to the regions with the
-    /// highest priority it lies in.
-    pub max_priority_association: bool,
+    /// Its settings; worlds without a difference share those of the server.
+    pub settings: Arc<Settings>,
 }
 
 /// What wakes handlers.
@@ -61,14 +61,15 @@ impl World {
             name: name.into(),
             regions: RegionSet::default(),
             is_open: false,
-            max_priority_association: false,
+            settings: Arc::default(),
         }
     }
 
-    /// Whether a place belongs only to the regions with the highest priority it lies in.
+    /// The setting `use-max-priority-association`: a place belongs only to the regions with the
+    /// highest priority it lies in.
     #[inline]
-    pub const fn max_priority_association(&self) -> bool {
-        self.max_priority_association
+    pub fn max_priority_association(&self) -> bool {
+        self.settings.protection.use_max_priority_association
     }
 
     /// What this world needs.

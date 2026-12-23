@@ -7,19 +7,39 @@
 #![forbid(unsafe_code)]
 
 mod admin;
+mod region;
+#[cfg(test)]
+mod testing;
 
-use std::convert::Infallible;
+use std::sync::Arc;
 
+use soulguard_core::view::View;
 use soulkit::command::{self, App};
+
+pub use region::Worlds;
 
 /// The plugin, as its commands and their argument types see it.
 #[derive(Clone, Copy, Debug)]
 pub struct SoulGuard;
 
 impl App for SoulGuard {
-    type Own = ();
-    /// No command needs the server for more than its answer yet.
-    type Effect = Infallible;
+    /// The state the line began with.
+    type Own = Arc<View>;
+    type Effect = Effect;
+}
+
+/// What a command can want besides an answer. The plugin does it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// Reads regions from their files.
+    Load {
+        /// Of which worlds.
+        worlds: Worlds,
+        /// Whether changes that are not in the files may be lost.
+        force: bool,
+    },
+    /// Writes regions to their files.
+    Save(Worlds),
 }
 
 /// A command of SoulGuard.
@@ -29,23 +49,33 @@ pub type Command = command::Command<SoulGuard>;
 pub type Group = command::Group<SoulGuard>;
 
 /// The commands of each area, which has a folder here and in `lang/`.
-pub const COMMANDS: command::Commands<SoulGuard> = &[admin::COMMANDS];
+pub const COMMANDS: command::Commands<SoulGuard> = &[admin::COMMANDS, region::COMMANDS];
 
 #[cfg(test)]
 mod tests {
-    use soulkit::testing::{English, Somebody, check_commands, check_random_lines};
+    use soulkit::testing::{check_commands, check_random_lines};
 
     use super::*;
+    use crate::testing::{anna, english};
 
     #[test]
     fn descriptions_and_texts_are_complete() {
-        let english = English::read(
-            "soulguard",
-            concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang"),
+        // The core and the plugin have texts as well.
+        let source = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        check_commands(COMMANDS, &anna(), &english(), source);
+        check_random_lines(
+            COMMANDS,
+            &anna(),
+            &[
+                "soulguard",
+                "version",
+                "rg",
+                "load",
+                "save",
+                "-w",
+                "-f",
+                "world",
+            ],
         );
-        let source = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
-        let anna = Somebody::player(());
-        check_commands(COMMANDS, &anna, &english, source);
-        check_random_lines(COMMANDS, &anna, &["soulguard", "version"]);
     }
 }

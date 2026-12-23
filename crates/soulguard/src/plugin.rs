@@ -1,35 +1,65 @@
 //! The plugin's life: what it registers and starts.
 
 use soulguard_commands::COMMANDS;
-use soulguard_core::settings::{FILE, Settings};
+use soulguard_core::settings;
 use soulkit::command::spec::Familiar;
-use soulkit::config::Current;
 use soulkit_server::Kit;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir};
+
+use crate::worlds::Worlds;
 
 /// The plugin while it is loaded.
 #[derive(Debug)]
 pub struct SoulGuard {
     kit: Kit<soulguard_commands::SoulGuard>,
+    worlds: Worlds,
 }
 
 impl ConcurrentPlugin for SoulGuard {
     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
-        let (settings, problems) = Current::<Settings>::open(data_dir()?.join(FILE));
-        let familiar = if settings.get().commands.familiar_names {
+        let folder = data_dir()?;
+        let (settings, problems) = settings::load(&folder);
+        let familiar = if settings.commands.familiar_names {
             Familiar::With
         } else {
             Familiar::Without
         };
-        let kit = Kit::with("soulguard", COMMANDS, |_| (), |effect, _| match effect {})
-            .familiar(familiar);
+        let worlds = Worlds::new(folder, settings);
+        let (own, performing) = (worlds.clone(), worlds.clone());
+        let kit = Kit::with(
+            "soulguard",
+            COMMANDS,
+            move |_| own.view(),
+            move |effect, ask| {
+                performing.perform(effect, ask.later())?;
+                Ok(Vec::new())
+            },
+        )
+        .familiar(familiar);
         kit.log(&problems);
         kit.load(load)?;
-        Ok(Self { kit })
+        worlds.tell(kit.texts());
+        load.on::<event::WorldLoad>()
+            .priority(Priority::LOWEST)
+            .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
+        load.on::<event::WorldUnload>()
+            .priority(Priority::MONITOR)
+            .ignore_cancelled()
+            .handle(|plugin, _, event| {
+                plugin.worlds.unloaded(event.world());
+                Ok(())
+            })?;
+        Ok(Self { kit, worlds })
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
-        self.kit.enable()
+        self.kit.enable()?;
+        self.worlds.enable()
+    }
+
+    fn disable(&self, _: &Ctx<'_>) -> Result<()> {
+        self.worlds.disable();
+        Ok(())
     }
 }

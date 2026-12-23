@@ -23,5 +23,9 @@ soulkit-protect = { workspace = true, features = ["testing"] }
 name = "decide"
 harness = false
 
+[[bench]]
+name = "store"
+harness = false
+
 [lints]
 workspace = true

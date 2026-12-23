@@ -73,9 +73,13 @@ def server_program():
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False):
+    def __init__(self, wasm, console=False, again=False):
+        """With `again` everything stays as the server before it left it."""
         kind = "wasm" if wasm else "native"
         self.folder = TARGET / "server" / kind
+        if again:
+            self.start(console)
+            return
         # Minecraft's data stays unpacked for the next start, everything else is new.
         for entry in self.folder.glob("*"):
             if entry.name != "cache":
@@ -88,6 +92,9 @@ class Server:
             port = 25565 if console else free.getsockname()[1]
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={port}\n{SETTINGS}")
+        self.start(console)
+
+    def start(self, console):
         self.lines = []
         self.news = threading.Condition()
         self.process = subprocess.Popen(
@@ -176,6 +183,20 @@ def test():
         sys.exit(1)
 
 
+BROKEN = """regions:
+  gate: {type: cuboid, min: {x: 0, y: 0, z: 0}
+"""
+
+
+def regions(count):
+    """Regions as somebody writes them by hand, the first ones with what SoulGuard does not know."""
+    first = """regions:
+  town: {type: cuboid, min: {x: 0, y: 0, z: 0}, max: {x: 99, y: 99, z: 99}, flags: {fly: allow}}
+"""
+    plot = "  p{0}: {{type: cuboid, min: {{x: {0}, y: 0, z: 0}}, max: {{x: {0}, y: 9, z: 9}}, parent: town}}\n"
+    return first + "".join(plot.format(number) for number in range(1, count))
+
+
 def test_build(wasm):
     build = "WASM" if wasm else "native"
     server = Server(wasm)
@@ -183,12 +204,70 @@ def test_build(wasm):
     def ask(command, pattern):
         report("ok ", build, server.ask(command, pattern))
 
+    def saw(pattern):
+        report("ok ", build, server.wait_for(pattern, 10))
+
+    def check(is_right, what):
+        if not is_right:
+            sys.exit(f"{build}: not so: {what}")
+        report("ok ", build, what)
+
     version = rf"SoulGuard {re.escape(VERSION)} \({build}\) on Soulshale {re.escape(RELEASE)} for Minecraft {GAME}"
     ask("soulguard version", version)
     ask("wg version", version)
-    settings = next((server.folder / "plugins").rglob("config.toml")).read_text()
+    config = next((server.folder / "plugins").rglob("config.toml"))
+    settings = config.read_text()
     if "\nfamiliar-names = true\n" not in settings:
         sys.exit(f"config.toml lacks its defaults:\n{settings}")
+    server.stop()
+    worlds = config.parent / "worlds"
+    check(not worlds.exists(), "without regions there are no files")
+
+    # Written by hand before the start: one world is right, one is broken.
+    town, nether = worlds / "world/regions.yml", worlds / "world_nether/regions.yml"
+    for file, text in ((town, regions(3)), (nether, BROKEN)):
+        file.parent.mkdir(parents=True)
+        file.write_text(text)
+    (town.parent / "config.toml").write_text("commands.familiar-names = false\n")
+    server = Server(wasm, again=True)
+    saw(r"world is loaded\. Regions: 3\.")
+    saw(r"worlds/world/regions\.yml:2: fly: Unknown flag")
+    saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
+    saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
+    saw(r"worlds/world_nether/regions\.yml: Until this is repaired")
+
+    ask("rg save -w world", r"world is saved\. Regions: 3\.")
+    text = town.read_text()
+    check("fly: allow" in text and text.startswith("# The regions"), "the file is written in full")
+    backups = list((town.parent / "backups").iterdir())
+    check([backup.read_text() for backup in backups] == [regions(3)], "the file from before is a backup")
+    edited = text.replace("    p2:", "    p3: {type: global}\n    p2:")
+    town.write_text(edited)
+    ask("rg save -w world", r"world: the file was changed by somebody else")
+    check(town.read_text() == edited, "the edit by hand is still there")
+    check((town.parent / "regions.conflict.yml").read_text() == text, "the regions are beside it")
+    ask("rg load -w world", r"world is loaded\. Regions: 4\.")
+
+    ask("rg save", r"world_nether is closed")
+    ask("rg load -w world_nether", r"world_nether stays closed")
+    check(nether.read_text() == BROKEN, "the broken file is as it was")
+    nether.write_text(regions(1))
+    ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
+
+    # Killed while it writes a large file.
+    town.write_text(regions(20_000))
+    ask("rg load -w world", r"world is loaded\. Regions: 20000\.")
+    part = town.with_name("regions.yml.part")
+    server.process.stdin.write("rg save -w world\n")
+    server.process.stdin.flush()
+    end = time.monotonic() + 10
+    while not part.exists() and time.monotonic() < end:
+        pass
+    server.process.kill()
+    server.process.wait()
+    report("ok ", build, "killed", "with a part of the new file" if part.exists() else "after writing")
+    server = Server(wasm, again=True)
+    saw(r"world is loaded\. Regions: 20000\.")
     server.stop()
     report("ok ", build, "stopped")
 

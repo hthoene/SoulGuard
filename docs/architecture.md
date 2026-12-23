@@ -559,22 +559,25 @@ plugins/soulguard/
   players/<uuid>.toml             only while a region has changed the game mode
 ```
 
-**Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]**
+**Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. A dimension of a data pack that lies in the default world's folder is called `<folder>_<namespace>_<path>`. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]** `<time>` is `YYYYMMDD-HHMMSS` in UTC.
 
 ### 6.2 Reading
 
-- **When:** in `load`, before any world ticks. So there is no moment in which the server runs without protection, and none in which a closed world stops machines. The start waits for it: 50,000 regions, a file of about 17 MB, in below 1 second **[A]**.
-- **Worlds opened later:** read in the background from `WORLD_INIT` on. Until then the world is closed; hoppers are refused but **not broken** while a world is closed, or a slow disk would cost the players their machines. The same holds for a world whose file is damaged.
+- **When:** in `enable`, before any world ticks; in `load` there are no worlds yet. So there is no moment in which the server runs without protection, and none in which a closed world stops machines. The start waits for it: 50,000 regions, a file of 17 MB, take 0.54 seconds.
+- **Worlds opened later:** read in the background from `WORLD_LOAD` on; the earlier `WORLD_INIT` is newer than the Soulshale version SoulKit names. Until then the world is closed; hoppers are refused but **not broken** while a world is closed, or a slow disk would cost the players their machines. The same holds for a world whose file is damaged.
 - **How:** `saphyr-parser` (MIT or Apache-2.0, maintained, pure Rust), which hands over one element after another with its line. No tree of the whole file is built. *Alternatives:* `serde_yaml` is no longer maintained; a reader of our own would have to know all of YAML, because people edit these files by hand.
-- Whole regions are kept or refused, never half: one region with a wrong value keeps the value as text and does not apply it; a file that is no YAML closes the world.
+- **What does not count** is kept as text, written back and named on the console with its line: unknown flags and keys, wrong values, a parent that does not exist or would make a circle.
+- **What closes the world:** a file that is no YAML, and everything that would leave open what is protected: a region whose place cannot be read, a wrong or repeated name, too many regions, an unknown key beside `regions:`. All such lines are named at once, up to 50.
+- **A file that was cut off** can still be right YAML and would silently lack regions. The files SoulGuard writes therefore begin and end with a line of comment; if the first is there and the last is not, the world is closed.
+- Repeated parts (`&name`, `*name`) are understood, up to a limit; `<<` is not, and closes the world.
 - **[O13]:** the parent stands as `parent: <id>`, a place as a map of `world`, `x`, `y`, `z`, `pitch`, `yaw`; the original writes them so, and so do we.
 
 ### 6.3 Writing
 
 1. A change asks for saving (`Soon` of SoulKit). One second after the last change, at the latest after 10, the background takes the present state. That is one pointer; nothing is copied and no change has to wait.
 2. It writes region after region into `regions.yml.part` through a small buffer, flushes to the medium and swaps the files.
-3. Before the swap it compares size, time and checksum of `regions.yml` with what SoulGuard last read or wrote. If somebody edited the file, it goes to `regions.conflict.yml` and the console says so.
-4. At most once per hour the old file goes to `backups/` before the swap; the oldest beyond five is deleted.
+3. Before the swap it compares size, time and checksum of `regions.yml` with what SoulGuard last read or wrote. If somebody edited the file, the regions go to `regions.conflict.yml` and the console says so, until `/rg load -f` takes the file over or the edit is undone. The same holds after a `/rg load` that failed: the regions from before stay in force.
+4. At most once per hour the old file goes to `backups/` before the swap; the oldest beyond five is deleted. A backup that fails does not keep the regions from being saved.
 
 | Case | Result |
 |---|---|
@@ -587,7 +590,7 @@ plugins/soulguard/
 
 ### 6.4 Settings
 
-`config.toml` of the server is read first, the file of the world over it. A setting that exists only for the whole server is an error in a world's file. `/soulguard reload` reads everything in the background, and swaps it in only if all files are right.
+`config.toml` of the server is read first, the file of the world over it. A setting that exists only for the whole server is named on the console if it stands in a world's file, and does not count there; the list of them is `ONLY_SERVER` beside the settings. A setting is added with the package that gives it an effect. `/soulguard reload` reads everything in the background, and swaps it in only if all files are right.
 
 ### 6.5 Import
 
@@ -741,7 +744,7 @@ The result goes into this plan as a table, one row per event: what is done, to w
 
 From section 19 of the specification, for the reference machine. All are goals **[A]** until G16 has measured them.
 
-**Measured so far** with `benches/decide.rs` on a build server (32 cores, load 3 to 5), 50,000 regions, random places:
+**Measured so far** with `benches/decide.rs` and `benches/store.rs` on a build server (32 cores, load 3 to 5), 50,000 regions, random places:
 
 | | Result |
 |---|---|
@@ -749,8 +752,9 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S3 up to four regions | 0.28 µs, 1,210 instructions |
 | S5 1,000 blocks, regions and decisions only | 9 µs |
 | S8 a flag; a new region | 9 µs; about 30 µs |
-| S9 building the state, without reading the file | 48 ms |
+| S9 reading the file (17 MB, 32 MB/s) and building the state | 0.54 s |
 | S10 | 16 MB; 28 MB if each region has a text of its own |
+| S11 writing the file, without the disk | 31 ms in the background; below 1 MB more memory |
 | S12 | none |
 | S14 from reading the state to the answer, without catalog and handler: a player breaks; a piston pushes two blocks | 0.30 µs; 0.33 µs |
 
@@ -795,8 +799,8 @@ Code starts after SoulEdit's first trial version.
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G3** Regions and decision | `region`, `flag`, `set`, `view`, `decide` with explanation, all flags in the list; `decide` is SoulGuard's `Ground` and `Spot`; `state` in `soulkit-protect`. The types of `region` and `flag` land first and on their own; G4 and G5 build on them. | G1 | O5, O6 |
-| **G4** Storage | `store`, saving in the background, backups, conflicts, names of worlds, reading in `load`; the settings' list with server and world files | types of G3 | O13 |
-| **G5** Region commands 1 | `access`; `define`, `redefine`, `remove`, owners and members, `flag`, `flags`, `info`, `list`, `setpriority`, `setparent`, `load`, `save`; `-b` and the selection; names to UUIDs | types of G3, K1; selection from E1 | O8 |
+| **G4** Storage | `store`, saving in the background, backups, conflicts, names of worlds, reading in `enable`; the settings' list with server and world files; `/rg load`, `/rg save` | types of G3 | O13 |
+| **G5** Region commands 1 | `access`; `define`, `redefine`, `remove`, owners and members, `flag`, `flags`, `info`, `list`, `setpriority`, `setparent`; `-b` and the selection; names to UUIDs | types of G3, K1; selection from E1 | O8 |
 | **G6** Handlers and players | shared: `wake`, `players`, `refuse`, `catalog`, `cause`; SoulGuard's: `protects`, `needs`, messages of refusals; BLOCK_BREAK and BLOCK_PLACE as proof | G3, G2 helps | |
 
 **M1:** `/rg define -b`, a stranger cannot break or place, a member can, a restart keeps everything. S1 to S3, S8, S14 and S15 measured.
@@ -919,13 +923,13 @@ L1 and L2 do not depend on each other and can run side by side.
 | An event with a handler costs well below 1 µs on native, a resting one nothing | S1, S4 | G2 |
 | The grid stays within S2 and S3 with crowded cells (many small plots, regions above each other) | 3.2 | confirmed in G3 for towns with 100 plots each (9.3); many regions above each other are not measured |
 | Copying parts of the state stays below 1 ms with 50,000 regions | S8 | confirmed in G3: below 0.05 ms |
-| `saphyr-parser` reads at least 20 MB per second | S9 | G4; otherwise a quick path for the form SoulGuard writes itself |
+| `saphyr-parser` reads at least 20 MB per second | S9 | confirmed in G4: 32 MB per second, the building of the regions included |
 | 300 to 400 bytes per region | S10 | confirmed in G3 where sets of flags repeat; 560 if each region has a text of its own |
 | Refusing in the events behaves as the documentation says, without loss of items | all handlers | G2 |
 | `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | confirmed in G1: both also ran in the WASM build on a server |
 | `Priority::LOW` fits together with other plugins | 4.1 | G2, users |
-| Names `world_nether` and `world_the_end` for the default world | import, permissions | G4 |
-| Reading in `load` is allowed to take a second | 6.2 | G4 |
+| Names `world_nether` and `world_the_end` for the default world | import, permissions | G4 for the server's side; G15 for the import |
+| Reading in `enable` is allowed to take a second | 6.2 | confirmed in G4: no limit for native, 10 seconds for the WASM build |
 
 | The shared part stays within S15, and `spot` before `cause` avoids most questions to the server | 2.7 | G6; otherwise the handler concerned gets a shorter way, the interface stays |
 | What the interface offers is enough for SoulPlots | 2.6 | SoulPlots' architecture plan: yes, with R1 to R6; the squares in G6 to G10 |

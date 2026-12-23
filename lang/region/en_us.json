@@ -1,0 +1,16 @@
+{
+  "soulguard.region.load.closed": "%s stays closed, because its regions cannot be used. Repair this and load again:",
+  "soulguard.region.load.done": "%s is loaded. Regions: %s.",
+  "soulguard.region.load.flag-f": "Drops changes that are not in the file.",
+  "soulguard.region.load.flag-w": "The world; without it yours, from the console all.",
+  "soulguard.region.load.help": "Reads the regions of a world from their file, for example after an edit by hand.",
+  "soulguard.region.load.kept": "%s keeps the regions it had, because those in the file cannot be used. Repair this and load again:",
+  "soulguard.region.load.unsaved": "%s has changes that are not in its file. /rg load -f drops them, /rg save writes them.",
+  "soulguard.region.no-world": "The regions of this world are not known here.",
+  "soulguard.region.save.closed": "%s is closed, because its regions could not be read. Its file stays as it is.",
+  "soulguard.region.save.conflict": "%s: the file was changed by somebody else, so it stays as it is. The regions are in %s beside it. /rg load -f takes the file over.",
+  "soulguard.region.save.done": "%s is saved. Regions: %s.",
+  "soulguard.region.save.failed": "%s cannot be saved: %s",
+  "soulguard.region.save.flag-w": "The world; without it yours, from the console all.",
+  "soulguard.region.save.help": "Writes the regions of a world to their file now. Changes are written by themselves after a moment."
+}

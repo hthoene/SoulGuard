@@ -23,20 +23,18 @@ pub const COMMAND: Command = Command::new(&["version"], "soulguard.version", |_,
 
 #[cfg(test)]
 mod tests {
-    use soulkit::testing::{English, Somebody, type_line};
-
-    use super::*;
+    use crate::testing::{anna, lines};
 
     #[test]
     fn names_version_build_and_server_to_those_with_a_permission() {
-        let english = English::read("soulguard", concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang"));
-        let anna = Somebody::player(());
+        let mut anna = anna();
         let answer = ["SoulGuard 1.2.3 (native) on Soulshale 0.1.0 for Minecraft 26.4.1"];
         for line in ["/soulguard version", "/wg version", "/worldguard version"] {
-            assert_eq!(type_line(COMMANDS, line, &anna, &english).lines, answer);
+            assert_eq!(lines(line, &anna), answer);
         }
-        let anna = anna.without("soulguard.version");
-        let refused = type_line(COMMANDS, "/soulguard version", &anna, &english).lines;
-        assert_eq!(refused, ["Unknown command."]);
+        for command in soulkit::command::spec::all(crate::COMMANDS) {
+            anna = anna.without(command.permission);
+        }
+        assert_eq!(lines("/soulguard version", &anna), ["Unknown command."]);
     }
 }

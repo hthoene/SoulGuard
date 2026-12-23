@@ -16,8 +16,12 @@ SoulGuard needs Soulshale 0.1.0-beta.37 or newer. Install **one** of the two bui
 | Command | Permission | Default | What it does |
 |---|---|---|---|
 | `/soulguard version` (`/worldguard`, `/wg`) | `soulguard.version` or any other of SoulGuard | operators | shows version, build and server |
+| `/rg load [-w <world>] [-f]` (`/region`, `reload`) | `soulguard.region.load` | operators | reads the regions from the file again; `-f` also if changes are not saved yet |
+| `/rg save [-w <world>]` (`write`) | `soulguard.region.save` | operators | writes the regions to the file now |
 
-Settings are in `plugins/soulguard/config.toml`, each with its default and what it does. To change a text or add a language, put it into `plugins/soulguard/lang/<language>.json`.
+Settings are in `plugins/soulguard/config.toml`, each with its default and what it does; `plugins/soulguard/worlds/<world>/config.toml` holds only what differs in one world. To change a text or add a language, put it into `plugins/soulguard/lang/<language>.json`.
+
+The regions of a world are in `plugins/soulguard/worlds/<world>/regions.yml`, in the format WorldGuard's users know. Edit the file and enter `/rg load`. A file that cannot be read is never written over: its world is closed until the file is repaired and loaded. The last five versions are in `backups` beside it.
 
 ## Build
 
