@@ -172,7 +172,8 @@ mod tests {
         let folder = folder("settings-world");
         fs::write(folder.join(FILE), "commands.familiar-names = false").unwrap();
         let (server, problems) = load(&folder);
-        assert!(problems.is_empty() && !server.commands.familiar_names);
+        // The setting the file lacks is added, which is no mistake.
+        assert!(problems.iter().all(Problem::is_notice) && !server.commands.familiar_names);
         let world = folder.join("worlds/world");
         assert_eq!(load_world(&server, &world, ""), (server.clone(), vec![]));
 
