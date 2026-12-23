@@ -254,9 +254,9 @@ def nature(case, z):
         case.expect(f"ice does{no} melt {where}", (x + 1, Y, z + 17, "ice", is_still))
         case.expect(f"snow does{no} melt {where}", (x + 1, Y, z + 14, "snow", is_still))
         case.expect(f"grass does{no} spread {where}", (x + 1, GROUND, z + 20, "dirt", is_still))
-    # An oak could reach eight blocks.
+    # An oak could reach eight blocks. This sapling needs no luck twice.
     for x, is_near in ((403, True), (386, False)):
-        case.block(x, Y, z + 26, "oak_sapling")
+        case.block(x, Y, z + 26, "oak_sapling[stage=1]")
         name = "a tree that could reach a region does not grow" if is_near else "a tree grows in the open"
         case.expect(name, (x, Y, z + 26, "oak_sapling", is_near))
     case.at_last(f"setblock 390 {Y} {z + 30} brain_coral_block")

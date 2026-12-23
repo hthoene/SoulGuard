@@ -26,7 +26,7 @@
   "soulguard.admin.import.title": "Import from %s",
   "soulguard.admin.import.twice": "Two old worlds would become %s. -w old= leaves one out.",
   "soulguard.admin.import.worlds": "old=new, several with commas; old= leaves a world out",
-  "soulguard.admin.needs-grant": "%s does nothing until the server grants %s to SoulGuard, because this is the WASM build. See /wasm info soulguard.",
+  "soulguard.admin.needs-grant": "%s needs the grant %s, because this is the WASM build. Without it, it does nothing. /wasm info soulguard shows the grants.",
   "soulguard.admin.version": "SoulGuard %s (%s) on %s",
   "soulguard.admin.version.help": "Shows version, build and server."
 }

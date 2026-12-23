@@ -35,6 +35,7 @@
 - Fixed: worlds without a `config.toml` of their own followed the built-in values instead of those in `plugins/soulguard/config.toml`.
 - Settings for whole worlds: potions with effects nobody may use (`gameplay.block-potions`), breathing with a pumpkin on the head, no healing, tools that do not wear out, fields and eggs nobody tramples, and the section `weather` for rain, thunder and lightning.
 - `host-keys` lets a player join only with a certain address. `security.deop-everyone-on-join` and `security.block-in-game-op-command` guard the rights of operators, `op-permissions = false` takes SoulGuard's permissions from them.
+- The WASM build names on the console each grant that a flag or setting in use needs. With a layer for WebAssembly plugins that knows `cancel-on-crash`, breaking, placing, clicking and fighting stay refused for everybody until the plugin runs again after a crash.
 - `regions.enable = false` leaves a world without regions; its file stays as it is. `strict.limit-added-owners = true` holds `/rg addowner` to the number of regions a player can claim.
 - Other plugins get SoulGuard's answer when they ask Soulshale whether a player may build, use, hurt or enter somewhere. So SoulEdit's edits, brushes and undo leave out what lies in regions of others. The WASM build needs the grant `services.provide` for it.
 - Placeholders `%soulguard_region%`, `regions`, `owners`, `members`, `can_build`, `region_count` and `flag_<flag>`.

@@ -64,14 +64,17 @@ class Trial:
             (folder / "regions.yml").write_text(HOME)
         (nether / "config.toml").write_text("regions.enable = false\n")
         config.write_text(SETTINGS)
+        if self.wasm:
+            (plugins / "wasm/permissions.toml").write_text("")
         self.start()
         self.saw(r"config\.toml: This server has no effect minecraft:no_such_effect")
         self.saw(r"gameplay\.disable-conduit-effects does nothing yet")
         if self.wasm:
-            self.saw(r"security\.deop-everyone-on-join does nothing until .* server\.access")
-            self.saw(r"security\.block-in-game-op-command does nothing until .* commands\.watch")
+            self.saw(r"security\.deop-everyone-on-join needs the grant server\.access")
+            self.saw(r"security\.block-in-game-op-command needs the grant commands\.watch")
+            self.saw(r"other plugins that ask what is protected.*get no answer")
             self.server.stop()
-            grants = f'[grants]\n{ID} = ["commands.watch", "server.access"]\n'
+            grants = f'[grants]\n{ID} = ["commands.watch", "server.access", "services.provide"]\n'
             (plugins / "wasm/permissions.toml").write_text(grants)
             self.start()
         self.without_regions(nether)

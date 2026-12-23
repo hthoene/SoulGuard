@@ -12,8 +12,10 @@ use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
 use soulguard_core::view::{Needs, View};
 use soulkit_protect::{Action, Follow, Origin};
 use soulkit_protect_server::{Contract, Wake, handler, movement};
+use soulkit_server::by_target;
 
 use crate::contract::Answering;
+use crate::grants::Grants;
 use crate::handler::Topic;
 use crate::movement::Movement;
 
@@ -34,6 +36,12 @@ impl From<handler::Topic> for Need {
     }
 }
 
+impl From<Topic> for Need {
+    fn from(topic: Topic) -> Self {
+        Self::Own(topic)
+    }
+}
+
 impl From<movement::Topic> for Need {
     fn from(topic: movement::Topic) -> Self {
         Self::Movement(topic)
@@ -51,6 +59,7 @@ pub struct Handlers {
     contract: OnceLock<Contract<Answering>>,
     /// Counts the states so far.
     changes: AtomicU64,
+    grants: Grants,
 }
 
 impl Handlers {
@@ -60,6 +69,7 @@ impl Handlers {
             movement: OnceLock::new(),
             contract: OnceLock::new(),
             changes: AtomicU64::new(0),
+            grants: Grants::default(),
         }
     }
 
@@ -101,6 +111,10 @@ impl Follow<View> for Handlers {
         self.wake.rest(|need| wants(now, &needs, need));
         if let Some(movement) = self.movement.get() {
             movement::look(movement, needs.moves.follows);
+            if by_target(false, true) {
+                let is_needed = |topic| wants(now, &needs, Need::Own(topic));
+                self.grants.tell(&movement.texts, is_needed);
+            }
         }
     }
 }

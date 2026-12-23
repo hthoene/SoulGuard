@@ -13,7 +13,13 @@ SoulGuard needs Soulshale 0.1.0-beta.37 or newer. Install **one** of the two bui
 | `soulguard.soul` (native, the fast one) | `plugins/` | the system it was built on |
 | `soulguard.wasm` (WebAssembly, in a sandbox) | `plugins/wasm/` | every system |
 
-The WASM build answers other plugins, such as SoulEdit, only with a grant in `plugins/wasm/permissions.toml`: `soulguard = ["services.provide", "commands.watch"]` below `[grants]`.
+**Take the native build if you can.** Both decide the same, but the WASM build is slower, and after a crash it protects nothing until `/wasm reload soulguard`. Some of it also works only with a grant, given with `/wasm grant soulguard <grant>`; the console names each one that is needed:
+
+| Grant | Without it |
+|---|---|
+| `services.provide` | other plugins, such as SoulEdit, do not hear what is protected, and there are no placeholders |
+| `commands.watch` | the flags `blocked-cmds` and `allowed-cmds` and the setting `security.block-in-game-op-command` do nothing |
+| `server.access` | the setting `security.deop-everyone-on-join` does nothing |
 
 | Command | Permission | Default | What it does |
 |---|---|---|---|
