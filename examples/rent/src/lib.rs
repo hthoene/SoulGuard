@@ -14,6 +14,7 @@
 //! | `show <region>` | tells what a region has |
 //! | `list` | tells which regions there are: `owner=Kim after=hotel count=5` |
 //! | `at <x,y,z>` | tells which regions are there and what `flag=pvp` comes to, also `player=Kim` |
+//! | `shut <room>`, `open <room>` | nobody comes into the room while it is cleaned, whatever its region says |
 //! | `price <x,y,z>` | tells what a night costs there and whether the room may be let, which admins say with the flags of this plugin: `/rg flag room-001 rent-price 25` |
 //! | `many <places>` | asks for that many places at once |
 //! | `pass <player>` | tells whether regions hold somebody up |
@@ -21,12 +22,14 @@
 
 #![deny(unsafe_code)]
 
+use std::collections::BTreeSet;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use soulguard_api::{
-    Act as Do, At, BYPASS, CROSSED, Change, Children, FLAGS_AT, Fault, Flag, Flags, IfExists, LIST,
-    List, Part, Passing, Person, REGION, REGIONS_AT, SOULGUARD, Shape, State, add_flags, change,
-    flag_at, region, regions, regions_at,
+    Act as Do, At, BYPASS, CROSS, CROSSED, Change, Children, FLAGS_AT, Fault, Flag, Flags,
+    IfExists, LIST, List, Part, Passing, Person, REGION, REGIONS_AT, SOULGUARD, Shape, State,
+    add_flags, change, flag_at, region, regions, regions_at,
 };
 use soulkit::arguments;
 use soulkit::command::kind::{Choice, Word, Words};
@@ -43,6 +46,13 @@ const WIDTH: i32 = 8;
 const PRICE: Flag<i32> = Flag::new("rent-price", "What a night in this room costs.").default("10");
 const ALLOWED: Flag<State> =
     Flag::new("rent-allowed", "Whether this room may be let.").default("allow");
+
+/// The rooms that are being cleaned.
+static SHUT: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+fn shut() -> MutexGuard<'static, BTreeSet<String>> {
+    SHUT.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// What the library has to know about the plugin.
 #[derive(Debug)]
@@ -62,6 +72,8 @@ enum Deed {
     Show,
     List,
     At,
+    Shut,
+    Open,
     Price,
     Many,
     Pass,
@@ -76,6 +88,8 @@ const DEEDS: Choice<Deed> = Choice(&[
     (&["show"], Deed::Show),
     (&["list"], Deed::List),
     (&["at"], Deed::At),
+    (&["shut"], Deed::Shut),
+    (&["open"], Deed::Open),
     (&["price"], Deed::Price),
     (&["many"], Deed::Many),
     (&["pass"], Deed::Pass),
@@ -205,6 +219,11 @@ fn run(ctx: &Ctx<'_>, deed: Deed, text: &str, fields: &Fields<'_>) -> Result<Str
             let value = value.unwrap_or_else(|| "nothing".to_owned());
             Ok(format!("[{names}], {flag} is {value}"))
         }
+        Deed::Shut => {
+            let is_new = shut().insert(text.to_owned());
+            Ok(format!("nobody comes into {text}, new: {is_new}"))
+        }
+        Deed::Open => Ok(format!("{text} was shut: {}", shut().remove(text))),
         Deed::Price => {
             let (at, player) = (block(text)?, fields.player("player")?);
             let price = PRICE.at(ctx, world, at, player)?.unwrap_or_default();
@@ -409,6 +428,13 @@ impl Plugin for RentPlugin {
             let by = told.by.as_deref().unwrap_or("nobody else");
             let region = told.region.as_ref().map_or("all", |region| &region.name);
             info!("rent hears: {} {region}, by {by}", told.change.word());
+            Ok(())
+        })?;
+        CROSS.listen(load, |_, _, step| {
+            // Regions permit it, and whoever cancels it keeps the player where they are.
+            if step.entered.iter().any(|name| shut().contains(name)) {
+                step.cancel();
+            }
             Ok(())
         })?;
         CROSSED.listen(load, |_, ctx, step| {

@@ -971,7 +971,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | the first Soulshale after beta.38, for `may_area` |
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** The End's exit portal | an event in Soulshale; the dragon's blocks are done |
-| **L7** Functions and flags for other plugins: plan in section 14, packages SG1 to SG5 | the next beta of Soulshale, and SoulKit's part |
+| **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | a build of Soulshale's `dev`, until the next beta |
 | **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8d and L8i for the first Soulshale after beta.38; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
@@ -1085,7 +1085,7 @@ None of them changes the structure.
 
 ## 14. The interface for other plugins (L7)
 
-*State: 2026-12-24. SG1 to SG4 (14.6) are built; SG5 is a plan. Where they differ from what was planned, 14.7 says so.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
+*State: 2026-12-24. All packages (14.6) are built. Where they differ from what was planned, 14.7 says so.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
 
 ### 14.1 What plugins use of the original
 
@@ -1156,7 +1156,9 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 ### 14.4 Events
 
 - **`soulguard:cross` and `soulguard:crossed` follow whoever listens** (`has_handlers`, `HandlersChanged`). Done; the setting `region-events` is gone (a file that still has it gets a note and is read as before), since nothing is left for it to decide: without a listener nobody is followed, and with one the listener wants it.
-- **Published with `events.publish`,** so that a listener can ask for genuine ones only.
+- **Published with `events.publish`,** which lets only SoulGuard use its names. `LineEvent` of SoulKit does it, for SoulPlots as well. The crate `soulguard-api` hears genuine ones only: it looks at the plugin the server names as the source.
+- **Without a listener nothing is prepared:** no text, no comparison of old and new regions. `soulguard:region` and `soulguard:pvp` ask `has_handlers` as well now.
+- **A region with more than 1 MiB of text,** which the server lets nobody publish, is told as `change=all`.
 
 ### 14.5 The way through the code
 
@@ -1206,7 +1208,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | **SG2** Foreign flags, built | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
 | **SG3** Functions, built | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
 | **SG4** Extension, built | `describe`, arrival and loss of flags | SG2, SG3 |
-| **SG5** Events | 14.4 | the next beta only |
+| **SG5** Events, built | 14.4 | `LineEvent` of SoulKit |
 
 **Test cases**
 
@@ -1214,7 +1216,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 - **SG2:** a value in the file before the flag is known, afterwards, and after a restart without the plugin; a value of the wrong kind stays as text; region groups and parents; the 257th flag; every decision of ours is the same with 100 foreign flags as without, in the table of situations; the benchmarks of 9.3 unchanged.
 - **SG3:** `flags.at` agrees with `/soulguard why` for all situations of the table; 1,000 places in one call; a closed world; pages while regions are removed; polygons with 4,096 corners; a WASM caller with and without the grant.
 - **SG4:** the plugin before and after SoulGuard; each reloaded; two plugins with one name; SoulGuard as WASM.
-- **SG5:** the first listener comes, the last one goes: the handlers of movement wake and rest; `false` stays silent.
+- **SG5:** the first listener comes, the last one goes: the handlers of movement wake and rest; another plugin fires an event of SoulGuard, and nobody believes it; a listener keeps somebody out.
 
 ### 14.7 What is different from the plan
 
@@ -1227,6 +1229,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | If nothing is different after a call, nothing is swapped or saved, no event comes, and `changed` is 0 | plugins that make sure of their regions at each start would write all files |
 | An answer about many places that would be larger than 512 KiB is refused with `limit`, the number of places that fit | Soulshale lets no larger ones through than 1 MiB |
 | SoulGuard's WASM build finds flags at the start of the server only after it has read the regions, so the console may name them as unknown first; after `/wasm reload soulguard` it finds them with `/soulguard reload` | Soulshale lets no WASM plugin call others in its `enable` yet ([SoulKit](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#1314-gaps-in-soulshale), gap 8) |
+| No test that `false` stays silent (SG5) | the setting `region-events` it was about is gone (14.4) |
 | The placeholder `%soulguard_flag_…%` asks flags of nature, such as `leaf-decay`, for nobody, as the handlers do | it shares the code with `flags.at` |
 
-**Counted for one check** among 5,000 regions, in instructions before and after SG3: 436 and 437 outside of regions, 1,616 and 1,615 for a player who breaks a block inside, 2,694 and 2,694 for a piston, 1,281 and 1,281 for a step. No handler calls anything of the interface. SG4 changed neither the core nor a handler.
+**Counted for one check** among 5,000 regions, in instructions before and after SG3: 436 and 437 outside of regions, 1,616 and 1,615 for a player who breaks a block inside, 2,694 and 2,694 for a piston, 1,281 and 1,281 for a step. No handler calls anything of the interface. SG4 changed neither the core nor a handler. SG5, with 20 players who walk across borders while no plugin listens (release packages, two runs each): 468 to 469 before and 469 after for `PlayerMove`, 632 to 639 and 628 to 630 for each player looked up in `PlayersMoved`, 150 and 150 for `enter` at a border. `PlayersMoved` is counted by player, since a bundle never holds the same number of them.

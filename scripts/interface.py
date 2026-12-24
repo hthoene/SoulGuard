@@ -22,6 +22,8 @@ from server import Player, Server, build_tester, end_servers, report, server_pro
 from trial_neighbour import install
 
 ADDS = "rent adds flags: rent-price, rent-allowed"
+# The handlers of steps, which only somebody who listens keeps awake here.
+REST, WAKE = (rf"handlers that {what}: \[.*Moved" for what in ("rest", "wake"))
 PAIRS = ["native-native", "wasm-native", "native-wasm", "wasm-wasm"]
 
 
@@ -194,6 +196,7 @@ def trial(server):
     server.again()
     two_plugins(server)
     try_it("nothing is changed", "rent build 3", "SoulGuard refuses, closed: ")
+    events(server)
     server.stop()
     problems += [l for l in server.lines if re.search(r"panick|crashed", l)]
     if problems:
@@ -215,10 +218,13 @@ def flags(server):
     try_it("as wrong as by hand", "rent change room-002 flag.rent-price=much", r"unreadable \(change 0\): flags.rent-price")
     try_it("saved", "rg save -w world", "(?i)saved")
 
+    start = len(server.lines)
     turn("rent", False)
+    server.expect("nobody listens any more", REST, start)
     try_it("without its plugin", "rg info room-001 -w world", "rent-price: 25")
     start = len(server.lines)
     turn("rent", True)
+    server.expect("somebody listens again", WAKE, start)
     try_it("its plugin is back", *price)
     server.expect_not("a flag that is known is not new", "rent adds", start)
 
@@ -272,7 +278,40 @@ def player(server):
     # A sandbox lets nobody in twice.
     there = "soulguard: the plugin is running already" if server.ours_wasm else r"\[room-004\]"
     server.expect("a step into a region", rf'rent hears: into \["room-004"\], out of \[\], now in .*{there}', start)
+    start = len(server.lines)
+    server.try_it("a room is shut", "rent shut room-006", "Shut: nobody comes into room-006")
+    server.say("tp Guest 49 71 1")
+    still = "execute positioned 33 71 1 if entity @a[name=Guest,distance=..2]"
+    server.try_it("nobody comes in", still, "Test passed")
+    server.expect_not("so nobody hears of it", r'rent hears: into \["room-006"\]', start)
+    server.try_it("it is open", "rent open room-006", "Open: room-006 was shut: true")
+    guest.go(49, 71, 1)
+    server.expect("now somebody does", r'rent hears: into \["room-006"\], out of \["room-004"\]', start)
     guest.leave()
+
+
+def events(server):
+    """Two plugins listen, and one of them says things in the name of SoulGuard."""
+    try_it, turn = server.try_it, server.turn
+    area = "type: cuboid, min: {x: 0, y: 70, z: 0}, max: {x: 9, y: 79, z: 9}"
+    (server.data / "worlds/world/regions.yml").write_text(f"regions:\n  gate: {{{area}}}\n")
+    try_it("the file is repaired", "rg load -w world", r"world is loaded\. Regions: 1\.", "rent hears: all all")
+    start = len(server.lines)
+    forged = "player=00000000-0000-0000-0000-000000000001|way=walk|world=minecraft:overworld|to=1,1,1|left=|entered=lie"
+    try_it("a lie", f"neighbour forge soulguard:crossed {forged}", "neighbour: forged")
+    try_it("about a region", "neighbour forge soulguard:region change=removed|world=lie|region=lie", "neighbour: forged")
+    try_it("the truth", "rent change gate priority=3", "rent hears: changed gate, by rent", "heard soulguard:region: change=changed")
+    server.expect_not("nobody believes a lie", "rent hears: .*lie|rent hears: removed", start)
+    start = len(server.lines)
+    turn("rent", False)
+    try_it("one still listens", "rg info gate -w world", "gate")
+    server.expect_not("so steps are followed", REST, start)
+    start = len(server.lines)
+    turn("neighbour", False)
+    server.expect("the last one goes", REST, start)
+    start = len(server.lines)
+    turn("neighbour", True)
+    server.expect("the first one comes", WAKE, start)
 
 
 def main():
