@@ -76,7 +76,7 @@ impl ConcurrentPlugin for SoulGuard {
         crate::handler::register(load, &mut wake)?;
         let (gate, mut permits_wake) = (Gate::new(), Wake::default());
         permits::register(load, &mut permits_wake)?;
-        let events = Events::new(load)?;
+        let events = Events::new()?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let running = Running::default();
         let palette = settings.colors.palette();

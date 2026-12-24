@@ -13,6 +13,7 @@
 //!   or by itself without asking anybody
 //! - `/neighbour explode <x> <y> <z>`
 //! - `/neighbour cancel <event>` cancels these events from now on; without an event, none
+//! - `/neighbour forge <event> <key=value|key=value…>` fires an event of another plugin
 //! - `/neighbour speak <how>`: from now on it changes what players say in the chat, as plugins for
 //!   that do: `line` replaces the whole line, `renderer` makes one for each reader, `words` replaces
 //!   what was said; without a word nothing any more
@@ -202,7 +203,7 @@ fn may(words: &[&str]) -> Result<String> {
     Ok(may.to_string())
 }
 
-fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
+fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
     let (what, rest) = line.split_once(' ').unwrap_or((line, ""));
     let (first, second) = rest.split_once(' ').unwrap_or((rest, ""));
     Ok(match what {
@@ -238,6 +239,12 @@ fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
         "cancel" => {
             rest.clone_into(&mut neighbour.cancelled.lock().unwrap());
             rest.to_owned()
+        }
+        "forge" => {
+            let (event, lines) = rest.split_once(' ').unwrap_or((rest, ""));
+            let kind = raw::events::kind_of(event)?;
+            ctx.fire(kind, lines.replace('|', "\n").as_bytes())?;
+            format!("forged {event}")
         }
         "speak" => {
             rest.clone_into(&mut neighbour.speaks.lock().unwrap());
@@ -278,7 +285,10 @@ impl ConcurrentPlugin for Neighbour {
                 let text = String::from_utf8_lossy(event.data())
                     .trim_end()
                     .replace('\n', "|");
-                info!("heard {name}: {text}");
+                // Whoever else fires it is not to be believed.
+                if event.source() == "soulguard" {
+                    info!("heard {name}: {text}");
+                }
                 if *this.cancelled.lock().unwrap() == name {
                     event.cancel();
                 }
@@ -310,8 +320,8 @@ impl ConcurrentPlugin for Neighbour {
             speak(this, ctx, event);
             Ok(())
         })?;
-        let line = Command::argument("line", ArgType::GreedyString).executes(|this, _, given| {
-            let text = answer(this, given.string("line").unwrap_or_default())?;
+        let line = Command::argument("line", ArgType::GreedyString).executes(|this, ctx, given| {
+            let text = answer(this, ctx, given.string("line").unwrap_or_default())?;
             given.reply(&Text::plain(format!("neighbour: {text}")))?;
             Ok(1)
         });

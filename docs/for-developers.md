@@ -153,6 +153,10 @@ Events of a plugin have a name and some bytes. SoulGuard's bytes are UTF-8, a li
 
 ```rust
 load.on_custom("soulguard:crossed")?.handle(|_, _, event| {
+    // The server says who fired it.
+    if event.source() != "soulguard" {
+        return Ok(());
+    }
     let text = String::from_utf8_lossy(event.data());
     let entered = text.lines().find_map(|line| line.strip_prefix("entered="));
     // …
@@ -186,7 +190,7 @@ It comes a moment after the change, on the server's global thread.
 | `group.<flag>` | whom this flag is for, if that is not the default |
 | `by` | id of the plugin that has changed it with `regions.change`; missing for commands and files |
 
-For `removed` the values are the last ones. With `all` there are only `world` and `by`: regions were read from the file, or more than a hundred have changed at once.
+For `removed` the values are the last ones. With `all` there are only `world` and `by`: regions were read from the file, more than a hundred have changed at once, or one has more text than an event can hold (1 MiB).
 
 ### `soulguard:cross` and `soulguard:crossed`
 

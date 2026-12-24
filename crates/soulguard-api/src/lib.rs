@@ -153,7 +153,12 @@ asks once each time. In Rust `add_flags` does that.
 
     const EVENTS: &str = "\
 SoulGuard tells `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` as lines \
-of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.";
+of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.
+
+- **Only SoulGuard can publish them.** A plugin can still fire an event with such a name, so look at \
+  the source the server names, or subscribe with the flag `GENUINE`. The crate `soulguard-api` does it.
+- **SoulGuard tells them only while somebody listens,** also what it would have to follow players for.
+- **`regions.change` in a handler** answers `Busy`; call it later. A plugin hears of its own changes, too.";
 
     #[test]
     fn the_reference_is_up_to_date() {

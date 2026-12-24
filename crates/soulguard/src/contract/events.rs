@@ -1,7 +1,7 @@
 //! SoulGuard's own events, which any plugin can hear by name.
 //!
-//! Changes of regions and refused hits are rare and always told. Players are followed for others
-//! only while somebody listens.
+//! Without a listener nothing is prepared for them, and players are followed for others only while
+//! somebody hears who comes and goes.
 
 use soulguard_core::decide::Why;
 use soulguard_core::outside::{
@@ -13,10 +13,8 @@ use soulguard_core::view::{View, WorldKey};
 use soulkit_protect::{Subject, What};
 use soulkit_protect_server::Refusal;
 use soulkit_protect_server::movement::{Place, Step, Way};
-use soulkit_server::sdk::{
-    Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, World, WorldHandle, error,
-    has_handlers, scheduler,
-};
+use soulkit_server::api::LineEvent;
+use soulkit_server::sdk::{Ctx, Result, World, WorldHandle};
 use soulkit_server::worlds;
 
 use crate::worlds::{handle, key};
@@ -25,13 +23,13 @@ use crate::worlds::{handle, key};
 /// them, so that a change of the whole world does not hold up a tick.
 const TOLD: usize = 100;
 
-/// The server's numbers for the events.
+/// The events as the server knows them.
 #[derive(Clone, Copy, Debug)]
 pub struct Events {
-    region: u32,
-    cross: u32,
-    crossed: u32,
-    pvp: u32,
+    region: LineEvent,
+    cross: LineEvent,
+    crossed: LineEvent,
+    pvp: LineEvent,
 }
 
 /// The id of a world, as other plugins know it.
@@ -41,82 +39,72 @@ fn id(world: WorldHandle) -> Option<String> {
 
 impl Events {
     /// Belongs into `load`.
-    pub fn new<P: ConcurrentPlugin>(load: &mut Load<P, Concurrent>) -> Result<Self> {
+    pub fn new() -> Result<Self> {
         Ok(Self {
-            region: load.event_kind(REGION)?,
-            cross: load.event_kind(CROSS)?,
-            crossed: load.event_kind(CROSSED)?,
-            pvp: load.event_kind(PVP)?,
+            region: LineEvent::new(REGION)?,
+            cross: LineEvent::new(CROSS)?,
+            crossed: LineEvent::new(CROSSED)?,
+            pvp: LineEvent::new(PVP)?,
         })
     }
 
     /// Tells what is different in the regions of a world, a moment later: `by` this plugin, if it was
     /// one.
     pub fn changed(self, world: WorldKey, old: &RegionSet, new: &RegionSet, by: Option<&str>) {
+        if !self.region.is_heard() {
+            return;
+        }
         let Some(id) = id(handle(world)) else {
             return;
         };
-        let texts = match old.changes(new, TOLD) {
-            Some(changes) => {
-                let texts = changes.into_iter();
-                texts
-                    .filter_map(|change| one_region(&id, change, (old, new), by))
-                    .collect()
-            }
-            None => vec![all_regions(&id, by)],
-        };
-        self.tell(texts);
+        let texts = old.changes(new, TOLD).and_then(|changes| {
+            let texts = changes.into_iter();
+            let texts = texts.filter_map(|change| one_region(&id, change, (old, new), by));
+            // The server takes no larger ones.
+            let fits = |text: String| (text.len() <= LineEvent::MOST_BYTES).then_some(text);
+            texts.map(fits).collect()
+        });
+        let texts: Vec<_> = texts.unwrap_or_else(|| vec![all_regions(&id, by)]);
+        self.region.tell_soon(texts);
     }
 
     /// Tells that all regions of a world were read.
     pub fn read(self, world: WorldKey) {
-        if let Some(id) = id(handle(world)) {
-            self.tell(vec![all_regions(&id, None)]);
-        }
-    }
-
-    fn tell(self, texts: Vec<String>) {
-        if texts.is_empty() {
-            return;
-        }
-        let told = scheduler::run_on(Owner::Global, 0, move |ctx| {
-            for text in &texts {
-                ctx.fire(self.region, text.as_bytes())?;
-            }
-            Ok(())
-        });
-        if let Err(error) = told {
-            error!("other plugins do not hear of changed regions: {error}");
+        if self.region.is_heard()
+            && let Some(id) = id(handle(world))
+        {
+            self.region.tell_soon(vec![all_regions(&id, None)]);
         }
     }
 
     /// Whether another plugin hears who comes into regions and leaves them.
     pub fn has_listeners(self) -> bool {
-        is_heard(self.cross) || is_heard(self.crossed)
+        self.cross.is_heard() || self.crossed.is_heard()
     }
 
     /// Whether another plugin keeps the player from a step that leads into a region or out of one.
     pub fn is_kept_back(self, ctx: &Ctx<'_>, view: &View, player: u128, step: &Step) -> bool {
-        if !is_heard(self.cross) {
+        if !self.cross.is_heard() {
             return false;
         }
         let text = step_text(view, player, step);
-        // If it cannot be asked, there is nobody who refuses.
-        text.is_some_and(|text| ctx.fire(self.cross, text.as_bytes()).unwrap_or(false))
+        text.is_some_and(|text| self.cross.tell(ctx, &text))
     }
 
     /// Tells that the player has taken such a step.
     pub fn crossed(self, ctx: &Ctx<'_>, view: &View, player: u128, step: &Step) {
-        if is_heard(self.crossed)
+        if self.crossed.is_heard()
             && let Some(text) = step_text(view, player, step)
-            && let Err(error) = ctx.fire(self.crossed, text.as_bytes())
         {
-            error!("other plugins do not hear who enters and leaves regions: {error}");
+            self.crossed.tell(ctx, &text);
         }
     }
 
     /// Whether another plugin lets a hit happen that a region refuses.
     pub fn is_let(self, ctx: &Ctx<'_>, view: &View, refusal: &Refusal<'_, Why>) -> bool {
+        if !self.pvp.is_heard() {
+            return false;
+        }
         let region = match refusal.why {
             Why::Flag { region, .. } | Why::NotMember { region } => Some(region),
             // Nobody knows what is protected there.
@@ -132,13 +120,8 @@ impl Events {
             return false;
         };
         let text = pvp((attacker, victim.id), &id, *at, (&world.regions, region));
-        ctx.fire(self.pvp, text.as_bytes()).unwrap_or(false)
+        self.pvp.tell(ctx, &text)
     }
-}
-
-/// Whether another plugin has a handler for one of our events.
-fn is_heard(kind: u32) -> bool {
-    has_handlers(kind).unwrap_or(false)
 }
 
 /// `None` if the step leads into no region and out of none.
