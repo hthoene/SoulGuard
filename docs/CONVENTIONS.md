@@ -180,16 +180,16 @@ similar_names = "allow"
 
 # Part 2: SoulGuard
 
-- **Crates:** `soulguard-core`, `soulguard-commands`, `soulguard`, and the protection shared with SoulPlots, `soulkit-protect` and `soulkit-protect-server`. Who may depend on what is in section 1 of the architecture plan.
-- **The shared protection knows no plugin:** no region, plot, flag, permission or text key, and no crate of SoulGuard. `scripts/lint_protect.py` checks the names and the dependencies. What the squares of `testing` cannot answer sensibly belongs into SoulGuard.
+- **Crates:** `soulguard-core`, `soulguard-commands`, `soulguard`. The protection shared with SoulPlots, `soulkit-protect` and `soulkit-protect-server`, comes from SoulKit. Who may depend on what is in section 1 of the architecture plan.
+- **The shared protection knows no plugin.** A change there is a new version of SoulKit; what only regions need belongs here.
 - **A new `Action` is decided in each plugin** by a `match` without an arm for the rest.
-- **Each topic has one table of situations** in `soulkit_protect::testing`, which runs with the squares and with SoulGuard's rules.
+- **Each topic has one table of situations** in `soulkit_protect::testing`, which also runs with SoulGuard's rules here.
 - **One function decides.** Single blocks, explosions, whole areas and `/soulguard why` all go through it.
 - **Reading the rules takes no lock and no memory from the heap.** Who is behind something and whether a permission overrules are asked last.
 - **When in doubt, protected:** what cannot be read or decided is refused, never permitted.
 - **Never write over a file that could not be read.**
-- **Hot paths**, whose changes state numbers before and after: `ask` and `catalog` of the shared protection, its handlers, and the search and the decision of the core; also a new version of SoulKit, which has the positions.
+- **Hot paths**, whose changes state numbers before and after: the search and the decision of the core, SoulGuard's handlers; also a new version of SoulKit, which has the positions and the shared protection.
 - **Commands** return an `Outcome` and never call the server.
 - **The specification** (`docs/specification.md`) decides on behaviour. Whoever deviates changes it in the same commit.
-- **Checks of our own:** `scripts/lint_protect.py`, part of the quick check; `scripts/server.py test` tries both builds on a real server.
+- **Checks of our own:** `scripts/server.py test` tries both builds on a real server.
 - **Releases:** `scripts/release.sh` builds the packages for all systems, licences, checksums and notes into `dist/release/`; `--publish` makes the GitHub release of the version in `Cargo.toml`, whose section `CHANGELOG.md` must have. With `scripts/release.py` and `scripts/licences/` it knows nothing about SoulGuard, so other plugins take it over unchanged.

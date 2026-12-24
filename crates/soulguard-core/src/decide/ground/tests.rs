@@ -653,6 +653,7 @@ fn fighting() {
             ("a player shoots at a bell next door", no(ben)),
             ("a player lights a candle with an arrow next door", no(ben)),
             ("a player makes a portal next door", no(ben)),
+            ("a dying player leaves cobwebs next door", no(ben)),
             ("a wolf bites a sheep next door", no(ben)),
             ("a creeper explodes near the edge", "all but 2".to_owned()),
             (

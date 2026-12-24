@@ -34,7 +34,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 
 1. Three crates as in SoulEdit: a core with regions, rules and files, the commands, and a thin plugin crate that alone knows Soulshale.
 2. What every plugin needs comes from the library SoulKit, a repository of its own.
-3. What protects regions and plots alike, from the event to the question and from the answer to the refusal, is written once, in two crates that know no regions; they grow in this repository and move to SoulKit before SoulPlots' code begins.
+3. What protects regions and plots alike, from the event to the question and from the answer to the refusal, is written once, in two crates that know no regions; they grew in this repository and are in SoulKit now.
 4. All regions and settings form one unchangeable state. A question reads it without a lock; a change makes a new state that shares nearly everything with the old one.
 5. Regions are found through a grid with several cell sizes, so a question touches a handful of memory places, however many regions there are.
 6. There is one function that decides. Single blocks, explosions, whole areas and `/soulguard why` all go through it.
@@ -70,8 +70,8 @@ flowchart TD
 | `soulguard-core` | Everything about regions that can be decided without a server: regions, index, flags, decision, which flags permit which action, settings, file formats, import | know Soulshale, clocks or threads; `unsafe` (`forbid`) |
 | `soulguard-commands` | The commands of the specification's sections 9 to 11, who may use them on which region, suggestions, answers | know Soulshale; `unsafe` (`forbid`) |
 | `soulguard` | Ties the shared protection to the regions, handles the events only SoulGuard needs, loads and saves at the right time, runs the commands' results | hold a rule that could be tested without a server |
-| `soulkit-protect` | What counts as which action, who is behind it, the interface to a plugin's rules (2.4 to 2.6) | know Soulshale, regions, flags or plots; `unsafe` (`forbid`) |
-| `soulkit-protect-server` | Subscribes to the events both plugins need, turns them into questions and the answers into refusals, keeps players | know regions, flags or plots; depend on a crate of SoulGuard; `unsafe` (`forbid`) |
+| `soulkit-protect` | What counts as which action, who is behind it, the interface to a plugin's rules (2.4 to 2.6); in SoulKit | know Soulshale, regions, flags or plots; `unsafe` (`forbid`) |
+| `soulkit-protect-server` | Subscribes to the events both plugins need, turns them into questions and the answers into refusals, keeps players; in SoulKit | know regions, flags or plots; depend on a crate of SoulGuard; `unsafe` (`forbid`) |
 
 The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in SoulKit) hold.
 
@@ -116,29 +116,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `names` | names to UUIDs and back, also of players who are offline |
 | `wand` | the region wand |
 
-| `soulkit-protect` | Holds |
-|---|---|
-| `action` | `Action`: everything a player or a thing can do that a plugin may want to answer differently; `ActionSet` |
-| `case` | `Case`: action, subject, what it is about, where it comes from; classes of beings; kinds of explosions |
-| `cause` | the chain back to whoever is behind an arrow, a potion, a burning TNT, a mob |
-| `catalog` | which action using a block is, what an item in the hand makes of it, which class a being belongs to |
-| `ground` | `Ground` and `Spot`: how a plugin answers |
-| `ask` | the way from an action and its places to the answer, in the order of 2.4; which places a piston, a door, a bed or a double chest has |
-| `state` | `State`: a state that is read without a lock and swapped as a whole |
-| `effect` | game mode, time, weather, healing and feeding: what is wanted, what was there before, handing over between two plugins |
-| `testing` | `Squares`, small second rules; the table of situations that runs with any rules |
-
-| `soulkit-protect-server` | Holds |
-|---|---|
-| `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
-| `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
-| `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
-| `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for `/soulguard why` |
-| `wake` | which handlers rest |
-| `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
-| `players` | who is online and where, the last step |
-| `movement` | the trait `Follows`: who reaches another block and how, setting back; the effects on the server, the event between two plugins, the notes on disk (5.3) |
-| `contract` | `Answers`: a plugin as the one who answers others; `Contract`: registering at Soulshale's protection contract, translating `may` |
+What `soulkit-protect` and `soulkit-protect-server` hold is in [SoulKit's design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#12-protecting-places), 12.2.
 
 **Settings live in the core,** unlike in SoulEdit, because the rules read them.
 
@@ -148,7 +126,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 
 ## 2. The shared parts
 
-Two things are shared: what every plugin needs comes from SoulKit (2.1 to 2.3), what every *protecting* plugin needs from two crates on top of it (2.4 to 2.8).
+Two things are shared: what every plugin needs comes from SoulKit (2.1 to 2.3), what every *protecting* plugin needs from two more crates there (2.4 to 2.8).
 
 What SoulGuard has in common with SoulEdit and later plugins comes from **SoulKit**, a repository of its own. Its [design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md) decides on everything in it; this section only says what SoulGuard uses and what stays here.
 
@@ -186,152 +164,25 @@ SoulGuard names one version of SoulKit, which brings its SDK along. If SoulGuard
 
 ### 2.4 Protection: what SoulPlots shares
 
-SoulGuard and SoulPlots differ in one thing: **who may do what where.** Everything before that question and after its answer is the same work.
-
-```mermaid
-flowchart LR
-    e["Event"] --> t["what is done, to what,<br/>at which places"]
-    t --> f{"anything<br/>here?"}
-    f -- "no" --> end1["done"]
-    f -- "yes" --> w["who is behind it"]
-    w --> d{"may it?"}
-    d -- "yes" --> end1
-    d -- "no" --> b{"overruled?"}
-    b -- "yes" --> end1
-    b -- "no" --> x["cancel, give back,<br/>tell once"]
-    subgraph plugin["the plugin's own"]
-        f
-        d
-        b
-    end
-```
-
-| | Shared | Each plugin's own |
-|---|---|---|
-| **What is done** | the catalog: which block is a door, a container, a note block; what the item in the hand adds; which being is an animal, tamed, a villager, a monster, a vehicle | which flags permit it; lists such as `interaction-whitelist` or `use` |
-| **Who does it** | arrow → bow → player, TNT → who lit it, mob → its target or its place, dispenser → its block | who is owner, member, trusted, stranger |
-| **At which places** | old and new place of each block a piston moves, both halves of doors, beds and chests, the blocks of an explosion | how regions or plots at a place are found |
-| **Refusing** | cancelling, giving an item back, sending a block again, taking single blocks out of an explosion, silence for plates and sensors, remembering what a player was told last | the text, bypass permissions, side effects such as a hopper that breaks |
-| **Resting** | putting handlers to rest and waking them in the right order | what wakes which handler |
-| **State** | reading without a lock, swapping as a whole | what is in it |
-| **Movement** | who reached another block, on foot, riding or by teleport; setting back | where a player is, who may enter, what is said on the way |
-| **Effects on players** | game mode, time, weather, healing, feeding: applied, compared, taken back, also after a crash | which values hold where |
-| **Contract** | registering while something is protected, translating `may` | the answer, `may_area` |
+SoulGuard and SoulPlots differ in one thing: **who may do what where.** Everything before that question and after its answer is the same work, from the event to the question and from the answer to the refusal, the resting of handlers, movement, effects on players, the contract. [SoulKit's design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#12-protecting-places) says what exactly is shared (12.1).
 
 **Not shared, although both have it,** because the rules differ and the common rest is a few lines: greetings and titles (SoulGuard compares texts, SoulPlots tells every change of plot), `blocked-cmds` (whether an alias counts), flags with their kinds and storage, bypass permissions, commands. **Only one has it:** flight, music, caps of beings, redstone, beacons, dropped blocks (SoulPlots); chat, experience, hunger, lightning, host keys, the settings of a world (SoulGuard). If the second plugin gets one of these later, it moves then.
 
 ### 2.5 Where it lives
 
-Two crates, `soulkit-protect` (without a server) and `soulkit-protect-server`, split as SoulKit itself is.
-
-- **Now in SoulGuard's repository**, under `crates/`, with their final names. They depend on SoulKit and on nothing of SoulGuard; so the compiler enforces from the first day what a rule on paper would only ask for.
-- **Before SoulPlots' first code in SoulKit's repository** (package P1): the folders move with their history, SoulGuard's manifest then names SoulKit's tag instead of a path. No line of code that uses them changes. From then on they have SoulKit's version.
+In SoulKit's repository, as two crates of their own: `soulkit-protect` (without a server) and `soulkit-protect-server`. They have SoulKit's version and tag. Until SoulKit 0.1.17 they lay in this repository, under `crates/`, and moved with their history.
 
 | Alternative | Why not |
 |---|---|
-| In SoulKit from the start | While G6 to G10 are written, nearly every change touches both sides. Two repositories would mean a tag of SoulKit for each step and changes that cannot land together. |
+| In SoulKit from the start | While G6 to G10 were written, nearly every change touched both sides. Two repositories would have meant a tag of SoulKit for each step and changes that cannot land together. |
 | Modules inside `soulkit` and `soulkit-server` | Most plugins protect nothing; they would compile it and get its version changes. |
 | A repository of its own | A third version to keep in step with SDK, SoulKit and plugin, and nothing gained over a crate in SoulKit's. |
 | A plugin that both ask at run time | A second file to install, a call between plugins per event, and no generics across that border. |
 | SoulPlots depends on SoulGuard's repository | One plugin's changes would hold up the other. |
 
-Each plugin links its own copy. On a server with both, each hears an event for itself and one refusal is enough; the second copy costs its catalog, about 80 KB.
-
 ### 2.6 The interface
 
-The shapes below were compiled, native and for `wasm32-wasip2`, with a small region rule and a small plot rule behind the same handler. G1 built them for the first actions; what G6 to G10 need comes with them. Shortened:
-
-```rust
-/// Where a plugin's rules hold: one world in one consistent state.
-pub trait Ground {
-    type Why: Copy;                               // why not: numbers, no text
-    type Spot<'a>: Spot<Why = Self::Why> where Self: 'a;
-    /// What lies in this box. `None`: nothing here has a say in this action, the handler ends.
-    fn spot(&self, action: Action, within: BlockBox) -> Option<Self::Spot<'_>>;
-}
-
-/// What was found there, asked as often as needed without searching again.
-pub trait Spot {
-    type Why: Copy;
-    /// All places together: one refusal refuses.
-    fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Self::Why>;
-    /// The same for one place and somebody who also asks others. `None`: no opinion.
-    /// By default there is always one.
-    fn answer(&self, case: &Case, place: BlockPos) -> Option<Result<(), Self::Why>>;
-    /// Each place on its own: `stay` gets the index of what has to stay. An error refuses all of it.
-    fn sift(&self, case: &Case, places: &[BlockPos], stay: impl FnMut(usize)) -> Result<(), Self::Why>;
-}
-
-/// What happens, in terms neither regions nor plots appear in.
-pub struct Case {
-    pub action: Action,             // Break, OpenContainer, Rework, PushBlock, HurtAnimal, Flow …
-    pub what: What,                 // block state, item, or being with its class
-    pub subject: Subject,           // Player(uuid), Place(block) or Unknown
-    pub from: Option<BlockPos>,     // piston, hopper, source of a fluid, centre of an explosion
-}
-
-/// What the plugin gives and is told; its plugin type implements it.
-pub trait Protects: Send + Sync + 'static {
-    type Why: Copy;
-    type Ground<'a>: Ground<Why = Self::Why>;
-    type Own: Default + Send + Sync;              // what the plugin itself remembers of a player online
-    /// The players online and the catalog, which the shared part keeps for the plugin.
-    fn kept(&self) -> &Kept<Self>;
-    /// Runs `ask` on a world's ground. `None`: nothing is protected in this world.
-    fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Self::Ground<'_>) -> R) -> Option<R>;
-    /// Only after a refusal and only for players: bypass, or another plugin that permits it.
-    fn overrule(&self, player: u128, refusal: &Refusal<'_, Self::Why>) -> bool;
-    /// Whether another plugin lets a refused hit on a player happen. By default nobody is asked.
-    fn is_let(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>) -> bool;
-    /// After every refusal: side effects such as a hopper that breaks. By default nothing.
-    fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Self::Why>);
-    /// Whether a falling block that may not land drops as an item (the default) or disappears.
-    fn drops_fallen(&self, refusal: &Refusal<'_, Self::Why>) -> bool;
-    /// Whether the player is to be told, knowing what they were told last and how long ago.
-    /// By default at most every half second.
-    fn tells(&self, refusal: &Refusal<'_, Self::Why>, last: Option<Told<Self::Why>>) -> bool;
-    /// Message and particles for the player who tried it.
-    fn tell(&self, ctx: &Ctx<'_>, player: u128, refusal: &Refusal<'_, Self::Why>);
-    /// The place a mob belongs to; by default where it is.
-    fn place_of(&self, being: &EntityMut<'_>) -> Option<Location>;
-}
-
-/// A plugin whose places decide who comes in, or do something with the players there. A handle on
-/// the plugin's state, because tasks ask it, too. A trait of its own: not every plugin that
-/// protects follows players.
-pub trait Follows: Clone + Send + Sync + 'static {
-    type Plugin: Protects;
-    fn kept(&self) -> &Kept<Self::Plugin>;
-    /// The event, the notes of game modes and whether anybody is followed; made in `load`.
-    fn walks(&self) -> &Walks;
-    /// Whether the same holds at both blocks for everybody: then nothing is compared.
-    fn is_same(&self, world: WorldHandle, from: BlockPos, to: BlockPos) -> bool;
-    /// Whether the player may take this step. `Step`: from, to, and how (walk, ride, teleport, respawn).
-    fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step) -> Result<(), Why>;
-    fn tells(&self, step: &Step, last: Option<Told<Why>>) -> bool;
-    fn tell(&self, ctx: &Ctx<'_>, player: u128, step: &Step, why: Why);
-    /// Game mode, time, weather, healing and feeding that hold for the player there.
-    fn wants(&self, player: u128, at: Place) -> Wants;
-    /// The player has reached a place that is not the same: greetings and the like.
-    fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step);
-}
-
-/// What answers other plugins that ask the server. A handle as well, because the server asks from
-/// any thread. `Contract::new(answers, priority, yes)` holds it and registers it with `wake`.
-pub trait Answers: Clone + Send + Sync + 'static {
-    type Plugin: Protects;
-    fn kept(&self) -> &Kept<Self::Plugin>;
-    fn ground<R>(&self, world: WorldHandle, ask: impl FnOnce(&Ground<'_>) -> R) -> Option<R>;
-    fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool;
-    /// Whether a player may come to a place, from wherever. By default nobody is kept out.
-    fn may_enter(&self, player: u128, world: WorldHandle, at: BlockPos) -> bool;
-}
-/// What it means when a plugin has nothing against something.
-pub enum Yes { Allowed, NoOpinion }
-
-/// Something that may not happen.
-pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub places: &'a [BlockPos], pub why: W }
-```
+The traits `Ground`, `Spot`, `Protects`, `Follows` and `Answers` with the rules for them are in [SoulKit's design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#12-protecting-places), 12.3.
 
 **How the two fill it**
 
@@ -350,37 +201,20 @@ pub struct Refusal<'a, W> { pub world: WorldHandle, pub case: &'a Case, pub plac
 | `is_same` | the same regions at both blocks | the same plot, or none |
 | `place_of` | with `use-entity-origin` where the mob was created | the default |
 
-**Rules for the shared side**
+**What SoulPlots needs besides.** Its [plan](https://github.com/hthoene/SoulPlots/blob/main/docs/architecture.md#4-the-shared-protection-is-the-interface-enough) checked the interface and asked for six points before the move, because afterwards each would be a breaking change. All are built in:
 
-- **An action is as fine as the finer of the two plugins needs.** Repeaters and doors are two actions because SoulGuard tells them apart, animals and tamed animals because SoulPlots does. An action never says what permits it.
-- **What an action asks is one `match` over all actions in each plugin, without a "rest" arm.** Therefore `Action` is not `#[non_exhaustive]`: with a new action neither plugin compiles until it says what the action means there. Nothing slips through because a plugin has not heard of it. It counts as a breaking change of the crates, on purpose.
-- **An attack on a player is two questions:** `HurtPlayer` at the victim's place and `HurtPlayerFrom` at the attacker's. So a safe zone far from the victim is asked, too, and `spot` never needs a box from one to the other.
-- **A plugin adds handlers of its own** in the same form (event, function, topic) and has them put to rest with the shared ones: its topics are a type of its own that contains the shared `Topic` (`IsTopic`).
-- **Each shared `Topic` names the actions its handlers ask for** (`Topic::actions`). A plugin only says whether it has a say in an action, and thus which handlers may rest.
-- **An action that nobody does carries what is known:** always the target, and the source where the event names it (fluids, pistons, hoppers, dispensers, falling blocks). Otherwise the subject is unknown.
-- **No plugin's word in it:** no region, plot, flag, permission or text key. `scripts/lint.py` looks for the plugins' names, `scripts/lint_protect.py` for `region` and `plot`.
-
-**What SoulPlots needs besides.** Its [plan](https://github.com/hthoene/SoulPlots/blob/main/docs/architecture.md#4-the-shared-protection-is-the-interface-enough) checked the interface: `Ground`, `Spot` and `Protects` stay as they are. The packages that build the rest take these six points along, because afterwards each of them would be a breaking change:
-
-| | Requirement | Package |
+| | Requirement | Where |
 |---|---|---|
-| **R1** | **Actions as fine as plots need them;** the list by topic is in section 4.2 of SoulPlots' plan. `What` for a being carries class, kind and handle | G7 to G10 |
-| **R2** | **How often a refusal is told is the plugin's choice:** `Protects::tells`, with a default, gets the `Why` of the player's last refusal and how long ago it was. SoulPlots repeats the same text only after 5 seconds and shows another one at once | G6 |
-| **R3** | **Whether a player is online** is answered from the table of players without a lock, from any thread | G6 |
-| **R4** | **Two plugins hand effects over to each other** (5.3), and a world's normal game mode can be set as the base | G10 |
-| **R5** | **Movement says how:** on foot, riding, by teleport with its cause; `wants` gets the player, too | G10 |
-| **R6** | **The contract takes from the plugin its priority and whether "yes" means "allowed" or "no opinion".** The server stops asking at the first answer. SoulGuard answers "allowed" and therefore stays below the highest priority, which belongs to plugins that only ever refuse | G12 |
+| **R1** | Actions as fine as plots need them; a being with class, kind and handle | `Action`, `Being`. `Fish` and `LeaveCobwebs` came with the move |
+| **R2** | How often a refusal is told is the plugin's choice | `Protects::tells`, `Follows::tells` with `Told` |
+| **R3** | Whether a player is online, without a lock and from any thread | `Players::is_online` |
+| **R4** | Two plugins hand effects over to each other (5.3); a world's normal game mode as the base | `effect::Word`, `movement::set_normal_mode` |
+| **R5** | Movement says how; `wants` gets the player, too | `Way`, `Cause`, `Follows::wants` |
+| **R6** | The contract takes from the plugin its priority and what "yes" means. SoulGuard answers "allowed" and therefore stays below the highest priority, which belongs to plugins that only ever refuse | `Contract::new`, `Yes` |
 
 ### 2.7 What it costs
 
-**On hot paths nothing worth measuring,** by construction:
-
-- **No indirect call.** The handlers are generic over the plugin and compiled into it; `may` of the regions is called directly and can be inlined, as if it stood in the handler. No `dyn`, no message between plugins.
-- **One search per event.** `spot` finds, `may` and `sift` only look at what was found.
-- **The expensive part comes last.** Catalog (two bytes per block state), then `spot`; only if something lies here the calls into the server that find out who shot; the bypass permission only after a refusal. An arrow in the wilderness costs one search.
-- **No heap, no lock.** A `Case` is about 64 bytes on the stack, the places of a piston or a door are a short array there, too; the blocks of an explosion are read from the event.
-- **One more step than in a plugin of its own:** the class of a block leads to an action and the action to its flags, instead of straight to the flags. That is one load from a small constant table, about 1 ns **[A]**.
-- **At rest nothing:** the same handlers rest under the same conditions as before; the crates have no task and no thread of their own.
+**On hot paths nothing worth measuring:** the handlers are generic over the plugin and compiled into it, one search per event, the expensive questions last ([SoulKit's design](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#12-protecting-places), 12.5).
 
 | One check, 50,000 regions, up to four here | Time **[A]** |
 |---|---|
@@ -395,8 +229,7 @@ Not contained: the call by Soulshale and, for arrows, potions and mobs, its answ
 
 ### 2.8 How it stays general
 
-- `testing::Squares` are rules of about 150 lines that have nothing to do with regions: squares with one owner each and paths between them that belong to nobody. They are the second user of the interface until SoulPlots comes.
-- **Each topic has one table of situations** (who, what, from where to where), which goes through `ask` without a server. It runs with the squares in `soulkit-protect` and with regions in `soulguard-core`, each with its own expected answers. If a package needs something the squares cannot answer sensibly, it belongs into SoulGuard.
+- Each topic has one table of situations, which runs with the squares of `soulkit_protect::testing` there and with regions in `soulguard-core`, each with its own expected answers. If a package needs something the squares cannot answer sensibly, it belongs into SoulGuard.
 - A wish that only one plugin has becomes a default in the trait (as `place_of`) or stays outside, never a switch in the shared code.
 
 ---
@@ -924,9 +757,9 @@ Both from the same code, the shared protection included; the only difference is 
 | **Flag** | one line in `core/flag/<section>.rs`: name, kind of value, default, group | its use in one rule or effect; its text in `lang/flags/` |
 | **Setting** | one entry of `settings!` in `core/settings/<section>.rs`: comment, name, kind, default; a word in the list beside it if it holds only for the whole server | its use in one rule |
 | **Command** | one file in `commands/<area>/`, one word in the list there | as in SoulEdit |
-| **Event of both plugins** | one entry in `handler/<topic>.rs` of `soulkit-protect-server`: kind, function; its `Topic` with the actions it asks for | rows in the topic's table of situations |
+| **Event of both plugins** | in SoulKit, which gets a new version: one entry in `handler/<topic>.rs` of `soulkit-protect-server`: kind, function; its `Topic` with the actions it asks for | rows in the topic's table of situations |
 | **Event only for SoulGuard** | one entry in `soulguard`'s `handler/<topic>.rs`; its `Topic` with what wakes it | a function in `core/rule/<topic>.rs` |
-| **Action** | one word in `Action`, one line in the `match` of `core/rule/<topic>.rs`; the compiler asks for it | its blocks in the catalog |
+| **Action** | one word in `Action`, in SoulKit; one line in the `match` of `core/rule/<topic>.rs`; the compiler asks for it | its blocks in the catalog |
 | **Effect on a player** | one file in `messages/`, one word in the list; shared only if SoulPlots has it, too | the change from old to new value |
 | **Block or being of an existing kind** | one line in the shared `catalog` | nothing |
 | **Placeholder** | one line in `core/outside/placeholder.rs` | nothing |
