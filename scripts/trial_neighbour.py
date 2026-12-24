@@ -1,7 +1,8 @@
 """What other plugins get from SoulGuard: answers, placeholders and events. Part of `server.py test`.
 
 The other plugin is scripts/tester/src/lib.rs. With SOULEDIT=<folder with souledit.soul or
-souledit.wasm>, a player also edits a foreign region with SoulEdit.
+souledit.wasm>, a player also edits a foreign region with SoulEdit. The native one
+serves for the WASM build too if there is no other.
 """
 
 import os
@@ -54,8 +55,10 @@ class Trial:
         install(plugins)
         editor = os.environ.get("SOULEDIT")
         if editor:
-            package = pathlib.Path(editor) / f"souledit.{'wasm' if self.wasm else 'soul'}"
-            shutil.copy(package, plugins / "wasm" if self.wasm else plugins)
+            package = pathlib.Path(editor) / "souledit.wasm"
+            if not (self.wasm and package.exists()):
+                package = package.with_suffix(".soul")
+            shutil.copy(package, plugins / "wasm" if package.suffix == ".wasm" else plugins)
         self.server = server = self.new_server(self.wasm, again=True, trial="-neighbour")
         self.is_asked(False)
         self.server.ask("gamerule spawn_monsters false", "spawn_monsters|[Gg]amerule")
