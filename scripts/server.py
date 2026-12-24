@@ -73,8 +73,8 @@ pause-when-empty-seconds=-1
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "soulshale-plugin-tools"
 START_SECONDS = 120
 STOP_SECONDS = 60
-# How long a player waits for what must not come, after a click on a being and after steps. The
-# server says when it is done with a click on a block.
+# How long a player waits for what must not come, after a click on a being and after steps, before
+# asking the server whether it is done with them. It says so by itself after a click on a block.
 PATIENCE_SECONDS = 0.25
 
 
@@ -284,7 +284,14 @@ class Player:
             time.sleep(0.1)
         else:
             time.sleep(PATIENCE_SECONDS)
+            self.settle()
         return self.heard[start:]
+
+    def settle(self):
+        """Waits until the server has dealt with everything the player did, however busy it is."""
+        start = len(self.heard)
+        self.send("settle")
+        self.wait_for("settled", start)
 
     def told(self, line, answers=False):
         """Does it and answers what the player reads then. `answers`: something comes, however late."""
@@ -600,7 +607,8 @@ def test_tricks(server, anna, ben, check):
         return "passed" in server.ask(f"{around} {condition}", r"Test (passed|failed)")
 
     def prepare(player, before, item):
-        for command in (clean, *before, "kill @e[type=!player,distance=..12]"):
+        # Twice: an animal that has come by drops its meat when it dies.
+        for command in (clean, *before, *["kill @e[type=!player,distance=..12]"] * 2):
             server.say(f"{around} run {command}")
         server.ask(f"item replace entity {player.name} hotbar.0 with {item}", "Replaced")
 
@@ -611,7 +619,7 @@ def test_tricks(server, anna, ben, check):
         is_same = passes(f"if block {same}")
         no_item = passes("unless entity @e[type=item,distance=..12]")
         wanted = [f"Protected! You are not allowed to {what} here."]
-        check(is_same and no_item and told == wanted, f"nothing comes of it to {name}: {told}")
+        check(is_same and no_item and told == wanted, f"nothing comes of it to {name}: {told}, {is_same}, {no_item}")
 
     for player in (anna, ben):
         player.go(x + 0.5, y, z + 0.5)

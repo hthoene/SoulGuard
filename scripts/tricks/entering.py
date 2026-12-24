@@ -122,6 +122,7 @@ def jumping(t):
         start = len(ben.heard)
         ben.do("walk 0.25 0 20")
         ben.wait_for("walked", start)
+        ben.settle()
 
     comes_in(t, "walking", walk)
     t.mode(ben, "spectator")
@@ -166,6 +167,7 @@ def pauses(t):
     start = len(ben.heard)
     ben.do("walk 0.1 0 60")
     ben.wait_for("walked", start)
+    ben.settle()
     entry = told(start)
     t.note(f"walking against a border for 3 seconds is told {entry} times", None, None, None, entry == 2)
     stage.stand(ben, -1.5, 0.5)
