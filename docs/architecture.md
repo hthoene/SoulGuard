@@ -27,6 +27,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 11. Blacklist and build permissions
 12. Open assumptions
 13. Risks
+14. The interface for other plugins (L7)
 
 ---
 
@@ -710,7 +711,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 | World of `//world` | placeholder `souledit_world` | id of the world or empty |
 | Set the selection | our own event `souledit:select` with the player and the same text; SoulEdit's handler sets it and marks the event as cancelled, which here means "done" | runs at once, on the same thread |
 
-Making and reading a text costs some µs, once per typed command. If nobody answers, SoulEdit is missing and the command names `-b`. A table of functions stays the plan for patterns, masks and brushes after SoulEdit 1.0, where speed matters.
+Making and reading a text costs some µs, once per typed command. If nobody answers, SoulEdit is missing and the command names `-b`. Everything beyond the selection is planned as functions that plugins call through the server (SoulEdit's plan, section 13).
 
 SoulEdit is asked when a command needs it, so neither has to be loaded first and nothing else ties the two together.
 
@@ -727,7 +728,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 - **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. `may_area` is SoulGuard's own (3.4).
 - **Placeholders:** a list like the flags (`outside::placeholder` in the core); answers come from the `View` and the player table, from any thread, without waiting.
 - **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described for authors of plugins in [for-developers.md](for-developers.md).
-- **Table of functions for native plugins** (L7) comes later. Prepared for it: flags have numbers only in memory and names in files, and there are 256 places, about 150 of them free for flags of others.
+- **Functions and flags of other plugins** (L7) come later, for native, WASM and Java plugins alike: section 14. Prepared for it: flags have numbers only in memory and names in files, and about 110 of 256 places are free.
 
 ### 7.4 Native and WASM
 
@@ -970,7 +971,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L4** Trees and bone meal block by block | the list of blocks in Soulshale |
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
-| **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
+| **L7** Functions and flags for other plugins: plan in section 14, packages SG1 to SG5 | the next beta of Soulshale, and SoulKit's part |
 | **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e, L8f, L8g and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
@@ -1080,3 +1081,103 @@ None of them changes the structure.
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
 | Admins trust the WASM build like the native one | no protection after a crash until a reload; with the next layer 10 seconds in which only `cancel-on-crash` holds | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
+
+---
+
+## 14. The interface for other plugins (L7)
+
+*State: 2026-12-24, a plan. Nothing of it is built.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
+
+### 14.1 What plugins use of the original
+
+From WorldGuard's public [documentation for programmers](https://worldguard.enginehub.org/en/latest/developer/) and pages of plugins that use it, such as [mcMMO](https://wiki.mcmmo.org/plugin-integration/worldguard). How often each is used is our estimate **[A]**.
+
+| Use | How often | With SoulGuard |
+|---|---|---|
+| May this player build here? Bypass included, which has to be asked apart in the original | very | there: `services::may`, `may_area` |
+| A flag of their own: no experience here, no shops, no duels | very | extension (14.3), `flags.at` |
+| Which regions are at this place? | very | `regions.at` |
+| The value of one of our flags for a player | often | `flags.at` |
+| Players who enter and leave a region | often | there: `soulguard:cross`, `soulguard:crossed` |
+| Make, change, remove regions, people in them: renting, claims, arenas | often | `regions.change` |
+| Data of a region, all regions of a world: maps, shops | often | `region.get`, `regions.list` |
+| Regions that touch an area | sometimes | `regions.list` with `area` |
+| Permit a fight that a region refuses | sometimes | there: `soulguard:pvp` |
+| Something done again and again for players in a region with a flag | sometimes | `soulguard:crossed` and the plugin's own task |
+| Kinds of flags made by the plugin itself | rare | a flag of the kind `text`, which the plugin reads |
+
+### 14.2 Functions
+
+API `soulguard`, version 1.0.
+
+| Function | Request | Answer |
+|---|---|---|
+| `regions.at` (open) | `world`, `at`, or `places`: up to 1,000 | names, highest priority first; for `places` a list of them |
+| **`flags.at`** (open) | `flags`: names; `world`, `at` or `places`; `player` | the value of each flag as text, `null` where it has none |
+| `region.get` | `world`, `name` | everything the event `soulguard:region` has, as fields |
+| `regions.list` | `world`; `area`, `owner`, `member`; `after`, `count`, `only`: which fields | a page of regions |
+| **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index`: which change |
+| `player.bypass` | `player`, `world` | `true` or `false` |
+
+**`flags.at`** decides exactly as a handler does: priority, parents, region groups, the default. Without `player` the question is about a stranger. The bypass is not part of it, as in the original; `player.bypass` answers that.
+
+**`regions.change`**, each change with `name` and `do`:
+
+| `do` | Fields |
+|---|---|
+| `make` | `area`, or none for a template; `if-exists`: `refuse` (the default), `keep`, `replace`; and everything of `set` |
+| `set` | only what is to change: `area`, `priority`, `parent`, `flags` (text, or `null` to remove one), `groups`, `owners`, `members` as a whole, or `add-owners`, `remove-members` … for single ones |
+| `remove` | `children`: `remove` or `keep` them without a parent |
+
+- **All or nothing:** the changes are made on a copy of the world's regions and swapped in as one state (3.1). A thousand regions are one swap and one file, not a thousand.
+- **The same rules as for the commands,** except those about the player who types: names, bounds of section 20 of the specification, no circle of parents, readable flag values. Limits on how many regions a player may own are up to the caller.
+- **Saving** follows as for commands, once for many changes. There is no function to save.
+- **`soulguard:region` tells of these changes** like of all others, with a new key `by`: the id of the plugin.
+- **A world whose file has a mistake** answers `closed`. The original has a special set of regions for this case, which plugins forget.
+
+**Later, each as an addition:** the reason of a decision (`/soulguard why`), the settings of a world, reading regions near a player for maps while they walk.
+
+### 14.3 Flags of other plugins
+
+An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` answers `flags`, each with `name`, `kind`, `default`, `group`, `help`. Kinds in the first version: `state`, `switch`, `whole`, `decimal`, `text`, `list`, `place`.
+
+- **They are flags like ours:** `/rg flag`, suggestions with the name of the plugin, `/rg info`, region groups, parents, `regions.yml`, `soulguard:region`, `%soulguard_flag_<flag>%`.
+- **SoulGuard itself does nothing with them.** The plugin asks with `flags.at` when it matters.
+- **At any time,** not only before the start as in the original. Values for flags that nobody knows stay in the file as text already (3.6). When the flag appears, the regions that have such values are read once more, as one new state.
+- **If the plugin goes,** the flag stays known until the next start, and the values stay in the file for ever.
+- **A name twice:** the same kind is shared, as in the original; another kind, or a name of ours, is refused with a line in the log.
+- **Bounds:** the bits have 256 places, about 145 are ours, so there is room for about 110. Beyond that a flag is refused with a line in the log. If that is ever too few, foreign flags get a list of their own, since no handler asks for them.
+
+**Cost:** handlers do not know foreign flags, and what a region says about ours stays the same bits. A question between native plugins takes about 1 µs **[A]**: 0.35 for the call, the rest for the fields and 0.1 to 0.3 for the decision. For each broken block or each kill that is nothing. A plugin that wants to know for each player in each tick listens to `soulguard:crossed` and keeps the answer.
+
+### 14.4 Events
+
+- **`soulguard:cross` and `soulguard:crossed` follow whoever listens.** From the next release on Soulshale says whether anybody does (`has_handlers`, `HandlersChanged`). The setting `region-events` becomes `auto` (new default), `true` or `false`; files with a boolean stay valid. The hint to authors that they have to ask their users to switch it on goes.
+- **Published with `events.publish`,** so that a listener can ask for genuine ones only.
+
+### 14.5 The way through the code
+
+| Part | Holds |
+|---|---|
+| `crates/soulguard-api` (new) | requests, answers, `Flag<T>`, `Region`, the four events, `SoulGuard::extend` |
+| `soulguard-core/src/set/changes.rs` | what of `regions.change` is not there yet: many changes as one, which one failed |
+| `soulguard-core/src/flag/foreign.rs` (new) | the names behind our own list: a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 110 of them |
+| `soulguard/src/foreign/` (new) | functions, extension, settings `[api]` |
+
+### 14.6 Work packages
+
+| Package | Holds | Needs |
+|---|---|---|
+| **SG1** Changes | many changes as one state, without a server | nothing, works on beta.38 |
+| **SG2** Foreign flags | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
+| **SG3** Functions | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
+| **SG4** Extension | `describe`, arrival and loss of flags | SG2, SG3 |
+| **SG5** Events | 14.4 | the next beta only |
+
+**Test cases**
+
+- **SG1:** the 500th of 1,000 changes is refused and nothing has changed; a region and its child in one call, in either order; a circle of parents over three changes; `replace` keeps nothing of the old region; removing with children; two callers and a command at the same moment; one write of the file for 1,000 changes.
+- **SG2:** a value in the file before the flag is known, afterwards, and after a restart without the plugin; a value of the wrong kind stays as text; region groups and parents; the 257th flag; every decision of ours is the same with 100 foreign flags as without, in the table of situations; the benchmarks of 9.3 unchanged.
+- **SG3:** `flags.at` agrees with `/soulguard why` for all situations of the table; 1,000 places in one call; a closed world; pages while regions are removed; polygons with 4,096 corners; a WASM caller with and without the grant.
+- **SG4:** the plugin before and after SoulGuard; each reloaded; two plugins with one name; SoulGuard as WASM.
+- **SG5:** the first listener comes, the last one goes: the handlers of movement wake and rest; `false` stays silent.

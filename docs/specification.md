@@ -1026,7 +1026,7 @@ Entering and leaving is told only with `regions.region-events = true`. A plugin 
 
 ### 17.4 Service for plugins (later)
 
-A versioned table of functions: regions at a point, regions that touch a box, all regions of a world; one region with all data; test one or several flags for a player or a place; bypass; make, change, remove a region; register a flag with name, type, default, default group. Flags are registered while plugins load; afterwards the list is fixed, as in the original [D-F]. Two plugins with the same flag: same type is shared, another type is refused. Only for native plugins; WASM plugins use contract, events and placeholders.
+Functions that native, WASM and Java plugins call through the server: regions at a point, regions that touch a box, all regions of a world; one region with all data; one or several flags for a player or a place; bypass; make, change, remove regions; add a flag with name, type, default, default group. Flags can be added at any time, not only before the start as in the original [D-F]. Two plugins with the same flag: same type is shared, another type is refused. The plan is section 14 of the architecture.
 
 The first version already keeps flags in one list with one entry each, so that this comes without a rebuild.
 
@@ -1169,7 +1169,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | What | When | Why |
 |---|---|---|
 | Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
-| Service for plugins, flags of other plugins (17.4) | **later, with SoulPlots or the first plugin that asks** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
+| Service for plugins, flags of other plugins (17.4) | **later, planned in section 14 of the architecture** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **later, as soon as `may_area` is there** | Waits for Soulshale. |
 | `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
 | `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
