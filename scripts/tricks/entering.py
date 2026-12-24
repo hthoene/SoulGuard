@@ -135,6 +135,8 @@ def jumping(t):
 def chorus(t):
     t.flag(entry="deny")
     ben = t.ben
+    # In creative mode the fruit would not be gone afterwards.
+    t.mode(ben, "survival")
 
     def fruit(stage):
         """Leads anywhere within eight blocks, so it takes a few."""
@@ -142,7 +144,9 @@ def chorus(t):
             stage.stand(ben, -0.7, 0.5)
             stage.hold(ben, "chorus_fruit[!use_cooldown]")
             ben.do("use main")
-            time.sleep(1.9)
+            # Eating takes 1.6 seconds, on a busy server more.
+            t.becomes(stage, ["unless items entity Ben hotbar.0 *"], 15)
+            ben.settle()
             # A game tells at once where it is now.
             ben.do("look -90 0")
             if stays_in(stage):
@@ -150,6 +154,7 @@ def chorus(t):
         return False
 
     t.both("a chorus fruit", None, act=fruit)
+    t.mode(ben, "creative")
     t.flag(entry=None)
 
 

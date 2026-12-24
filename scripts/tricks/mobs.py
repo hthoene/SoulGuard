@@ -32,11 +32,20 @@ def wither(t):
             stage.server.say(f"damage {id} 1 minecraft:player_attack by Ben")
             time.sleep(0.3)
 
-    # It hunts whoever hurts it, and then Ben, who may not, would be behind it.
-    t.both("a wither breaks blocks", [BROKEN], [GLASS], come, wait=4)
+    # It would soon be somewhere else, so it stands in a cage it cannot break. It has to see Ben, with
+    # eyes almost three blocks up, and does not fit through the two slits.
+    slits = [f"fill ~1 ~{y} ~-1 ~5 ~{y} ~2 air" for y in (0, 2)]
+    before = ["fill ~1 ~-1 ~-1 ~5 ~4 ~2 barrier hollow", *slits, GLASS]
+    # It hunts whoever hurts it, but nobody in creative mode. Then it counts as a member where it is.
+    t.both("a wither that hunts nobody breaks blocks", [BROKEN], before, come, inside=True, wait=4)
     t.flag(wither_damage="deny")
-    t.both("a wither, flag denies", [BROKEN], [GLASS], come, wait=4)
+    t.both("a wither, flag denies", [BROKEN], before, come, wait=4)
     t.flag(wither_damage=None)
+    t.mode(t.ben, "survival")
+    t.server.say("effect give Ben resistance 60 4")
+    t.both("a wither that hunts Ben breaks blocks", [BROKEN], before, come, wait=4)
+    t.server.say("effect clear Ben")
+    t.mode(t.ben, "creative")
 
 
 @case("dragon")
