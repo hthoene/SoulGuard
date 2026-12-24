@@ -274,7 +274,7 @@ mod tests {
         assert_eq!(players("players_in_region_inn"), Some(0));
         assert_eq!(players("players_in_region_%"), Some(0));
         assert_eq!(players("region"), None);
-        assert_eq!(read(BEN, 5, "flag_fly"), None);
+        assert_eq!(read(BEN, 5, "flag_worth"), None);
         assert_eq!(read(BEN, 5, "colour"), None);
     }
 }

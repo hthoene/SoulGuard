@@ -95,7 +95,7 @@ mod tests {
     use soulkit::config::Section as _;
 
     use super::*;
-    use crate::flag::{FROSTWALKER, GODMODE};
+    use crate::flag::{FLY, FROSTWALKER, GODMODE};
 
     #[test]
     fn only_extra_flags_can_be_switched_off() {
@@ -109,7 +109,7 @@ mod tests {
             (off.names(), problems),
             (&["godmode", "fly", "frostwalker"][..], 0)
         );
-        assert_eq!(*off.flags(), FlagSet::of(&[GODMODE, FROSTWALKER]));
+        assert_eq!(*off.flags(), FlagSet::of(&[GODMODE, FLY, FROSTWALKER]));
         assert_eq!(read("'pvp'"), (SwitchedOff::default(), 1));
     }
 }

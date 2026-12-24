@@ -39,7 +39,7 @@ mod set;
 mod table;
 mod value;
 
-pub use entries::{Entries, Sound, repeat};
+pub use entries::{Effect, Entries, Sound, repeat};
 pub use extra::*;
 pub use group::{Group, Standing};
 pub use list::{Default, Flag, Note};
@@ -51,4 +51,4 @@ pub use players::*;
 pub use protection::*;
 pub use set::FlagSet;
 pub use table::{Flags, Unread};
-pub use value::{GameMode, Kind, Level, MAX_ENTRIES, Place, State, Value, Weather, Wrong};
+pub use value::{GameMode, Glide, Kind, Level, MAX_ENTRIES, Place, State, Value, Weather, Wrong};

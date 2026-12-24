@@ -1,8 +1,9 @@
-"""The extra flags of docs/extra-flags.md. Part of `server.py test`, on three servers of its own: `Trial` has
+"""The extra flags of docs/extra-flags.md. Part of `server.py test`, on servers of its own: `Trial` has
 the switches, each once where it is deny and once in the open, `Ways` commands, teleports and sounds, `Doors`
-who may enter.
+who may enter, `Felt` flying, speeds and effects.
 """
 
+import re
 import time
 
 from trial_neighbour import install
@@ -706,3 +707,224 @@ class Doors(Ways):
         self.out()
         told, is_inside = self.comes(DUO)
         self.check((told, is_inside) == ([IS_FULL], False), f"and counts like all others: {told}")
+
+
+SKY, LAND, STAGE, FAST, WINGS, NET, BREW, DRY, ALL = range(100, 280, 20)
+FELT = f"""regions:
+  sky: {{{box(SKY)}, flags: {{fly: allow}}}}
+  land: {{{box(LAND)}, flags: {{fly: deny}}}}
+  stage: {{{box(STAGE)}, flags: {{fly: deny, game-mode: creative}}}}
+  fast: {{{box(FAST)}, flags: {{walk-speed: 0.6, fly-speed: 5.0}}}}
+  wings: {{{box(WINGS)}, flags: {{glide: FORCE}}}}
+  net: {{{box(NET)}, flags: {{glide: deny}}}}
+  brew: {{{box(BREW)}, flags: {{give-effects: ['minecraft:strength 1 false', 'minecraft:speed 0 true']}}}}
+  dry: {{{box(DRY)}, flags: {{blocked-effects: ['minecraft:speed', 'minecraft:poison']}}}}
+  all: {{{box(ALL)}, flags: {{fly: allow, walk-speed: 1.0, give-effects: ['minecraft:strength 0 false'], blocked-effects: ['minecraft:speed']}}}}
+"""
+
+
+class Felt(Ways):
+    """What holds inside of regions, and that it goes back."""
+
+    def run(self):
+        self.server = self.new_server(self.wasm, trial="-felt")
+        self.config = next((self.server.folder / "plugins").rglob("config.toml"))
+        self.server.stop()
+        self.config.write_text(SETTINGS)
+        world = self.config.parent / "worlds/world"
+        world.mkdir(parents=True, exist_ok=True)
+        (world / "regions.yml").write_text(FELT)
+        self.begin()
+        wrong = [line for line in self.server.lines if "regions.yml:" in line]
+        self.check(not wrong, f"all values are read: {wrong}")
+        self.mode("survival")
+        self.flight()
+        self.speeds()
+        self.gliding()
+        self.given()
+        self.blocked()
+        self.dead()
+        self.killed()
+        self.without_plugin()
+        self.at_rest(world / "regions.yml", ("Glide", "Status"))
+        self.server.stop()
+        if self.failed:
+            raise SystemExit(f"{len(self.failed)} of the extra flags: {self.failed}")
+
+    def begin(self):
+        self.server = self.new_server(self.wasm, again=True, trial="-felt")
+        self.server.ask(f"forceload add 0 0 {ALL + 19} 19", "force loaded|[Nn]o chunks")
+        while not self.is_so(f"if loaded {ALL + 19} 0 19"):
+            time.sleep(0.1)
+        self.ben = self.new_player(self.server, "Ben")
+
+    def has(self, *names):
+        """Numbers of Ben's data, and of effects their level and ticks."""
+        data = self.server.ask("data get entity Ben", "entity data: ")
+        values = []
+        for name in names:
+            if name[0].isupper() or name in ("mayfly", "walkSpeed", "flySpeed"):
+                found = re.search(rf"\b{name}: (-?[0-9.]+)", data)
+                values.append(float(found[1]) if found else None)
+                continue
+            effect = re.search(rf'\{{[^{{}}]*id: "minecraft:{name}"[^{{}}]*\}}', data)
+            number = lambda key: int((re.search(rf"\b{key}: (-?\d+)", effect[0]) or (0, 0))[1])
+            values.append((number("amplifier"), number("duration")) if effect else None)
+        return values
+
+    def gets(self, what, names, is_right, seconds=5):
+        """What Ben has comes a moment after the step, because it is noted down before."""
+        end = time.monotonic() + seconds
+        while not (is_there := is_right(*(now := self.has(*names)))) and time.monotonic() < end:
+            time.sleep(0.05)
+        self.check(is_there, f"{what}: {now}")
+
+    def flies(self, what, can):
+        self.gets(what, ["mayfly"], lambda now: now == can)
+
+    def flight(self):
+        for x, can, where in ((OPEN, 0, "outside"), (SKY, 1, "fly allow"), (OPEN, 0, "outside again")):
+            self.out(x + 5.5)
+            self.flies(f"{where} Ben can fly or not", can)
+        self.mode("creative")
+        self.out(LAND + 5.5)
+        self.flies("fly deny holds in creative mode", 0)
+        self.mode("spectator")
+        self.flies("but not for spectators", 1)
+        self.mode("creative")
+        self.flies("a new game mode inside changes nothing", 0)
+        self.out()
+        self.flies("flight comes back outside", 1)
+        self.mode("survival")
+        self.out(STAGE + 5.5)
+        self.check(self.becomes("if entity @a[name=Ben,gamemode=creative]"), "game-mode and fly together: Ben is in creative mode there")
+        self.flies("without flying", 0)
+        self.out()
+        self.check(self.becomes("if entity @a[name=Ben,gamemode=survival]"), "and in survival mode outside")
+        self.flies("without flying either", 0)
+        self.server.ask("op Ben", "operator")
+        self.out(SKY + 5.5)
+        time.sleep(0.5)
+        self.flies("fly does not hold with bypass", 0)
+        self.server.ask("deop Ben", "operator")
+        self.out()
+
+    def speeds(self):
+        names = ["walkSpeed", "flySpeed"]
+        near = lambda *wanted: lambda *now: all(abs(a - b) < 0.001 for a, b in zip(now, wanted))
+        self.out(FAST + 5.5)
+        self.gets("walk-speed and fly-speed", names, near(0.3, 0.5))
+        self.server.ask("rg flag -w world fast walk-speed -- -2", "is now|walk-speed")
+        self.gets("a new value counts at once", names, near(-0.5, 0.5))
+        self.out()
+        self.gets("the game's speeds come back", names, near(0.1, 0.05))
+
+    def glides(self, *lines):
+        for line in lines:
+            self.ben.do(line)
+        time.sleep(0.4)
+        return self.has("FallFlying")[0]
+
+    def gliding(self):
+        self.out(WINGS + 5.5)
+        done = self.glides("fall 0"), self.glides("hover 2", "hover 2.5"), self.glides("fall 0")
+        self.check(done == (0, 1, 0), f"glide force: only in the air: {done}")
+        self.out()
+        self.check(self.glides("hover 2", "hover 2.5") == 0, "and nobody glides without elytra outside")
+        self.ben.do("fall 0")
+        self.holds("elytra", "armor.chest")
+        done = []
+        for x in (OPEN, NET):
+            self.out(x + 5.5)
+            done.append(self.glides("hover 2", "hover 2.5", "glide"))
+            if x == OPEN:
+                self.server.say(f"tp Ben {NET + 5.5} {Y + 3} 5.5")
+                time.sleep(0.5)
+                done.append(self.has("FallFlying")[0])
+        self.check(done == [1, 0, 0], f"glide deny: elytra work outside, end on the way in and do not open inside: {done}")
+        self.ben.do("fall 0")
+        self.holds("air", "armor.chest")
+        self.out()
+
+    def drinks(self, what, seconds=100, level=3):
+        self.server.ask(f"effect give Ben {what} {seconds} {level}", "Applied|[Uu]nable")
+
+    def given(self):
+        both = ["strength", "speed"]
+        is_given = lambda strength, speed: strength == (1, -1) and speed == (0, -1)
+        self.drinks("speed")
+        self.out(BREW + 5.5)
+        self.gets("give-effects", both, is_given)
+        self.out()
+        self.gets("the earlier effect comes back", both, lambda strength, speed: not strength and speed and speed[0] == 3 and 1500 < speed[1] < 2000)
+        self.out(BREW + 5.5)
+        self.gets("again", both, is_given)
+        self.server.ask("effect clear Ben", "no effects to remove")
+        self.check(is_given(*self.has(*both)), "a command does not take them away inside")
+        self.out()
+        self.gets("but ends the earlier one", both, lambda *now: now == (None, None))
+
+    def blocked(self):
+        both = ["speed", "poison"]
+        self.drinks("speed")
+        self.out(DRY + 5.5)
+        self.gets("blocked-effects", both, lambda *now: now == (None, None))
+        self.drinks("poison", 60, 0)
+        self.check(self.has(*both) == [None, None], "nor does one work that is given inside")
+        self.drinks("haste", 60, 0)
+        self.check(self.has("haste")[0] is not None, "others do")
+        self.ben.leave()
+        self.server.wait_for("Ben lost connection", 10)
+        self.ben = self.new_player(self.server, "Ben")
+        self.gets("the same after joining again", both, lambda *now: now == (None, None))
+        self.out()
+        self.gets("both are there outside", both, lambda speed, poison: speed and poison and speed[0] == 3 and poison[1] < 1200)
+        self.server.ask("effect clear Ben", "Removed")
+
+    def dead(self):
+        self.server.ask(f"spawnpoint Ben {BREW + 5} {Y} 5", "spawn point")
+        self.out(BREW + 5.5)
+        self.gets("effects before death", ["strength"], lambda now: now == (1, -1))
+        self.server.ask("kill Ben", "Killed")
+        time.sleep(0.3)
+        self.ben.do("respawn")
+        self.gets("and after it", ["strength"], lambda now: now == (1, -1))
+        self.out()
+
+    HELD = ("mayfly", "walkSpeed", "strength", "speed")
+
+    def holds_all(self):
+        self.gets("all at once", self.HELD, lambda flies, walks, strength, speed: flies == 1 and walks == 0.5 and strength == (0, -1) and not speed)
+
+    def is_free(self, what):
+        self.out()
+        self.gets(what, self.HELD, lambda flies, walks, strength, speed: flies == 0 and abs(walks - 0.1) < 0.001 and not strength and speed and speed[0] == 3)
+
+    def crash(self):
+        self.drinks("speed", 900)
+        self.out(ALL + 5.5)
+        self.holds_all()
+        self.server.ask("save-all flush", "Saved")
+        self.server.process.kill()
+        self.server.process.wait(10)
+        self.ben.process.kill()
+
+    def killed(self):
+        self.crash()
+        self.begin()
+        self.holds_all()
+        self.is_free("after a crash everything comes back")
+
+    def without_plugin(self):
+        self.crash()
+        plugin = next(path for path in (self.server.folder / "plugins").rglob("soulguard.*") if path.suffix in (".soul", ".wasm"))
+        aside = self.server.folder / plugin.name
+        plugin.rename(aside)
+        self.begin()
+        # The game itself gives flight by the game mode when somebody joins.
+        self.gets("without the plugin Ben stays as they were", ["walkSpeed", "speed"], lambda walks, speed: walks == 0.5 and not speed)
+        self.ben.leave()
+        self.server.stop()
+        aside.rename(plugin)
+        self.begin()
+        self.is_free("with the plugin again, too")

@@ -31,6 +31,8 @@ pub enum Kind {
     Weather,
     /// A place with the direction one looks there.
     Place,
+    /// `allow`, `deny` or `force`.
+    Glide,
     /// A level of experience, or what a placeholder stands for: `5 XP`, `30 %plugin_name%`.
     Level,
     /// A permission, one word.
@@ -60,6 +62,8 @@ pub enum Value {
     Weather(Weather),
     /// Of [`Kind::Place`].
     Place(Arc<Place>),
+    /// Of [`Kind::Glide`].
+    Glide(Glide),
     /// Of [`Kind::Level`].
     Level(Arc<Level>),
     /// Of [`Kind::List`].
@@ -73,6 +77,17 @@ pub enum State {
     Allow,
     /// Refused.
     Deny,
+}
+
+/// What happens to players in the air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Glide {
+    /// What the game does.
+    Allow,
+    /// They do not glide.
+    Deny,
+    /// They glide, with elytra or without.
+    Force,
 }
 
 /// A place in a world.
@@ -113,6 +128,20 @@ impl State {
         match self {
             Self::Allow => "allow",
             Self::Deny => "deny",
+        }
+    }
+}
+
+impl Glide {
+    /// All of them.
+    pub const ALL: [Self; 3] = [Self::Allow, Self::Deny, Self::Force];
+
+    /// As it stands in files and commands.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Allow => "allow",
+            Self::Deny => "deny",
+            Self::Force => "force",
         }
     }
 }
@@ -194,6 +223,10 @@ impl Value {
                 () => None,
             },
             Kind::Place => Place::parse(word, world).map(|place| Self::Place(Arc::new(place))),
+            Kind::Glide => Glide::ALL
+                .into_iter()
+                .find(|glide| is(glide.name()))
+                .map(Self::Glide),
             Kind::Level => Level::parse(word).map(|level| Self::Level(Arc::new(level))),
             Kind::Permission => is_permission(word).then(|| Self::Text(word.into())),
             Kind::Count => {
@@ -246,6 +279,7 @@ impl Value {
             Self::GameMode(_) => kind == Kind::GameMode,
             Self::Weather(_) => kind == Kind::Weather,
             Self::Place(_) => kind == Kind::Place,
+            Self::Glide(_) => kind == Kind::Glide,
             Self::Level(_) => kind == Kind::Level,
             Self::List(_) => matches!(kind, Kind::List(_)),
         }
@@ -269,6 +303,7 @@ impl fmt::Display for Value {
                 let [x, y, z] = place.at;
                 write!(f, "{x},{y},{z},{},{}", place.yaw, place.pitch)
             }
+            Self::Glide(glide) => f.write_str(glide.name()),
             Self::List(list) => {
                 for (index, entry) in list.iter().enumerate() {
                     f.write_str(if index == 0 { "" } else { "," })?;
@@ -330,6 +365,8 @@ mod tests {
             (Kind::Time, "+", None),
             (Kind::GameMode, "CREATIVE", Some("creative")),
             (Kind::Weather, "downfall", Some("rain")),
+            (Kind::Glide, "FORCE", Some("force")),
+            (Kind::Glide, "yes", None),
             (Kind::Level, "5", Some("5 XP")),
             (Kind::Level, " 5  xp ", Some("5 XP")),
             (Kind::Level, "30 %player_level%", Some("30 %player_level%")),

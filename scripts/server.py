@@ -343,7 +343,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_chunks, test_halt)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_chunks, test_halt)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -362,7 +362,7 @@ BROKEN = """regions:
 def regions(count):
     """Regions as somebody writes them by hand, the first ones with what SoulGuard does not know."""
     first = """regions:
-  town: {type: cuboid, min: {x: 0, y: 0, z: 0}, max: {x: 99, y: 99, z: 99}, flags: {fly: allow}}
+  town: {type: cuboid, min: {x: 0, y: 0, z: 0}, max: {x: 99, y: 99, z: 99}, flags: {worth: 5}}
 """
     plot = "  p{0}: {{type: cuboid, min: {{x: {0}, y: 0, z: 0}}, max: {{x: {0}, y: 9, z: 9}}, parent: town}}\n"
     return first + "".join(plot.format(number) for number in range(1, count))
@@ -808,7 +808,7 @@ def test_build(wasm):
     (town.parent / "config.toml").write_text("commands.familiar-names = false\n" + WORLD_SETTINGS + BORDERS)
     server = Server(wasm, again=True)
     saw(r"world is loaded\. Regions: 3\.")
-    saw(r"worlds/world/regions\.yml:2: fly: Unknown flag")
+    saw(r"worlds/world/regions\.yml:2: worth: Unknown flag")
     saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
     saw(r"worlds/world/config\.toml: strict\.copper-golems does nothing yet")
     saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
@@ -816,7 +816,7 @@ def test_build(wasm):
 
     ask("rg save -w world", r"world is saved\. Regions: 3\.")
     text = town.read_text()
-    check("fly: allow" in text and text.startswith("# The regions"), "the file is written in full")
+    check("worth: 5" in text and text.startswith("# The regions"), "the file is written in full")
     backups = list((town.parent / "backups").iterdir())
     check([backup.read_text() for backup in backups] == [regions(3)], "the file from before is a backup")
     edited = text.replace("    p2:", "    p3: {type: global}\n    p2:")
@@ -894,6 +894,10 @@ def test_doors(wasm):
     trial_extra.Doors(wasm, Server, Player, report).run()
 
 
+def test_felt(wasm):
+    trial_extra.Felt(wasm, Server, Player, report).run()
+
+
 def test_commands(wasm):
     trial_commands.Trial(wasm, Server, Player, report).run()
 
@@ -929,13 +933,13 @@ def try_import(server, wasm, config, ask, check):
     ask("soulguard import -n -w castle=world", r"Nothing has changed yet")
     check(config.read_text() == before, "-n changes nothing")
     ask("soulguard import -w castle=world", r"world: regions taken over: 3\.")
-    server.wait_for(r"world: fly: SoulGuard does not know this flag.*town", 10)
+    server.wait_for(r"world: worth: SoulGuard does not know this flag.*town", 10)
     server.wait_for(r"config\.yml:3: summary-on-start: ", 10)
     server.wait_for(r"world: blacklist taken over, sections: 1\.", 10)
     server.wait_for(r"blacklist\.txt:3: on-fly: ", 10)
     server.wait_for(r"The whole list is in import-report\.txt", 10)
     check(config.read_text() == before.replace("block-lighter = false", "block-lighter = true"), "one setting changed")
-    check("fly: allow" in (config.parent / "worlds/world/regions.yml").read_text(), "the regions are in the file")
+    check("worth: 5" in (config.parent / "worlds/world/regions.yml").read_text(), "the regions are in the file")
     ask("rg info -w world p2", r"Parents: .*town")
     ask("soulguard import -w castle=world", r"There are regions already: world")
     ask("soulguard import -f -w castle=world", r"world: regions taken over: 0, here already: 3")

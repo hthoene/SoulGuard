@@ -4,11 +4,11 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
-    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GODMODE, INVINCIBLE, ITEM_DURABILITY, JOIN_LOCATION,
-    LIGHTNING_DAMAGE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT, RESPAWN_LOCATION,
-    SEND_CHAT, SPAWN,
+    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GLIDE, GODMODE, INVINCIBLE, ITEM_DURABILITY,
+    JOIN_LOCATION, LIGHTNING_DAMAGE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT,
+    RESPAWN_LOCATION, SEND_CHAT, SPAWN,
 };
-use soulguard_core::rule::{chat, weather};
+use soulguard_core::rule::{chat, movement as passing, weather};
 use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
 use soulguard_core::view::{Needs, View};
 use soulkit_protect::{Action, Follow, Origin};
@@ -173,13 +173,15 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
                 movement::Topic::Teleport => needs.moves.refuses_teleports,
                 _ => needs.moves.refuses_steps,
             };
-            topic.is_needed(asks, needs.moves.follows)
+            let has_effects = needs.flags.meets(&passing::EFFECTS);
+            topic.is_needed(asks, needs.moves.follows, has_effects)
         }
         Need::Own(topic) => match topic {
             Topic::Chat => has(SEND_CHAT) || has(RECEIVE_CHAT),
             Topic::Command => needs.flags.meets(&chat::COMMANDS),
             Topic::Respawn => has(SPAWN) || has(RESPAWN_LOCATION),
             Topic::Appear => has(JOIN_LOCATION),
+            Topic::Glide => has(GLIDE),
             Topic::Regenerate => {
                 has(NATURAL_HEALTH_REGEN) || any(|set| set.default.disable_health_regain)
             }
@@ -260,7 +262,7 @@ mod tests {
 
     /// Two that any region wakes, two more that a closed world wakes, and others that only a flag
     /// wakes.
-    const SOME: [Need; 34] = [
+    const SOME: [Need; 36] = [
         Need::Shared(handler::Topic::Break),
         Need::Shared(handler::Topic::Place),
         Need::Shared(handler::Topic::PickUp),
@@ -270,10 +272,12 @@ mod tests {
         Need::Movement(movement::Topic::Ride),
         Need::Movement(movement::Topic::Moved),
         Need::Movement(movement::Topic::Arrive),
+        Need::Movement(movement::Topic::Status),
         Need::Own(Topic::Chat),
         Need::Own(Topic::Command),
         Need::Own(Topic::Respawn),
         Need::Own(Topic::Appear),
+        Need::Own(Topic::Glide),
         Need::Own(Topic::Regenerate),
         Need::Own(Topic::Hunger),
         Need::Own(Topic::Experience),
@@ -347,6 +351,10 @@ mod tests {
         assert_eq!(wanted_with("teleport-on-exit", "1,2,3"), follows);
         assert_eq!(wanted_with("command-on-entry", "spawn"), follows);
         assert_eq!(wanted_with("play-sounds", "music.game -1"), follows);
+        assert_eq!(wanted_with("fly", "deny"), follows);
+        let more = |topic| format!("{follows} {topic}");
+        assert_eq!(wanted_with("glide", "force"), more("Glide"));
+        assert_eq!(wanted_with("blocked-effects", "speed"), more("Status"));
         for flag in ["entry-permission", "entry-min-level"] {
             assert_eq!(wanted_with(flag, "5"), "Step Teleport Ride");
         }

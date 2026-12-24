@@ -222,6 +222,8 @@
   "soulguard.region.value.default-build": "like building",
   "soulguard.region.value.default-nothing": "nothing",
   "soulguard.region.value.default-text": "the usual text",
+  "soulguard.region.value.effect-names": "names of status effects such as poison, with commas between them",
+  "soulguard.region.value.effects": "<effect> [strength] [particles], such as speed 1 true; strength 0 is level I, and several have commas between them",
   "soulguard.region.value.empty": "empty",
   "soulguard.region.value.for": ", for %s",
   "soulguard.region.value.from": " (from %s)",

@@ -6,6 +6,7 @@ mod blacklist;
 mod blocks;
 mod chat;
 mod experience;
+pub mod gliding;
 mod halt;
 mod health;
 mod life;
@@ -45,6 +46,8 @@ pub enum Topic {
     Respawn,
     /// Where players who join appear.
     Appear,
+    /// Gliding with elytra or without.
+    Glide,
     /// Healing by itself.
     Regenerate,
     /// Getting hungry.
@@ -121,6 +124,7 @@ pub fn register(load: &mut Load<SoulGuard, Concurrent>, wake: &mut Wake<Need>) -
 pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
     chat::register(handlers)?;
     respawn::register(handlers)?;
+    gliding::register(handlers)?;
     health::register(handlers)?;
     experience::register(handlers)?;
     players::register(handlers)?;

@@ -155,6 +155,11 @@ fn value(flag: Flag) -> &'static str {
         Kind::GameMode => "a game mode",
         Kind::Weather => "`clear`, `rain`",
         Kind::Place => "`here`, or `x,y,z`",
+        Kind::Glide => "`allow`, `deny`, `force`",
+        Kind::List(Entries::Effects) => {
+            "`<effect> [strength] [particles]`, several with commas between them; strength 0 is level I"
+        }
+        Kind::List(Entries::EffectNames) => "status effects, with commas",
         Kind::Level => "`<number> XP`, or `<number> %placeholder%`",
         Kind::Permission => "a permission",
         Kind::Count => "a whole number from 0 on",
