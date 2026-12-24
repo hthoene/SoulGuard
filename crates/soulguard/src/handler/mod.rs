@@ -23,8 +23,7 @@ use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit::pos::BlockPos;
 use soulkit_protect_server::Wake;
-use soulkit_server::sdk::event::EventKind;
-use soulkit_server::sdk::{Concurrent, Ctx, Load, Location, Priority, Result, Uuid, WorldHandle};
+use soulkit_server::sdk::{Concurrent, Ctx, Load, Location, Result, Uuid, WorldHandle};
 use soulkit_server::worlds;
 
 use crate::needs::Need;
@@ -99,45 +98,29 @@ pub enum Topic {
 /// Subscribes to all of them. They rest until something needs them. One that rests is called all the
 /// same while another handler of its event is awake, so each asks its flags and settings itself.
 pub fn register(load: &mut Load<SoulGuard, Concurrent>, wake: &mut Wake<Need>) -> Result<()> {
-    let mut handlers = Handlers { load, wake };
-    chat::register(&mut handlers)?;
-    respawn::register(&mut handlers)?;
-    health::register(&mut handlers)?;
-    experience::register(&mut handlers)?;
-    players::register(&mut handlers)?;
-    mobs::register(&mut handlers)?;
-    access::register(&mut handlers)?;
-    blocks::register(&mut handlers)?;
-    life::register(&mut handlers)?;
-    potions::register(&mut handlers)?;
-    trampling::register(&mut handlers)?;
-    weather::register(&mut handlers)?;
+    add_all(&mut Handlers::new(load, wake))?;
     wake.rest(|_| false);
     Ok(())
 }
 
-/// Where the topics register their handlers.
-struct Handlers<'a> {
-    load: &'a mut Load<SoulGuard, Concurrent>,
-    wake: &'a mut Wake<Need>,
+/// All of them; [`register`] takes them in.
+pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
+    chat::register(handlers)?;
+    respawn::register(handlers)?;
+    health::register(handlers)?;
+    experience::register(handlers)?;
+    players::register(handlers)?;
+    mobs::register(handlers)?;
+    access::register(handlers)?;
+    blocks::register(handlers)?;
+    life::register(handlers)?;
+    potions::register(handlers)?;
+    trampling::register(handlers)?;
+    weather::register(handlers)
 }
 
-impl Handlers<'_> {
-    fn add<E: EventKind>(
-        &mut self,
-        topic: Topic,
-        handle: impl Fn(&SoulGuard, &Ctx<'_>, &mut E::Event<'_>) + Send + Sync + 'static,
-    ) -> Result<()> {
-        let on = self.load.on::<E>();
-        let on = on.priority(Priority::LOW).ignore_cancelled();
-        let subscription = on.handle(move |plugin, ctx, event| {
-            handle(plugin, ctx, event);
-            Ok(())
-        })?;
-        self.wake.add(Need::Own(topic), subscription);
-        Ok(())
-    }
-}
+/// Where the topics register their handlers.
+type Handlers<'a> = soulkit_protect_server::Handlers<'a, SoulGuard, Need>;
 
 impl SoulGuard {
     /// Runs `ask` on the place of a player.

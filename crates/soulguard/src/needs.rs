@@ -12,8 +12,10 @@ use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
 use soulguard_core::view::{Needs, View};
 use soulkit_protect::{Action, Follow, Origin};
 use soulkit_protect_server::{Contract, Wake, handler, movement};
+use soulkit_server::by_target;
 
 use crate::contract::Answering;
+use crate::grants::Grants;
 use crate::handler::Topic;
 use crate::movement::Movement;
 
@@ -34,6 +36,12 @@ impl From<handler::Topic> for Need {
     }
 }
 
+impl From<Topic> for Need {
+    fn from(topic: Topic) -> Self {
+        Self::Own(topic)
+    }
+}
+
 impl From<movement::Topic> for Need {
     fn from(topic: movement::Topic) -> Self {
         Self::Movement(topic)
@@ -51,6 +59,7 @@ pub struct Handlers {
     contract: OnceLock<Contract<Answering>>,
     /// Counts the states so far.
     changes: AtomicU64,
+    grants: Grants,
 }
 
 impl Handlers {
@@ -60,12 +69,20 @@ impl Handlers {
             movement: OnceLock::new(),
             contract: OnceLock::new(),
             changes: AtomicU64::new(0),
+            grants: Grants::default(),
         }
     }
 
     /// Who follows players from now on.
     pub fn follow_with(&self, movement: Movement) {
         self.movement.get_or_init(|| movement);
+    }
+
+    /// Looks afresh what holds around a player.
+    pub fn look_at(&self, player: u128) {
+        if let Some(movement) = self.movement.get() {
+            movement::look_at(movement, player);
+        }
     }
 
     /// Who answers other plugins from now on.
@@ -101,6 +118,10 @@ impl Follow<View> for Handlers {
         self.wake.rest(|need| wants(now, &needs, need));
         if let Some(movement) = self.movement.get() {
             movement::look(movement, needs.moves.follows);
+            if by_target(false, true) {
+                let is_needed = |topic| wants(now, &needs, Need::Own(topic));
+                self.grants.tell(&movement.texts, is_needed);
+            }
         }
     }
 }
@@ -163,7 +184,9 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Hang => names(|blocks| &blocks.hang),
             Topic::LavaSpread => names(|blocks| &blocks.below_lava),
             Topic::SnowFall => names(|blocks| &blocks.below_snow),
-            Topic::Safety => has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe),
+            Topic::Safety => {
+                view.has_gods || has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe)
+            }
             Topic::Joining => any(is_anybody_a_god),
             Topic::Deaths => any(|set| set.player_damage.disable_death_messages),
             Topic::Lightning => view.asks(Action::LightByLightning),
@@ -391,6 +414,10 @@ mod tests {
         assert_eq!(lava, [safety]);
         let gods = needs(|all| all.auto_invincible = true);
         assert_eq!(gods, [safety, Need::Own(Topic::Joining)]);
+        let mut view = View::default();
+        assert!(!wants(&view, &view.needs(), safety));
+        view.has_gods = true;
+        assert!(wants(&view, &view.needs(), safety));
         let bats = needs(|all| all.mobs.block_creature_spawn = vec!["minecraft:bat".into()]);
         let transform = Need::Own(Topic::Transform);
         assert_eq!(bats, [Need::Shared(Shared::Appear), transform]);

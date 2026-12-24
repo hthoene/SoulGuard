@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use soulguard_commands::{COMMANDS, Effect, Seen, Server, migrate_uuids};
+use soulguard_commands::{COMMANDS, Effect, Running, Seen, Server, migrate_uuids};
 use soulguard_core::settings;
 use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
@@ -18,13 +18,13 @@ use crate::around::{self, Around};
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
-use crate::handler::{Causes, access};
+use crate::handler::Causes;
 use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
-use crate::nodes;
 use crate::wand;
 use crate::worlds::Worlds;
+use crate::{deeds, nodes, why};
 
 /// Below the plugin's folder: the earlier game modes of players a region has given another one.
 const PLAYERS: &str = "players";
@@ -45,7 +45,7 @@ pub struct SoulGuard {
     /// Tells other plugins.
     pub(crate) events: Events,
     /// The server as commands see it.
-    around: Around,
+    pub(crate) around: Around,
 }
 
 impl ConcurrentPlugin for SoulGuard {
@@ -64,8 +64,15 @@ impl ConcurrentPlugin for SoulGuard {
         crate::handler::register(load, &mut wake)?;
         let events = Events::new(load)?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
+        let running = Running::default();
         let palette = settings.colors.palette();
-        let worlds = Worlds::new(folder, settings, Handlers::new(wake), events);
+        let worlds = Worlds::new(
+            folder,
+            settings,
+            Handlers::new(wake),
+            events,
+            running.clone(),
+        );
         let (own, performing) = (worlds.clone(), worlds.clone());
         let bypass = Bypass {
             worlds: worlds.clone(),
@@ -85,6 +92,7 @@ impl ConcurrentPlugin for SoulGuard {
             move |_| Seen {
                 view: own.view(),
                 server: Arc::clone(&server),
+                running: running.clone(),
             },
             move |effect, ask| {
                 match effect {
@@ -112,6 +120,15 @@ impl ConcurrentPlugin for SoulGuard {
                             vec![around::cannot_select()]
                         });
                     }
+                    Effect::Do {
+                        deed,
+                        players,
+                        is_told,
+                    } => {
+                        asked.do_to(deed, players, is_told, (ask.sender(), ask.later()))?;
+                    }
+                    Effect::Stack(player) => deeds::stack(player, ask.later())?,
+                    Effect::Why(question) => why::answer(&asked.bypass, question, ask.later())?,
                     Effect::Teleport { to, line, text } => {
                         if let Sender::Player(player) = ask.sender() {
                             asked.teleport(player, to, line, text, ask.later())?;
@@ -125,7 +142,7 @@ impl ConcurrentPlugin for SoulGuard {
         kit.texts().use_palette(palette);
         kit.log(&problems);
         kit.load(load)?;
-        nodes::register(load, worlds.settings())?;
+        nodes::register(load, &worlds.settings())?;
         wand::register(load)?;
         // Flags have the colours admins know from elsewhere.
         kit.texts().read_markup_as(Markup::Legacy);
@@ -147,6 +164,14 @@ impl ConcurrentPlugin for SoulGuard {
             .ignore_cancelled()
             .handle(|plugin, _, event| {
                 plugin.worlds.unloaded(event.world());
+                Ok(())
+            })?;
+        load.on::<event::PlayerLeave>()
+            .priority(Priority::MONITOR)
+            .handle(|plugin, _, event| {
+                if plugin.worlds.look(|view| view.has_gods) {
+                    plugin.around.count_gods(Some(event.player().to_u128()));
+                }
                 Ok(())
             })?;
         load.on::<event::PlayerJoin>().handle(|plugin, _, event| {
@@ -172,9 +197,8 @@ impl ConcurrentPlugin for SoulGuard {
         self.kit.enable()?;
         self.known.kept().enable()?;
         self.worlds.enable()?;
-        access::ask_for_grants(self);
-        let settings = &self.worlds.settings().regions.uuid_migration;
-        if settings.perform_on_next_start {
+        let settings = self.worlds.settings();
+        if settings.regions.uuid_migration.perform_on_next_start {
             self.migrate_uuids()?;
         }
         movement::enable(&self.movement)
@@ -196,6 +220,7 @@ impl SoulGuard {
         let seen = Seen {
             view: worlds.view(),
             server: Arc::new(self.around.clone()),
+            running: Running::default(),
         };
         let folder = data_dir()?;
         scheduler::run_async(move || {

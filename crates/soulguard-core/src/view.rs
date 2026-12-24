@@ -28,6 +28,10 @@ pub struct WorldKey {
 pub struct View {
     /// By index.
     worlds: Vec<Option<Arc<World>>>,
+    /// The settings of the whole server, over which each world can have its own.
+    pub settings: Arc<Settings>,
+    /// Whether anybody has god mode.
+    pub has_gods: bool,
 }
 
 /// A world with its regions and what is set for it.
@@ -46,6 +50,8 @@ pub struct World {
     pub settings: Arc<Settings>,
     /// The blocks the settings name.
     pub blocks: Arc<Blocks>,
+    /// Whether an admin has stopped fire here, until they allow it again or the world is unloaded.
+    pub is_fire_stopped: bool,
 }
 
 /// What wakes the handlers that ask for no [`Action`].
@@ -80,6 +86,7 @@ impl World {
             is_open: false,
             settings: Arc::default(),
             blocks: Arc::default(),
+            is_fire_stopped: false,
         }
     }
 

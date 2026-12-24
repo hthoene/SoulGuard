@@ -64,14 +64,17 @@ class Trial:
             (folder / "regions.yml").write_text(HOME)
         (nether / "config.toml").write_text("regions.enable = false\n")
         config.write_text(SETTINGS)
+        if self.wasm:
+            (plugins / "wasm/permissions.toml").write_text("")
         self.start()
         self.saw(r"config\.toml: This server has no effect minecraft:no_such_effect")
         self.saw(r"gameplay\.disable-conduit-effects does nothing yet")
         if self.wasm:
-            self.saw(r"security\.deop-everyone-on-join does nothing until .* server\.access")
-            self.saw(r"security\.block-in-game-op-command does nothing until .* commands\.watch")
+            self.saw(r"security\.deop-everyone-on-join needs the grant server\.access")
+            self.saw(r"security\.block-in-game-op-command needs the grant commands\.watch")
+            self.saw(r"other plugins that ask what is protected.*get no answer")
             self.server.stop()
-            grants = f'[grants]\n{ID} = ["commands.watch", "server.access"]\n'
+            grants = f'[grants]\n{ID} = ["commands.watch", "server.access", "services.provide"]\n'
             (plugins / "wasm/permissions.toml").write_text(grants)
             self.start()
         self.without_regions(nether)
@@ -143,12 +146,12 @@ class Trial:
         self.check("Ben" not in self.ops(), "Ben is no operator after joining")
         self.server.ask("op Ben", "operator")
         for line in ("/op Kim", "/minecraft:op Kim", "/execute run op Kim"):
-            told = ben.told(line)
+            told = ben.told(line, answers=True)
             is_told = told == ["Protected! Operators can only be made in the console here."]
             self.check(is_told and "Kim" not in self.ops(), f"nobody is made an operator by {line}: {told}")
-        told = ben.told("/rg define -g inn")
+        told = ben.told("/rg define -g inn", answers=True)
         self.check(len(told) >= 1 and "inn is a" not in told[0], f"an operator has no permissions of ours: {told}")
-        told = ben.told("/rg remove home")
+        told = ben.told("/rg remove home", answers=True)
         self.check(self.is_there("home"), f"nor those for a single region: {told}")
         self.breaks("an operator without permissions is held up", False)
 

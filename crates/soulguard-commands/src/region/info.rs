@@ -6,7 +6,7 @@ use soulguard_core::flag::Flag;
 use soulguard_core::region::{People, Person, RegionId};
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
-use soulkit::command::{Caller, Optional, Outcome, Sender, Setting, Switch};
+use soulkit::command::{Caller, Optional, Sender, Setting, Switch};
 use soulkit::message::{Click, Message, Tone};
 
 use super::bypass::bypass_node;
@@ -15,7 +15,7 @@ use super::select::{self, selecting};
 use super::{REGION, area, people};
 use crate::access::{self, On};
 use crate::value::Told;
-use crate::{Command, SoulGuard, look};
+use crate::{later, Command, SoulGuard, look};
 
 /// Also what `/rg flags` needs.
 pub const NODE: &str = "soulguard.region.info";
@@ -67,7 +67,8 @@ pub const COMMAND: Command = Command::new(&["info", "i"], NODE, |given, call| {
         return Ok(lines(caller, &on, names).into());
     }
     let (key, id) = (on.world.key, on.id().clone());
-    Ok(Outcome::later(move |caller: &dyn Caller<SoulGuard>| {
+    let work = Message::new("admin.running.names");
+    Ok(later(call.own(), work, move |caller: &dyn Caller<SoulGuard>| {
         let world = caller.own().open(key)?;
         let on = On::find(world, &id);
         let on = on.ok_or_else(|| Message::new("region.unknown").arg(id.as_str()))?;

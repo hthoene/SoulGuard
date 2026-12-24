@@ -60,11 +60,12 @@ pub fn forbidden(action: Action, world: &World) -> Forbidden<'_> {
     Forbidden::all(match action {
         Action::Light => settings.ignition.block_lighter,
         Action::FlowWater => return with(&world.blocks.waterproof),
-        Action::SpreadFire => settings.fire.disable_all_fire_spread,
-        Action::Burn if !settings.fire.disable_all_fire_spread => {
-            return with(&world.blocks.fireproof);
+        Action::SpreadFire | Action::Burn
+            if settings.fire.disable_all_fire_spread || world.is_fire_stopped =>
+        {
+            true
         }
-        Action::Burn => true,
+        Action::Burn => return with(&world.blocks.fireproof),
         Action::LightByLava => settings.fire.disable_lava_fire_spread,
         Action::TrailSnow => mobs.disable_snowman_trails,
         Action::GrowCrop => dynamics.disable_crop_growth,

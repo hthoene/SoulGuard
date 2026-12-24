@@ -349,6 +349,36 @@ impl Colors {
     }
 }
 
+/// Settings that count from the next start on: the server asks for commands and their permissions
+/// only then.
+pub const AT_START: &[&str] = &["op-permissions", "commands.familiar-names"];
+
+impl Settings {
+    /// Puts back what [`AT_START`] names to how it was at the start, and answers what somebody
+    /// has changed of it.
+    pub fn keep_from_start(&mut self, start: &Self) -> Vec<&'static str> {
+        let [permissions, names] = [
+            (&mut self.op_permissions, start.op_permissions),
+            (
+                &mut self.commands.familiar_names,
+                start.commands.familiar_names,
+            ),
+        ]
+        .map(|(now, before)| std::mem::replace(now, before) != before);
+        let changed = [permissions, names].into_iter().zip(AT_START);
+        changed
+            .filter(|(is_changed, _)| *is_changed)
+            .map(|(_, name)| *name)
+            .collect()
+    }
+}
+
+/// The settings of the whole server as the file has them now. Unlike [`load`] it leaves the file
+/// alone, because somebody may be editing it. Touches files.
+pub fn load_again(folder: &Path) -> (Settings, Vec<Problem>) {
+    config::load_part(&Settings::default(), &folder.join(FILE), FILE, &[])
+}
+
 /// The settings of the whole server from the plugin's folder; writes the file if there is none.
 /// Touches files.
 pub fn load(folder: &Path) -> (Settings, Vec<Problem>) {
@@ -430,9 +460,23 @@ mod tests {
                 name.trim_start_matches('.').to_owned()
             }));
         }
-        for name in ONLY_SERVER {
+        for name in ONLY_SERVER.iter().chain(AT_START) {
             assert!(names.iter().any(|known| known == name), "{name}");
         }
+    }
+
+    #[test]
+    fn what_is_read_at_the_start_waits_for_the_next_one() {
+        let start = Settings::default();
+        let mut new = start.clone();
+        new.regions.high_frequency_flags = true;
+        let expected = new.clone();
+        assert_eq!(new.keep_from_start(&start), [""; 0]);
+        new.op_permissions = false;
+        assert_eq!(new.keep_from_start(&start), ["op-permissions"]);
+        new.commands.familiar_names = false;
+        assert_eq!(new.keep_from_start(&start), ["commands.familiar-names"]);
+        assert_eq!(new, expected);
     }
 
     #[test]

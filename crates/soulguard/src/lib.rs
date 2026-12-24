@@ -5,6 +5,10 @@
 mod around;
 mod bypass;
 mod contract;
+#[cfg(test)]
+mod crash;
+mod deeds;
+mod grants;
 mod handler;
 mod identity;
 mod messages;
@@ -15,6 +19,7 @@ mod nodes;
 mod plugin;
 mod protects;
 mod wand;
+mod why;
 mod worlds;
 
 soulkit_server::sdk::export_plugin!(concurrent plugin::SoulGuard);

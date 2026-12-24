@@ -191,6 +191,9 @@ class Trial:
             self.server.ask(f"forceload add {x} {z} {to_x} {to_z}", "force loaded|No chunks")
             while not stage.is_so(f"if loaded {to_x} 0 {to_z}") or not stage.is_so(f"if loaded {x} 0 {z}"):
                 time.sleep(0.1)
+            # Without its regions the world refuses all hoppers.
+            for at in range(x + 1, to_x, 16) if self.settings != "closed" else ():
+                self.runs(f"execute in minecraft:overworld positioned {at} {stage.y} {stage.z}")
         for rule in ("spawn_mobs false", "spawn_monsters false", "immediate_respawn true", "keep_inventory true",
                      "fire_spread_radius_around_player -1", "random_tick_speed 0", "advance_time false",
                      "advance_weather false"):
@@ -201,6 +204,16 @@ class Trial:
         # Mobs disappear where nobody is near.
         self.home.stand(self.anna, -8.5, 10.5)
         self.home.stand(self.ben, -8.5, 9.5)
+
+    def runs(self, around):
+        """Waits until machines work there. A chunk that has just been loaded stands still at first."""
+        self.server.say(f"{around} run setblock ~ ~1 ~ chest{{Items:[{{Slot:0b,id:'minecraft:stone',count:1}}]}}")
+        self.server.say(f"{around} run setblock ~ ~ ~ hopper")
+        end = time.monotonic() + 60
+        while "passed" not in self.server.ask(f"{around} if data block ~ ~ ~ Items[0]", "Test (passed|failed)"):
+            if time.monotonic() > end:
+                raise SystemExit(f"nothing runs at {around}")
+            time.sleep(0.1)
 
     def run(self, cases):
         for name, act in cases:

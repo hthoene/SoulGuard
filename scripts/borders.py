@@ -254,9 +254,9 @@ def nature(case, z):
         case.expect(f"ice does{no} melt {where}", (x + 1, Y, z + 17, "ice", is_still))
         case.expect(f"snow does{no} melt {where}", (x + 1, Y, z + 14, "snow", is_still))
         case.expect(f"grass does{no} spread {where}", (x + 1, GROUND, z + 20, "dirt", is_still))
-    # An oak could reach eight blocks.
+    # An oak could reach eight blocks. This sapling needs no luck twice.
     for x, is_near in ((403, True), (386, False)):
-        case.block(x, Y, z + 26, "oak_sapling")
+        case.block(x, Y, z + 26, "oak_sapling[stage=1]")
         name = "a tree that could reach a region does not grow" if is_near else "a tree grows in the open"
         case.expect(name, (x, Y, z + 26, "oak_sapling", is_near))
     case.at_last(f"setblock 390 {Y} {z + 30} brain_coral_block")
@@ -293,16 +293,28 @@ def test_borders(server, file, check):
     server.ask("gamerule random_tick_speed 600", "set to")
     server.ask("tick query", "[Pp]ercentiles")
     time.sleep(12)
-    server.ask("gamerule random_tick_speed 3", "set to")
     wrong = [line for line in server.lines[start:] if "Unknown" in line or "<--[HERE]" in line or "/ERROR]" in line]
     check(not wrong, f"all commands are right {wrong}")
-    failed = []
-    for what, conditions in case.probes:
+
+    def misses(probe):
+        """What is not as expected, or None."""
+        what, conditions = probe
         for together, is_so in conditions:
             answers = [server.ask(f"execute if {one}", r"Test (passed|failed)|<--\[HERE\]") for one in together]
             if all("passed" in answer for answer in answers) != is_so:
-                failed.append(f"{what}: {together} {answers}")
-                break
-        else:
+                return f"{what}: {together} {answers}"
+        return None
+
+    # What grows, burns or melts does so by chance, and later on a busy machine. What has happened
+    # against a flag stays wrong however long one waits.
+    until = time.monotonic() + 40
+    left = [(probe, misses(probe)) for probe in case.probes]
+    while (left := [(probe, missed) for probe, missed in left if missed]) and time.monotonic() < until:
+        time.sleep(1)
+        left = [(probe, misses(probe)) for probe, _ in left]
+    failed = [missed for _, missed in left if missed]
+    server.ask("gamerule random_tick_speed 3", "set to")
+    for what, _ in case.probes:
+        if not any(missed.startswith(f"{what}: ") for missed in failed):
             check(True, what)
     check(not failed, "nothing crosses a border: " + "\n    ".join(failed) if failed else "all borders hold")

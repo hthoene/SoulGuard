@@ -25,7 +25,7 @@ def hoppers(t):
     before = [f"setblock ~-17 ~4 ~ chest{DIAMONDS}"]
     hopper = lambda s: s.run("setblock ~-17 ~3 ~ hopper")
     t.both("a hopper below a chest", ["unless block ~-17 ~4 ~ chest" + DIAMONDS], before, hopper)
-    t.both("the refused hopper stays", ["if block ~-17 ~3 ~ hopper"], before, hopper)
+    t.both("the refused hopper stays", ["if block ~-17 ~3 ~ hopper"], before, hopper, after=1)
     joined = [
         "setblock ~-1 ~1 ~ chest[type=left,facing=north]",
         f"setblock ~ ~1 ~ chest[type=right,facing=north]{DIAMONDS}",

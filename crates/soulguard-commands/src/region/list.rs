@@ -9,14 +9,14 @@ use soulguard_core::view::{World as Around, WorldKey};
 use soulkit::arguments;
 use soulkit::command::kind::{PAGE, Word};
 use soulkit::command::page::page_turned;
-use soulkit::command::{Caller, Optional, Outcome, Sender, Setting, Switch};
+use soulkit::command::{Caller, Optional, Sender, Setting, Switch};
 use soulkit::message::{Click, Message};
 use soulkit::pos::BlockBox;
 
 use super::kind::{Somebody, Typed, World};
 use super::people::{Named, known};
 use super::{REGION, area};
-use crate::{Answer, Command, SoulGuard, access, look};
+use crate::{later, Answer, Command, SoulGuard, access, look};
 
 /// All regions.
 const NODE: &str = "soulguard.region.list";
@@ -87,7 +87,7 @@ pub const COMMAND: Command = Command::new(&["list"], NODE, |given, call| {
         flags,
     };
     let of = input.player.into_iter().collect();
-    known(caller, of, Named::ByUuid, move |meant, _| {
+    known(caller, of, Named::ByUuid, move |meant, caller| {
         let mut wanted = wanted;
         wanted.of = match meant.into_iter().next() {
             Some((Person::Player(player), name)) => Some((player, name)),
@@ -103,7 +103,8 @@ pub const COMMAND: Command = Command::new(&["list"], NODE, |given, call| {
             return Err(Message::new("region.list.own-only").into());
         }
         // A world can have 100,000 regions.
-        Ok(Outcome::later(move |caller| wanted.show(caller)))
+        let work = Message::new("admin.running.list");
+        Ok(later(caller.own(), work, move |caller| wanted.show(caller)))
     })
 })
 .within(&REGION)

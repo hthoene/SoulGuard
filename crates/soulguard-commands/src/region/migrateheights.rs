@@ -6,13 +6,13 @@ use soulguard_core::region::Region;
 use soulguard_core::set::RegionSet;
 use soulguard_core::view::WorldKey;
 use soulkit::arguments;
-use soulkit::command::{Caller, Outcome, Setting};
+use soulkit::command::{Caller, Setting};
 use soulkit::message::Message;
 
 use super::REGION;
 use super::kind::World;
 use crate::seen::refused;
-use crate::{Answer, Command, SoulGuard, access, look};
+use crate::{later, Answer, Command, SoulGuard, access, look};
 
 /// The lowest and the highest block of worlds before Minecraft 1.18.
 const OLD: [i32; 2] = [0, 255];
@@ -28,8 +28,10 @@ pub const COMMAND: Command = Command::new(
     "soulguard.region.migrateheights",
     |given, call| {
         let input = Input::read(given)?;
-        let key = access::world(call, input.world.as_ref())?.key;
-        Ok(Outcome::later(move |caller| migrate(caller, key)))
+        let world = access::world(call, input.world.as_ref())?;
+        let key = world.key;
+        let work = Message::new("admin.running.heights").arg(&*world.name);
+        Ok(later(call.own(), work, move |caller| migrate(caller, key)))
     },
 )
 .within(&REGION)

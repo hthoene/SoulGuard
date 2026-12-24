@@ -9,6 +9,16 @@ BEN = "positioned ~0.3 ~-2 ~-12 if entity @a[name=Ben,dx=14.4,dy=12,dz=24]"
 STILL = "Silent:1b"
 
 
+def stays_in(stage):
+    """Whether Ben is still inside after a while. Some ways in are undone only afterwards."""
+    end = time.monotonic() + 2
+    while time.monotonic() < end:
+        if not stage.is_so(BEN):
+            return False
+        time.sleep(0.2)
+    return True
+
+
 def comes_in(t, what, act, before=(), wait=0.5, **options):
     """Whether Ben is inside after it, asked on each stage before the other one has its turn."""
 
@@ -18,7 +28,7 @@ def comes_in(t, what, act, before=(), wait=0.5, **options):
         is_in = stage.is_so(BEN)
         t.server.say("ride Ben dismount")
         time.sleep(0.2)
-        return is_in and stage.is_so(BEN)
+        return is_in and stays_in(stage)
 
     t.both(what, None, before, come, **options)
 
@@ -134,7 +144,7 @@ def chorus(t):
             time.sleep(1.9)
             # A game tells at once where it is now.
             ben.do("look -90 0")
-            if stage.is_so(BEN):
+            if stays_in(stage):
                 return True
         return False
 

@@ -93,8 +93,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `soulguard-commands` | Holds |
 |---|---|
 | `region` | one file per subcommand of `/rg` |
-| `player` | `/god`, `/heal`, `/slay`, `/stack` |
-| `admin` | `/soulguard …`, `/stopfire`, `/allowfire` |
+| `player` | `/god`, `/heal`, `/slay`, `/stack`; `whom`: which players a command is about; `Deed`: what is done to them and how it is told |
+| `admin` | `/soulguard …`, `/stopfire`, `/allowfire`; `why`: the explanation as text; `running` (beside it): what works in the background |
 | `access` | which world and region a command is about, and permission for it (`.own.`, `.member.`) |
 | `seen` | what commands know of the server: the trait `Server`, which the plugin fills in and tests replace; the one way to change regions |
 | `look` | how the parts of an answer look; `value`: flags as they are typed and shown; `similar`: names that were perhaps meant |
@@ -110,6 +110,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `messages` | the texts of refusals, and the placeholders in texts of admins |
 | `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
+| `deeds` | what commands do to players, each where the player is |
+| `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
 | `wand` | the region wand |
@@ -131,6 +133,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `protects` | `Protects`: what a plugin gives and is told; `Refusal` |
 | `kept` | what is kept for the plugin between events: players and catalog; reads the catalog at the start and after a reload of data packs |
 | `handler` | one file per topic: `blocks`, `using`, `things`, `passing`, `pistons`, `hoppers`, `dispensers`, `falling`, `nature` (fluids, fire, growing, forming, fading), `trees`, `sponges`, `explosions`, `fighting` with `hurting`, `beings` (appearing, mobs, shots, vehicles, portals), `items`. `Topic::actions`: which actions each handler asks for |
+| `handler::probe` | the questions the handlers would ask if a player did something, built by the same functions; for `/soulguard why` |
 | `wake` | which handlers rest |
 | `refuse` | cancelling, giving back, sending again, how often a player is told (by default at most once per half second) |
 | `players` | who is online and where, the last step |
@@ -710,7 +713,7 @@ Kept in a table that is replaced when somebody joins or leaves, so looking someb
 | Block of the last step, time of the last refusal message | 5.2, 4.3 | shared |
 | Effects in force: earlier game mode, time, weather | taking them back | shared |
 | Name, permission groups | members by name or group; groups are read again when the group service reports a change | SoulGuard |
-| Bypass on or off, `/god` | commands | SoulGuard |
+| Bypass on or off, `/god`. `View::has_gods` keeps the handlers awake as long as somebody has god mode | commands | SoulGuard |
 
 ### 5.2 A step
 
@@ -788,7 +791,7 @@ plugins/soulguard/
 
 ### 6.4 Settings
 
-`config.toml` of the server is read first, the file of the world over it. A setting that exists only for the whole server is named on the console if it stands in a world's file, and does not count there; the list of them is `ONLY_SERVER` beside the settings. A setting is added with the package that gives it an effect. `/soulguard reload` reads everything in the background, and swaps it in only if all files are right.
+`config.toml` of the server is read first, the file of the world over it. A setting that exists only for the whole server is named on the console if it stands in a world's file, and does not count there; the list of them is `ONLY_SERVER` beside the settings. A setting is added with the package that gives it an effect. `/soulguard reload` reads everything in the background, and swaps it in only if all files are right: settings and blocks of all worlds in one step, then regions that are wanted now, weather and handlers follow. `AT_START` beside the settings names the few that count only at the start; `keep_from_start` puts them back.
 
 ### 6.5 Import
 
@@ -812,7 +815,7 @@ plugins/soulguard/
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
-| The world a falling block comes from, in WASM | the interface of the WASM host has no `uid` of a world, so there a block that came through a portal counts by the coordinates of its start |
+| The world a falling block comes from, in WASM | the interface of the WASM layer has no `uid` of a world (checked up to `279b85d`), so there a block that came through a portal counts by the coordinates of its start |
 | Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
 | Experience of breeding and trading | no event; `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | State of a block in events | `NONE` in `dev` since `f53722592`; right in beta.37 |
@@ -882,23 +885,35 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer 0.1.2 (`ed7e217`) |
+| | WASM layer 0.1.3, the one of Soulshale beta.38 |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
 | Cost per event | a few hundred ns, more with lists; native a call |
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
-| Protection contract, placeholders | need the grant `services.provide`; without it SoulGuard says once that others get no answer. A placeholder without a player is not passed on to the plugin |
-| `blocked-cmds`, `allowed-cmds`, `block-in-game-op-command`, suggestions off the tick | need the grant `commands.watch`; without it the handlers are never called. SoulGuard does not demand it, since the layer would then not load the plugin at all; the layer names the missing grant at each start |
-| Taking operator rights | needs the grant `server.access`; SoulGuard says so when the setting is on |
+| Falling blocks through a portal | count by the coordinates of their start; the interface has no `uid` of a world, not on the layer's `main` (`279b85d`) either |
 | Host keys | work: PLAYER_LOGIN names the address (N3) |
 | Tables of functions | not there; that is why 7.2 avoids them |
-| Reading 50,000 regions | `load` may take 10 seconds, warned after 1; memory 128 MiB requested |
-| **A crash** | the plugin stops and starts again after 10 seconds, after the fourth crash not at all. Meanwhile only events named in `cancel-on-crash` stay refused |
+| Reading 50,000 regions | 2 seconds of the 10 that `load` may take. A file of 16 MB with owners, members and two flags each needs 58 MiB, 94 MiB after reading it again; 128 MiB are requested. For more regions an admin raises `memory` below `[limits.soulguard]` in `permissions.toml` **[measured, trial build]** |
+| **A crash** | **the plugin stays off until `/wasm reload soulguard`, and nothing is protected.** The layer's `main` starts it again after 10 seconds, a minute and five minutes, after the fourth crash not at all, and keeps the events in `cancel-on-crash` cancelled until it runs. No release has that yet; the packer of 0.1.3 leaves the list out |
 
-- `package/wasm-plugin.toml` names under `cancel-on-crash` the events of players and machines that change something: breaking, placing, buckets, interacting, containers, pistons, explosions, damage by players. Generated from the lists of shared and own handlers, so that no new one is forgotten.
+**Grants.** The layer does not load a plugin that requests one of these before an admin has granted it, and a plugin cannot ask what it was granted. So the manifest does not request them. `grants.rs` names each on the console as soon as a setting or flag needs it, and what does nothing without it:
+
+| Grant | For | Why the layer asks the admin |
+|---|---|---|
+| `commands.watch` | `blocked-cmds`, `allowed-cmds`, `security.block-in-game-op-command`; suggestions off the tick | the plugin sees every command, also passwords in them |
+| `server.access` | `security.deop-everyone-on-join` | the plugin could make operators, too |
+| `services.provide` | the protection contract and placeholders (7.3), so SoulEdit does not see regions without it; the console hears it with the first region. A placeholder without a player never reaches a WASM plugin | the plugin answers for the whole server |
+
+**What stays refused after a crash.** `cancel-on-crash` in `package/wasm-plugin.toml` follows from all shared and own handlers: `Handlers` takes them in and can list them instead, `crash.rs` says for each topic whether it belongs there, and its test fails if the manifest differs. `scripts/lint_protect.py` reports a handler that does not go through `Handlers`. `server.py crash` tries it on a server.
+
+- The layer knows only kinds of events. So while the plugin is down, **nobody** can break, place, click or hurt anything, members and operators included, outside of regions too. What rests, because nothing set needs it, is not refused; the wand's PLAYER_INTERACT never rests.
+- **Left out:** steps, teleports, getting into vehicles and beds, or nobody could move: `entry` and `exit` do not count then. Commands and chat, which admins need for repairs. ENTITY_CHANGE_BLOCK and ENTITY_SPAWN, or landing sand and the things of dead players would vanish. What changes nothing in the world, such as hunger, experience and weather.
+- **Other plugins** get no answer from the contract meanwhile, so edits of SoulEdit are not held up.
+- **Lost** are changes of regions from the last 1 to 10 seconds before the crash, which wait to be saved together (6.3).
+
 - **The native build pays nothing:** no check at run time and no smaller limit; the handlers are the same functions.
-- **Advice in the documentation:** native for protection. A native handler that fails refuses one action; a WASM plugin that fails is gone for 10 seconds.
+- **Advice in the documentation:** native for protection. A native handler that fails refuses one action; a WASM plugin that fails is gone for 10 seconds, with layer 0.1.3 for good.
 
 ---
 
@@ -920,7 +935,7 @@ Both from the same code, the shared protection included; the only difference is 
 
 - From a flag's line: reading and writing, `/rg flag` with checks and suggestions, `/rg flags`, permission nodes, placeholder, waking the handlers, the reference in the documentation, the import.
 - From a setting's line: the typed field, reading with key and line of a mistake, the world's file over the server's, the shipped `config.toml` with its comment, the import; a setting that forbids an action in `rule::forbidden` also wakes the handlers.
-- From an event's entry: resting and waking, the line under `cancel-on-crash`, the count in `/soulguard report`.
+- From an event's entry: resting and waking, the line under `cancel-on-crash`, which a test asks for, the count in `/soulguard report`.
 - From tests over all lists: names are unique, every text exists, every flag and setting is used by at least one rule, every shared and own handler has something that wakes it, no handler wakes for a flag it does not read.
 
 **What it costs on hot paths:** nothing for a new flag that no region uses. The lists are constants; numbers of flags are set by the compiler.
@@ -1010,21 +1025,32 @@ From section 19 of the specification, for the reference machine. All are goals *
 
 **What walking costs on a server (S6)** (native, beta.38, 200 scripted players who walk without crossing a border, `entry` and `greeting` in use, load 27 to 50 on 32 cores; time inside the handlers, the clock included): PLAYER_MOVE 0.1 µs per packet with the regions elsewhere and 0.15 µs inside three of them, PLAYERS_MOVED 0.1 µs per player. Together 0.04 to 0.05 ms per tick, so 0.1 to 0.13 ms for 500 players; at the higher load up to twice that. The time of a whole tick varied by several ms with and without the handlers, so no difference could be seen there.
 
+**What a server with 50,000 regions pays for machines (S4, S5, S13)** (`scripts/server.py costs`, beta.38; four regions on top of each other at every block of the machines, a border every three blocks, 128 stripes times four layers in one place, which is much denser than usual). "In all" is SoulGuard, the calls it makes and what Soulshale does to deliver the event, compared with handlers at rest. Time is processor time of the whole program, the median of six pairs at load 82 on 32 cores, so it is rough; instructions come from callgrind and do not depend on the load.
+
+| | Native, in all | Native, instructions | WASM, in all |
+|---|---|---|---|
+| One hopper event | 3.7 µs | 20,500 in all, 9,400 of them in the handler and its calls | 6.1 µs, 35,000 instructions |
+| One piston event | 1.8 µs | 5,900 in the handler and its calls | 4.1 µs |
+| Flowing water, 40 ticks | 2.5 ms, within the noise (−5.8 to 6.1) | not usable: the same run differed by more without regions | 6.4 ms (4.0 to 7.3) |
+| One explosion of 1,000 blocks | 2.3 ms, within the noise (0 to 4.3) | 1,150 for each block in the handler, from an explosion of 488 | within the noise |
+| One step of a player, regions as common as in the rest of the world | | 912 for PLAYER_MOVE, 357 for each player in PLAYERS_MOVED | |
+
+
 | | Target | Measured by |
 |---|---|---|
 | S1 no regions, default settings | 0 handlers awake except joining, leaving and worlds; no task; not registered as protection plugin; tick time with and without SoulGuard equal within the noise | count of awake handlers in a test; server |
 | S2 one question, 50,000 regions, no region here | 0.1 µs | benchmark, places at random so that the caches are cold |
 | S3 the same with up to four regions | 0.3 µs | the same |
-| S4 5,000 questions per tick from pistons, fluids, hoppers | 1.5 ms over all threads, the calls by Soulshale included. After G8: 0.6 ms for fluids, about 4 ms for pistons (9.3 above, on a loaded machine). In G2 Soulshale's part alone took about 1.3 µs for a hopper, so 6.5 ms for 5,000 of them: **out of reach for hoppers until the event gets cheaper** | server with machines at a border |
-| S5 explosion of 1,000 blocks | 0.1 ms more | benchmark, server |
-| S6 500 players walking, `entry` in use | 0.1 ms per tick | benchmark of the rule; server with bots |
+| S4 5,000 questions per tick from pistons, fluids, hoppers | 1.5 ms over all threads, the calls by Soulshale included. Fluids: 0.6 ms, met. **Pistons: missed**, 4 to 9 ms for 5,000 events. **Hoppers: missed**, 18 ms for 5,000 events where four regions overlap; more than half of the instructions are Soulshale's delivery, so our part alone cannot reach the target | server with machines at a border |
+| S5 explosion of 1,000 blocks | 0.1 ms more. Met with up to 20 regions around it; **missed where borders lie so close that each block is decided on its own**: about 0.7 ms with 150 regions | benchmark, server |
+| S6 500 players walking, `entry` in use | 0.1 ms per tick. Just about met: 0.1 to 0.13 ms, from 200 players | benchmark of the rule; server with bots |
 | S7 `may_area`, 131,072 blocks, ten regions | 0.2 ms; no region: 1 µs | benchmark |
 | S8 changing a region or flag among 50,000 | 1 ms on the calling thread; counts for the next question | benchmark |
 | S9 reading 50,000 regions | 1 s | benchmark |
 | S10 memory for them | 20 MB | counting allocator |
 | S11 saving them | nothing on a tick; below 1 MB of additional memory | counting allocator, server |
 | S12 memory requested by a question | none with up to 16 regions at a place | test |
-| S13 WASM | at most five times the time per event, no call above 25 ms | server |
+| S13 WASM | at most five times the time per event: met, 1.7 times for hoppers and 2.3 times for pistons. No call above 25 ms: not measured yet | server |
 | S14 one whole check, from the handler's first line to its answer, 50,000 regions, up to four here | below 1 µs, 0.35 µs expected; no memory requested; without Soulshale's own calls | benchmark with recorded events |
 | S15 the shared part alone, with rules that permit everything | 0.05 µs; at rest nothing: S1 holds with it | benchmark; S1 |
 
@@ -1203,4 +1229,4 @@ None of them changes the structure.
 | Both plugins on one server change a player's game mode where a region reaches over a plot's edge | the wrong mode comes back | they hand it over to each other (5.3) |
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
-| Admins trust the WASM build like the native one | 10 seconds without protection after a crash | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
+| Admins trust the WASM build like the native one | no protection after a crash until a reload; with the next layer 10 seconds in which only `cancel-on-crash` holds | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
