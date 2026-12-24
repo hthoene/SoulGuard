@@ -113,6 +113,7 @@ impl Flags {
             let other = (!matches!(value, Value::State(_))).then_some(value);
             put(&mut table.values, flag, other);
             table.regroup(flag);
+            table.forget(|key| flag.is_key(key));
         });
         true
     }
@@ -131,11 +132,12 @@ impl Flags {
                 group.filter(|&group| group != flag.group()),
             );
             table.regroup(flag);
+            table.forget(|key| flag.is_group_key(key));
         });
         true
     }
 
-    /// Takes a flag's value and group away.
+    /// Takes a flag's value and group away, also what of them could not be read.
     pub fn remove(&mut self, flag: Flag) {
         self.edit(|table| {
             table.set.put(flag, false);
@@ -143,10 +145,24 @@ impl Flags {
             put(&mut table.values, flag, None);
             put(&mut table.groups, flag, None);
             table.regroup(flag);
+            table.forget(|key| flag.is_key(key));
+            table.forget(|key| flag.is_group_key(key));
         });
     }
 
-    /// What a file has that could not be used, in its order.
+    /// The flags that have a value or a group of their own.
+    pub(crate) fn told(&self) -> FlagSet {
+        let groups = self.0.iter().flat_map(|table| &table.groups);
+        self.all().union(&groups.map(|entry| entry.0).collect())
+    }
+
+    /// What copies of the same flags have in common as long as none of them changes.
+    pub(crate) fn address(&self) -> usize {
+        self.0.as_ref().map_or(0, |table| Arc::as_ptr(table).addr())
+    }
+
+    /// What a file has that could not be used, in its order. Whatever somebody sets afterwards
+    /// takes its place.
     pub fn unread(&self) -> &[Unread] {
         self.0.as_ref().map_or(&[], |table| &table.unread)
     }
@@ -185,6 +201,28 @@ impl Table {
         let group = find(&self.groups, flag).copied();
         let is_grouped = group.unwrap_or_else(|| flag.group()) != Group::All;
         self.grouped.put(flag, is_grouped && self.set.has(flag));
+    }
+
+    /// Drops what could not be read under such a name.
+    fn forget(&mut self, is_it: impl Fn(&str) -> bool) {
+        if self.unread.iter().any(|entry| is_it(&entry.key)) {
+            let unread = std::mem::take(&mut self.unread).into_vec();
+            let others = unread.into_iter().filter(|entry| !is_it(&entry.key));
+            self.unread = others.collect();
+        }
+    }
+}
+
+impl Flag {
+    /// Whether a file means the value of this flag by this key.
+    pub(crate) fn is_key(self, key: &str) -> bool {
+        key.eq_ignore_ascii_case(self.name())
+    }
+
+    /// Whether a file means the group of this flag by this key.
+    pub(crate) fn is_group_key(self, key: &str) -> bool {
+        key.strip_suffix("-group")
+            .is_some_and(|name| self.is_key(name))
     }
 }
 
@@ -276,5 +314,22 @@ mod tests {
         flags.remove(BUILD);
         assert_eq!(flags.unread(), [unread]);
         assert!(!flags.is_empty() && flags.all().is_empty());
+    }
+
+    #[test]
+    fn what_somebody_sets_replaces_what_was_unread() {
+        let entry = |key: &str| Unread {
+            key: key.into(),
+            text: "many".into(),
+        };
+        let mut flags = Flags::default();
+        flags.set_unread(["pvp", "PvP-group", "worth"].map(entry).into());
+        let mut removed = flags.clone();
+        assert!(flags.set(PVP, Value::State(State::Deny)));
+        assert_eq!(flags.unread(), ["PvP-group", "worth"].map(entry));
+        assert!(flags.set_group(PVP, Some(Group::Members)));
+        assert_eq!(flags.unread(), [entry("worth")]);
+        removed.remove(PVP);
+        assert_eq!(removed.unread(), [entry("worth")]);
     }
 }

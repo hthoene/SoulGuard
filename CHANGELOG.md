@@ -22,6 +22,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - The placeholder `%soulguard_players_in_region_<region>%` says how many players are in a region; it replaces `%wgefp_players_in_region_<region>%`.
 - Flags that run commands need the permission `soulguard.region.flag.flags.<flag>` even from whoever may set all other flags, because they act with the rights of the console or of whoever walks in.
 - The places of extra flags may lie in another world: `/rg flag jail teleport-on-exit world_nether,10,64,10`. `extra-flags.teleport-on-exit-ignores-teleports = false` also brings back who is teleported out. A place in a world that is gone is named once on the console, now for `spawn` as well.
+- A flag whose value in `regions.yml` cannot be read is replaced when somebody sets it or takes it away. Until now the old value stayed in the file beside the new one.
 - `/rg flag <region> <flag> clear` takes an extra flag away.
 - Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
 - **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.

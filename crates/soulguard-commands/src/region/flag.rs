@@ -360,6 +360,7 @@ pub fn not_kept(kept: &Kept, most: u32) -> Option<Message> {
 
 #[cfg(test)]
 mod tests {
+    use soulguard_core::flag::{Flag, New};
     use soulguard_core::settings::SwitchedOff;
     use soulkit::testing::complete_line;
 
@@ -604,6 +605,45 @@ mod tests {
         let off = || SwitchedOff::new(["chunk-unload"]);
         town.settings(|settings| settings.extra_flags.switched_off = off());
         assert_eq!(set("inn chunk-unload deny").len(), 2);
+    }
+
+    #[test]
+    fn flags_of_other_plugins_are_like_ours() {
+        let add = |name, kind, default| {
+            let new = New {
+                name,
+                kind,
+                default,
+                group: None,
+                help: "Whether work is paid.",
+                plugin: "my-jobs",
+            };
+            Flag::add(&new).unwrap()
+        };
+        let town = town();
+        let anna = town.anna();
+        let set = |line: &str| lines(&format!("/rg flag {line}"), &town.anna());
+        assert!(set("inn job-pay deny")[0].contains("job-pay"));
+        assert_eq!(town.show("inn"), "inn 0,0,0 9,9,9");
+        add("job-pay", "state", Some("allow"));
+        add("job-names", "list", None);
+        assert_eq!(set("inn job-pay deny -g members"), [
+            "job-pay of inn is now: deny, for members"
+        ]);
+        set("inn JOB-NAMES miner, smith");
+        assert_eq!(
+            town.show("inn"),
+            "inn 0,0,0 9,9,9 job-pay=deny/members job-names=miner,smith"
+        );
+        assert!(set("inn job-pay maybe")[0].contains("allow, deny"));
+        let info = lines("/rg info inn", &town.anna());
+        assert!(info.iter().any(|line| line.contains("job-pay: deny, for members")));
+        let offered = |line| complete_line(COMMANDS, line, &anna);
+        assert_eq!(offered("/rg flag inn job-p"), ["/rg flag inn job-pay"]);
+        assert_eq!(offered("/rg flag inn job-pay d"), ["/rg flag inn job-pay deny"]);
+        set("inn job-pay");
+        set("inn job-names");
+        assert_eq!(town.show("inn"), "inn 0,0,0 9,9,9");
     }
 
     #[test]

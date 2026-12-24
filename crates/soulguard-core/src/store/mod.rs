@@ -12,6 +12,7 @@
 //! | `known` | which flags begin to do something with this version |
 //!
 //! What this version does not know in a file, or cannot use, is kept as text and written back.
+//! [`read_again`] reads such texts once their flag is known.
 //! A region whose place cannot be read makes the whole file unusable, because nobody could say
 //! what it protects.
 //!
@@ -45,5 +46,5 @@ pub use file::{BACKUPS, REGIONS, RegionFile, Saved, time_name};
 pub use former::{TakenOver, take_over};
 pub use known::begun;
 pub use names::{folder_name, former_folder_name};
-pub use read::{Loaded, read};
+pub use read::{Loaded, read, read_again};
 pub use write::{uuid, write};

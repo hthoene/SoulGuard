@@ -3,6 +3,7 @@
 //! | Module | For |
 //! |---|---|
 //! | `regions` | [`RegionSet`]: the regions, their parents, changing them |
+//! | `batch` | many changes as one: all of them, or none |
 //! | `changes` | what is different between two states |
 //! | `grid` | finding the regions at a place |
 //! | `names` | finding a region by its name |
@@ -24,11 +25,13 @@
 //! assert_eq!((empty.len(), one.find(&id)), (0, Some(town)));
 //! ```
 
+mod batch;
 mod changes;
 mod grid;
 mod names;
 mod regions;
 
+pub use batch::{Act, Failed, IfExists, RegionChange, Unfit, Wanted, WantedPeople};
 pub use changes::Change;
 pub(crate) use grid::Entry;
 pub(crate) use regions::Node;

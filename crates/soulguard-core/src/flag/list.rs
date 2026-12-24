@@ -3,7 +3,8 @@
 use std::fmt;
 
 use super::{
-    FlagSet, Group, Kind, State, extra, mobs, movement, nature, overrides, players, protection,
+    FlagSet, Group, Kind, State, extra, foreign, mobs, movement, nature, overrides, players,
+    protection,
 };
 
 /// A flag, as its place in the list. The number holds only in memory; files and players use the
@@ -26,6 +27,8 @@ pub enum Default {
     Decimal(f64),
     /// The text of the language files.
     OurText,
+    /// A text.
+    Text(&'static str),
     /// Nothing: the flag does nothing then.
     Nothing,
 }
@@ -148,7 +151,7 @@ const HELP: [&[&str]; 7] = [
 static ABOUT: [About; Flag::COUNT] = LIST;
 
 impl Flag {
-    /// How many flags there are.
+    /// How many flags of our own there are. Those of other plugins have the numbers behind them.
     pub const COUNT: usize = LIST.len();
 
     #[allow(
@@ -160,8 +163,13 @@ impl Flag {
         Self(number as u8)
     }
 
-    /// All flags, in the order they are shown.
+    /// All flags, in the order they are shown: our own, then those of other plugins.
     pub fn all() -> impl ExactSizeIterator<Item = Self> {
+        (0..Self::COUNT + foreign::count()).map(Self::numbered)
+    }
+
+    /// Our own flags.
+    pub fn ours() -> impl ExactSizeIterator<Item = Self> {
         (0..Self::COUNT).map(Self::numbered)
     }
 
@@ -170,7 +178,7 @@ impl Flag {
         Self::all().find(|flag| flag.name().eq_ignore_ascii_case(name))
     }
 
-    /// Its place in the list, below [`Flag::COUNT`].
+    /// Its place in the list, below [`FlagSet::CAPACITY`].
     #[inline]
     pub const fn number(self) -> usize {
         self.0 as usize
@@ -178,7 +186,8 @@ impl Flag {
 
     #[inline]
     fn about(self) -> &'static About {
-        &ABOUT[self.number()]
+        let ours = ABOUT.get(self.number());
+        ours.unwrap_or_else(|| foreign::about(self))
     }
 
     /// As it stands in files and commands.
@@ -186,10 +195,11 @@ impl Flag {
         self.about().name
     }
 
-    /// What it is about, in English, for the reference.
+    /// What it is about, in English.
     pub fn help(self) -> &'static str {
         let mut all = HELP.iter().copied().flatten();
-        all.nth(self.number()).map_or("", |help| help.trim())
+        let ours = all.nth(self.number()).map(|help| help.trim());
+        ours.unwrap_or_else(|| foreign::help(self))
     }
 
     /// What values it has.
@@ -240,9 +250,9 @@ mod tests {
 
     #[test]
     fn names_are_unique_and_found_again() {
-        let names: BTreeSet<_> = Flag::all().map(Flag::name).collect();
+        let names: BTreeSet<_> = Flag::ours().map(Flag::name).collect();
         assert_eq!(names.len(), Flag::COUNT);
-        for one in Flag::all() {
+        for one in Flag::ours() {
             assert_eq!(Flag::find(&one.name().to_uppercase()), Some(one));
             let is_plain = |c: char| c.is_ascii_lowercase() || c == '-';
             assert!(one.name().chars().all(is_plain), "{one}");
@@ -276,7 +286,7 @@ mod tests {
                 Default::Switch(_) => one.kind() == Kind::Switch,
                 Default::Whole(_) => one.kind() == Kind::Whole,
                 Default::Decimal(_) => one.kind() == Kind::Decimal,
-                Default::OurText => one.kind() == Kind::Text,
+                Default::OurText | Default::Text(_) => one.kind() == Kind::Text,
                 Default::Nothing => true,
             };
             assert!(fits, "{one}");
@@ -285,7 +295,7 @@ mod tests {
 
     #[test]
     fn groups_other_than_all_are_those_of_the_specification() {
-        let others: Vec<_> = Flag::all()
+        let others: Vec<_> = Flag::ours()
             .filter(|flag| flag.group() != Group::All)
             .map(|flag| (flag, flag.group()))
             .collect();

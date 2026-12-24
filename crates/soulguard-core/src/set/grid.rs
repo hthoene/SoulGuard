@@ -7,6 +7,7 @@
 //! The cells lie in a hash table, which is cut into parts so that a change copies little. A cell
 //! is not marked with its place: whether a region found there is wanted, its box tells.
 
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use soulkit::pos::{BlockBox, BlockPos};
@@ -267,6 +268,29 @@ impl Grid {
             entries.retain(|other| other.number() != entry.number());
         });
         self.count(entry.level(), -1);
+    }
+
+    /// Takes out and puts in many at once: each part they touch is built only once.
+    pub(super) fn replace(&mut self, old: &[Entry], new: &[Entry]) {
+        if self.parts.is_empty() {
+            self.parts = vec![Part::default(); PARTS].into();
+        }
+        let mut touched: BTreeMap<usize, [Vec<Entry>; 2]> = BTreeMap::new();
+        for (side, (entries, change)) in [(old, -1), (new, 1)].into_iter().enumerate() {
+            for entry in entries {
+                self.count(entry.level(), change);
+                for cell in entry.cells() {
+                    touched.entry(cell.place().0).or_default()[side].push(*entry);
+                }
+            }
+        }
+        let parts = Arc::make_mut(&mut self.parts);
+        for (number, [old, new]) in touched {
+            let old: HashSet<u32> = old.iter().map(Entry::number).collect();
+            let kept = parts[number].entries();
+            let kept = kept.filter(|entry| !old.contains(&entry.number()));
+            parts[number] = Part::build(number, kept.chain(new).collect());
+        }
     }
 
     /// Changes the parts in which the entry stands.
