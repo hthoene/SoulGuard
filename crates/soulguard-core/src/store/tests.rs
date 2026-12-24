@@ -394,7 +394,10 @@ fn random_regions(random: &mut Rng, count: u32) -> RegionSet {
         region.priority = random.below(3).cast_signed() - 1;
         for _ in 0..random.below(5) {
             let flag = *random.pick(&flags).unwrap();
-            if let Some(value) = random_value(random, flag.kind()) {
+            let value = random_value(random, flag.kind());
+            // Empty lists of extra flags count as not set.
+            let is_set = |value: &Value| !flag.is_extra() || *value != Value::List([].into());
+            if let Some(value) = value.filter(is_set) {
                 assert!(region.flags.set(flag, value));
             }
             if random.below(3) == 0 {

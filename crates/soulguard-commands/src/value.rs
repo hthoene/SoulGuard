@@ -3,6 +3,7 @@
 use soulguard_core::flag::{Default, Entries, Flag, Group, Kind, Value, Wrong};
 use soulguard_core::region::Region;
 use soulguard_core::set::{RegionNo, RegionSet};
+use soulguard_core::view::World;
 use soulkit::message::Message;
 
 use crate::look;
@@ -33,7 +34,7 @@ pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
     Value::parse(kind, &text, world).map_err(|wrong| match wrong {
         Wrong::Form(kind) => Message::new("region.value.wrong")
             .arg(look::said(flag.name()))
-            .arg(expected(kind)),
+            .arg(expected(flag, kind)),
         Wrong::TooMany => {
             Message::new("region.value.too-many").arg(soulguard_core::flag::MAX_ENTRIES)
         }
@@ -41,7 +42,7 @@ pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
 }
 
 /// What a kind of values looks like.
-fn expected(kind: Kind) -> Message {
+fn expected(flag: Flag, kind: Kind) -> Message {
     let key = match kind {
         Kind::State | Kind::Switch | Kind::GameMode | Kind::Weather => {
             return Message::new("common.kind.choice").arg(offered(kind).join(", "));
@@ -50,15 +51,26 @@ fn expected(kind: Kind) -> Message {
         Kind::Decimal => "region.value.decimal",
         Kind::Text => "common.kind.words",
         Kind::Time => "region.value.time",
+        Kind::Place if flag.is_extra() => "region.value.place-anywhere",
         Kind::Place => "region.value.place",
+        Kind::List(Entries::Lines) => "region.value.lines",
+        Kind::List(Entries::Repeats { most }) => {
+            return Message::new("region.value.repeats").arg(most);
+        }
+        Kind::List(Entries::Sounds) => "region.value.sounds",
         Kind::List(Entries::Names | Entries::Beings | Entries::Commands) => "region.value.list",
     };
     Message::new(key)
 }
 
-/// A value in one line.
-pub fn shown(value: &Value) -> Message {
-    let text = value.to_string().replace('\n', "\\n");
+/// A value in one line, that of a region in `world`. A place in another one begins with its name.
+pub fn shown(value: &Value, world: &str) -> Message {
+    let text = match value {
+        Value::Place(place) if !place.world.eq_ignore_ascii_case(world) => {
+            format!("{},{value}", place.world)
+        }
+        _ => value.to_string().replace('\n', "\\n"),
+    };
     if text.is_empty() {
         return look::hint(Message::new("region.value.empty"));
     }
@@ -107,9 +119,10 @@ impl Told {
     }
 
     /// The value with its group and, for that of a parent, whose it is.
-    pub fn shown(&self, regions: &RegionSet, number: RegionNo) -> Message {
+    pub fn shown(&self, world: &World, number: RegionNo) -> Message {
+        let regions = &world.regions;
         let mut parts = vec![match &self.value {
-            Some(value) => shown(value),
+            Some(value) => shown(value, &world.name),
             None => look::hint(Message::new("region.value.none")),
         }];
         if let Some(group) = self.group {
@@ -146,6 +159,6 @@ mod tests {
     fn a_text_can_have_several_lines() {
         let value = read(flag::GREETING, "Hi\\nyou", "world").unwrap();
         assert_eq!(value, Value::Text("Hi\nyou".into()));
-        assert_eq!(shown(&value).render(&|_| None), "Hi\\nyou");
+        assert_eq!(shown(&value, "world").render(&|_| None), "Hi\\nyou");
     }
 }

@@ -4,8 +4,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
-    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GODMODE, INVINCIBLE, ITEM_DURABILITY, LIGHTNING_DAMAGE,
-    NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT, SEND_CHAT, SPAWN,
+    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GODMODE, INVINCIBLE, ITEM_DURABILITY, JOIN_LOCATION,
+    LIGHTNING_DAMAGE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT, RESPAWN_LOCATION,
+    SEND_CHAT, SPAWN,
 };
 use soulguard_core::rule::{chat, weather};
 use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
@@ -135,6 +136,7 @@ impl Follow<View> for Handlers {
             if by_target(false, true) {
                 self.grants.tell(&movement.texts, |cause| match cause {
                     Cause::Topic(topic) => wants(now, &needs, Need::Own(topic)),
+                    Cause::Flags(flags) => needs.flags.meets(&flags),
                     Cause::Blacklist(deed) => now.blacklists_do(deed),
                 });
             }
@@ -171,7 +173,8 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
         Need::Own(topic) => match topic {
             Topic::Chat => has(SEND_CHAT) || has(RECEIVE_CHAT),
             Topic::Command => needs.flags.meets(&chat::COMMANDS),
-            Topic::Respawn => has(SPAWN),
+            Topic::Respawn => has(SPAWN) || has(RESPAWN_LOCATION),
+            Topic::Appear => has(JOIN_LOCATION),
             Topic::Regenerate => {
                 has(NATURAL_HEALTH_REGEN) || any(|set| set.default.disable_health_regain)
             }
@@ -248,7 +251,7 @@ mod tests {
 
     /// Two that any region wakes, two more that a closed world wakes, and others that only a flag
     /// wakes.
-    const SOME: [Need; 30] = [
+    const SOME: [Need; 31] = [
         Need::Shared(handler::Topic::Break),
         Need::Shared(handler::Topic::Place),
         Need::Shared(handler::Topic::PickUp),
@@ -261,6 +264,7 @@ mod tests {
         Need::Own(Topic::Chat),
         Need::Own(Topic::Command),
         Need::Own(Topic::Respawn),
+        Need::Own(Topic::Appear),
         Need::Own(Topic::Regenerate),
         Need::Own(Topic::Hunger),
         Need::Own(Topic::Experience),
@@ -325,6 +329,14 @@ mod tests {
         assert_eq!(wanted_with("item-durability", "deny"), "Wear");
         assert_eq!(wanted_with("godmode", "deny"), "Teleport Ride Moved Arrive");
         assert_eq!(wanted_with("villager-trade", "deny"), "");
+        assert_eq!(wanted_with("join-location", "1,2,3"), "Appear");
+        assert_eq!(wanted_with("respawn-location", "1,2,3"), "Respawn");
+        let follows = "Teleport Ride Moved Arrive";
+        assert_eq!(wanted_with("teleport-on-exit", "1,2,3"), follows);
+        assert_eq!(wanted_with("command-on-entry", "spawn"), follows);
+        assert_eq!(wanted_with("play-sounds", "music.game -1"), follows);
+        // Switched off by default.
+        assert_eq!(wanted_with("console-command-repeat", "5 say a"), "");
     }
 
     #[test]

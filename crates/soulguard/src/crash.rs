@@ -63,7 +63,8 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Weather
             | Topic::Joining
             | Topic::Deaths
-            | Topic::Board => false,
+            | Topic::Board
+            | Topic::Appear => false,
         },
     }
 }

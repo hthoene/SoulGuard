@@ -22,6 +22,7 @@ mod machines;
 mod mobs;
 pub mod movement;
 mod nature;
+pub mod passing;
 pub mod potions;
 mod using;
 pub mod weather;

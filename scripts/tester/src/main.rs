@@ -32,14 +32,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use soulshale_protocol::chat::LastSeenUpdate;
 use soulshale_protocol::client::{ClientError, TestClient};
-use soulshale_protocol::codec::{DecodeLimited as _, Reader};
+use soulshale_protocol::codec::{Decode as _, DecodeLimited as _, Reader};
 use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::item::ItemStack;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags};
 use soulshale_protocol::sets::ClientboundPlay as From;
 use soulshale_protocol::text::Component;
-use soulshale_protocol::types::{BlockPos, LpVec3, Vec3};
+use soulshale_protocol::types::{BlockPos, Identifier, LpVec3, Vec3};
 
 /// So long a line may wait while the server sends nothing.
 const PATIENCE: Duration = Duration::from_millis(2);
@@ -373,6 +373,11 @@ impl Player {
                 if matches!(id, Ok(clientbound::OPEN_SCREEN)) {
                     self.menu = rest.varint().unwrap();
                 }
+                // Only sounds of a resource pack come with their name.
+                if matches!(id, Ok(clientbound::SOUND)) && matches!(rest.varint(), Ok(0)) {
+                    let sound = Identifier::decode(&mut rest).unwrap();
+                    say(&format!("sound {sound}"));
+                }
                 let mut text = |kind: &str| {
                     let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();
                     say(&format!("{kind} {}", text.plain()));
@@ -380,6 +385,7 @@ impl Player {
                 match id {
                     Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
                     Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
+                    Ok(clientbound::STOP_SOUND) => say("hush"),
                     Ok(clientbound::SET_TITLE_TEXT) => text("title"),
                     Ok(clientbound::SET_SUBTITLE_TEXT) => text("subtitle"),
                     _ => {}

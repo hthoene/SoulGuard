@@ -27,6 +27,7 @@ use crate::identity::Known;
 use crate::journal::Journal;
 use crate::movement::Movement;
 use crate::needs::Handlers;
+use crate::passing::Passing;
 use crate::permits::{self, Gate, Permits};
 use crate::wand;
 use crate::worlds::Worlds;
@@ -169,36 +170,13 @@ impl ConcurrentPlugin for SoulGuard {
             texts: Arc::clone(kit.texts()),
             walks,
             events,
+            passing: Passing::default(),
         };
         worlds.follow_with(movement.clone());
         worlds.answer_with(contract::contract(bypass.clone()));
         placeholders::register(bypass.clone())?;
         let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
-        load.on::<event::WorldLoad>()
-            .priority(Priority::LOWEST)
-            .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
-        load.on::<event::WorldUnload>()
-            .priority(Priority::MONITOR)
-            .ignore_cancelled()
-            .handle(|plugin, _, event| {
-                plugin.worlds.unloaded(event.world());
-                Ok(())
-            })?;
-        load.on::<event::PlayerLeave>()
-            .priority(Priority::MONITOR)
-            .handle(|plugin, _, event| {
-                if plugin.worlds.look(|view| view.has_gods) {
-                    deeds::count_gods(&plugin.bypass, Some(event.player().to_u128()));
-                }
-                Ok(())
-            })?;
-        load.on::<event::PlayerJoin>().handle(|plugin, _, event| {
-            let player = event.player().to_u128();
-            if let Some(line) = plugin.bypass.announcement(player) {
-                plugin.kit.send(Sender::Player(player), vec![line]);
-            }
-            Ok(())
-        })?;
+        listen(load)?;
         Ok(Self {
             kit,
             worlds,
@@ -230,6 +208,36 @@ impl ConcurrentPlugin for SoulGuard {
         self.journal.finish();
         Ok(())
     }
+}
+
+/// Hears of worlds and players that come and go.
+fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
+    load.on::<event::WorldLoad>()
+        .priority(Priority::LOWEST)
+        .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
+    load.on::<event::WorldUnload>()
+        .priority(Priority::MONITOR)
+        .ignore_cancelled()
+        .handle(|plugin, _, event| {
+            plugin.worlds.unloaded(event.world());
+            Ok(())
+        })?;
+    load.on::<event::PlayerLeave>()
+        .priority(Priority::MONITOR)
+        .handle(|plugin, _, event| {
+            if plugin.worlds.look(|view| view.has_gods) {
+                deeds::count_gods(&plugin.bypass, Some(event.player().to_u128()));
+            }
+            Ok(())
+        })?;
+    load.on::<event::PlayerJoin>().handle(|plugin, _, event| {
+        let player = event.player().to_u128();
+        if let Some(line) = plugin.bypass.announcement(player) {
+            plugin.kit.send(Sender::Player(player), vec![line]);
+        }
+        Ok(())
+    })?;
+    Ok(())
 }
 
 /// The settings, the flags that are new since the last start, and what is wrong with the files.

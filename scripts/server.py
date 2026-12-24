@@ -153,8 +153,10 @@ class Server:
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
         self.port = 25565 if console else free_port()
         if wasm:
-            # Without them nobody asks the plugin about commands, and other plugins get no answers.
-            (plugins / "permissions.toml").write_text(f'[grants]\n{ID} = ["commands.watch", "services.provide"]\n')
+            # Without them nobody asks the plugin about commands, other plugins get no answers, and
+            # regions run no commands.
+            grants = ["commands.watch", "services.provide", "commands.run", "commands.console"]
+            (plugins / "permissions.toml").write_text(f"[grants]\n{ID} = {json.dumps(grants)}\n")
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
@@ -339,7 +341,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -880,6 +882,10 @@ def test_permits(wasm):
 
 def test_extra(wasm):
     trial_extra.Trial(wasm, Server, Player, report).run()
+
+
+def test_ways(wasm):
+    trial_extra.Ways(wasm, Server, Player, report).run()
 
 
 def test_commands(wasm):

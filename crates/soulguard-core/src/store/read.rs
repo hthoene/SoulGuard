@@ -347,6 +347,10 @@ impl<'a> Reader<'a> {
             let is_set = match self.find(&key.content) {
                 Some((flag, IsGroup::No)) => {
                     let value = value(flag.kind(), &node);
+                    // The add-on for extra flags leaves empty lists behind when it takes one away.
+                    if flag.is_extra() && value == Some(Value::List([].into())) {
+                        continue;
+                    }
                     value.is_some_and(|value| flags.set(flag, value))
                 }
                 Some((flag, IsGroup::Yes)) => {

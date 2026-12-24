@@ -42,6 +42,8 @@ pub enum Topic {
     Command,
     /// Where players come back to life.
     Respawn,
+    /// Where players who join appear.
+    Appear,
     /// Healing by itself.
     Regenerate,
     /// Getting hungry.

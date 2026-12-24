@@ -5,6 +5,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use soulguard_core::blacklist::{self, Deed};
+use soulguard_core::flag::{
+    COMMAND_ON_ENTRY, COMMAND_ON_EXIT, CONSOLE_COMMAND_ON_ENTRY, CONSOLE_COMMAND_ON_EXIT,
+    CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER, FlagSet,
+};
 use soulguard_core::settings;
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
@@ -16,6 +20,10 @@ use crate::handler::Topic;
 const ACCESS: &str = "server.access";
 const WATCH: &str = "commands.watch";
 
+/// Who runs commands as a player, and who as the console.
+const RUN: &str = "commands.run";
+const CONSOLE: &str = "commands.console";
+
 /// Who sends players away.
 const KICK: &str = "players.kick";
 
@@ -24,12 +32,14 @@ const KICK: &str = "players.kick";
 pub enum Cause {
     /// A handler that is awake.
     Topic(Topic),
+    /// One of these flags.
+    Flags(FlagSet),
     /// An action in a blacklist.
     Blacklist(Deed),
 }
 
 /// What does nothing without a grant: the cause, and the file and entry it is set with.
-const GRANTS: [(Cause, &str, &str, &str); 6] = [
+const GRANTS: [(Cause, &str, &str, &str); 8] = [
     (
         Cause::Topic(Topic::Deop),
         settings::FILE,
@@ -47,6 +57,23 @@ const GRANTS: [(Cause, &str, &str, &str); 6] = [
         settings::FILE,
         "blocked-cmds, allowed-cmds",
         WATCH,
+    ),
+    (
+        Cause::Flags(FlagSet::of(&[COMMAND_ON_ENTRY, COMMAND_ON_EXIT])),
+        settings::FILE,
+        "command-on-entry, command-on-exit",
+        RUN,
+    ),
+    (
+        Cause::Flags(FlagSet::of(&[
+            CONSOLE_COMMAND_ON_ENTRY,
+            CONSOLE_COMMAND_ON_EXIT,
+            CONSOLE_COMMAND_REPEAT,
+            CONSOLE_COMMAND_TIMER,
+        ])),
+        settings::FILE,
+        "console-command-…",
+        CONSOLE,
     ),
     (Cause::Blacklist(Deed::Kick), blacklist::FILE, "kick", KICK),
     (Cause::Blacklist(Deed::Ban), blacklist::FILE, "ban", ACCESS),

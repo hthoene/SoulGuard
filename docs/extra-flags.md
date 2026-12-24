@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a, that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, with everything that holds for all of them (section 9). All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a and L8b (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -75,6 +75,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **A name with characters other than letters, digits, `_`, `.` and `-`** is replaced by the UUID. Without online mode somebody could otherwise call themselves `@a`.
 - **What counts as entering:** these flags count per region, not per place. When a player comes into one or more regions, the lists of all of them run, highest priority first, then by id; on leaving likewise. A list that held already at the old place, or still holds at the new one, does not run again; what counts is the text of the list, also between two regions and between parent and child. So whoever walks from a shop back into the town around it does not trigger the town's commands again. All of this **[T]**.
 - **Joining** inside runs none, nor does **leaving the server**. Teleporting and respawning count as entering and leaving; whoever dies in a region and respawns in it has not left it **[T]**.
+- **Who may set them:** a list of commands needs the permission `soulguard.region.flag.flags.<flag>`, or the one with the value behind it, also from whoever may set all other flags with `soulguard.region.flag.<region>`. Otherwise owners of a region who may set flags could do whatever the console can, and operators who walk in would run the commands of others with their own rights. Taking such a flag away needs nothing more than for other flags.
 - **Commands run as given:** the flags `blocked-cmds` and `allowed-cmds` do not hold for them, and a mistake in one does not stop the next.
 - **`console-command-repeat`:** the first run comes after the full time. The time goes on while the player is outside or offline, so coming back quickly earns nothing sooner; a run that became due outside comes on returning, one only. A restart of the server forgets it **[T]**. It is kept at most for 10,000 pairs of player and command.
 - **`console-command-timer`:** nothing is kept; leaving, dying or quitting starts again from zero **[T]**.
@@ -268,7 +269,7 @@ Section `extra-flags` in `config.toml`. All hold for the whole server, as in the
 | `godmode-returns` | false | Section 2.4. |
 | `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit. |
 
-So far there are `switched-off`, `nether-portals-also-using` and `godmode-returns`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
+So far there are `switched-off`, `teleport-on-exit-ignores-teleports`, `nether-portals-also-using` and `godmode-returns`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
 
 Messages are in the language files like all others; an empty text means silence.
 
@@ -383,7 +384,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 |---|---|---|---|
 | **L8t** Watch the add-on | | Done: section 8. | nothing |
 | **L8a** Frame and switches (done) | `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode` (7) | The section `extra-flags` with `switched-off`; `clear`; the import of `config-wgefp.yml`; the notice about flags that begin to work. Seven flags that only join questions which exist. *Shared: actions of their own for ender chests and, for `nether-portals-also-using`, for going through a portal.* | first release |
-| **L8b** Commands, teleports, sounds | `command-on-…` (2), `console-command-…` (4), `teleport-on-…` (2), `join-location`, `respawn-location`, `play-sounds` (11) | What is entered and left per region; lists of lines with quotes; places in other worlds; chains of teleports that end; commands repeat in the task that exists, sounds in ticks | L8a |
+| **L8b** Commands, teleports, sounds (done) | `command-on-…` (2), `console-command-…` (4), `teleport-on-…` (2), `join-location`, `respawn-location`, `play-sounds` (11) | What is entered and left per region; lists of lines with quotes; places in other worlds; chains of teleports that end; commands repeat in the task that exists, sounds in ticks | L8a |
 | **L8c** Effects on players | `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects` (6) | Applied and taken back, safe against crashes. *Shared: flight, speeds and effects in `effect` and its notes on disk; SoulPlots needs flight, too, and whoever comes first builds it.* | L8a |
 | **L8d** Dying and chat | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
 | **L8e** Who may enter | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
@@ -428,6 +429,7 @@ flowchart LR
 | `chunk-unload` keeps at most 1,024 chunks per world unless told otherwise, and does not work on `__global__` | One large region would fill the memory of the server. |
 | `worldedit allow` gives no right to edit | SoulGuard asks for building rights at each edit; the original leaves edits free, so there `allow` lifts nothing either. |
 | The earlier speed, flight and effects are kept on disk | A crash would leave players flying or with an effect for good. |
+| Sounds need their interval, and a name that can be no sound is refused | In the add-on such a name breaks its handling of the player until they join again. |
 | A circle of `teleport-on-entry` ends after each region was used once | In the add-on it hangs the server. |
 | Changed speeds and flight count at once for players inside | As `game-mode` does; the add-on waits until they enter again. |
 | `fly deny` leaves spectators their flight | They would fall into the void. |
@@ -435,6 +437,7 @@ flowchart LR
 | `godmode allow` protects | The add-on's page says so; without EssentialsX its flag does nothing. |
 | Effects taken or given survive quitting correctly | The add-on loses the taken one and leaves the given one. |
 | A group at `player-count-limit` counts | It does at every other flag. A region that has one there lets members in after the import. |
+| Flags that run commands need a permission of their own, also from whoever may set all others | Otherwise whoever may set flags in a region of theirs could do what the console can. |
 | JSON with commas inside a command stays whole; a `%` in a chat text does no harm | The add-on breaks both. |
 | Forms the add-on's pages show but the add-on refuses are read: places with a world, `effect:strength:particles`, a level without `XP`; `clear` for all these flags | What its users expect. |
 | Values in `regions.yml` in an unexpected form are read or kept | The add-on deletes them. |

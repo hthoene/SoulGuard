@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 pub use soulkit_protect::effect::{GameMode, Weather};
 
+use super::Entries;
+
 /// Entries of one list.
 pub const MAX_ENTRIES: usize = 4096;
 
@@ -31,17 +33,6 @@ pub enum Kind {
     Place,
     /// Several entries.
     List(Entries),
-}
-
-/// What the entries of a list are, which decides how they are written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Entries {
-    /// Names, as they were given.
-    Names,
-    /// Types of beings: lower case, with their namespace.
-    Beings,
-    /// Commands: lower case, with a slash.
-    Commands,
 }
 
 /// The value of a flag.
@@ -129,28 +120,9 @@ impl Place {
     }
 }
 
-impl Entries {
-    /// The entry as it is kept; `None` for an empty one.
-    fn tidy(self, entry: &str) -> Option<Arc<str>> {
-        let entry = entry.trim();
-        if entry.is_empty() {
-            return None;
-        }
-        Some(match self {
-            Self::Names => entry.into(),
-            Self::Beings if entry.contains(':') => entry.to_lowercase().into(),
-            Self::Beings => format!("minecraft:{}", entry.to_lowercase()).into(),
-            Self::Commands => {
-                let words = entry.to_lowercase();
-                format!("/{}", words.strip_prefix('/').unwrap_or(&words)).into()
-            }
-        })
-    }
-}
-
 impl Value {
     /// Reads what a player types or a file has as one text. A list separates its entries by
-    /// commas. A place gets `world`, which nothing else needs.
+    /// commas; one of commands takes quotes and brackets into account. A place gets `world`, which nothing else needs.
     pub fn parse(kind: Kind, text: &str, world: &str) -> Result<Self, Wrong> {
         let word = text.trim();
         let is = |name: &str| word.eq_ignore_ascii_case(name);
@@ -177,7 +149,10 @@ impl Value {
                 () => None,
             },
             Kind::Place => Place::parse(word, world).map(|place| Self::Place(Arc::new(place))),
-            Kind::List(entries) => return Self::list(entries, text.split(',')),
+            Kind::List(entries) => {
+                let texts = entries.split(text).map_err(|_| Wrong::Form(kind))?;
+                return Self::list(entries, texts);
+            }
         };
         value.ok_or(Wrong::Form(kind))
     }
@@ -189,7 +164,11 @@ impl Value {
     ) -> Result<Self, Wrong> {
         let mut seen = std::collections::HashSet::new();
         let mut list: Vec<Arc<str>> = Vec::new();
-        for entry in texts.into_iter().filter_map(|text| entries.tidy(text)) {
+        for text in texts {
+            let entry = entries.tidy(text);
+            let Some(entry) = entry.map_err(|_| Wrong::Form(Kind::List(entries)))? else {
+                continue;
+            };
             if seen.insert(Arc::clone(&entry)) {
                 if list.len() == MAX_ENTRIES {
                     return Err(Wrong::TooMany);
@@ -216,7 +195,7 @@ impl Value {
     }
 }
 
-/// As a player types it. The world of a place is left out.
+/// As a player types it; an entry of a list with a comma in it stands in quotes. The world of a place is left out.
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -234,7 +213,11 @@ impl fmt::Display for Value {
             Self::List(list) => {
                 for (index, entry) in list.iter().enumerate() {
                     f.write_str(if index == 0 { "" } else { "," })?;
-                    f.write_str(entry)?;
+                    if entry.contains(',') {
+                        write!(f, "\"{entry}\"")?;
+                    } else {
+                        f.write_str(entry)?;
+                    }
                 }
                 Ok(())
             }

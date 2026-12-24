@@ -4,6 +4,7 @@
   "soulguard.store.closed": "Until this is repaired and loaded with /rg load, everything regions could forbid is refused in this world. The file stays as it is.",
   "soulguard.store.conflict": "The file was changed by somebody else, so it stays as it is. The regions as they are now are in %s beside it. /rg load -f takes the file over.",
   "soulguard.store.cut-off": "The end of the file is missing. A whole one is in the folder backups, or put back the last line if only that is gone.",
+  "soulguard.store.gone-world": "%s of %s leads to the world %s, which is not there. So it does nothing.",
   "soulguard.store.global-parent": "The region for the whole world has no parent and is none (%s).",
   "soulguard.store.global-place": "The region for the whole world cannot have a place.",
   "soulguard.store.long-key": "This name is too long.",

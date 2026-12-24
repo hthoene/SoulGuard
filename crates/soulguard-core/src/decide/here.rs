@@ -149,6 +149,11 @@ impl<'a> Here<'a> {
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
     /// priority the first one in the alphabet counts.
     pub fn value(&self, flag: Flag, acting: &Acting<'_>) -> Option<&'a Value> {
+        self.source(flag, acting).map(|(_, value)| value)
+    }
+
+    /// The same with the region that has the flag, maybe a parent of the one that was asked.
+    pub fn source(&self, flag: Flag, acting: &Acting<'_>) -> Option<(RegionNo, &'a Value)> {
         let set = self.ranked.set;
         if !self.ranked.used.has(flag) {
             return None;
@@ -160,7 +165,45 @@ impl<'a> Here<'a> {
             .copied()
             .flatten()
             .min_by_key(|holder| set.get(holder.region).map(|region| &region.id));
-        set.get(first?.from)?.flags.value(flag)
+        let from = first?.from;
+        Some((from, set.get(from)?.flags.value(flag)?))
+    }
+
+    /// Whether this region gives the subject a value of the flag here, no matter whether another
+    /// one counts instead.
+    pub fn has_source(&self, flag: Flag, region: RegionNo, acting: &Acting<'_>) -> bool {
+        let ranked = &self.ranked;
+        let ranks = ranked.ranks.as_slice().iter().map(|rank| rank.region);
+        ranks.chain(ranked.set.global()).any(|asked| {
+            let own = ranked.own(asked, flag, acting);
+            own.is_some_and(|(holder, _)| holder.from == region)
+        })
+    }
+
+    /// What each region here says with a list flag, no matter whose value counts: the one with the
+    /// highest priority first, then by name, and that for the whole world last. The same list is
+    /// there once.
+    pub fn lists(&self, flag: Flag, acting: &Acting<'_>) -> Vec<&'a Arc<[Arc<str>]>> {
+        let (set, mut lists) = (self.ranked.set, Vec::new());
+        if !self.ranked.used.has(flag) {
+            return lists;
+        }
+        let mut regions: Vec<_> = self.regions().collect();
+        let rank = |region: RegionNo| {
+            let region = set.get(region)?;
+            Some((Reverse(region.priority), &region.id))
+        };
+        regions.sort_by(|one, other| rank(*one).cmp(&rank(*other)));
+        for region in regions.into_iter().chain(set.global()) {
+            let own = self.ranked.own(region, flag, acting);
+            if let Some((_, node)) = own
+                && let Some(Value::List(list)) = node.region.flags.value(flag)
+                && !lists.contains(&list)
+            {
+                lists.push(list);
+            }
+        }
+        lists
     }
 
     /// Hands over the entries of a list flag, those of all regions with the same priority, maybe

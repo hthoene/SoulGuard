@@ -11,6 +11,7 @@ use soulkit_protect_server::Kept;
 use soulkit_server::sdk::{Key, Result, Uuid, services};
 
 use crate::bypass::Chosen;
+use crate::passing::Passed;
 use crate::plugin::SoulGuard;
 
 /// Knows the players online, and the groups of everybody. Copies share it.
@@ -34,6 +35,8 @@ pub struct Own {
     owned: Mutex<Option<(Counted, usize)>>,
     /// Which build permissions they have.
     pub permits: Answers,
+    /// What extra flags do to them on the way and inside.
+    pub passed: Passed,
     /// God mode, until they leave.
     is_god: AtomicBool,
 }

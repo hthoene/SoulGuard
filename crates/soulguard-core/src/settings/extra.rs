@@ -13,6 +13,9 @@ settings! {
         /// These flags do nothing. They can still be set, and regions keep them. Any of the extra flags
         /// may stand here, also one that this version does not have yet.
         switched_off: SwitchedOff = SwitchedOff::default() => Names,
+        /// Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to
+        /// life elsewhere where they are.
+        teleport_on_exit_ignores_teleports: bool = true => Switch,
         /// Whether nobody and nothing goes through nether portals either where nether-portals is deny.
         /// Otherwise that only stops new ones.
         nether_portals_also_using: bool = false => Switch,

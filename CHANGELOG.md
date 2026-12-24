@@ -10,9 +10,12 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Build permissions:** with `build-permission-nodes.enable = true` players need a permission for each kind of block, being and item they place, break, use or hurt, such as `soulguard.build.block.place.stone` or `soulguard.build.block.stone.place`, whether a region is there or not. [Which there are](docs/reference.md#build-permissions). `deny-message` is what is told, and `/soulguard why` names the permission somebody lacks.
 - What a player may is kept for 3 seconds (`build-permission-nodes.keep-answers-ms`), so a change in the plugin for permissions counts after that at the latest, or at once after `/soulguard flushstates`.
 - **The first seven extra flags** many servers know from an add-on: `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`. [What they do](docs/extra-flags.md). The section `extra-flags` of the settings switches single ones off (`switched-off`), closes portals that stand already (`nether-portals-also-using`) and gives god mode back outside (`godmode-returns`).
+- **Eleven more extra flags** for commands, teleports and sounds: `command-on-entry`, `command-on-exit`, `console-command-on-entry`, `console-command-on-exit`, `console-command-repeat`, `console-command-timer`, `teleport-on-entry`, `teleport-on-exit`, `join-location`, `respawn-location` and `play-sounds`. The two that repeat commands are switched off until `extra-flags.switched-off` no longer names them.
+- Flags that run commands need the permission `soulguard.region.flag.flags.<flag>` even from whoever may set all other flags, because they act with the rights of the console or of whoever walks in.
+- The places of extra flags may lie in another world: `/rg flag jail teleport-on-exit world_nether,10,64,10`. `extra-flags.teleport-on-exit-ignores-teleports = false` also brings back who is teleported out. A place in a world that is gone is named once on the console, now for `spawn` as well.
 - `/rg flag <region> <flag> clear` takes an extra flag away.
 - Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
-- The WASM build needs the grant `players.kick` for the action `kick`, and `server.access` as well for `ban`.
+- The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
 
 ## 0.1.0
 

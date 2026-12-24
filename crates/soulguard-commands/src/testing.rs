@@ -146,7 +146,16 @@ impl Town {
 
     /// Anna with these permissions only, as far as the commands ask for others.
     pub fn anna_with(&self, nodes: &[&str]) -> Somebody<SoulGuard> {
-        let flags = ["use.deny", "use.allow", "use.unset", "greeting.unset"];
+        let flags = [
+            "use.deny",
+            "use.allow",
+            "use.unset",
+            "greeting.unset",
+            "command-on-exit",
+            "command-on-exit./sayhi",
+            "console-command-on-entry",
+            "console-command-on-entry./sayhi",
+        ];
         let flags = flags.map(|flag| format!("soulguard.region.flag.flags.{flag}"));
         let players = ["god", "heal", "slay"].map(|name| format!("soulguard.{name}.other"));
         let others = [

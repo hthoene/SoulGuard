@@ -9,6 +9,7 @@ use crate::settings::{Settings, SwitchedOff};
 
 /// Below this each flag is switched on or off.
 const CONTROL: &str = "all-flags-control.";
+const TELEPORTS: &str = "all-flags-control.teleport-on-exit-ignore-teleports";
 const GODMODE: &str = "godmode.auto-give-godmode-region-left";
 
 /// Flags with another name there.
@@ -19,11 +20,6 @@ const RENAMED: &[(&str, &str)] = &[
 
 /// Settings that do not exist here: the name, the value nobody has to know about, and the reason.
 const OTHERS: &[(&str, &str, &str)] = &[
-    (
-        "all-flags-control.teleport-on-exit-ignore-teleports",
-        "true",
-        "import.why.later",
-    ),
     (
         "all-flags-control.check-order",
         "allow-first",
@@ -97,9 +93,14 @@ pub(super) fn over(file: &Options, mut settings: Settings, lost: &mut Vec<Proble
                 Ok(false) => {}
                 Err(_) => problem(Message::new("import.why.wrong").arg(value)),
             }
-        } else if name == GODMODE {
+        } else if name == GODMODE || name == TELEPORTS {
+            let own = if name == GODMODE {
+                &mut extra.godmode_returns
+            } else {
+                &mut extra.teleport_on_exit_ignores_teleports
+            };
             match switch {
-                Ok(is_on) => extra.godmode_returns = is_on,
+                Ok(is_on) => *own = is_on,
                 Err(_) => problem(Message::new("import.why.wrong").arg(value)),
             }
         } else {

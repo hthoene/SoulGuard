@@ -32,6 +32,7 @@ Some of the WASM build works only with a grant, given with `/wasm grant soulguar
 |---|---|
 | `services.provide` | other plugins, such as SoulEdit, do not hear what is protected, and there are no placeholders |
 | `commands.watch` | the flags `blocked-cmds` and `allowed-cmds` and the setting `security.block-in-game-op-command` do nothing |
+| `commands.run`, `commands.console` | the flags `command-on-…` and `console-command-…` run nothing |
 | `server.access` | the setting `security.deop-everyone-on-join` and the action `ban` of blacklists do nothing |
 | `players.kick` | the actions `kick` and `ban` of blacklists send nobody away |
 
