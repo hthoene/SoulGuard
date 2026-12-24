@@ -23,6 +23,7 @@ soulkit::area! {
 }
 
 pub use bypass::{bypass_node, bypass_status, may_bypass};
+pub use flag::not_kept;
 pub use migrateuuid::{Migrated, migrate_uuids};
 pub use wand::ask_block;
 

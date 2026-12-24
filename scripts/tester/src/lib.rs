@@ -12,12 +12,16 @@
 //! - `/neighbour cancel <event>` cancels these events from now on; without an event, none
 //! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
 //!   regions do, and hands over the earlier one as they do
+//! - `/neighbour create <world>`, `unload <world>`: a flat world beside the others
 //! - `/neighbour grant <player> <permission>`, `deny …`; it ends when the player leaves
 
 use std::sync::{Arc, Mutex};
 
 use soulshale_plugin::Action as EntityAction;
-use soulshale_plugin::abi::{item_stack, worlds::explode_flag};
+use soulshale_plugin::abi::{
+    item_stack,
+    worlds::{environment, explode_flag},
+};
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::services::{self, Action, Contract, ServicePriority};
 use soulshale_plugin::{
@@ -214,6 +218,14 @@ fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
         "release" => {
             release(neighbour)?;
             "released".to_owned()
+        }
+        "create" => {
+            World::create(rest, environment::NORMAL, "flat", Some(1))?;
+            "created".to_owned()
+        }
+        "unload" => {
+            World(raw::worlds::find(rest)?).unload(true)?;
+            "unloaded".to_owned()
         }
         "grant" | "deny" => {
             let is_granted = what == "grant";

@@ -87,6 +87,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`, `passing`, `entering`) |
 | `blacklist` | `blacklist.txt`: reading and mending it, old names, the table from block, item and event to the sections, how often something is noted, names of log files |
 | `permits` | build permissions: which one an action needs, its name, the answers kept per player |
+| `kept` | which chunks stay loaded because of the flag `chunk-unload`, and which regions are too much |
 | `settings` | the list of all settings and their values per world |
 | `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
@@ -115,6 +116,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
 | `deeds` | what commands do to players, each where the player is |
 | `permits` | build permissions: the second rules the shared handlers ask, and the use of items |
+| `kept` | sets the tickets for the chunks that stay loaded, after every change of the state that concerns them |
 | `journal` | what blacklists note, worked off in the background: console, files, staff, kicking and banning |
 | `source` | names, tags and numbers of the server, for blacklists |
 | `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |

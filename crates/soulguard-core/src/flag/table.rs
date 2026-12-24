@@ -121,7 +121,7 @@ impl Flags {
     /// and nothing changes, if the flag has no groups.
     #[must_use]
     pub fn set_group(&mut self, flag: Flag, group: Option<Group>) -> bool {
-        if flag == super::NONPLAYER_PROTECTION_DOMAINS {
+        if flag == super::NONPLAYER_PROTECTION_DOMAINS || flag == super::CHUNK_UNLOAD {
             return false;
         }
         self.edit(|table| {

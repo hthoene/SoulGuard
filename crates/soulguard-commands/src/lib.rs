@@ -32,7 +32,7 @@ use soulkit::pos::BlockBox;
 pub use admin::{Asked, Decided, Found, Question, Sight, cleared, explain, may_any};
 pub use player::{Deed, Pile, join};
 pub use region::{
-    Migrated, Worlds, ask_block, bypass_node, bypass_status, may_bypass, migrate_uuids,
+    Migrated, Worlds, ask_block, bypass_node, bypass_status, may_bypass, migrate_uuids, not_kept,
 };
 pub use running::{Running, Work};
 pub use seen::{Location, Seen, Server};
