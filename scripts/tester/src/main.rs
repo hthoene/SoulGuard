@@ -384,7 +384,12 @@ impl Player {
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
-            Ok(From::PlayerChat(message)) => say(&format!("heard {}", message.content)),
+            Ok(From::PlayerChat(message)) => {
+                say(&format!("heard {}", message.content));
+                if let Some(line) = message.unsigned_content {
+                    say(&format!("line {}", line.to_json_string()));
+                }
+            }
             Ok(From::DisguisedChat(message)) => {
                 say(&format!("heard {}", message.message.plain()));
             }

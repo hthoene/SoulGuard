@@ -10,6 +10,9 @@
 //!   or by itself without asking anybody
 //! - `/neighbour explode <x> <y> <z>`
 //! - `/neighbour cancel <event>` cancels these events from now on; without an event, none
+//! - `/neighbour speak <how>`: from now on it changes what players say in the chat, as plugins for
+//!   that do: `line` replaces the whole line, `renderer` makes one for each reader, `words` replaces
+//!   what was said; without a word nothing any more
 //! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
 //!   regions do, and hands over the earlier one as they do
 //! - `/neighbour create <world>`, `unload <world>`: a flat world beside the others
@@ -19,9 +22,12 @@ use std::sync::{Arc, Mutex};
 
 use soulshale_plugin::Action as EntityAction;
 use soulshale_plugin::abi::{
+    self,
+    events::chat_format,
     item_stack,
     worlds::{environment, explode_flag},
 };
+use soulshale_plugin::event::{ChatRender, PlayerChat, PlayerTextEvent};
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::services::{self, Action, Contract, ServicePriority};
 use soulshale_plugin::{
@@ -42,6 +48,8 @@ const MODES: [&str; 4] = ["survival", "creative", "adventure", "spectator"];
 struct Neighbour {
     /// The name of the event that is cancelled.
     cancelled: Mutex<String>,
+    /// How it changes what players say.
+    speaks: Mutex<String>,
     effect: u32,
     held: Arc<Mutex<Option<Held>>>,
 }
@@ -53,6 +61,26 @@ struct Held {
     mode: i64,
     /// `None` if it lies with the other plugin.
     earlier: Option<i64>,
+}
+
+fn rendered(_: &Ctx<'_>, _: &ChatRender<'_>) -> Option<Text> {
+    Some(Text::plain("rendered"))
+}
+
+fn speak(neighbour: &Neighbour, ctx: &Ctx<'_>, event: &mut PlayerTextEvent<'_>) {
+    match neighbour.speaks.lock().unwrap().as_str() {
+        "words" => event.set_text(&Text::plain("***")),
+        "renderer" => event.set_renderer(ctx, rendered),
+        "line" => {
+            let line = abi::Str::new(r#"{"text":"a line of its own"}"#);
+            // SAFETY: the server lends its own record for this call.
+            unsafe {
+                let out = event.raw().text_out.as_ref().unwrap();
+                (out.set)(out.state, line, chat_format::CHAT_LINE);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn mode(name: &str) -> Option<i64> {
@@ -208,6 +236,10 @@ fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
             rest.clone_into(&mut neighbour.cancelled.lock().unwrap());
             rest.to_owned()
         }
+        "speak" => {
+            rest.clone_into(&mut neighbour.speaks.lock().unwrap());
+            format!("speaks {rest}")
+        }
         "hold" => {
             let Some(mode) = mode(second) else {
                 return Ok(format!("no game mode: {second}"));
@@ -258,6 +290,10 @@ impl ConcurrentPlugin for Neighbour {
                 }
                 Ok(())
             })?;
+        load.on::<PlayerChat>().handle(|this, ctx, event| {
+            speak(this, ctx, event);
+            Ok(())
+        })?;
         let line = Command::argument("line", ArgType::GreedyString).executes(|this, _, given| {
             let text = answer(this, given.string("line").unwrap_or_default())?;
             given.reply(&Text::plain(format!("neighbour: {text}")))?;
@@ -268,6 +304,7 @@ impl ConcurrentPlugin for Neighbour {
         load.command(Command::literal("neighbour").requires_level(2).then(line))?;
         Ok(Self {
             cancelled: Mutex::default(),
+            speaks: Mutex::default(),
             effect: load.event_kind(EFFECT)?,
             held: Arc::default(),
         })

@@ -44,6 +44,7 @@ import fights
 import trial_chunks
 import trial_commands
 import trial_crash
+import trial_dying
 import trial_halt
 import trial_neighbour
 import trial_extra
@@ -360,7 +361,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_chunks, test_halt, test_worlds)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_worlds)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -915,6 +916,10 @@ def test_lists(wasm):
 
 def test_items(wasm):
     trial_extra.Items(wasm, Server, Player, report).run()
+
+
+def test_dying(wasm):
+    trial_dying.Dying(wasm, Server, Player, report).run()
 
 
 def test_felt(wasm):

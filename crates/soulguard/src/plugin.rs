@@ -192,7 +192,6 @@ impl ConcurrentPlugin for SoulGuard {
     }
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
-        self.kit.enable()?;
         self.known.kept().enable()?;
         self.worlds.enable()?;
         let settings = self.worlds.settings();

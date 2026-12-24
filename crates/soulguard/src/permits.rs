@@ -422,7 +422,7 @@ impl Permits {
 /// placing a block is asked as that.
 fn use_item(permits: &Permits, ctx: &Ctx<'_>, event: &mut InteractEvent<'_>) {
     let is_use = matches!(event.action(), interact::USE_ITEM | interact::USE_ON_BLOCK);
-    if !is_use || event.item().is_empty() {
+    if !is_use || event.refuses_block() || event.item().is_empty() {
         return;
     }
     let (world, player) = (event.world(), event.player());

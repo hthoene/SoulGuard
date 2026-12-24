@@ -570,6 +570,8 @@ regions.
 | `chunk-unload` | `allow`, `deny` | `allow` | Whether the chunks of the region may be unloaded; deny keeps them loaded as long as the server runs. |
 | `item-durability` | `allow`, `deny` | `allow` | Wear of tools, weapons and armour. |
 | `lightning-damage` | `allow`, `deny` | `allow` | Damage to players by lightning. |
+| `keep-inventory` | `true`, `false` | none | True: whoever dies here keeps their items. False: they drop, whatever the game rule says. |
+| `keep-exp` | `true`, `false` | none | The same for experience. |
 | `godmode` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
 | `teleport-on-entry` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever enters is teleported. |
 | `teleport-on-exit` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever leaves is teleported. |
@@ -591,6 +593,8 @@ regions.
 | `walk-speed` | a number | none | How fast one walks inside; the game's own speed is 0.2. |
 | `fly-speed` | a number | none | How fast one flies inside; the game's own speed is 0.1. |
 | `glide` | `allow`, `deny`, `force` | none | Deny: elytra do not work. Force: whoever is in the air glides, without elytra too. |
+| `chat-prefix` | a text | none | Stands before the chat lines of whoever is inside, before their name. |
+| `chat-suffix` | a text | none | Stands behind them. |
 | `give-effects` | `<effect> [strength] [particles]`, several with commas between them; strength 0 is level I | none | Status effects one has while inside. |
 | `blocked-effects` | status effects, with commas | none | Status effects that do not work inside. |
 | `allow-block-place` | blocks and tags such as `#logs`, with commas | none | Blocks players may place although `build` or `block-place` say no. |

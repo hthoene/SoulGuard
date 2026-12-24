@@ -4,10 +4,11 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
-    DENY_ITEM_DROPS, DENY_ITEM_PICKUP, DISABLE_COMPLETELY, DISABLE_THROW, EXP_DROPS, FALL_DAMAGE,
-    Flag, FlagSet, GLIDE, GODMODE, INVENTORY_CRAFT, INVINCIBLE, ITEM_DURABILITY, JOIN_LOCATION,
-    LIGHTNING_DAMAGE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, PERMIT_WORKBENCHES, RECEIVE_CHAT,
-    RESPAWN_LOCATION, SEND_CHAT, SPAWN,
+    CHAT_PREFIX, CHAT_SUFFIX, DENY_ITEM_DROPS, DENY_ITEM_PICKUP, DISABLE_COMPLETELY, DISABLE_THROW,
+    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GLIDE, GODMODE, INVENTORY_CRAFT, INVINCIBLE,
+    ITEM_DURABILITY, JOIN_LOCATION, KEEP_EXP, KEEP_INVENTORY, LIGHTNING_DAMAGE,
+    NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, PERMIT_WORKBENCHES, RECEIVE_CHAT, RESPAWN_LOCATION,
+    SEND_CHAT, SPAWN,
 };
 use soulguard_core::rule::{chat, movement as passing, weather};
 use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
@@ -179,6 +180,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
         }
         Need::Own(topic) => match topic {
             Topic::Chat => has(SEND_CHAT) || has(RECEIVE_CHAT),
+            Topic::ChatLine => has(CHAT_PREFIX) || has(CHAT_SUFFIX),
             Topic::Command => needs.flags.meets(&chat::COMMANDS),
             Topic::Respawn => has(SPAWN) || has(RESPAWN_LOCATION),
             Topic::Appear => has(JOIN_LOCATION),
@@ -219,6 +221,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::SnowFall => names(|blocks| &blocks.below_snow),
             Topic::Safety => view.has_gods || needs.flags.meets(&SAFETY) || any(is_anybody_safe),
             Topic::Joining => any(is_anybody_a_god),
+            Topic::Dying => has(KEEP_INVENTORY) || has(KEEP_EXP),
             Topic::Deaths => any(|set| set.player_damage.disable_death_messages),
             Topic::Lightning => view.asks(Action::LightByLightning),
             Topic::Transform => view.asks(Action::Appear(Origin::Nature)),

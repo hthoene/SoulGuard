@@ -1,15 +1,14 @@
 //! Texts that admins write into flags, such as greetings and refusals.
 
-/// What a text says once its codes are unified and its placeholders filled in: colours as `&c`,
-/// lines as line breaks. `value` gives what stands for `%name%` by the name between the signs;
+/// What a text says once its codes are unified and its placeholders filled in: colours as `&c`, also
+/// where the file has `§c`, lines as line breaks. `value` gives what stands for `%name%` by the name between the signs;
 /// what it does not know stays as it is, for the placeholders of other plugins.
 pub fn fill(text: &str, value: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(text.len() + 16);
     let mut rest = text;
-    while let Some(at) = rest.find(['`', '\\', '%']) {
+    while let Some((at, sign)) = rest.match_indices(['`', '\\', '%', '§']).next() {
         out.push_str(&rest[..at]);
-        let sign = &rest[at..=at];
-        let after = &rest[at + 1..];
+        let after = &rest[at + sign.len()..];
         let next = after.chars().next();
         rest = if sign == "`"
             && let Some(code) = next.and_then(code)
@@ -17,6 +16,9 @@ pub fn fill(text: &str, value: impl Fn(&str) -> Option<String>) -> String {
             out.push('&');
             out.push(code);
             &after[1..]
+        } else if sign == "§" && next.is_some_and(|code| code.is_ascii_alphanumeric()) {
+            out.push('&');
+            after
         } else if sign == "\\" && next == Some('n') {
             out.push('\n');
             &after[1..]
@@ -72,5 +74,9 @@ mod tests {
         assert_eq!(said("%other_x% %name%"), "%other_x% Anna");
         assert_eq!(said("100% `q \\x é` \\"), "100% `q \\x é` \\");
         assert_eq!(said("50% of %name%"), "50% of Anna");
+        assert_eq!(
+            said("§x§f§f§0§0§0§0§lVIP§r § 5"),
+            "&x&f&f&0&0&0&0&lVIP&r § 5"
+        );
     }
 }

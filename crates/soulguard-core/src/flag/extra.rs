@@ -21,6 +21,10 @@ flags! {
     ITEM_DURABILITY = About::allow("item-durability");
     /// Damage to players by lightning.
     LIGHTNING_DAMAGE = About::allow("lightning-damage");
+    /// True: whoever dies here keeps their items. False: they drop, whatever the game rule says.
+    KEEP_INVENTORY = About::new("keep-inventory", Kind::Switch, Default::Nothing);
+    /// The same for experience.
+    KEEP_EXP = About::new("keep-exp", Kind::Switch, Default::Nothing);
     /// Allow: no damage of any kind. Deny: takes `/god` away.
     GODMODE = About::new("godmode", Kind::State, Default::Nothing);
     /// Where whoever enters is teleported.
@@ -68,6 +72,10 @@ flags! {
     FLY_SPEED = About::new("fly-speed", Kind::Decimal, Default::Nothing);
     /// Deny: elytra do not work. Force: whoever is in the air glides, without elytra too.
     GLIDE = About::new("glide", Kind::Glide, Default::Nothing);
+    /// Stands before the chat lines of whoever is inside, before their name.
+    CHAT_PREFIX = About::new("chat-prefix", Kind::Text, Default::Nothing);
+    /// Stands behind them.
+    CHAT_SUFFIX = About::new("chat-suffix", Kind::Text, Default::Nothing);
     /// Status effects one has while inside.
     GIVE_EFFECTS = About::new("give-effects", Kind::List(Entries::Effects), Default::Nothing);
     /// Status effects that do not work inside.
@@ -136,15 +144,7 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
 
 /// Those this version does not have yet. Settings take them already. Whoever adds one above takes
 /// it out here.
-const LATER: &[&str] = &[
-    "chat-prefix",
-    "chat-suffix",
-    "disable-collision",
-    "hide-players",
-    "keep-exp",
-    "keep-inventory",
-    "worldedit",
-];
+const LATER: &[&str] = &["disable-collision", "hide-players", "worldedit"];
 
 /// Names a flag had before, the old one first. Files with them are written back with the new one.
 const RENAMED: &[(&str, Flag)] = &[("permit-completely", DISABLE_COMPLETELY)];

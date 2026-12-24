@@ -15,6 +15,7 @@ use soulguard_core::rule::movement::At;
 use soulguard_core::settings::ExtraFlags;
 use soulguard_core::types::{Bench, Types};
 use soulkit_protect::BlockState;
+use soulkit_server::drops;
 use soulkit_server::sdk::abi::entities::item_use_end;
 use soulkit_server::sdk::abi::events::{interact, menu_flag};
 use soulkit_server::sdk::abi::hand;
@@ -45,7 +46,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<PlayerDropItem>(Topic::DropListed, |plugin, ctx, event| {
         let what = Some("refused.what.drop");
         if plugin.forbids(ctx, event.player(), DENY_ITEM_DROPS, event.item(), what) {
-            event.cancel();
+            drops::refuse(ctx, event);
         }
     })?;
     // It comes again each tick as long as somebody stands there, so nothing is said.
@@ -132,6 +133,7 @@ fn using(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<PlayerInteract>(Topic::UseDisabled, |plugin, ctx, event| {
         let is_use = matches!(event.action(), interact::USE_ITEM | interact::USE_ON_BLOCK);
         if is_use
+            && !event.refuses_block()
             && !event.item().is_empty()
             && !uses_block(&plugin.known.kept().catalog(), ctx, event)
             && plugin.forbids(ctx, event.player(), DISABLE_COMPLETELY, event.item(), USE)

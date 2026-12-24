@@ -22,7 +22,7 @@ use soulkit_server::sdk::event::{
     PlayerInteract, PlayerInteractEntity, PlayerPickupArrow,
 };
 use soulkit_server::sdk::{self, Ctx, ItemStack, Player, Result, Uuid, WorldHandle};
-use soulkit_server::worlds;
+use soulkit_server::{drops, worlds};
 
 use super::{Handlers, Topic};
 use crate::journal::{self, Away, Note};
@@ -108,7 +108,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
         }
     })?;
     handlers.add::<PlayerInteract>(Topic::Blacklist(On::Interact), |plugin, ctx, event| {
-        if event.action() != interact::USE_ON_BLOCK {
+        if event.action() != interact::USE_ON_BLOCK || event.refuses_block() {
             return;
         }
         let at = (event.world(), block(event.pos()));
@@ -120,6 +120,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<PlayerInteract>(Topic::Blacklist(On::Use), |plugin, ctx, event| {
         let is_use = matches!(event.action(), interact::USE_ITEM | interact::USE_ON_BLOCK);
         if is_use
+            && !event.refuses_block()
             && plugin.asks(event.world(), On::Use)
             && !uses_block(&plugin.known.kept().catalog(), ctx, event)
             && plugin.is_item_listed(ctx, On::Use, event.item(), event.player())
@@ -134,7 +135,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     })?;
     handlers.add::<PlayerDropItem>(Topic::Blacklist(On::Drop), |plugin, ctx, event| {
         if plugin.is_item_listed(ctx, On::Drop, event.item(), event.player()) {
-            event.cancel();
+            drops::refuse(ctx, event);
         }
     })?;
     handlers.add::<BlockDispense>(Topic::Blacklist(On::Dispense), |plugin, ctx, event| {
