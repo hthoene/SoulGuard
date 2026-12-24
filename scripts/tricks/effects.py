@@ -2,13 +2,17 @@
 
 import time
 
-from tricks.frame import case
+from tricks.frame import as_nbt, case, offline
 
 STONE = "minecraft:stone"
 # One trade is enough for the next level.
 SELLER = (
     "NoAI:1b,Silent:1b,VillagerData:{profession:'minecraft:farmer',level:1,type:'minecraft:plains'},"
     "Offers:{Recipes:[{buy:{id:'minecraft:dirt',count:1},sell:{id:'minecraft:stone',count:1},maxUses:9,rewardExp:1b,xp:10}]}"
+)
+FURNACE = (
+    "furnace{Items:[{Slot:2b,id:'minecraft:iron_ingot',count:1}],"
+    "RecipesUsed:{'minecraft:iron_ingot_from_smelting_iron_ore':40}}"
 )
 
 
@@ -53,9 +57,21 @@ def experience(t):
     t.both("exp-drops: breeding cows", None, act=lambda s: breed(t, s))
     t.both("exp-drops: trading", None, act=lambda s: trade(t, s)[0])
     t.both("exp-drops: the villager learns all the same", None, act=lambda s: trade(t, s)[1], inside=True)
+    others = {
+        "a grindstone": lambda s: grind(t, s),
+        "the result of a furnace, clicked": lambda s: smelt(t, s, "take 2"),
+        "the result of a furnace, by number key": lambda s: smelt(t, s, "swap 2 4"),
+        "a furnace somebody breaks": lambda s: smash(t, s),
+        "ore in an explosion": lambda s: blast(t, s),
+    }
+    for what, act in others.items():
+        t.both(f"exp-drops: {what}", None, act=act, items=True)
     t.flag(exp_drops=None)
     t.both("without the flag: breeding cows", None, act=lambda s: breed(t, s), inside=True)
     t.both("without the flag: trading", None, act=lambda s: trade(t, s)[0], inside=True)
+    for what, act in others.items():
+        t.both(f"without the flag: {what}", None, act=act, inside=True)
+    t.home.stand(t.anna, -8.5, 10.5)
 
 
 def breed(t, stage):
@@ -67,14 +83,74 @@ def breed(t, stage):
     return stage.is_so("if entity @e[type=experience_orb,distance=..20]")
 
 
+def points(t, player):
+    return int(t.server.ask(f"data get entity {player.name} XpTotal", "entity data:").rsplit(" ", 1)[1])
+
+
+def grind(t, stage):
+    """Whether Ben gets experience for an enchantment. It is gone in any case."""
+    stage.stand(t.ben, 1.5, 0.5)
+    stage.run("setblock ~3 ~ ~ grindstone[face=floor]")
+    t.server.say("clear Ben")
+    stage.hold(t.ben, "diamond_sword[enchantments={sharpness:5}]")
+    before = points(t, t.ben)
+    t.ben.do("click main 2 0 0")
+    for click in ("take 30", "take 2", "close"):
+        t.ben.do(click)
+    sword = "items entity Ben container.* diamond_sword"
+    if not t.becomes(stage, [f"if {sword}", f"unless {sword}[enchantments~[{{levels:{{min:1}}}}]]"], 5):
+        raise ValueError("the sword keeps its enchantment")
+    time.sleep(1.5)
+    return points(t, t.ben) > before
+
+
+def smelt(t, stage, click):
+    """Whether Anna, who may open it, gets experience for what a furnace has made."""
+    stage.stand(t.anna, 1.5, 0.5)
+    stage.run(f"setblock ~3 ~ ~ {FURNACE}")
+    t.server.say("clear Anna")
+    before = points(t, t.anna)
+    t.anna.do("click main 2 0 0")
+    for step in (click, "close"):
+        t.anna.do(step)
+    if not t.becomes(stage, ["if items entity Anna container.* iron_ingot"], 5):
+        raise ValueError("nothing is taken")
+    time.sleep(1.5)
+    return points(t, t.anna) > before
+
+
+def smash(t, stage):
+    stage.stand(t.anna, 1.5, 0.5)
+    stage.run(f"setblock ~3 ~ ~ {FURNACE}")
+    before = points(t, t.anna)
+    t.anna.do("break 2 0 0")
+    if not t.becomes(stage, ["if block ~3 ~ ~ air"], 5):
+        raise ValueError("the furnace stays")
+    time.sleep(1.5)
+    return points(t, t.anna) > before
+
+
+def blast(t, stage):
+    """Whether ore leaves experience. It does only if a player is behind the explosion."""
+    t.home.stand(t.anna, -8.5, 10.5)
+    t.flag(tnt="allow")
+    stage.run("fill ~9 ~ ~-1 ~9 ~ ~1 diamond_ore")
+    stage.summon("tnt", 8, 0, 0, f"fuse:10,owner:{as_nbt(offline('Anna'))}")
+    is_gone = t.becomes(stage, ["if block ~9 ~ ~ air"], 5)
+    has_orb = stage.is_so("if entity @e[type=experience_orb,distance=..16]")
+    t.flag(tnt=None)
+    if not is_gone:
+        raise ValueError("the ore stays")
+    return has_orb
+
+
 def trade(t, stage):
     """Whether Ben gets experience for a trade, and whether the villager reaches its second level."""
-    points = lambda: int(t.server.ask("data get entity Ben XpTotal", "entity data:").rsplit(" ", 1)[1])
     id = stage.summon("villager", 1, 0, 0, SELLER)
     stage.stand(t.ben, -1.5, 0.5)
     t.server.say("clear Ben")
     stage.hold(t.ben, "dirt")
-    before = points()
+    before = points(t, t.ben)
     t.touch(t.ben, id)
     # The first place of the hotbar, what is paid, and what is sold.
     for click in ("pick 30", "pick 0", "take 2", "close"):
@@ -82,7 +158,7 @@ def trade(t, stage):
     if not t.becomes(stage, ["if items entity Ben container.* stone"], 5):
         raise ValueError("nothing is sold")
     time.sleep(1.5)
-    return points() > before, stage.is_so("if entity @e[type=villager,distance=..9,nbt={VillagerData:{level:2}}]")
+    return points(t, t.ben) > before, stage.is_so("if entity @e[type=villager,distance=..9,nbt={VillagerData:{level:2}}]")
 
 
 @case("health and food")

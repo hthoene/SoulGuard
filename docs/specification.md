@@ -487,7 +487,7 @@ All are state flags with default allow, for nature without a subject. Existing p
 | Flag | Value | Default | Importance | What it does |
 |---|---|---|---|---|
 | `item-pickup`, `item-drop` | state | allow | common | Items; pickup also for allays and arrows. |
-| `exp-drops` | state | allow | common | Experience from mobs, blocks, furnaces, fishing, bottles, breeding, trading. Villagers gain their levels all the same. Not from breeding turtles, frogs and sniffers, whose experience Soulshale does not report. |
+| `exp-drops` | state | allow | common | Experience from mobs, blocks (also in explosions), furnaces (results taken, or the furnace broken), grindstones, fishing, bottles, breeding, trading. Villagers gain their levels all the same. A grindstone still takes the enchantment, which is then gone without experience for it. Where no player is known (bottles, broken furnaces, explosions), groups of the flag count as for somebody who is no member. Not from breeding turtles, frogs and sniffers, whose experience Soulshale does not report. |
 | `deny-message` | text | our text | common | Section 2.6. |
 | `invincible` | state | none | common | allow: no damage of any kind. deny: takes `/god` away inside, except with `soulguard.god.override-regions`. |
 | `fall-damage` | state | allow | common | Falling, also flying into a wall [RN 6.2.1]. |

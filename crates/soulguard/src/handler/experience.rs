@@ -1,5 +1,5 @@
-//! Experience from beings, blocks, furnaces, fishing, bottles, breeding and trading. Orbs that lie
-//! there already are left alone.
+//! Experience from beings, blocks, furnaces, grindstones, fishing, bottles, breeding and trading.
+//! Orbs that lie there already are left alone.
 
 use soulguard_core::decide::Acting;
 use soulguard_core::flag::EXP_DROPS;
@@ -46,12 +46,12 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
             event.set_value(0);
         }
     })?;
-    handlers.add::<EntitySpawn>(Topic::Experience, breed_or_trade)
+    handlers.add::<EntitySpawn>(Topic::Experience, orb)
 }
 
-/// Refuses the orb itself: without the experience of `PLAYER_TRADE` a villager would never reach
-/// the next level.
-fn breed_or_trade(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
+/// Refuses the orb itself where no event before it names the experience, and for trades: without the
+/// experience of `PLAYER_TRADE` a villager would never reach the next level.
+fn orb(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
     if event.reason() != spawn_reason::DEFAULT {
         return;
     }
@@ -60,12 +60,17 @@ fn breed_or_trade(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut EntitySpawnEven
     let Ok(reason) = orb.xp_orb_reason() else {
         return;
     };
-    if reason != i64::from(xp_orb_reason::BREED)
-        && reason != i64::from(xp_orb_reason::VILLAGER_TRADE)
-    {
+    let who = orb.xp_orb_trigger().ok().flatten().unwrap_or(Uuid::NIL);
+    let is_asked = match u32::try_from(reason).unwrap_or(xp_orb_reason::UNKNOWN) {
+        xp_orb_reason::BREED | xp_orb_reason::VILLAGER_TRADE | xp_orb_reason::GRINDSTONE => true,
+        // With a player BLOCK_BREAK or FURNACE_EXTRACT has asked, which names the furnace: its orb
+        // appears at the player.
+        xp_orb_reason::BLOCK_BREAK | xp_orb_reason::FURNACE => who.is_nil(),
+        _ => false,
+    };
+    if !is_asked {
         return;
     }
-    let who = orb.xp_orb_trigger().ok().flatten().unwrap_or(Uuid::NIL);
     let at = event.at();
     if is_none(plugin, at.world, worlds::block(at.pos), who) {
         event.cancel();

@@ -11,14 +11,21 @@
 //!   3 south, 4 west, 5 east
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
+//! - `take <slot>`: a shift click in the menu that was opened last
+//! - `swap <slot> <0-8>`: a number key over a slot of the open menu
 //! - `sneak on|off`
 //! - `drop`: throws one of what the hand holds
+//! - `release`: stops using the item, which throws a trident
 //! - `smash <blocks> <id>`: a left click on a being while falling from so far above
 //! - `fall <blocks>`: from so far above to the feet
+//! - `hover <blocks>`: stays so far above the feet; `glide`: opens the elytra there
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
-//! - `pick <slot>`: a left click on a slot of the open menu
+//! - `pick <slot>`: a left click on a slot of the open menu, -999 for outside of it
+//! - `close`: closes the menu; the next one is the player's own
+//! - `copy <slot>`: puts the item the server gave last into a slot, as the creative inventory does
 //! - `say <text>`, `respawn`
+//! - `settle`: says `settled` once the server has dealt with everything before
 
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
@@ -29,13 +36,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use soulshale_protocol::chat::LastSeenUpdate;
 use soulshale_protocol::client::{ClientError, TestClient};
-use soulshale_protocol::codec::{DecodeLimited as _, Reader};
+use soulshale_protocol::codec::{Decode as _, DecodeLimited as _, Reader};
 use soulshale_protocol::ids::play::clientbound;
+use soulshale_protocol::item::ItemStack;
 use soulshale_protocol::packets::handshake::Intent;
-use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags};
+use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags, PlayerAction};
 use soulshale_protocol::sets::ClientboundPlay as From;
 use soulshale_protocol::text::Component;
-use soulshale_protocol::types::{BlockPos, LpVec3, Vec3};
+use soulshale_protocol::types::{BlockPos, Identifier, LpVec3, Vec3};
 
 /// So long a line may wait while the server sends nothing.
 const PATIENCE: Duration = Duration::from_millis(2);
@@ -52,6 +60,8 @@ struct Player {
     walk: Walk,
     /// The number of the menu the server opened last.
     menu: i32,
+    /// What the server put into a slot last.
+    given: ItemStack,
 }
 
 /// The steps a player still has to take.
@@ -168,6 +178,24 @@ impl Player {
             ["hit", id] => self.client.send(&to::Attack {
                 entity_id: number(id),
             }),
+            ["take", slot] => self.client.send(&to::ContainerClick {
+                container_id: self.menu,
+                state_id: 0,
+                slot: number(slot),
+                button: 0,
+                input: to::ContainerInput::QuickMove,
+                changed: Vec::new(),
+                carried: to::HashedStack { item: None },
+            }),
+            ["swap", slot, key] => self.client.send(&to::ContainerClick {
+                container_id: self.menu,
+                state_id: 0,
+                slot: number(slot),
+                button: number(key),
+                input: to::ContainerInput::Swap,
+                changed: Vec::new(),
+                carried: to::HashedStack { item: None },
+            }),
             ["sneak", how] => {
                 self.sneaks = how == "on";
                 self.client.send(&to::PlayerInput(to::Input {
@@ -181,6 +209,16 @@ impl Player {
                 direction: 0,
                 sequence,
             }),
+            ["release"] => self.client.send(&to::PlayerActionPacket {
+                action: DigAction::ReleaseUseItem,
+                pos: BlockPos { x: 0, y: 0, z: 0 },
+                direction: 0,
+                sequence,
+            }),
+            ["close"] => {
+                let container_id = std::mem::take(&mut self.menu);
+                self.client.send(&to::ContainerClose { container_id })
+            }
             ["smash", height, id] => {
                 let [x, y, z] = self.at;
                 for up in [number(height), 0.5] {
@@ -215,6 +253,25 @@ impl Player {
                 }
                 Ok(())
             }
+            ["hover", height] => {
+                let [x, y, z] = self.at;
+                self.client.send(&to::MovePlayerPos {
+                    x,
+                    y: y + number::<f64>(height),
+                    z,
+                    flags: MoveFlags {
+                        on_ground: false,
+                        horizontal_collision: false,
+                    },
+                })?;
+                self.client.send(&to::ClientTickEnd)
+            }
+            // The server knows by itself whose packet it is.
+            ["glide"] => self.client.send(&to::PlayerCommand {
+                entity_id: 0,
+                action: PlayerAction::StartFallFlying,
+                data: 0,
+            }),
             ["walk", dx, dz, steps] => {
                 self.walk = Walk {
                     step: [number(dx), number(dz)],
@@ -249,6 +306,14 @@ impl Player {
                 salt: 0,
                 signature: None,
                 last_seen: LastSeenUpdate::default(),
+            }),
+            ["copy", slot] => self.client.send(&to::SetCreativeModeSlot {
+                slot: number(slot),
+                item: self.given.clone(),
+            }),
+            // The server answers it in its turn with the other packets.
+            ["settle"] => self.client.send(&to::ClientCommand {
+                action: to::ClientCommandAction::RequestStats,
             }),
             ["respawn"] => self.client.send(&to::ClientCommand {
                 action: to::ClientCommandAction::PerformRespawn,
@@ -323,6 +388,9 @@ impl Player {
                 say(&format!("block {x} {y} {z} {}", one.state));
             }
             Ok(From::BlockChangedAck(_)) => say("done"),
+            Ok(From::AwardStats(_)) => say("settled"),
+            Ok(From::ContainerSetSlot(new)) => self.given = new.item,
+            Ok(From::SetPlayerInventory(new)) => self.given = new.item,
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
@@ -347,6 +415,11 @@ impl Player {
                 if matches!(id, Ok(clientbound::OPEN_SCREEN)) {
                     self.menu = rest.varint().unwrap();
                 }
+                // Only sounds of a resource pack come with their name.
+                if matches!(id, Ok(clientbound::SOUND)) && matches!(rest.varint(), Ok(0)) {
+                    let sound = Identifier::decode(&mut rest).unwrap();
+                    say(&format!("sound {sound}"));
+                }
                 let mut text = |kind: &str| {
                     let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();
                     say(&format!("{kind} {}", text.plain()));
@@ -354,6 +427,7 @@ impl Player {
                 match id {
                     Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
                     Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
+                    Ok(clientbound::STOP_SOUND) => say("hush"),
                     Ok(clientbound::SET_TITLE_TEXT) => text("title"),
                     Ok(clientbound::SET_SUBTITLE_TEXT) => text("subtitle"),
                     _ => {}
@@ -385,6 +459,7 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
             next: Instant::now(),
         },
         menu: 0,
+        given: ItemStack::EMPTY,
     }
 }
 

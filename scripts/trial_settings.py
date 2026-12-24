@@ -6,6 +6,7 @@ import subprocess
 import time
 
 from project import ID, TARGET
+from tricks.frame import as_nbt, offline
 
 # Everything at once: none of them gets in the way of the others.
 SETTINGS = """op-permissions = false
@@ -81,7 +82,7 @@ class Trial:
         self.without_regions(nether)
         self.access()
         self.life(True)
-        self.breeding(True)
+        self.experience(True)
         self.weather(True)
         self.server.stop()
         self.check((nether / "regions.yml").read_text() == HOME, "a file of regions that are off stays as it is")
@@ -90,7 +91,7 @@ class Trial:
         self.start()
         self.bypass()
         self.life(False)
-        self.breeding(False)
+        self.experience(False)
         self.weather(False)
         self.server.stop()
         if self.failed:
@@ -294,7 +295,7 @@ class Trial:
         server.say("setblock 10 -60 20 air")
         server.ask("gamemode creative Ben", "game mode")
 
-    def breeding(self, is_on):
+    def experience(self, is_on):
         self.server.say("kill @e[type=!player]")
         for x in (20, 21):
             self.server.say(f"summon cow {x}.5 -60 40.5 {{InLove:600,Tags:[old]}}")
@@ -303,6 +304,38 @@ class Trial:
         no = "" if is_on else "without settings: "
         self.check(is_born and has_orb != is_on, f"{no}breeding gives no experience: {is_born}, {has_orb}")
         self.server.say("kill @e[type=!player]")
+
+        # What nobody takes: Ben is too far away for the orbs.
+        self.server.say("fill 31 -60 44 31 -60 46 diamond_ore")
+        self.server.say("summon tnt 30.5 -60 45.5 {fuse:10,owner:%s}" % as_nbt(offline("Ben")))
+        is_gone = self.comes("if block 31 -60 45 air", 5)
+        has_orb = self.is_so("if entity @e[type=experience_orb]")
+        self.check(is_gone and has_orb != is_on, f"{no}nor does ore in an explosion: {is_gone}, {has_orb}")
+        self.server.say("kill @e[type=!player]")
+
+        ben = self.ben
+        ben.go(20.5, Y, 40.5)
+        points = lambda: int(self.data("entity Ben XpTotal").rsplit(" ", 1)[1])
+        sword = "diamond_sword[enchantments={sharpness:5}]"
+        furnace = (
+            "furnace{Items:[{Slot:2b,id:'minecraft:iron_ingot',count:1}],"
+            "RecipesUsed:{'minecraft:iron_ingot_from_smelting_iron_ore':40}}"
+        )
+        for what, block, held, steps in (
+            ("a grindstone", "grindstone[face=floor]", sword, ("click main 2 0 0", "take 30", "take 2", "close")),
+            ("the result of a furnace", furnace, "air", ("click main 2 0 0", "swap 2 4", "close")),
+            ("a broken furnace", furnace, "air", ("break 2 0 0",)),
+        ):
+            self.server.say(f"setblock 22 -60 40 {block}")
+            self.gives(ben, held)
+            before = points()
+            for step in steps:
+                ben.do(step)
+            time.sleep(1.5)
+            after = points()
+            self.check((before == after) == is_on, f"{no}nor does {what}: {before}, {after}")
+            self.server.say("setblock 22 -60 40 air")
+        self.server.say("clear Ben")
 
     def weather(self, is_on):
         server, no = self.server, "" if is_on else "without settings: "
