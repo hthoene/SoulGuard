@@ -5,6 +5,7 @@ What a plugin on a Soulshale server can use of SoulGuard. Everything here goes t
 - [What regions protect by themselves](#what-regions-protect-by-themselves)
 - [Asking whether something may be](#asking-whether-something-may-be)
 - [Regions and flags: the functions](#regions-and-flags-the-functions)
+- [Flags of your own](#flags-of-your-own)
 - [Placeholders](#placeholders)
 - [Events](#events)
 - [The WASM build](#the-wasm-build)
@@ -101,6 +102,33 @@ let fights = flag_at(ctx, "pvp", "minecraft:overworld", at, Some(player))?;
 **Changing regions in a handler of SoulGuard's own events** answers `Busy` with every build, because SoulGuard is still telling you. Use `call_later`, with which it happens a moment later: `SOULGUARD.call_later(Owner::Global, &CHANGE, Changes { world, changes }, |_, done| …)`. Questions are answered there at once by the native build.
 
 **What the operator says** stands in the section `[api]` of `config.toml`: `enabled = false` switches the functions off, `denied-plugins` shuts plugins out (both answer `off`), `log-changes` writes each change into the log. A WASM plugin gives regions no flags that run commands, unless `commands-from-sandbox = true`: it could type anything on the console that way.
+
+## Flags of your own
+
+A plugin can add flags: no pay here, a price for each room, double experience. Admins set them like all others, with `/rg flag`, suggestions, groups and parents, and see them in `/rg info` and `/rg flags`, with the name of your plugin and your help. SoulGuard only keeps and decides them. What they do is up to your plugin, which asks when it matters.
+
+```rust
+use soulguard_api::{Flag, State, add_flags};
+
+const PAY: Flag<State> = Flag::new("jobs-pay", "Whether work is paid here.").default("allow");
+const BONUS: Flag<f64> = Flag::new("jobs-bonus", "How many times the usual pay there is here.");
+
+// In `load`; works without SoulGuard as well.
+add_flags(load, "jobs", [PAY.describe(), BONUS.describe()])?;
+
+// Later, for a player at a block:
+let is_paid = PAY.at(ctx, "minecraft:overworld", at, Some(player))? != Some(State::Deny);
+```
+
+**In another language** offer the interface `<your id>:soulguard`, version 1.0, with the open function `describe`, whose answer [the reference](api.md#flags-of-your-own) describes, and ask with `flags.at`.
+
+- **Kinds of values:** `state` (allow, deny), `switch` (true, false), `whole`, `decimal`, `text`, `list` and `place`. In Rust the type says which: `State`, `bool`, `i32`, `f64`, `String`, `Vec<String>`, `Place`.
+- **Begin the name with that of your plugin.** Two plugins with the same name and kind share a flag, with the default and help of whoever came first. Another kind, or a name of SoulGuard's own, is refused with a line on the console.
+- **It does not matter which plugin starts first,** and either can be loaded anew at any time. Values that were in `regions.yml` before count as soon as your plugin is there.
+- **Without your plugin** its flags are texts nobody understands after the next start: the console names them, and they stay in the file for the day it comes back.
+- **All plugins together can add about 110 flags.** One of the kind `text` or `list` can hold what would otherwise be many.
+- **The operator** shuts a plugin out with `denied-plugins` in the section `[api]`; flags it has added already stay until the next start.
+- **With SoulGuard's WASM build** flags are missing after `/wasm reload soulguard` until `/soulguard reload`, because Soulshale does not yet let a WASM plugin call others while it is switched on. At the start of the server they are found a moment after the regions are read.
 
 ## Placeholders
 

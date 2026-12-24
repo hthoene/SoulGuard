@@ -14,6 +14,7 @@
 //! | `show <region>` | tells what a region has |
 //! | `list` | tells which regions there are: `owner=Kim after=hotel count=5` |
 //! | `at <x,y,z>` | tells which regions are there and what `flag=pvp` comes to, also `player=Kim` |
+//! | `price <x,y,z>` | tells what a night costs there and whether the room may be let, which admins say with the flags of this plugin: `/rg flag room-001 rent-price 25` |
 //! | `many <places>` | asks for that many places at once |
 //! | `pass <player>` | tells whether regions hold somebody up |
 //! | `cost <calls>` | how long a call takes |
@@ -23,9 +24,9 @@
 use std::time::Instant;
 
 use soulguard_api::{
-    Act as Do, At, BYPASS, CROSSED, Change, Children, FLAGS_AT, Fault, Flags, IfExists, LIST, List,
-    Part, Passing, Person, REGION, REGIONS_AT, SOULGUARD, Shape, change, flag_at, region, regions,
-    regions_at,
+    Act as Do, At, BYPASS, CROSSED, Change, Children, FLAGS_AT, Fault, Flag, Flags, IfExists, LIST,
+    List, Part, Passing, Person, REGION, REGIONS_AT, SOULGUARD, Shape, State, add_flags, change,
+    flag_at, region, regions, regions_at,
 };
 use soulkit::arguments;
 use soulkit::command::kind::{Choice, Word, Words};
@@ -38,6 +39,10 @@ use soulkit_server::{Act, Kit, act};
 const WORLD: &str = "minecraft:overworld";
 /// A room is so many blocks wide.
 const WIDTH: i32 = 8;
+
+const PRICE: Flag<i32> = Flag::new("rent-price", "What a night in this room costs.").default("10");
+const ALLOWED: Flag<State> =
+    Flag::new("rent-allowed", "Whether this room may be let.").default("allow");
 
 /// What the library has to know about the plugin.
 #[derive(Debug)]
@@ -57,6 +62,7 @@ enum Deed {
     Show,
     List,
     At,
+    Price,
     Many,
     Pass,
     Cost,
@@ -70,6 +76,7 @@ const DEEDS: Choice<Deed> = Choice(&[
     (&["show"], Deed::Show),
     (&["list"], Deed::List),
     (&["at"], Deed::At),
+    (&["price"], Deed::Price),
     (&["many"], Deed::Many),
     (&["pass"], Deed::Pass),
     (&["cost"], Deed::Cost),
@@ -197,6 +204,12 @@ fn run(ctx: &Ctx<'_>, deed: Deed, text: &str, fields: &Fields<'_>) -> Result<Str
             let names = regions_at(ctx, world, at)?.join(", ");
             let value = value.unwrap_or_else(|| "nothing".to_owned());
             Ok(format!("[{names}], {flag} is {value}"))
+        }
+        Deed::Price => {
+            let (at, player) = (block(text)?, fields.player("player")?);
+            let price = PRICE.at(ctx, world, at, player)?.unwrap_or_default();
+            let is_let = ALLOWED.at(ctx, world, at, player)? != Some(State::Deny);
+            Ok(format!("{price} a night, may be let: {is_let}"))
         }
         Deed::Many => many(ctx, number(text)?),
         Deed::Pass => {
@@ -391,6 +404,7 @@ struct RentPlugin;
 impl Plugin for RentPlugin {
     fn load(load: &mut Load<Self>) -> Result<Self> {
         Kit::<Rent>::new("rent", COMMANDS, |_| ()).load(load)?;
+        add_flags(load, "rent", [PRICE.describe(), ALLOWED.describe()])?;
         REGION.listen(load, |_, _, told| {
             let by = told.by.as_deref().unwrap_or("nobody else");
             let region = told.region.as_ref().map_or("all", |region| &region.name);

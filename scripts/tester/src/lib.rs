@@ -2,6 +2,9 @@
 //! It writes every event of SoulGuard to the console, as `heard <name>: <lines joined by |>`, and
 //! has a command for operators, whose answers begin with `neighbour: `:
 //!
+//! It adds flags as a plugin does that has no library for it; one of them is right, one is shared with
+//! examples/rent, and the others are wrong.
+//!
 //! - `/neighbour may <player|nobody> <place|break|interact|enter|damage:player> <x> <y> <z>`
 //!   answers `true`
 //! - `/neighbour providers` answers the ids of those who are asked about protection
@@ -31,7 +34,7 @@ use soulshale_plugin::event::{ChatRender, PlayerChat, PlayerTextEvent};
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::services::{self, Action, Contract, ServicePriority};
 use soulshale_plugin::{
-    BlockPos, Concurrent, Ctx, Owner, Vec3, World, WorldHandle, info, raw, scheduler,
+    BlockPos, Concurrent, Ctx, Owner, Vec3, World, WorldHandle, data, info, raw, scheduler,
 };
 
 const EVENTS: [&str; 4] = [
@@ -282,6 +285,19 @@ impl ConcurrentPlugin for Neighbour {
                 Ok(())
             })?;
         }
+        let flag = |name, kind| data!({ "name": name, "kind": kind });
+        let flags = data!([
+            data!({ "name": "neighbour-note", "kind": "text", "default": "none", "help": "A note." }),
+            flag("rent-price", "whole"),
+            flag("rent-allowed", "text"),
+            flag("pvp", "state"),
+            flag("1st", "state"),
+        ]);
+        load.offer("neighbour:soulguard", (1, 0))
+            .open("describe", move |_, _, _| {
+                Ok(data!({ "flags": flags.clone() }))
+            })
+            .register()?;
         load.on_custom(EFFECT)?
             .ignore_cancelled()
             .handle(|this, ctx, event| {

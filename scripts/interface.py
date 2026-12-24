@@ -19,7 +19,9 @@ import threading
 
 from project import ROOT
 from server import Player, Server, build_tester, end_servers, report, server_program
+from trial_neighbour import install
 
+ADDS = "rent adds flags: rent-price, rent-allowed"
 PAIRS = ["native-native", "wasm-native", "native-wasm", "wasm-wasm"]
 
 
@@ -53,6 +55,14 @@ class Trial(Server):
             self.failed.append(what)
             report("FAILED", f"{self.pair}: {what}: no line like {pattern!r} in\n     {tail}")
 
+    def expect_not(self, what, pattern, start):
+        """After something that comes later."""
+        if line := next((l for l in self.lines[start:] if re.search(pattern, l)), None):
+            self.failed.append(what)
+            report("FAILED", f"{self.pair}: {what}: {line}")
+        else:
+            report("ok ", f"{self.pair}: {what}")
+
     def try_it(self, what, command, *patterns):
         start = len(self.lines)
         self.say(command)
@@ -66,6 +76,17 @@ class Trial(Server):
             f"soulshale plugins {'enable' if on else 'disable'} {plugin}",
             rf"(?i){plugin}.* (is )?({word})",
         )
+
+    def finds(self, what, start):
+        """SoulGuard finds the flags of Rent when it is switched on after Rent."""
+        with self.news:
+            line = self.news.wait_for(lambda: next((l for l in self.lines[start:] if re.search("rent adds flags|WrongPhase", l)), None), 10)
+        if line and "WrongPhase" in line:
+            # Until the WebAssembly layer lets a plugin call others in its `enable`.
+            report("WAITS ", f"{self.pair}: for Soulshale: a WASM build asks other plugins in its `enable`")
+            start = len(self.lines)
+            self.say("soulguard reload")
+        self.expect(what, ADDS, start)
 
     def settings(self, section, *changes):
         """Changes settings of SoulGuard and has it read them."""
@@ -83,10 +104,12 @@ def trial(server):
     try_it = server.try_it
     grant = "wasm grant rent plugins.call.soulguard"
     granted = "rent may call every function of soulguard"
+    server.expect("flags are found at the start", ADDS, 0)
     if server.rent_wasm and server.ours_wasm:
         # The sandbox lets nobody ask one who may do more than they.
         try_it("without the grant", "rent at 1,71,1", "rent At: .*(?i:denied|grant)")
         try_it("the grant", grant, granted)
+        try_it("a grant back", "wasm grant soulguard plugins.call.rent", "soulguard may call every function of rent")
     try_it("an open function", "rent at 1,71,1", r"rent At: \[\], pvp is ")
     try_it("no such flag", "rent at 1,71,1 flag=pvpp", "SoulGuard refuses, not-found: there is no flag pvpp")
     try_it("no such world", "rent at 1,71,1 world=minecraft:nowhere", "SoulGuard refuses, not-loaded: ")
@@ -110,6 +133,7 @@ def trial(server):
     try_it("a change by hand", "rg flag room-002 -w world pvp allow", "rent hears: changed room-002, by nobody else")
     try_it("is seen", "rent at 17,71,1", r"\[room-002\], pvp is allow")
 
+    flags(server)
     refusals = [
         ("change room-001 do=make", r"exists \(change 0\)"),
         ("change nothing priority=1", r"not-found \(change 0\): there is no region nothing"),
@@ -166,14 +190,72 @@ def trial(server):
     problems = [l for l in server.lines if re.search(r"panick|crashed", l)]
 
     (server.data / "worlds/world/regions.yml").write_text("regions:\n  gate: {type: cuboid\n")
+    install(server.folder / "plugins")
     server.again()
-    try_it("a file with a mistake", "rent at 1,71,1", "SoulGuard refuses, closed: ")
+    two_plugins(server)
     try_it("nothing is changed", "rent build 3", "SoulGuard refuses, closed: ")
     server.stop()
     problems += [l for l in server.lines if re.search(r"panick|crashed", l)]
     if problems:
         server.failed.append("no crash")
         report("FAILED", f"{server.pair}:", *problems)
+
+
+def flags(server):
+    """Flags of Rent, set by hand, and what becomes of them when either plugin is off."""
+    try_it, turn = server.try_it, server.turn
+    price = ("rent price 9,71,1", "Price: 25 a night, may be let: false")
+    try_it("the default of a flag", "rent price 9,71,1", "Price: 10 a night, may be let: true")
+    try_it("a flag by hand", "rg flag room-001 -w world rent-price 25", "(?i)rent-price", "rent hears: changed room-001")
+    try_it("one with a group", "rg flag room-001 -w world -g nonmembers rent-allowed deny", "(?i)rent-allowed")
+    try_it("a wrong value", "rg flag room-001 -w world rent-price much", "(?i)whole number")
+    try_it("what it comes to", *price)
+    try_it("in a list of flags", "rg info room-001 -w world", "rent-price: 25")
+    try_it("by a call", "rent change room-002 flag.rent-price=30", "Change: 1 changed")
+    try_it("as wrong as by hand", "rent change room-002 flag.rent-price=much", r"unreadable \(change 0\): flags.rent-price")
+    try_it("saved", "rg save -w world", "(?i)saved")
+
+    turn("rent", False)
+    try_it("without its plugin", "rg info room-001 -w world", "rent-price: 25")
+    start = len(server.lines)
+    turn("rent", True)
+    try_it("its plugin is back", *price)
+    server.expect_not("a flag that is known is not new", "rent adds", start)
+
+    turn("soulguard", False)
+    start = len(server.lines)
+    turn("soulguard", True)
+    server.finds("SoulGuard is back", start)
+    if not server.ours_wasm:
+        server.expect_not("flags are known before the regions", "Unknown flag", start)
+    try_it("with the same values", *price)
+
+    turn("rent", False)
+    turn("soulguard", False)
+    start = len(server.lines)
+    turn("soulguard", True)
+    server.expect("a flag of nobody", "rent-price: Unknown flag", start)
+    start = len(server.lines)
+    turn("rent", True)
+    server.expect("its plugin comes later", ADDS, start)
+    server.expect("others hear of it", "rent hears: changed room-001, by nobody else", start)
+    try_it("its values are read", *price)
+    try_it("nothing is unsaved", "rg load -w world", r"world is loaded\. Regions: ")
+    try_it("nor lost", *price)
+
+
+def two_plugins(server):
+    """Another plugin has the same flags, and wrong ones. Either one can be the first."""
+    server.expect("flags of two plugins", "neighbour adds flags: .*neighbour-note", 0)
+    server.expect("another kind", r"(rent|neighbour) adds the flag rent-allowed in vain: (rent|neighbour) has a flag", 0)
+    server.expect("one of ours", "neighbour adds the flag pvp in vain: SoulGuard has", 0)
+    server.expect("no name", "neighbour adds the flag 1st in vain: a name has", 0)
+    server.expect_not("a shared one", "adds the flag rent-price in vain", 0)
+    server.try_it("a file with a mistake", "rent at 1,71,1", "SoulGuard refuses, closed: ")
+    said = sum("neighbour adds the flag pvp in vain" in line for line in server.lines)
+    if said != 1:
+        server.failed.append("said once")
+        report("FAILED", f"{server.pair}: the console names a wrong flag {said} times")
 
 
 def player(server):

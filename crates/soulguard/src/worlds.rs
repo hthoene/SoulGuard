@@ -18,7 +18,7 @@ use soulguard_core::flag::{Flag, FlagSet};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{
-    REGIONS, RegionFile, Saved, TakenOver, folder_name, former_folder_name, take_over,
+    REGIONS, RegionFile, Saved, TakenOver, folder_name, former_folder_name, read_again, take_over,
 };
 use soulguard_core::types;
 use soulguard_core::view::{View, World, WorldKey};
@@ -312,6 +312,21 @@ impl Worlds {
             }
         }
         lines
+    }
+
+    /// Reads the values of flags that are known only now, in the background. Regions that are read
+    /// later know them anyway.
+    pub fn learn(&self, new: FlagSet) -> Result<()> {
+        if self.look(|view| view.worlds().next().is_none()) {
+            return Ok(());
+        }
+        let shared = Arc::clone(&self.shared);
+        scheduler::run_async(move || {
+            for name in shared.named(&Which::All) {
+                shared.learn(&name, &new);
+            }
+        })?;
+        Ok(())
     }
 
     /// Stops fire in a world or lets it spread again. Answers whether that changes anything.
@@ -964,6 +979,50 @@ impl Shared {
             is_told: false,
         };
         Ok((count, loaded.problems))
+    }
+
+    /// Reads the values of these flags in the regions of a world, which were texts until now, and
+    /// names those that make no sense.
+    fn learn(&self, name: &Arc<str>, new: &FlagSet) {
+        let files = self.files(name);
+        // Nobody reads or writes the file meanwhile.
+        let mut disk = lock(&files.disk);
+        loop {
+            let regions = |world: &World| world.is_open.then(|| world.regions.clone());
+            let Some(old) = self.state.read().find(name).and_then(regions) else {
+                return;
+            };
+            let Some(read) = read_again(disk.file.name(), &old, new) else {
+                return;
+            };
+            let next = read.regions;
+            if !next.is_same(&old) {
+                let taken = self.edit(name, |world| {
+                    if !world.is_open || !world.regions.is_same(&old) {
+                        return Err(Kept::Unsaved);
+                    }
+                    world.regions = next.clone();
+                    Ok(world.key)
+                });
+                match taken {
+                    Ok(world) => self.events.changed(world, &old, &next, None),
+                    // Somebody was faster.
+                    Err(Kept::Unsaved) => continue,
+                    Err(Kept::Off | Kept::Gone) => return,
+                }
+                // The file says the same as before, so there is nothing to save.
+                let Disk {
+                    in_file, written, ..
+                } = &mut *disk;
+                for kept in [in_file, written] {
+                    if kept.is_same(&old) {
+                        *kept = next.clone();
+                    }
+                }
+            }
+            self.log(&read.problems);
+            return;
+        }
     }
 
     /// Saves what a world had when it was unloaded.

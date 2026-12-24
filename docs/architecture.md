@@ -727,7 +727,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 - **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. For `may_area` the contract asks `Answers::edit`, which here is `Protection::area` (3.4).
 - **Placeholders:** a list like the flags (`outside::placeholder` in the core); answers come from the `View` and the player table, from any thread, without waiting.
 - **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described for authors of plugins in [for-developers.md](for-developers.md).
-- **Functions and flags of other plugins** (L7) come later, for native, WASM and Java plugins alike: section 14. Prepared for it: flags have numbers only in memory and names in files, and about 110 of 256 places are free.
+- **Functions and flags of other plugins** (L7), for native, WASM and Java plugins alike: section 14. Flags have numbers only in memory and names in files, and about 110 of 256 places are free for those of others.
 
 ### 7.4 Native and WASM
 
@@ -1085,7 +1085,7 @@ None of them changes the structure.
 
 ## 14. The interface for other plugins (L7)
 
-*State: 2026-12-24. SG1 to SG3 (14.6) are built; SG4 and SG5 are a plan. Where SG3 differs from what was planned, 14.7 says so.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
+*State: 2026-12-24. SG1 to SG4 (14.6) are built; SG5 is a plan. Where they differ from what was planned, 14.7 says so.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
 
 ### 14.1 What plugins use of the original
 
@@ -1162,14 +1162,15 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 
 | Part | Holds |
 |---|---|
-| `crates/soulguard-api` | requests, answers, `Region`, the four events. `Flag<T>` and adding flags come with SG4 |
+| `crates/soulguard-api` | requests, answers, `Region`, the four events; `Flag<T>`, a flag of a plugin's own with the type of its values, and `add_flags` |
 | `soulguard-core/src/set/batch.rs` | `RegionSet::apply`: many changes as one, which one failed |
 | `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
 | `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
-| `soulguard/src/foreign/` | the functions: `ask.rs` places, `list.rs` regions, `change.rs` changes from text to `RegionChange` and back to a refusal; without a server but for `mod.rs`. The extension comes with SG4 |
+| `soulguard/src/foreign/` | the functions: `ask.rs` places, `list.rs` regions, `change.rs` changes from text to `RegionChange` and back to a refusal; without a server but for `mod.rs`; `flags.rs` takes in the flags of others |
 | `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…` |
 | `soulguard-core/src/set/page.rs` | the next regions behind a name, for the parts of a list |
-| `scripts/interface.py` | tries the functions with `examples/rent`, native and WASM, on real servers |
+| `soulguard/src/worlds.rs` | `learn`: gives the regions of all open worlds the values of new flags |
+| `scripts/interface.py` | tries functions and flags with `examples/rent`, native and WASM, on real servers; `scripts/tester` is the second plugin with the same flags |
 
 **What SG3 has to connect.**
 
@@ -1184,11 +1185,11 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | **`remove`** | `Children::Remove` or `Release`; without the field `Refuse`, so that a region with children stays. |
 | **Order in one change** | Flags before `groups`: removing a flag takes its group along. For people the whole list, then who goes, then who comes. |
 
-**What SG4 has to connect.**
+**How SG4 connects them.**
 
 | Step | Rule |
 |---|---|
-| **When** | Plugins that are there already are asked before the first world is read. Otherwise the console warns of unknown flags at every start. |
+| **When** | Plugins that are there already are asked in `enable`, before the first world is read. Otherwise the console warns of unknown flags at every start. After a reload of the settings those are asked again that had no good answer. |
 | **`Flag::add`** | Takes the fields of `describe` as text. `NotAdded` is the line for the log. Only flags that are new (`true`) go on to `read_again`; with none, nothing is read. |
 | **`read_again`** | For each open world, in the background, with `Files::disk` locked, so that no loading or saving comes in between. It looks at every region. `None`: nothing to do. Its problems go to the console. |
 | **Swapping** | Only if the regions are still the ones that were read (`is_same`), otherwise once more from the start. Then `events.changed` with the old and the new state. |
@@ -1204,7 +1205,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | **SG1** Changes, built | many changes as one state, without a server | nothing, works on beta.38 |
 | **SG2** Foreign flags, built | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
 | **SG3** Functions, built | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
-| **SG4** Extension | `describe`, arrival and loss of flags | SG2, SG3 |
+| **SG4** Extension, built | `describe`, arrival and loss of flags | SG2, SG3 |
 | **SG5** Events | 14.4 | the next beta only |
 
 **Test cases**
@@ -1225,6 +1226,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | Fields that mean nothing for a `do`, such as `priority` with `remove`, are a mistake of the caller | passing over them would hide it |
 | If nothing is different after a call, nothing is swapped or saved, no event comes, and `changed` is 0 | plugins that make sure of their regions at each start would write all files |
 | An answer about many places that would be larger than 512 KiB is refused with `limit`, the number of places that fit | Soulshale lets no larger ones through than 1 MiB |
+| SoulGuard's WASM build finds flags at the start of the server only after it has read the regions, so the console may name them as unknown first; after `/wasm reload soulguard` it finds them with `/soulguard reload` | Soulshale lets no WASM plugin call others in its `enable` yet ([SoulKit](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#1314-gaps-in-soulshale), gap 8) |
 | The placeholder `%soulguard_flag_…%` asks flags of nature, such as `leaf-decay`, for nobody, as the handlers do | it shares the code with `flags.at` |
 
-**Counted for one check** among 5,000 regions, in instructions before and after SG3: 436 and 437 outside of regions, 1,616 and 1,615 for a player who breaks a block inside, 2,694 and 2,694 for a piston, 1,281 and 1,281 for a step. No handler calls anything of the interface.
+**Counted for one check** among 5,000 regions, in instructions before and after SG3: 436 and 437 outside of regions, 1,616 and 1,615 for a player who breaks a block inside, 2,694 and 2,694 for a piston, 1,281 and 1,281 for a step. No handler calls anything of the interface. SG4 changed neither the core nor a handler.

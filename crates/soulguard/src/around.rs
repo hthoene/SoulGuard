@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use soulguard_api::NewFlags;
 use soulguard_commands::Server;
 use soulguard_commands::seen::{AboutServer, Edit, Location, NoPlayer, Renewed, Whereabouts};
 use soulguard_core::decide::Identity;
@@ -16,6 +17,7 @@ use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockBox;
 use soulkit::selection::Request;
+use soulkit_server::api::Extensions;
 use soulkit_server::sdk::abi::game_mode;
 use soulkit_server::sdk::services::{self, Contract, Groups};
 use soulkit_server::sdk::{
@@ -40,6 +42,8 @@ pub struct Around {
     /// Who the players are.
     pub known: Known,
     pub bypass: Bypass,
+    /// The plugins that add flags.
+    pub flags: Extensions<NewFlags>,
 }
 
 impl Identity for Around {
@@ -112,7 +116,12 @@ impl Server for Around {
     }
 
     fn renew_settings(&self) -> Renewed {
-        self.worlds.renew_settings()
+        let renewed = self.worlds.renew_settings();
+        if renewed.problems.is_empty() {
+            // The operator may let other plugins in now.
+            self.flags.look_soon();
+        }
+        renewed
     }
 
     fn renew_regions(&self) -> Vec<Message> {

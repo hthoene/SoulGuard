@@ -1,5 +1,6 @@
 use soulguard_api::{
-    At, Change, Children, Flags, IfExists, List, Part, Person, Region, Shape, Which,
+    At, Change, Children, Flag, Flags, IfExists, List, NewFlags, Part, Person, Region, Shape,
+    State, Which,
 };
 use soulguard_core::decide::Nobody;
 use soulguard_core::view::{View, World, WorldKey};
@@ -8,7 +9,7 @@ use soulkit_api::{Fault, Refused};
 use soulkit_server::sdk::{BlockPos, Uuid};
 
 use super::change::{Reader, Stopped, make, refused};
-use super::{ask, list};
+use super::{ask, flags, list};
 
 const ID: &str = "minecraft:overworld";
 
@@ -485,4 +486,48 @@ fn a_place_is_told_as_it_is_read() {
     let told = town.region("inn").flags["teleport"].clone();
     let again = Change::set("inn").flag("teleport", told);
     assert_eq!(town.change(vec![again]).unwrap(), 0);
+}
+
+#[test]
+fn flags_of_two_plugins_come_and_come_back() {
+    const TAX: Flag<i32> = Flag::new("town-tax", "What one pays here.").default("5");
+    const DUEL: Flag<State> = Flag::new("town-duel", "Whether one may fight for money.");
+    let taxes = NewFlags {
+        flags: vec![TAX.describe(), DUEL.describe()],
+    };
+    let (new, refused) = flags::take_in("taxes", &taxes);
+    let names: Vec<_> = new.iter().map(soulguard_core::flag::Flag::name).collect();
+    assert_eq!((names, refused.len()), (vec!["town-tax", "town-duel"], 0));
+
+    let mut town = Town::new();
+    let inn = Change::make("inn").flag("town-tax", "7");
+    town.change(vec![inn.flag("town-duel", "deny")]).unwrap();
+    assert_eq!(town.region("inn").flags["town-tax"], "7");
+
+    // One is shared, one belongs to somebody else, one is ours, and one is of a kind to come.
+    let mut other = vec![
+        TAX.describe(),
+        Flag::<String>::new("town-duel", "").describe(),
+        Flag::<State>::new("pvp", "").describe(),
+        DUEL.describe(),
+        Flag::<bool>::new("town-gate", "").describe(),
+    ];
+    other[3].kind = "weekday".into();
+    let (new, refused) = flags::take_in("fights", &NewFlags { flags: other });
+    assert_eq!(new.iter().count(), 1);
+    let why = [
+        "town-duel in vain: taxes has a flag with this name already, of the kind state",
+        "pvp in vain: SoulGuard has",
+        "town-duel in vain: the kinds are state, ",
+    ];
+    assert_eq!(refused.len(), why.len());
+    for (line, why) in refused.iter().zip(why) {
+        assert!(
+            line.starts_with(&format!("fights adds the flag {why}")),
+            "{line}"
+        );
+    }
+    // The plugin was loaded anew.
+    let (new, refused) = flags::take_in("taxes", &taxes);
+    assert!(new.is_empty() && refused.is_empty());
 }
