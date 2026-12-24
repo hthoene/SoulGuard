@@ -106,9 +106,7 @@ class Trial:
         self.around(f"kill {BEINGS}", "fill ~-2 ~ ~ ~2 ~2 ~2 air", *before)
         self.holds(item)
         if "being" in line:
-            time.sleep(0.2)
-            seen = [text for text in self.ben.heard if text.startswith("being ")]
-            line = line.replace("being", seen[-1].split()[1])
+            line = line.replace("being", self.ben.sees(f"positioned {THERE}", before))
         for node, wanted in needs:
             told = self.told(line)
             is_refused = wanted in told and not self.is_so(after)

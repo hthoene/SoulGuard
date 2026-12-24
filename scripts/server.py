@@ -41,6 +41,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import costs
 import fights
+import trial_chunks
 import trial_commands
 import trial_crash
 import trial_halt
@@ -274,6 +275,22 @@ class Player:
             time.sleep(0.02)
         sys.exit(f"{self.name} got no {kind!r} within {seconds} s; last: {self.heard[-10:]}")
 
+    def sees(self, around, before, seconds=10):
+        """The number under which the player knows the being that the commands `before` summon there, as soon as
+        it is in sight."""
+        kind = next(command.split()[1] for command in before if command.startswith("summon "))
+        one = f"@e[type={kind},distance=..4,limit=1]"
+        answer = self.server.ask(f"execute {around} run data get entity {one} UUID", r"entity data:|No entity")
+        parts = re.findall(r"-?\d+", answer.split("data:")[1])
+        uuid = "".join(f"{int(part) % 2**32:08x}" for part in parts)
+        until = time.monotonic() + seconds
+        while time.monotonic() < until:
+            for line in reversed(self.heard):
+                if line.startswith("being ") and line.endswith(uuid):
+                    return line.split()[1]
+            time.sleep(0.02)
+        sys.exit(f"{self.name} does not see the being {uuid}")
+
     def send(self, line):
         self.process.stdin.write(line + "\n")
         self.process.stdin.flush()
@@ -342,7 +359,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_lists, test_halt)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_lists, test_chunks, test_halt)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -534,9 +551,7 @@ def test_using(server, anna, ben, check):
                 player.go(x + 0.5, y, z + 0.5)
             server.ask(f"item replace entity {player.name} hotbar.0 with {item}", "Replaced")
             if "being" in line:
-                time.sleep(0.15)
-                heard = [text for text in player.heard if text.startswith("being ")]
-                line = line.replace("being", heard[-1].split()[1])
+                line = line.replace("being", player.sees(around, before))
             start = len(player.heard)
             told = player.told(line)
             if after == "screen":
@@ -899,6 +914,10 @@ def test_lists(wasm):
 
 def test_commands(wasm):
     trial_commands.Trial(wasm, Server, Player, report).run()
+
+
+def test_chunks(wasm):
+    trial_chunks.Trial(wasm, Server, Player, report).run()
 
 
 def test_halt(wasm):

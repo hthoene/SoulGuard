@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a, L8b, L8e and L8f (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a, L8b, L8e, L8f and L8h (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), chunks that stay loaded, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -145,8 +145,11 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 
 - **`worldedit deny` on `__global__`** and `allow` on one region: edits only in that region. `allow` gives nobody a right they lack: SoulGuard always asks for each edit whether the player may build, which the original does not.
 - **Bypass for `worldedit`** also comes with the permission `soulguard.worldedit.bypass`, by default for nobody but operators.
-- **`chunk-unload`** has no player and no group. It keeps at most `extra-flags.max-kept-chunks` chunks per world. A region that would go beyond that is not kept at all, and the console and `/rg flag` say so. On `__global__` it is refused.
-- `chunk-unload` keeps the chunks from the start of the server on, which costs time and memory whether somebody is there or not. `/rg flag` names their number.
+- **`chunk-unload`** has no player and no group; `/rg flag … -g` is refused. A child without a value of its own takes that of its parent, so a template can hold the flag. Whether the regions overlap does not matter: a chunk stays as soon as one region with `deny` has a block in it, whatever others with a higher priority say, and counts once.
+- **The limit:** a world keeps at most `extra-flags.max-kept-chunks` chunks. The regions with the highest priority come first, equal ones by their names. One that would go beyond the limit is not kept at all, smaller ones behind it still are; the console and `/rg flag` name it with the chunks of the box around it. The order depends on nothing else, so a restart changes nothing. Even with 0 no world keeps more than 1,000,000.
+- On `__global__` it is refused; if it stands there in the file, the console says that it does nothing.
+- `chunk-unload` keeps the chunks from the start of the server on, which costs time and memory whether somebody is there or not. `/rg flag` names their number, of the region and of the world.
+- **A server that pauses without players** (`pause-when-empty-seconds` in `server.properties`, 60 by default) keeps these chunks loaded, but nothing works in them until somebody joins. -1 or 0 lets them go on.
 
 ### 2.7 Blocks and items
 
@@ -236,7 +239,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `play-sounds` | `players.sound`, `stop_sound` | yes | on entering |
 | `worldedit` | `may_area` of the protection contract, which may be stricter for tools | **no,** services 1.2 | one more flag per question; asked off the tick |
 | `nether-portals` | `PORTAL_CREATE`; with `nether-portals-also-using` `ENTITY_PORTAL_ENTER` | yes | once per portal lit; with the setting an answer per tick for each being in a portal |
-| `chunk-unload` | `chunks.set_ticket` | yes | nothing per event; the loaded chunks cost what they cost |
+| `chunk-unload` | `chunks.set_ticket` | yes | nothing per event. After a change of regions one look at all of them, in the background, and at most 256 tickets per tick; the loaded chunks cost what they cost |
 | `villager-trade` | `PLAYER_INTERACT_ENTITY`, as `Action::Trade` | yes | one more flag |
 | `enderchest-access` | `PLAYER_INTERACT`; needs an action of its own in SoulKit, today it is one with crafting tables | yes | an answer per click on one |
 | `inventory-craft` | `CRAFT_PREPARE`, `CRAFT_ITEM` | yes | an answer per change in a crafting field |
@@ -253,7 +256,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
 
-**WASM build:** all of it is the same code. Commands of the console need the grant `commands.console`, those of players `commands.run`; without them these flags do nothing and the console says so, as with `commands.watch` (plan, 7.4). `worldedit` needs `services.provide`, like the whole protection contract.
+**WASM build:** all of it is the same code. Commands of the console need the grant `commands.console`, those of players `commands.run`; without them these flags do nothing and the console says so, as with `commands.watch` (plan, 7.4). The layer lets a plugin keep 4,096 chunks in all worlds together; what `chunk-unload` wants beyond that is not kept, and the console says so. `worldedit` needs `services.provide`, like the whole protection contract.
 
 ## 4. Settings
 
@@ -270,9 +273,9 @@ Section `extra-flags` in `config.toml`. All hold for the whole server, as in the
 | `permit-workbenches-also-placing` | false | Section 2.7. |
 | `permit-all-includes-enderchest` | false | Section 2.7. |
 | `godmode-returns` | false | Section 2.4. |
-| `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit. |
+| `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit but 1,000,000. |
 
-So far there are `switched-off`, `teleport-on-exit-ignores-teleports`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership`, `waterlogged-check`, `nether-portals-also-using` and `godmode-returns`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
+So far there are `switched-off`, `teleport-on-exit-ignores-teleports`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership`, `waterlogged-check`, `nether-portals-also-using`, `godmode-returns` and `max-kept-chunks`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
 
 Messages are in the language files like all others; an empty text means silence.
 
@@ -381,7 +384,7 @@ E1 to E13 on 2026-12-24 with the published build 4.4.7 on Paper 26.3, WorldGuard
 
 Each can be built, tested and landed on its own and brings its flags, texts, reference, tests and lines in the import with it. A flag that is not built yet stays an unknown flag and is kept.
 
-**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server. "Shared" names what goes to SoulKit.
+**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_chunks.py` this one. "Shared" names what goes to SoulKit.
 
 | Package | Flags | Goal | Needs |
 |---|---|---|---|
@@ -393,7 +396,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8e** Who may enter (done) | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
 | **L8f** Blocks and mobs by list (done) | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
 | **L8g** Items | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
-| **L8h** Chunks that stay loaded | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
+| **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a; `may_area` connected, as L3 |
 | **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2), the jab of a spear | | L8a, L8g; X1, X2, X3 |
 

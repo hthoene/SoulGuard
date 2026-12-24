@@ -1,10 +1,11 @@
 //! The extra flags as a whole, and what single ones of them do.
 
-use soulkit::config::{Choice, List, Rule, Switch, Text, Value};
+use soulkit::config::{Choice, List, Rule, Switch, Text, Value, Whole};
 use soulkit::message::Message;
 use soulkit::settings;
 
 use crate::flag::{Flag, FlagSet};
+use crate::kept;
 
 settings! {
     /// Only here, not for single worlds. The flags many servers know from an add-on, such as
@@ -36,6 +37,10 @@ settings! {
         /// Whether nobody and nothing goes through nether portals either where nether-portals is deny.
         /// Otherwise that only stops new ones.
         nether_portals_also_using: bool = false => Switch,
+        /// How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that
+        /// would go beyond that is not kept at all; those with the highest priority come first. 0: no
+        /// limit but the memory of the server, up to 1000000.
+        max_kept_chunks: u32 = 1024 => Whole(0, kept::MOST),
         /// Whether somebody who had god mode gets it back on leaving regions where godmode is deny.
         godmode_returns: bool = false => Switch,
     }

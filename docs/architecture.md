@@ -88,6 +88,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `blacklist` | `blacklist.txt`: reading and mending it, the table from block, item and event to the sections, how often something is noted, names of log files |
 | `types` | which blocks and beings the names in lists mean: one bit per type, worked out once per list when regions are read or a flag is set; tags, categories of beings, old names |
 | `permits` | build permissions: which one an action needs, its name, the answers kept per player |
+| `kept` | which chunks stay loaded because of the flag `chunk-unload`, and which regions are too much |
 | `settings` | the list of all settings and their values per world |
 | `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
@@ -116,6 +117,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
 | `deeds` | what commands do to players, each where the player is |
 | `permits` | build permissions: the second rules the shared handlers ask, and the use of items |
+| `kept` | sets the tickets for the chunks that stay loaded, after every change of the state that concerns them |
 | `journal` | what blacklists note, worked off in the background: console, files, staff, kicking and banning |
 | `source` | names, tags and numbers of the server, for blacklists and the lists of flags |
 | `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |
@@ -966,7 +968,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8e and L8f are done; L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8e, L8f and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies

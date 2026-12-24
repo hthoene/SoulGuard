@@ -60,6 +60,7 @@ pub const ONLY_SERVER: &[&str] = &[
     "extra-flags.allow-block-break-needs-membership",
     "extra-flags.waterlogged-check",
     "extra-flags.nether-portals-also-using",
+    "extra-flags.max-kept-chunks",
     "extra-flags.godmode-returns",
     "colors.result",
     "colors.error",

@@ -567,6 +567,7 @@ regions.
 | `enderchest-access` | `allow`, `deny` | `allow` | Opening ender chests. |
 | `frostwalker` | `allow`, `deny` | `allow` | Ice below boots with frost walker. |
 | `nether-portals` | `allow`, `deny` | `allow` | Lighting nether portals. |
+| `chunk-unload` | `allow`, `deny` | `allow` | Whether the chunks of the region may be unloaded; deny keeps them loaded as long as the server runs. |
 | `item-durability` | `allow`, `deny` | `allow` | Wear of tools, weapons and armour. |
 | `lightning-damage` | `allow`, `deny` | `allow` | Damage to players by lightning. |
 | `godmode` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
@@ -907,6 +908,7 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 | `allow-block-break-needs-membership` | `false` | Whether allow-block-break helps only owners and members of the region. |
 | `waterlogged-check` | `"both"` | Which name these four flags look for where a block stands in water or takes it in from a bucket: "host" (the block), "liquid" (water) or "both" (one of them is enough). |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
+| `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 
 ### `[colors]`
