@@ -263,7 +263,7 @@ def nature(case, z):
         case.expect(f"snow does{no} melt {where}", (x + 1, Y, z + 14, "snow", is_still))
         case.expect(f"grass does{no} spread {where}", (x + 1, GROUND, z + 20, "dirt", is_still))
     # Leaves reach two blocks at least. This sapling needs no luck twice.
-    for x, where in ((409, "beside a region"), (386, "in the open"), (448, "in a region")):
+    for x, where in ((409, "beside a region"), (386, "in the open"), (434, "in a region")):
         case.block(x, Y, z + 26, "oak_sapling[stage=1]")
         case.expect(f"a tree grows {where}", (x, Y, z + 26, "oak_log", True))
     case.expect_that("the one beside a region grows only outside", is_bare(z + 26, 3, 12))
