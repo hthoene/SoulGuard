@@ -29,7 +29,7 @@ use soulkit::command::{self, App, Caller, Outcome, run};
 use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
-pub use admin::{Asked, Decided, Found, Question, Sight, explain, may_any};
+pub use admin::{Asked, Decided, Found, Question, Sight, cleared, explain, may_any};
 pub use player::{Deed, Pile, join};
 pub use region::{
     Migrated, Worlds, ask_block, bypass_node, bypass_status, may_bypass, migrate_uuids,
@@ -110,6 +110,9 @@ pub enum Effect {
         /// Whether those of them who have not typed the command are told.
         is_told: bool,
     },
+    /// Removes from all worlds what `/stoplag` is about, then answers with these lines and with
+    /// [`cleared`] for each world.
+    Clear(Vec<Message>),
     /// Puts equal items of this player together, as [`join`] does.
     Stack(u128),
     /// Explains what would happen, with [`explain`].
@@ -145,6 +148,7 @@ pub type Group = command::Group<SoulGuard>;
 pub const COMMANDS: command::Commands<SoulGuard> = &[
     admin::COMMANDS,
     admin::FIRE,
+    admin::LAG,
     player::COMMANDS,
     region::COMMANDS,
 ];
@@ -190,6 +194,8 @@ mod tests {
                 "#near",
                 "*",
                 "stopfire",
+                "stoplag",
+                "confirm",
             ],
         );
     }

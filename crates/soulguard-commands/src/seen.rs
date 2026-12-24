@@ -57,8 +57,15 @@ pub trait Server: Identity + Send + Sync {
     /// Stops fire in a world or lets it spread again. Answers whether that changes anything.
     fn stop_fire(&self, world: WorldKey, is_stopped: bool) -> bool;
 
+    /// Stops everything `/stoplag` is about in all worlds, or lets it go on. What is there already
+    /// stays; [`Effect::Clear`](crate::Effect::Clear) removes it.
+    fn halt(&self, is_halted: bool);
+
     /// Tells it to everybody and to the console.
     fn announce(&self, line: Message);
+
+    /// Tells it to everybody with this permission and to the console.
+    fn announce_to(&self, node: &str, line: Message);
 
     /// Where the players in the game are.
     fn whereabouts(&self) -> Vec<Whereabouts>;

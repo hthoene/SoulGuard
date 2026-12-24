@@ -17,6 +17,7 @@ mod explosions;
 mod extra;
 mod fighting;
 mod forbid;
+pub mod halt;
 mod items;
 mod machines;
 mod mobs;

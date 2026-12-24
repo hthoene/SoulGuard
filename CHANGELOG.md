@@ -12,6 +12,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **The first seven extra flags** many servers know from an add-on: `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`. [What they do](docs/extra-flags.md). The section `extra-flags` of the settings switches single ones off (`switched-off`), closes portals that stand already (`nether-portals-also-using`) and gives god mode back outside (`godmode-returns`).
 - `/rg flag <region> <flag> clear` takes an extra flag away.
 - Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
+- **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.
+- `physics.vine-like-rope-ladders = true` lets ladders hang on the topmost one that has a wall, `physics.allow-portal-anywhere = true` lets portal blocks stay without a frame. `/soulguard import` takes both over.
 - The WASM build needs the grant `players.kick` for the action `kick`, and `server.access` as well for `ban`.
 
 ## 0.1.0
