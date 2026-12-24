@@ -656,7 +656,7 @@ How a player learns that something was refused. The text itself is in the langua
 | Setting | Default | What it does |
 |---|---|---|
 | `item-durability` | `true` | Whether tools, weapons and armour of players wear out. |
-| `disable-xp-orb-drops` | `false` | Whether nothing gives experience any more: no being, block, furnace, bottle or catch. |
+| `disable-xp-orb-drops` | `false` | Whether nothing gives experience any more: no being, block, furnace, bottle, catch, breeding or trade. |
 | `use-max-priority-association` | `false` | Where regions overlap, only those with the highest priority there say who is a member. Advisable for plots in a town, whose people shall not count as members of the plots. |
 
 ### `[event-handling]`

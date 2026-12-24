@@ -175,7 +175,8 @@ settings! {
     pub struct Protection {
         /// Whether tools, weapons and armour of players wear out.
         item_durability: bool = true => Switch,
-        /// Whether nothing gives experience any more: no being, block, furnace, bottle or catch.
+        /// Whether nothing gives experience any more: no being, block, furnace, bottle, catch, breeding
+        /// or trade.
         disable_xp_orb_drops: bool = false => Switch,
         /// Where regions overlap, only those with the highest priority there say who is a member.
         /// Advisable for plots in a town, whose people shall not count as members of the plots.
