@@ -8,6 +8,7 @@ mod access;
 mod blacklist;
 mod blocks;
 mod build;
+mod extra;
 mod life;
 mod mobs;
 mod nature;
@@ -28,6 +29,7 @@ pub use access::{HostKeys, Security};
 pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
 pub use build::BuildPermissionNodes;
+pub use extra::{ExtraFlags, SwitchedOff};
 pub use life::{Gameplay, PlayerDefaults, Trampling};
 pub use mobs::Mobs;
 pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
@@ -52,6 +54,9 @@ pub const ONLY_SERVER: &[&str] = &[
     "regions.announce-bypass-status",
     "regions.uuid-migration.perform-on-next-start",
     "regions.uuid-migration.keep-names-that-lack-uuids",
+    "extra-flags.switched-off",
+    "extra-flags.nether-portals-also-using",
+    "extra-flags.godmode-returns",
     "colors.result",
     "colors.error",
     "colors.hint",
@@ -119,6 +124,7 @@ settings! {
         build_permission_nodes: BuildPermissionNodes,
         regions: Regions,
         strict: Strict,
+        extra_flags: ExtraFlags,
         colors: Colors,
     }
 }

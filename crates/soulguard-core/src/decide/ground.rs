@@ -100,7 +100,7 @@ impl<'a> Protection<'a> {
     /// What an admin has written for refusals like this one, from the first of these places that
     /// refuses. `None`: nothing, also in a closed world.
     pub fn deny_message(&self, case: &Case, places: &[BlockPos]) -> Option<&'a str> {
-        if !self.world.is_open || !self.world.regions.used().has(flag::DENY_MESSAGE) {
+        if !self.world.is_open || !self.world.used().has(flag::DENY_MESSAGE) {
             return None;
         }
         let refuses = |place: &BlockPos| self.explain(case, *place).1.is_err();
@@ -137,7 +137,7 @@ impl Ground for Protection<'_> {
         let rule = rule::of(action, &self.world.settings);
         let forbidden = rule::forbidden(action, self.world);
         let set = &self.world.regions;
-        let is_asked = rule.asks_build || set.used().meets(&rule.flags);
+        let is_asked = rule.asks_build || self.world.used().meets(&rule.flags);
         let is_asked = !rule.is_free() && (is_asked || !self.world.is_open);
         let mut entries = Few::new();
         if !is_asked {
@@ -182,7 +182,7 @@ impl Near<'_> {
 
     #[inline]
     fn ranked(&self, here: &[Entry]) -> Ranked<'_> {
-        Ranked::new(&self.protection.world.regions, here)
+        Ranked::new(self.protection.world, here)
     }
 
     /// Which of the regions a place belongs to, as bits; for at most 64 of them.

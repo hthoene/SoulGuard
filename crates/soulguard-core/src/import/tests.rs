@@ -175,6 +175,59 @@ op-permissions: true
 }
 
 #[test]
+fn the_settings_for_extra_flags_come_along() {
+    let server = Server::new("import-extra");
+    let read = |text: &str| {
+        server.write("config-wgefp.yml", text);
+        let plan = server.plan();
+        let new = plan.settings.first().map(|new| new.values.clone());
+        (new.unwrap_or_default(), shown(&plan.lost))
+    };
+    let usual = "\
+godmode: {auto-give-godmode-region-left: false}
+allow-block-break-settings: {waterlogged-material-check: both}
+all-flags-control: {fly: true, hide-players: false, check-order: allow-first}
+";
+    assert_eq!(read(usual), (vec![], vec![]));
+    server.write("messages-wgefp.yml", "");
+    let (new, lost) = read(
+        "\
+godmode:
+  auto-give-godmode-region-left: true
+all-flags-control:
+  console-command-timer: true
+  deny-mob-spawn: false
+  frostwalker: off
+  fly: perhaps
+  check-order: deny-first
+keep-inventory-settings:
+  combat-log-restore: false
+other: 1
+",
+    );
+    let off = r#"["hide-players", "console-command-repeat", "deny-mobspawn", "frostwalker"]"#;
+    let expected = [
+        ("extra-flags.godmode-returns", "true"),
+        ("extra-flags.switched-off", off),
+    ];
+    assert_eq!(
+        new,
+        expected.map(|(key, value)| (key.to_owned(), value.to_owned()))
+    );
+    let file = "WorldGuard/config-wgefp.yml";
+    assert_eq!(
+        lost,
+        [
+            format!("{file}:7 all-flags-control.fly import.why.wrong"),
+            format!("{file}:8 all-flags-control.check-order import.why.later"),
+            format!("{file}:10 keep-inventory-settings.combat-log-restore import.why.other-plugin"),
+            format!("{file}:11 other import.why.unknown"),
+            "WorldGuard/messages-wgefp.yml:0  import.why.extra-messages".to_owned(),
+        ]
+    );
+}
+
+#[test]
 fn worlds_get_only_what_differs_there_and_what_an_admin_has_set_stays() {
     let server = Server::new("import-worlds");
     server

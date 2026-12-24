@@ -1,4 +1,5 @@
 {
+  "soulguard.store.begins": "Regions have these flags already, which SoulGuard did not know before. They work from now on: %s. The setting extra-flags.switched-off can stop them.",
   "soulguard.store.circle": "The parent %s would make a circle, so there is none.",
   "soulguard.store.closed": "Until this is repaired and loaded with /rg load, everything regions could forbid is refused in this world. The file stays as it is.",
   "soulguard.store.conflict": "The file was changed by somebody else, so it stays as it is. The regions as they are now are in %s beside it. /rg load -f takes the file over.",

@@ -3,7 +3,7 @@
 //! | Module | For |
 //! |---|---|
 //! | `list` | [`Flag`] and what is known about each one |
-//! | `overrides`, `protection`, `mobs`, `nature`, `movement`, `players` | the flags themselves |
+//! | `overrides`, `protection`, `mobs`, `nature`, `movement`, `players`, `extra` | the flags themselves |
 //! | `value` | kinds of values, reading and writing them |
 //! | `group` | for whom a value holds |
 //! | `set` | compact sets of flags |
@@ -25,6 +25,7 @@
 //! assert_eq!(flags.group(chest), Group::Nonmembers);
 //! ```
 
+mod extra;
 mod group;
 mod list;
 mod mobs;
@@ -37,6 +38,7 @@ mod set;
 mod table;
 mod value;
 
+pub use extra::*;
 pub use group::{Group, Standing};
 pub use list::{Default, Flag, Note};
 pub use mobs::*;

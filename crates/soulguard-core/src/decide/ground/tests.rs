@@ -595,7 +595,6 @@ fn using() {
         [
             "a player uses a crafting table next door",
             "a player copies a chest with its contents next door",
-            "a player trades next door",
         ]
     );
 }

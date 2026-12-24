@@ -244,6 +244,9 @@ impl Kind<SoulGuard> for OneFlag {
     }
 }
 
+/// Instead of a value it takes an extra flag away, as admins know it from the add-on.
+pub const CLEAR: &str = "clear";
+
 /// The value of the flag before it: the rest of the line.
 #[derive(Clone, Copy, Debug)]
 pub struct FlagValue;
@@ -259,6 +262,9 @@ impl Kind<SoulGuard> for FlagValue {
         if let Some(flag) = offers.earlier("flag").and_then(Flag::find) {
             for text in value::offered(flag.kind()) {
                 offers.add(text);
+            }
+            if flag.is_extra() {
+                offers.add(CLEAR);
             }
         }
     }

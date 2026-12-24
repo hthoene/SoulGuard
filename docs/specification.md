@@ -279,7 +279,7 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | What happens | Flags of its own (besides `build`) |
 |---|---|
 | Right click on an animal: feed, breed, tame, shear, dye, milk, leash, name, catch in a bucket | `interact` |
-| **Trade with a villager** | none: always permitted, also with `interact` or `use` deny |
+| **Trade with a villager** | none: always permitted, also with `interact` or `use` deny. The extra flag `villager-trade` refuses it ([extra flags](extra-flags.md)) |
 | **Light a creeper with flint and steel** | none: always permitted, also for strangers |
 | Mount a horse, a saddled pig, a boat or a minecart; sit on a cushion **[A]** | `interact`, `ride` |
 | Put a harness on a happy ghast, a lead on a boat [RN 7.0.14]; give a sulfur cube a block or take it back | `interact` |
@@ -1169,7 +1169,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |
 | Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
 | `vine-like-rope-ladders`, `allow-portal-anywhere` | **later** | Rare, and both work against the game's own rules on every change of a neighbour, so they are costly. |
-| Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **later; specified in [extra flags](extra-flags.md)** | Not part of the original, but widely used: 49 flags. |
+| Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
 | MySQL for regions and blacklist log | **left out for good** | Section 20. |
@@ -1191,7 +1191,7 @@ About the trees until Soulshale names their blocks: SoulGuard knows the sapling'
 2. **Blacklist and build permissions** are not part of the first version; both followed right after it. (sections 12.2, 13, 14, 22)
 3. **Regions in MySQL** are imported only from the file, after WorldGuard's own command has written it. (sections 16.3, 20)
 4. **Chest protection by signs** is left out. (sections 12.12, 22)
-5. **Popular extra flags** of the add-on follow after the first version, as [extra flags](extra-flags.md) says. (section 22)
+5. **Popular extra flags** of the add-on follow after the first version, package by package, as [extra flags](extra-flags.md) says. (section 22)
 6. **Java plugins that need WorldGuard** (ProtectionStones, AreaShop …) do not find it with SoulGuard, and the page says so clearly. Such servers can go on running WorldGuard on Soulshale's layer for Java plugins. An imitation of WorldGuard's interface would be a project of its own.
 
 The original was tried on a test server; section 21 has the results.

@@ -10,6 +10,7 @@ use soulkit::config::{self, Section as _};
 use soulkit::files::{self, Problem};
 use soulkit::message::Message;
 
+use super::extra;
 use super::folder::{Old, OldBlacklist, OldWorld, has_entries};
 use super::options::{Of, values, with};
 use super::regions::{Merged, merge};
@@ -247,6 +248,11 @@ fn new_settings(
     let mut new = Vec::new();
     let default = Settings::default();
     let was = old.config.over(&default, Of::Server, lost);
+    let was = extra::over(&old.extra, was, lost);
+    lost.extend(old.extra_messages.iter().map(|file| {
+        let what = Message::new("import.why.extra-messages");
+        Problem::of(&**file, what)
+    }));
     let path = own.join(settings::FILE);
     let here = read(&default, &path, settings::FILE)?;
     let wanted = differing(&default, &was);

@@ -40,7 +40,10 @@ only! {
     MOISTEN_FARMLAND = MOISTURE_CHANGE;
 }
 
-pub(super) static FREEZE_UNDERFOOT: Rule = Rule::new(&[Question::build(&[flag::FROSTED_ICE_FORM])]);
+pub(super) static FREEZE_UNDERFOOT: Rule = Rule::new(&[
+    Question::flags(&[flag::FROSTWALKER]),
+    Question::build(&[flag::FROSTED_ICE_FORM]),
+]);
 
 const WATER: Question = Question::flags(&[flag::WATER_FLOW]);
 const LAVA: Question = Question::flags(&[flag::LAVA_FLOW]);

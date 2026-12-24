@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use super::{FlagSet, Group, Kind, State, mobs, movement, nature, overrides, players, protection};
+use super::{
+    FlagSet, Group, Kind, State, extra, mobs, movement, nature, overrides, players, protection,
+};
 
 /// A flag, as its place in the list. The number holds only in memory; files and players use the
 /// name.
@@ -106,15 +108,16 @@ macro_rules! flags {
 }
 pub(super) use flags;
 
-const LIST: [About; players::END] = {
-    let mut all = [overrides::LIST[0]; players::END];
-    let sections: [&[About]; 6] = [
+const LIST: [About; extra::END] = {
+    let mut all = [overrides::LIST[0]; extra::END];
+    let sections: [&[About]; 7] = [
         &overrides::LIST,
         &protection::LIST,
         &mobs::LIST,
         &nature::LIST,
         &movement::LIST,
         &players::LIST,
+        &extra::LIST,
     ];
     let (mut at, mut section) = (0, 0);
     while section < sections.len() {
@@ -131,13 +134,14 @@ const LIST: [About; players::END] = {
 };
 
 /// What the flags are about, by section. Apart from the list, which decisions read.
-const HELP: [&[&str]; 6] = [
+const HELP: [&[&str]; 7] = [
     overrides::HELP,
     protection::HELP,
     mobs::HELP,
     nature::HELP,
     movement::HELP,
     players::HELP,
+    extra::HELP,
 ];
 
 /// The entries of the list, by number.
@@ -255,6 +259,7 @@ mod tests {
             (flag::COPPER_FADE, "copper-fade"),
             (flag::ENTRY, "entry"),
             (flag::POTION_SPLASH, "potion-splash"),
+            (flag::GODMODE, "godmode"),
         ];
         for (one, name) in some {
             assert_eq!(one.name(), name);

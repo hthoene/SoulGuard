@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use soulguard_core::decide::{Acting, Here};
 use soulguard_core::flag::{self, State};
+use soulguard_core::rule::movement;
 use soulguard_core::settings::Settings;
 use soulguard_core::view::World;
 use soulkit::pos::BlockPos;
@@ -18,12 +19,11 @@ use soulkit_server::sdk::{Ctx, Key, Location, Player, Result, Text, Uuid, Vec3, 
 use soulkit_server::worlds;
 
 use super::{Handlers, Topic};
+use crate::deeds;
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
 const WOLF: &str = "minecraft:wolf";
-/// Keeps god mode where the flag `invincible` is deny.
-const OVERRIDE: &str = "soulguard.god.override-regions";
 /// Gets god mode on joining, with `auto-invincible`.
 const AUTO: &str = "soulguard.auto-invincible";
 /// The group that gets it, with `auto-invincible-group`.
@@ -103,19 +103,15 @@ struct Safe {
     by_region: bool,
 }
 
-/// What `invincible` says there, and god mode.
+/// What `invincible` and `godmode` say there, and god mode.
 fn safety(plugin: &SoulGuard, world: &World, player: u128, at: BlockPos) -> Safe {
     let online = plugin.known.kept().players.get(player);
     let is_god = online.is_some_and(|online| online.own.is_god());
     let acting = Acting::new(Subject::Player(player), world, &plugin.known);
-    let flag = Here::new(world, at).state(flag::INVINCIBLE, &acting);
-    let keeps = || {
-        let player = Player::new(Uuid::from_u128(player));
-        player.has_permission(OVERRIDE).unwrap_or(false)
-    };
+    let flag = movement::safety(&Here::new(world, at), &acting);
     let by_region = flag == Some(State::Allow);
     Safe {
-        is_safe: by_region || is_god && (flag.is_none() || keeps()),
+        is_safe: by_region || is_god && (flag.is_none() || deeds::keeps_god(player)),
         by_region,
     }
 }
@@ -143,14 +139,19 @@ fn damage(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut EntityDamageEvent<'_>) 
     let settings = &world.settings;
     let safe = safety(plugin, world, player, at);
     let is_blast = || plugin.kept().catalog().is_blast(damage);
-    let falls = || {
+    let spares = || {
+        let flag = match cause {
+            Some(Cause::Fall) => flag::FALL_DAMAGE,
+            Some(Cause::Lightning) => flag::LIGHTNING_DAMAGE,
+            _ => return false,
+        };
         let acting = Acting::new(Subject::Player(player), world, &plugin.known);
-        cause != Some(Cause::Fall) || Here::new(world, at).allows(flag::FALL_DAMAGE, &acting)
+        !Here::new(world, at).allows(flag, &acting)
     };
     if safe.is_safe
         || cause.is_some_and(|cause| is_off(settings, cause))
         || settings.player_damage.disable_explosion_damage && is_blast()
-        || !falls()
+        || spares()
     {
         event.cancel();
     }
@@ -330,6 +331,6 @@ fn join(plugin: &SoulGuard, player: Uuid) {
         && let Some(online) = plugin.known.kept().players.get(id)
     {
         online.own.set_god(true);
-        plugin.around.count_gods(None);
+        deeds::count_gods(&plugin.bypass, None);
     }
 }

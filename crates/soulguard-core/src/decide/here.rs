@@ -7,7 +7,7 @@ use soulkit::pos::BlockPos;
 use soulkit_protect::Few;
 
 use super::Acting;
-use crate::flag::{BUILD, Flag, PASSTHROUGH, State, Value};
+use crate::flag::{BUILD, Flag, FlagSet, PASSTHROUGH, State, Value};
 use crate::rule::{Otherwise, Question};
 use crate::set::{Entry, Node, RegionNo, RegionSet};
 use crate::view::World;
@@ -24,6 +24,8 @@ pub struct Here<'a> {
 #[derive(Clone, Debug)]
 pub(super) struct Ranked<'a> {
     set: &'a RegionSet,
+    /// The flags that can have a value.
+    used: FlagSet,
     ranks: Few<Rank, 16>,
 }
 
@@ -103,7 +105,7 @@ impl<'a> Here<'a> {
         });
         let entries = regions.as_mut_slice();
         entries.sort_unstable_by_key(|entry| Reverse(entry.priority()));
-        let ranked = Ranked::new(set, entries);
+        let ranked = Ranked::new(world, entries);
         Self { regions, ranked }
     }
 
@@ -120,7 +122,9 @@ impl<'a> Here<'a> {
 
     /// The value of a state flag; `None` if no region says anything, so that its default holds.
     pub fn state(&self, flag: Flag, acting: &Acting<'_>) -> Option<State> {
-        self.ranked.find_state(flag, acting).map(|found| found.0)
+        let is_used = self.ranked.used.has(flag);
+        let found = is_used.then(|| self.ranked.find_state(flag, acting));
+        found.flatten().map(|found| found.0)
     }
 
     /// Whether the flag permits it: its value, or its default. A flag whose default is the right
@@ -133,7 +137,7 @@ impl<'a> Here<'a> {
 
     /// Whether the flag permits it, and why not. For flags whose default is allow.
     pub fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
-        if !self.ranked.set.used().has(flag) {
+        if !self.ranked.used.has(flag) {
             return Ok(());
         }
         match self.ranked.find_state(flag, acting) {
@@ -146,7 +150,7 @@ impl<'a> Here<'a> {
     /// priority the first one in the alphabet counts.
     pub fn value(&self, flag: Flag, acting: &Acting<'_>) -> Option<&'a Value> {
         let set = self.ranked.set;
-        if !set.used().has(flag) {
+        if !self.ranked.used.has(flag) {
             return None;
         }
         let holders = self.ranked.holders(flag, acting);
@@ -163,7 +167,7 @@ impl<'a> Here<'a> {
     /// some of them twice. `false` if no region sets it.
     pub fn list(&self, flag: Flag, acting: &Acting<'_>, mut each: impl FnMut(&Arc<str>)) -> bool {
         let set = self.ranked.set;
-        if !set.used().has(flag) {
+        if !self.ranked.used.has(flag) {
             return false;
         }
         let holders = self.ranked.holders(flag, acting);
@@ -180,7 +184,8 @@ impl<'a> Here<'a> {
 impl<'a> Ranked<'a> {
     /// Those that have a say where these entries lie.
     #[inline]
-    pub(super) fn new(set: &'a RegionSet, entries: &[Entry]) -> Self {
+    pub(super) fn new(world: &'a World, entries: &[Entry]) -> Self {
+        let set = &world.regions;
         let mut ranks = Few::<Rank, 16>::new();
         for entry in entries {
             ranks.push(Rank {
@@ -210,7 +215,11 @@ impl<'a> Ranked<'a> {
         }
         let in_order = ranks.as_mut_slice();
         in_order.sort_unstable_by_key(|rank| Reverse(rank.priority));
-        Self { set, ranks }
+        Self {
+            set,
+            used: world.used(),
+            ranks,
+        }
     }
 
     /// Whether these questions all permit it, by section 4.5 of the specification.
@@ -221,13 +230,12 @@ impl<'a> Ranked<'a> {
         acting: &Acting<'_>,
         note: &mut impl FnMut(Step),
     ) -> Result<(), Why> {
-        let used = self.set.used();
         // Whoever is behind it, a flag for nature does not hold for some people only.
         let nobody = Acting::nature();
         for question in questions {
             let mut is_allowed = false;
             for &flag in question.flags {
-                let found = if used.has(flag) {
+                let found = if self.used.has(flag) {
                     let acting = if flag.is_nature() { &nobody } else { acting };
                     self.find_state(flag, acting)
                 } else {
@@ -258,7 +266,7 @@ impl<'a> Ranked<'a> {
         is_it: impl Fn(&str) -> bool,
         note: &mut impl FnMut(Step),
     ) -> Result<(), Why> {
-        if !self.set.used().has(flag) {
+        if !self.used.has(flag) {
             return Ok(());
         }
         for holder in self.holders(flag, acting).as_slice().iter().flatten() {
@@ -277,8 +285,7 @@ impl<'a> Ranked<'a> {
     /// Whether the subject may build here, by section 4.4 of the specification.
     #[inline]
     fn may_build(&self, acting: &Acting<'_>, note: &mut impl FnMut(Step)) -> Result<(), Why> {
-        let used = self.set.used();
-        let (has_build, has_passthrough) = (used.has(BUILD), used.has(PASSTHROUGH));
+        let (has_build, has_passthrough) = (self.used.has(BUILD), self.used.has(PASSTHROUGH));
         let build = |region| self.own_if(has_build, region, BUILD, acting);
         let passes = |region| {
             let own = self.own_if(has_passthrough, region, PASSTHROUGH, acting);

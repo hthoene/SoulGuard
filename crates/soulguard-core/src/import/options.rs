@@ -176,6 +176,26 @@ impl Options {
         self.entries.is_empty()
     }
 
+    /// All single values: the key, the line, and what stands there, with `true` and `false` for the
+    /// words that mean them.
+    pub(super) fn values(&self) -> Vec<(String, usize, String)> {
+        let mut values = Vec::new();
+        // From behind, so that the first entry is the next one.
+        let entries = self.entries.iter().rev();
+        let mut open: Vec<_> = entries.map(|entry| (entry.key.clone(), entry)).collect();
+        while let Some((key, entry)) = open.pop() {
+            if let Value::Map(below) = &entry.value {
+                let below = below.iter().rev();
+                open.extend(below.map(|entry| (format!("{key}.{}", entry.key), entry)));
+            } else {
+                let text = shown(&entry.value);
+                let text = switch(&text).map_or(text, str::to_owned);
+                values.push((key, entry.line, text));
+            }
+        }
+        values
+    }
+
     /// The place of the switch for regions in a database, if it is on.
     pub(super) fn database(&self) -> Option<Problem> {
         const KEY: [&str; 3] = ["regions", "sql", "use"];
@@ -236,7 +256,7 @@ impl Options {
         settings
     }
 
-    fn problem(&self, key: &str, line: usize, what: Message) -> Problem {
+    pub(super) fn problem(&self, key: &str, line: usize, what: Message) -> Problem {
         Problem {
             file: self.file.clone(),
             line: Some(line),

@@ -1,11 +1,15 @@
 //! The plugin's life: what it registers and starts.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use soulguard_commands::{COMMANDS, Effect, Running, Seen, Server, migrate_uuids};
-use soulguard_core::settings;
+use soulguard_core::flag::FlagSet;
+use soulguard_core::settings::Settings;
+use soulguard_core::{settings, store};
 use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
+use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit_protect_server::movement::Walks;
 use soulkit_protect_server::{Wake, handler, movement};
@@ -57,7 +61,7 @@ pub struct SoulGuard {
 impl ConcurrentPlugin for SoulGuard {
     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
         let folder = data_dir()?;
-        let (settings, problems) = settings::load(&folder);
+        let (settings, begun, problems) = read(&folder);
         let familiar = if settings.commands.familiar_names {
             Familiar::With
         } else {
@@ -77,6 +81,7 @@ impl ConcurrentPlugin for SoulGuard {
         let worlds = Worlds::new(
             folder,
             settings,
+            begun,
             Handlers::new(wake, (permits_wake, gate.clone())),
             events,
             running.clone(),
@@ -183,7 +188,7 @@ impl ConcurrentPlugin for SoulGuard {
             .priority(Priority::MONITOR)
             .handle(|plugin, _, event| {
                 if plugin.worlds.look(|view| view.has_gods) {
-                    plugin.around.count_gods(Some(event.player().to_u128()));
+                    deeds::count_gods(&plugin.bypass, Some(event.player().to_u128()));
                 }
                 Ok(())
             })?;
@@ -225,6 +230,14 @@ impl ConcurrentPlugin for SoulGuard {
         self.journal.finish();
         Ok(())
     }
+}
+
+/// The settings, the flags that are new since the last start, and what is wrong with the files.
+fn read(folder: &Path) -> (Settings, FlagSet, Vec<Problem>) {
+    let (settings, mut problems) = settings::load(folder);
+    let (begun, problem) = store::begun(folder);
+    problems.extend(problem);
+    (settings, begun, problems)
 }
 
 impl SoulGuard {

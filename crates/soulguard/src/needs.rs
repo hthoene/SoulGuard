@@ -4,8 +4,8 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
-    EXP_DROPS, FALL_DAMAGE, Flag, INVINCIBLE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN,
-    RECEIVE_CHAT, SEND_CHAT, SPAWN,
+    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GODMODE, INVINCIBLE, ITEM_DURABILITY, LIGHTNING_DAMAGE,
+    NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT, SEND_CHAT, SPAWN,
 };
 use soulguard_core::rule::{chat, weather};
 use soulguard_core::settings::{BlockSet, Blocks, PlayerDamage, Settings};
@@ -148,6 +148,9 @@ fn is_protected(view: &View) -> bool {
     view.asks(Action::Break)
 }
 
+/// The flags about what hurts players.
+const SAFETY: FlagSet = FlagSet::of(&[INVINCIBLE, GODMODE, FALL_DAMAGE, LIGHTNING_DAMAGE]);
+
 /// Whether handlers for this have something to do.
 fn wants(view: &View, needs: &Needs, need: Need) -> bool {
     let has = |flag: Flag| needs.flags.has(flag);
@@ -179,7 +182,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Operator => any(|set| set.security.block_in_game_op_command),
             Topic::Potion => any(|set| !set.gameplay.block_potions.is_empty()),
             Topic::Conduit => any(|set| set.gameplay.disable_conduit_effects),
-            Topic::Wear => any(|set| !set.protection.item_durability),
+            Topic::Wear => has(ITEM_DURABILITY) || any(|set| !set.protection.item_durability),
             Topic::Breathe => any(|set| set.auto_no_drowning_group || set.default.pumpkin_scuba),
             Topic::PlayerTramples => any(|set| {
                 let all = [&set.crops, &set.turtle_egg, &set.sniffer_egg];
@@ -200,9 +203,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Hang => names(|blocks| &blocks.hang),
             Topic::LavaSpread => names(|blocks| &blocks.below_lava),
             Topic::SnowFall => names(|blocks| &blocks.below_snow),
-            Topic::Safety => {
-                view.has_gods || has(INVINCIBLE) || has(FALL_DAMAGE) || any(is_anybody_safe)
-            }
+            Topic::Safety => view.has_gods || needs.flags.meets(&SAFETY) || any(is_anybody_safe),
             Topic::Joining => any(is_anybody_a_god),
             Topic::Deaths => any(|set| set.player_damage.disable_death_messages),
             Topic::Lightning => view.asks(Action::LightByLightning),
@@ -321,6 +322,9 @@ mod tests {
         assert_eq!(wanted_with("exp-drops", "deny"), "Experience");
         assert_eq!(wanted_with("item-drop", "deny"), "Drop");
         assert_eq!(wanted_with("teleport-message", "Hi"), "");
+        assert_eq!(wanted_with("item-durability", "deny"), "Wear");
+        assert_eq!(wanted_with("godmode", "deny"), "Teleport Ride Moved Arrive");
+        assert_eq!(wanted_with("villager-trade", "deny"), "");
     }
 
     #[test]
