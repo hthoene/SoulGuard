@@ -593,6 +593,11 @@ regions.
 | `glide` | `allow`, `deny`, `force` | none | Deny: elytra do not work. Force: whoever is in the air glides, without elytra too. |
 | `give-effects` | `<effect> [strength] [particles]`, several with commas between them; strength 0 is level I | none | Status effects one has while inside. |
 | `blocked-effects` | status effects, with commas | none | Status effects that do not work inside. |
+| `allow-block-place` | blocks and tags such as `#logs`, with commas | none | Blocks players may place although `build` or `block-place` say no. |
+| `deny-block-place` | blocks and tags such as `#logs`, with commas | none | Blocks nobody may place, members included. |
+| `allow-block-break` | blocks and tags such as `#logs`, with commas | none | Blocks players may break although `build` or `block-break` say no. |
+| `deny-block-break` | blocks and tags such as `#logs`, with commas | none | Blocks nobody may break, members included. |
+| `deny-mobspawn` | types of beings, `ALL`, `ALL_HOSTILE`, `ALL_NEUTRAL` or `ALL_PEACEFUL`, with commas | none | Beings that do not appear. |
 
 ## Settings
 
@@ -904,6 +909,10 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 |---|---|---|
 | `switched-off` | `["hide-players", "console-command-repeat", "console-command-timer"]` | These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here, also one that this version does not have yet. |
 | `teleport-on-exit-ignores-teleports` | `true` | Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to life elsewhere where they are. |
+| `check-order` | `"allow-first"` | What counts for a block that both allow-block-place and deny-block-place name, or both allow-block-break and deny-block-break: "allow-first" permits it, "deny-first" refuses it. |
+| `allow-block-place-needs-membership` | `false` | Whether allow-block-place helps only owners and members of the region. |
+| `allow-block-break-needs-membership` | `false` | Whether allow-block-break helps only owners and members of the region. |
+| `waterlogged-check` | `"both"` | Which name these four flags look for where a block stands in water or takes it in from a bucket: "host" (the block), "liquid" (water) or "both" (one of them is enough). |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
 | `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |

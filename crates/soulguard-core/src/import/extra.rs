@@ -3,14 +3,12 @@
 use soulkit::files::Problem;
 use soulkit::message::Message;
 
-use super::options::Options;
+use super::options::{self, Options};
 use crate::flag::Flag;
 use crate::settings::{Settings, SwitchedOff};
 
 /// Below this each flag is switched on or off.
 const CONTROL: &str = "all-flags-control.";
-const TELEPORTS: &str = "all-flags-control.teleport-on-exit-ignore-teleports";
-const GODMODE: &str = "godmode.auto-give-godmode-region-left";
 
 /// Flags with another name there.
 const RENAMED: &[(&str, &str)] = &[
@@ -18,13 +16,33 @@ const RENAMED: &[(&str, &str)] = &[
     ("deny-mob-spawn", "deny-mobspawn"),
 ];
 
+/// Settings with their name here.
+const NAMES: &[(&str, &str)] = &[
+    (
+        "all-flags-control.teleport-on-exit-ignore-teleports",
+        "extra-flags.teleport-on-exit-ignores-teleports",
+    ),
+    ("all-flags-control.check-order", "extra-flags.check-order"),
+    (
+        "godmode.auto-give-godmode-region-left",
+        "extra-flags.godmode-returns",
+    ),
+    (
+        "allow-block-place.require-membership",
+        "extra-flags.allow-block-place-needs-membership",
+    ),
+    (
+        "allow-block-break.require-membership",
+        "extra-flags.allow-block-break-needs-membership",
+    ),
+    (
+        "allow-block-break.waterlogged-material-check",
+        "extra-flags.waterlogged-check",
+    ),
+];
+
 /// Settings that do not exist here: the name, the value nobody has to know about, and the reason.
 const OTHERS: &[(&str, &str, &str)] = &[
-    (
-        "all-flags-control.check-order",
-        "allow-first",
-        "import.why.later",
-    ),
     (
         "all-flags-control.papi-placeholders",
         "false",
@@ -38,21 +56,6 @@ const OTHERS: &[(&str, &str, &str)] = &[
     (
         "permit-workbenches.permit-all-includes-enderchest",
         "false",
-        "import.why.later",
-    ),
-    (
-        "allow-block-place.require-membership",
-        "false",
-        "import.why.later",
-    ),
-    (
-        "allow-block-break.require-membership",
-        "false",
-        "import.why.later",
-    ),
-    (
-        "allow-block-break.waterlogged-material-check",
-        "both",
         "import.why.later",
     ),
     (
@@ -71,8 +74,7 @@ const OTHERS: &[(&str, &str, &str)] = &[
 
 /// These settings with what the file says. What cannot be taken over goes to `lost`.
 pub(super) fn over(file: &Options, mut settings: Settings, lost: &mut Vec<Problem>) -> Settings {
-    let extra = &mut settings.extra_flags;
-    let mut off = extra.switched_off.names().to_vec();
+    let mut off = settings.extra_flags.switched_off.names().to_vec();
     for (key, line, value) in file.values() {
         // Both forms of a section's name are around.
         let (section, rest) = key.split_once('.').unwrap_or((&key, ""));
@@ -93,21 +95,20 @@ pub(super) fn over(file: &Options, mut settings: Settings, lost: &mut Vec<Proble
                 Ok(false) => {}
                 Err(_) => problem(Message::new("import.why.wrong").arg(value)),
             }
-        } else if name == GODMODE || name == TELEPORTS {
-            let own = if name == GODMODE {
-                &mut extra.godmode_returns
-            } else {
-                &mut extra.teleport_on_exit_ignores_teleports
+        } else if let Some((_, own)) = NAMES.iter().find(|(there, _)| *there == name) {
+            let written = match switch {
+                Ok(is_on) => is_on.to_string(),
+                Err(_) => format!("{:?}", value.to_ascii_lowercase()),
             };
-            match switch {
-                Ok(is_on) => *own = is_on,
-                Err(_) => problem(Message::new("import.why.wrong").arg(value)),
+            match options::with(&settings, own, &written) {
+                Some(new) => settings = new,
+                None => problem(Message::new("import.why.wrong").arg(value)),
             }
         } else {
             problem(Message::new("import.why.unknown"));
         }
     }
-    extra.switched_off = SwitchedOff::new(off);
+    settings.extra_flags.switched_off = SwitchedOff::new(off);
     settings
 }
 

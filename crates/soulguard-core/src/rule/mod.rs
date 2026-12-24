@@ -49,8 +49,24 @@ pub struct Rule {
     pub(crate) asks_build: bool,
     /// Whether one place where a question of the source refuses keeps all others as well.
     pub(crate) is_strict: bool,
-    /// A list of beings that are refused.
-    pub(crate) list: Option<Flag>,
+    /// Which lists of types it asks besides.
+    pub(crate) lists: Lists,
+}
+
+/// Flags with lists of types that have a say in an action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lists {
+    /// None.
+    Nothing,
+    /// Each refuses the beings it names, whoever is behind them.
+    Beings(&'static [Flag]),
+    /// They decide about the blocks they name before any question, only for players.
+    Blocks {
+        /// Permits them.
+        allow: Flag,
+        /// Refuses them.
+        deny: Flag,
+    },
 }
 
 /// One deny among its flags refuses. Otherwise one allow permits.
@@ -79,7 +95,8 @@ static FREE: Rule = Rule::new(&[]);
 pub fn of(action: Action, settings: &Settings) -> &'static Rule {
     match action {
         Action::Break => &blocks::BREAK,
-        Action::Place | Action::LeaveCobwebs => &blocks::PLACE,
+        Action::Place => &blocks::PLACE,
+        Action::LeaveCobwebs => &blocks::COME,
         Action::MakePortal if settings.regions.nether_portal_protection => &extra::BUILD_PORTAL,
         Action::MakePortal | Action::LightPortal => &extra::USE_PORTALS,
         Action::EnterPortal(Gate::Nether) if settings.extra_flags.nether_portals_also_using => {
@@ -125,9 +142,9 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::ChangeFrame
         | Action::UseKnot
         | Action::BreakHanging
-        | Action::PlaceThing
         | Action::HurtArmorStand
         | Action::HurtCrystal => &beings::ONLY_BUILDERS,
+        Action::PlaceThing => &beings::PLACE_THING,
         Action::PickUp => &items::PICK_UP,
         Action::Drop => &items::DROP,
         Action::PushBlock => &machines::PUSH_BLOCK,
@@ -143,7 +160,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SplitChest if settings.strict.double_chests => &blocks::BREAK,
         Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
         Action::TakeItem if settings.strict.hoppers_taking_items => &machines::MOVE_ITEM,
-        Action::SoakUp if settings.strict.sponges => &blocks::BREAK,
+        Action::SoakUp if settings.strict.sponges => &blocks::GO,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
         Action::PushVehicle if settings.strict.pushing_vehicles => &beings::MOUNT,
         Action::UseWorkstation
@@ -285,7 +302,7 @@ impl Rule {
             flags,
             asks_build,
             is_strict: false,
-            list: None,
+            lists: Lists::Nothing,
         }
     }
 
@@ -295,10 +312,17 @@ impl Rule {
         self
     }
 
-    /// The same, but refuses the beings this flag names.
-    const fn but_not(mut self, list: Flag) -> Self {
-        self.flags = self.flags.with(list);
-        self.list = Some(list);
+    /// The same, but refuses the beings these flags name.
+    const fn but_not(mut self, lists: &'static [Flag]) -> Self {
+        self.flags = self.flags.union(&FlagSet::of(lists));
+        self.lists = Lists::Beings(lists);
+        self
+    }
+
+    /// The same, but these flags decide about the blocks they name.
+    const fn unless_listed(mut self, allow: Flag, deny: Flag) -> Self {
+        self.flags = self.flags.with(allow).with(deny);
+        self.lists = Lists::Blocks { allow, deny };
         self
     }
 
@@ -417,11 +441,11 @@ mod tests {
             (Action::LightCreeper, Action::Light),
             (Action::PushVehicle, Action::Mount),
             (Action::TakeItem, Action::MoveItem),
-            (Action::SoakUp, Action::Break),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
             assert!(std::ptr::eq(of(action, &strict), of(like, &strict)));
         }
+        assert!(of(Action::SoakUp, &strict).asks_build);
         let trade = of(Action::Trade, &strict).questions.iter().map(names);
         assert_eq!(trade.collect::<Vec<_>>(), ["villager-trade", "interact"]);
     }

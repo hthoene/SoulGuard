@@ -20,6 +20,7 @@ use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{
     REGIONS, RegionFile, Saved, TakenOver, folder_name, former_folder_name, take_over,
 };
+use soulguard_core::types;
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::command::Sender;
 use soulkit::files::{self, Problem};
@@ -32,9 +33,10 @@ use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
 use crate::contract::Answering;
 use crate::contract::events::Events;
 use crate::handler::weather;
+use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
-use crate::source::Source;
+use crate::source::Server;
 
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
@@ -84,6 +86,8 @@ struct Shared {
     /// What the folder of an extra world was called by earlier versions, by its name.
     former: Mutex<BTreeMap<Arc<str>, String>>,
     texts: OnceLock<Arc<Texts>>,
+    /// Knows which types lists name.
+    known: Known,
     /// Loading and saving, for whoever wants to know.
     running: Running,
 }
@@ -205,6 +209,7 @@ impl Worlds {
         handlers: Handlers,
         events: Events,
         running: Running,
+        known: Known,
     ) -> Self {
         let mut view = View::default();
         view.settings = Arc::new(settings.clone());
@@ -220,6 +225,7 @@ impl Worlds {
             files: Mutex::default(),
             former: Mutex::default(),
             texts: OnceLock::new(),
+            known,
             running,
         });
         let saved = Arc::clone(&shared);
@@ -666,7 +672,7 @@ impl Shared {
             }
             return None;
         }
-        let (list, unknown) = Blacklist::new(sections, is_whitelist, &Source, shown);
+        let (list, unknown) = Blacklist::new(sections, is_whitelist, &Server, shown);
         notes.extend(unknown);
         Some(Arc::new(list))
     }
@@ -894,6 +900,12 @@ impl Shared {
             Problem::of(format!("{FOLDER}/{left}"), what)
         }));
         let regions = loaded.regions;
+        // Before anybody asks, and not on a thread that ticks.
+        let unknown: Vec<_> = types::prepare(&regions, &self.known).into_iter().collect();
+        if !unknown.is_empty() {
+            let what = Message::new("store.unknown-types").arg(unknown.join(", "));
+            loaded.problems.push(Problem::of(file.name(), what));
+        }
         let taken = self.edit(name, |world| {
             if is_unsaved(world) {
                 return Err(Kept::Unsaved);

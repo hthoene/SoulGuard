@@ -85,7 +85,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action; `Needs`: what they require from the other events |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`, `passing`, `entering`) |
-| `blacklist` | `blacklist.txt`: reading and mending it, old names, the table from block, item and event to the sections, how often something is noted, names of log files |
+| `blacklist` | `blacklist.txt`: reading and mending it, the table from block, item and event to the sections, how often something is noted, names of log files |
+| `types` | which blocks and beings the names in lists mean: one bit per type, worked out once per list when regions are read or a flag is set; tags, categories of beings, old names |
 | `permits` | build permissions: which one an action needs, its name, the answers kept per player |
 | `kept` | which chunks stay loaded because of the flag `chunk-unload`, and which regions are too much |
 | `settings` | the list of all settings and their values per world |
@@ -118,7 +119,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `permits` | build permissions: the second rules the shared handlers ask, and the use of items |
 | `kept` | sets the tickets for the chunks that stay loaded, after every change of the state that concerns them |
 | `journal` | what blacklists note, worked off in the background: console, files, staff, kicking and banning |
-| `source` | names, tags and numbers of the server, for blacklists |
+| `source` | names, tags and numbers of the server, for blacklists and the lists of flags |
 | `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
@@ -969,7 +970,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e, L8f and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies

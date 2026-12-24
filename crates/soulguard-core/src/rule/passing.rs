@@ -11,7 +11,7 @@ use super::movement::At;
 use crate::decide::Acting;
 use crate::flag::{
     COMMAND_ON_ENTRY, COMMAND_ON_EXIT, CONSOLE_COMMAND_ON_ENTRY, CONSOLE_COMMAND_ON_EXIT,
-    CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER, Flag, FlagSet, PLAY_SOUNDS, Place,
+    CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER, Flag, FlagSet, List, PLAY_SOUNDS, Place,
     TELEPORT_ON_ENTRY, TELEPORT_ON_EXIT, Value, repeat,
 };
 use crate::set::RegionNo;
@@ -31,8 +31,6 @@ const LEADS: FlagSet = FlagSet::of(&[TELEPORT_ON_ENTRY, TELEPORT_ON_EXIT]);
 const INSIDE: FlagSet = FlagSet::of(&[PLAY_SOUNDS, CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER]);
 /// All of them.
 pub(super) const ALL: FlagSet = RUNS.union(&LEADS).union(&INSIDE);
-
-type List = Arc<[Arc<str>]>;
 
 /// Commands that run, those of one region after the other.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -87,6 +87,7 @@ impl ConcurrentPlugin for SoulGuard {
             Handlers::new(wake, (permits_wake, gate.clone())),
             events,
             running.clone(),
+            known.clone(),
         );
         let (own, performing) = (worlds.clone(), worlds.clone());
         let bypass = Bypass {

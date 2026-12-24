@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a, L8b, L8e and L8h (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, who may enter by level, permission and number of players, chunks that stay loaded, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a, L8b, L8c, L8e, L8f and L8h (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), chunks that stay loaded, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -168,7 +168,9 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 
 - **In both lists:** `allow-…` counts, or `deny-…` with `extra-flags.check-order = "deny-first"`. **In neither:** the other flags decide as always; so a list of allowed blocks forbids no others **[T]**.
 - **Only for members:** with `extra-flags.allow-block-place-needs-membership` (and `…-break-…`) an allowed list helps only owners and members. Together with `block-place deny` members can then place signs and nothing else.
-- **Buckets:** emptying one places `water` or `lava`, filling one breaks it. `WATER_BUCKET` and `LAVA_BUCKET` in a list mean the same; the add-on refuses these two names **[T]**. If the block stands in water or takes it up, `extra-flags.waterlogged-check` says which is asked: the block (`host`), the water (`liquid`) or `both`, the default. With `both` a list applies if it names either one, on breaking and on placing **[T]**.
+- **Buckets:** emptying one places `water` or `lava`, filling one breaks it. `WATER_BUCKET` and `LAVA_BUCKET` in a list mean the same; the add-on refuses these two names **[T]**. If the block stands in water or takes it up, `extra-flags.waterlogged-check` says which is asked: the block (`host`), the water (`liquid`) or `both`, the default. With `both` a list applies if it names either one, on breaking and on placing **[T]**. Only blocks that can hold water as a part of them count, not kelp or seagrass.
+- **Names:** blocks as Minecraft calls them, in capitals or not, and tags such as `#minecraft:logs`. Old names count as the ones of today. `TORCH` also means the one at a wall, and so with signs, banners, heads and corals. A fire somebody lights is the block `FIRE`.
+- **A name the server does not know** is refused when it is typed, and all of them are named. In a file it stays, does nothing, and the console names it at loading. Both also hold for the lists of beings, `deny-spawn` included.
 - **Whom:** players only. A piston moves a block that `deny-block-…` names **[T]**. Water, mobs and explosions go by the flags they always went by, too **[A]**. Editing tools do not count either: their question names no block (specification, section 20).
 - **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well.
 - **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**.
@@ -185,7 +187,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `ALL_PEACEFUL` | everything else that lives, villagers, bats, allays, fish and armour stands included |
 | `ALL` | all three |
 
-`ALL_PEACEFUL` therefore also keeps players from putting up armour stands. The table is our own list beside the catalog of beings; a being the table does not know counts as peaceful, as in the add-on.
+`ALL_PEACEFUL` therefore also keeps players from putting up armour stands. The table is our own list beside the catalog of beings; a being the table does not know counts as peaceful, as in the add-on. An old name such as `PIG_ZOMBIE` counts as the one of today.
 
 ### 2.9 Who may enter
 
@@ -277,7 +279,7 @@ Section `extra-flags` in `config.toml`. All hold for the whole server, as in the
 | `godmode-returns` | false | Section 2.4. |
 | `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit but 1,000,000. |
 
-So far there are `switched-off`, `teleport-on-exit-ignores-teleports`, `nether-portals-also-using`, `godmode-returns` and `max-kept-chunks`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
+So far there are `switched-off`, `teleport-on-exit-ignores-teleports`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership`, `waterlogged-check`, `nether-portals-also-using`, `godmode-returns` and `max-kept-chunks`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
 
 Messages are in the language files like all others; an empty text means silence.
 
@@ -396,7 +398,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8c** Effects on players (done) | `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects` (6) | Applied and taken back, safe against crashes. *Shared: flight, speeds and effects in `effect` and its notes on disk; SoulPlots uses the same for flight.* | L8a |
 | **L8d** Dying and chat | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
 | **L8e** Who may enter (done) | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
-| **L8f** Blocks and mobs by list | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
+| **L8f** Blocks and mobs by list (done) | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
 | **L8g** Items | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a; `may_area` connected, as L3 |
@@ -454,6 +456,8 @@ flowchart LR
 | A chat plugin's own line wins over prefix and suffix | Soulshale lets one plugin write the line; ours must not destroy another one's (X5). |
 | Integrations with other Java plugins are missing | Section 6. |
 | Tags in lists of blocks and items | Addition. |
+| `TORCH` in a list also means the torch at a wall, and so with every block that has a form for walls | Whoever forbids torches means both; the item has only the one name. |
+| A list with an unknown name is refused when it is typed | A slip would leave the region open without a word. |
 | `disable-collision`, `hide-players`, the lunge of spears | Wait for Soulshale (section 7). |
 
 ## 11. Licence and sources

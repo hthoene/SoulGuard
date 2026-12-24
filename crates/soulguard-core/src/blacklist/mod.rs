@@ -4,7 +4,6 @@
 //! | File | For |
 //! |---|---|
 //! | `read` | the text of the file: sections, events, actions and options |
-//! | `names` | what old names mean today |
 //! | `table` | [`Blacklist`]: which sections a block or an item has, and what they answer |
 //! | `recent` | that the same deed is noted once and then counted |
 //! | `log` | the names of log files, and items in words |
@@ -13,7 +12,6 @@
 //! asks is then one search in a sorted list, and a world without the file has no [`Blacklist`].
 
 pub mod log;
-mod names;
 mod read;
 mod recent;
 mod table;

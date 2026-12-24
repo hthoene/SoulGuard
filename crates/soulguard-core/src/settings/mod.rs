@@ -29,7 +29,7 @@ pub use access::{HostKeys, Security};
 pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
 pub use build::BuildPermissionNodes;
-pub use extra::{ExtraFlags, SwitchedOff};
+pub use extra::{ExtraFlags, Order, Soaked, SwitchedOff};
 pub use life::{Gameplay, PlayerDefaults, Trampling};
 pub use mobs::Mobs;
 pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
@@ -55,6 +55,10 @@ pub const ONLY_SERVER: &[&str] = &[
     "regions.uuid-migration.perform-on-next-start",
     "regions.uuid-migration.keep-names-that-lack-uuids",
     "extra-flags.switched-off",
+    "extra-flags.check-order",
+    "extra-flags.allow-block-place-needs-membership",
+    "extra-flags.allow-block-break-needs-membership",
+    "extra-flags.waterlogged-check",
     "extra-flags.nether-portals-also-using",
     "extra-flags.max-kept-chunks",
     "extra-flags.godmode-returns",

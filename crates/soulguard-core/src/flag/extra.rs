@@ -74,9 +74,30 @@ flags! {
     BLOCKED_EFFECTS = About::new(
         "blocked-effects", Kind::List(Entries::EffectNames), Default::Nothing,
     );
+    /// Blocks players may place although `build` or `block-place` say no.
+    ALLOW_BLOCK_PLACE = About::new("allow-block-place", BLOCKS, Default::Nothing);
+    /// Blocks nobody may place, members included.
+    DENY_BLOCK_PLACE = About::new("deny-block-place", BLOCKS, Default::Nothing);
+    /// Blocks players may break although `build` or `block-break` say no.
+    ALLOW_BLOCK_BREAK = About::new("allow-block-break", BLOCKS, Default::Nothing);
+    /// Blocks nobody may break, members included.
+    DENY_BLOCK_BREAK = About::new("deny-block-break", BLOCKS, Default::Nothing);
+    /// Beings that do not appear.
+    DENY_MOBSPAWN = About::new("deny-mobspawn", Kind::List(Entries::Mobs), Default::Nothing).nature();
 }
 
 const LINES: Kind = Kind::List(Entries::Lines);
+const BLOCKS: Kind = Kind::List(Entries::Blocks);
+
+/// Those whose lists name types of blocks or beings.
+pub const OF_TYPES: FlagSet = FlagSet::of(&[
+    super::DENY_SPAWN,
+    ALLOW_BLOCK_PLACE,
+    DENY_BLOCK_PLACE,
+    ALLOW_BLOCK_BREAK,
+    DENY_BLOCK_BREAK,
+    DENY_MOBSPAWN,
+]);
 
 /// Those that run commands. Whoever sets them can make operators or the console do something, so
 /// the permission for all flags of a region is not enough.
@@ -92,16 +113,11 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
 /// Those this version does not have yet. Settings take them already. Whoever adds one above takes
 /// it out here.
 const LATER: &[&str] = &[
-    "allow-block-break",
-    "allow-block-place",
     "chambered-enderpearl",
     "chat-prefix",
     "chat-suffix",
-    "deny-block-break",
-    "deny-block-place",
     "deny-item-drops",
     "deny-item-pickup",
-    "deny-mobspawn",
     "disable-collision",
     "disable-completely",
     "disable-throw",

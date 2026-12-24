@@ -15,4 +15,5 @@ pub mod say;
 pub mod set;
 pub mod settings;
 pub mod store;
+pub mod types;
 pub mod view;

@@ -45,7 +45,7 @@ impl BlockSet {
         self.0.is_empty()
     }
 
-    fn insert(&mut self, state: u32) {
+    pub(crate) fn insert(&mut self, state: u32) {
         let word = state as usize / 64;
         if word >= self.0.len() {
             self.0.resize(word + 1, 0);

@@ -2,10 +2,13 @@
 
 use std::sync::Arc;
 
-use soulguard_core::flag::{self, Entries, Flag, Group, Kind, Note, Place, State, Value};
+use soulguard_core::flag::{
+    self, Entries, Flag, Group, Kind, List, Note, OF_TYPES, Place, State, Value,
+};
 use soulguard_core::kept::{self, Kept};
 use soulguard_core::region::{Region, RegionId};
 use soulguard_core::set::RegionSet;
+use soulguard_core::types::Types;
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
 use soulkit::command::{Failure, Optional, Required, Setting, Switch};
@@ -145,7 +148,7 @@ fn wanted(
             // An empty list of an extra flag counts as none.
             Kind::List(_) if flag.is_extra() => Err(no_empty(flag)),
             Kind::Text => Ok(Some(Value::Text("".into()))),
-            Kind::List(_) => Ok(Some(Value::List([].into()))),
+            Kind::List(_) => Ok(Some(Value::List(List::default()))),
             _ => Err(no_empty(flag)),
         };
     };
@@ -164,6 +167,7 @@ fn wanted(
             None => (on.world, text),
         };
         let value = value::read(flag, place, &world.name);
+        let value = value.and_then(|value| known(call, flag, value));
         value.map_err(|what| access::at(call, text, what))?
     };
     // The extra flags usually lead somewhere else.
@@ -178,6 +182,20 @@ fn wanted(
             .into());
     }
     Ok(Some(value))
+}
+
+/// The value, unless it is a list with types this server does not have.
+fn known(call: &Call<'_>, flag: Flag, value: Value) -> Result<Value, Message> {
+    if let (Kind::List(of), Value::List(list)) = (flag.kind(), &value)
+        && OF_TYPES.has(flag)
+    {
+        let types = list.types(|names| call.own().server.find_types(of, names));
+        let unknown = types.map_or(&[][..], Types::unknown);
+        if !unknown.is_empty() {
+            return Err(Message::new("region.flag.unknown-types").arg(unknown.join(", ")));
+        }
+    }
+    Ok(value)
 }
 
 /// Said if somebody wants an empty value where there is none.

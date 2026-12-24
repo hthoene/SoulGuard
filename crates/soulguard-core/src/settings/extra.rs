@@ -1,6 +1,6 @@
 //! The extra flags as a whole, and what single ones of them do.
 
-use soulkit::config::{List, Rule, Switch, Text, Value, Whole};
+use soulkit::config::{Choice, List, Rule, Switch, Text, Value, Whole};
 use soulkit::message::Message;
 use soulkit::settings;
 
@@ -17,6 +17,23 @@ settings! {
         /// Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to
         /// life elsewhere where they are.
         teleport_on_exit_ignores_teleports: bool = true => Switch,
+        /// What counts for a block that both allow-block-place and deny-block-place name, or both
+        /// allow-block-break and deny-block-break: "allow-first" permits it, "deny-first" refuses it.
+        check_order: Order = Order::AllowFirst => Choice(&[
+            ("allow-first", Order::AllowFirst),
+            ("deny-first", Order::DenyFirst),
+        ]),
+        /// Whether allow-block-place helps only owners and members of the region.
+        allow_block_place_needs_membership: bool = false => Switch,
+        /// Whether allow-block-break helps only owners and members of the region.
+        allow_block_break_needs_membership: bool = false => Switch,
+        /// Which name these four flags look for where a block stands in water or takes it in from a
+        /// bucket: "host" (the block), "liquid" (water) or "both" (one of them is enough).
+        waterlogged_check: Soaked = Soaked::Both => Choice(&[
+            ("host", Soaked::Host),
+            ("liquid", Soaked::Liquid),
+            ("both", Soaked::Both),
+        ]),
         /// Whether nobody and nothing goes through nether portals either where nether-portals is deny.
         /// Otherwise that only stops new ones.
         nether_portals_also_using: bool = false => Switch,
@@ -27,6 +44,26 @@ settings! {
         /// Whether somebody who had god mode gets it back on leaving regions where godmode is deny.
         godmode_returns: bool = false => Switch,
     }
+}
+
+/// Which of two lists that name the same block counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// The one that permits.
+    AllowFirst,
+    /// The one that refuses.
+    DenyFirst,
+}
+
+/// What a list has to name of a block with water in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Soaked {
+    /// The block.
+    Host,
+    /// Water.
+    Liquid,
+    /// One of them.
+    Both,
 }
 
 /// Extra flags that do nothing.

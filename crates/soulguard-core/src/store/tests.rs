@@ -10,7 +10,9 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit::testing::{Rng, folder};
 
 use super::*;
-use crate::flag::{self, Flag, GameMode, Glide, Group, Kind, Level, Place, State, Value, Weather};
+use crate::flag::{
+    self, Flag, GameMode, Glide, Group, Kind, Level, List, Place, State, Value, Weather,
+};
 use crate::region::{Person, Prism, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -403,7 +405,7 @@ fn random_regions(random: &mut Rng, count: u32) -> RegionSet {
             let flag = *random.pick(&flags).unwrap();
             let value = random_value(random, flag.kind());
             // Empty lists of extra flags count as not set.
-            let is_set = |value: &Value| !flag.is_extra() || *value != Value::List([].into());
+            let is_set = |value: &Value| !flag.is_extra() || *value != Value::List(List::default());
             if let Some(value) = value.filter(is_set) {
                 assert!(region.flags.set(flag, value));
             }
