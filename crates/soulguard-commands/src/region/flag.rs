@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use soulguard_core::flag::{self, Entries, Flag, Group, Kind, Note, Place, State, Value};
+use soulguard_core::kept::{self, Kept};
 use soulguard_core::region::{Region, RegionId};
+use soulguard_core::set::RegionSet;
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
 use soulkit::command::{Failure, Optional, Required, Setting, Switch};
@@ -27,6 +29,8 @@ const OUTSIDE: &str = "soulguard.region.locationoverride";
 
 /// Characters of a value in a permission.
 const NODE_VALUE: usize = 100;
+/// Regions that are named whose chunks are not kept.
+const NAMED: usize = 10;
 
 arguments! {
     struct Input for SoulGuard {
@@ -56,6 +60,9 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
     };
     let value = wanted(call, &on, flag, typed, input.empty)?;
     let id = on.id();
+    if flag == flag::CHUNK_UNLOAD && id.is_global() && value.is_some() {
+        return Err(Message::new("region.flag.kept-global").into());
+    }
     let present = on.region.flags.get(flag);
     let after = match (&value, group) {
         (Some(value), _) => Some(value),
@@ -84,12 +91,13 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
             let _ = group.is_none() || region.flags.set_group(flag, group);
         }
     };
-    let now = call.own().change(world.key, |regions| {
+    let (now, regions) = call.own().change(world.key, |regions| {
         let number = find_or_global(regions, id)?;
         regions
             .change(number, change)
             .map_err(|why| refused(why, id.as_str()))?;
-        Ok(regions.get(number).map(|region| region.flags.clone()))
+        let now = regions.get(number).map(|region| region.flags.clone());
+        Ok((now, regions.clone()))
     })?;
     let now = now.unwrap_or_default();
     let (name, region) = (look::said(flag.name()), look::said(id.as_str()));
@@ -112,6 +120,9 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
     }];
     if let Some(value) = now.get(flag) {
         lines.extend(advice(world, id, flag, &value, now.group(flag)));
+        if flag == flag::CHUNK_UNLOAD && value == Value::State(State::Deny) {
+            lines.extend(keeps(world, &regions, id));
+        }
     }
     Ok(lines.into())
 })
@@ -288,6 +299,45 @@ fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group
         }));
     }
     lines.into_iter().map(look::warning).collect()
+}
+
+/// How many chunks stay loaded now, and which regions are too much.
+fn keeps(world: &Around, regions: &RegionSet, id: &RegionId) -> Vec<Message> {
+    let extra = &world.settings.extra_flags;
+    if extra.switched_off.flags().has(flag::CHUNK_UNLOAD) {
+        return Vec::new();
+    }
+    let kept = Kept::of(regions, extra.max_kept_chunks);
+    let mut lines = Vec::new();
+    if !kept.refused.iter().any(|refused| refused.id == *id) {
+        let region = regions.find(id).and_then(|number| regions.get(number));
+        let own = region.map_or(0, |region| kept::count(&region.shape));
+        lines.push(
+            Message::new("region.flag.kept")
+                .arg(look::said(own))
+                .arg(look::said(kept.chunks.len()))
+                .arg(look::said(kept::limit(extra.max_kept_chunks))),
+        );
+    }
+    lines.extend(not_kept(&kept, extra.max_kept_chunks).map(look::warning));
+    lines
+}
+
+/// Names the regions whose chunks are not kept, for the setting `max-kept-chunks`; `None` if all
+/// are.
+pub fn not_kept(kept: &Kept, most: u32) -> Option<Message> {
+    if kept.refused.is_empty() {
+        return None;
+    }
+    let named = kept.refused.iter().take(NAMED);
+    let mut names: Vec<_> = named
+        .map(|refused| format!("{} ({})", refused.id, refused.chunks))
+        .collect();
+    if kept.refused.len() > NAMED {
+        names.push("…".to_owned());
+    }
+    let line = Message::new("region.flag.not-kept").arg(kept::limit(most));
+    Some(line.arg(names.join(", ")))
 }
 
 #[cfg(test)]
@@ -508,6 +558,34 @@ mod tests {
         }
         let answer = set("play-sounds -e");
         assert_eq!(answer, "play-sounds has no empty value. Without a value the flag is taken away.");
+    }
+
+    #[test]
+    fn kept_chunks_are_counted_and_limited() {
+        let town = town();
+        town.region("mill", 0, 47);
+        let set = |line: &str| lines(&format!("/rg flag {line}"), &town.anna());
+        let kept = |own, all, most| {
+            format!(
+                "Chunks of this region that stay loaded: {own}. In this world: {all} of at most {most}."
+            )
+        };
+        assert_eq!(set("inn chunk-unload deny")[1..], [kept(1, 1, 1024)]);
+        assert_eq!(set("mill chunk-unload deny")[1..], [kept(9, 9, 1024)]);
+        assert_eq!(set("mill chunk-unload allow").len(), 1);
+        town.settings(|settings| settings.extra_flags.max_kept_chunks = 8);
+        let refused = "Not kept loaded, because this world may keep 8 chunks: mill (9). The \
+                       setting extra-flags.max-kept-chunks allows more.";
+        assert_eq!(set("mill chunk-unload deny")[1..], [refused]);
+        // It would be the same for everybody, and for the whole world far too much.
+        let answer = set("inn chunk-unload -g members");
+        assert_eq!(answer, ["chunk-unload always holds for everybody, so -g does not go with it."]);
+        let answer = set("__global__ chunk-unload deny");
+        assert!(answer[0].starts_with("chunk-unload does nothing on __global__"), "{answer:?}");
+        assert_eq!(set("inn chunk-unload clear"), ["chunk-unload of inn is no longer set."]);
+        let off = || SwitchedOff::new(["chunk-unload"]);
+        town.settings(|settings| settings.extra_flags.switched_off = off());
+        assert_eq!(set("inn chunk-unload deny").len(), 2);
     }
 
     #[test]

@@ -13,6 +13,7 @@ mod grants;
 mod handler;
 mod identity;
 mod journal;
+mod kept;
 mod messages;
 mod movement;
 mod names;

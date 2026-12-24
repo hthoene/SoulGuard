@@ -56,6 +56,7 @@ pub const ONLY_SERVER: &[&str] = &[
     "regions.uuid-migration.keep-names-that-lack-uuids",
     "extra-flags.switched-off",
     "extra-flags.nether-portals-also-using",
+    "extra-flags.max-kept-chunks",
     "extra-flags.godmode-returns",
     "colors.result",
     "colors.error",

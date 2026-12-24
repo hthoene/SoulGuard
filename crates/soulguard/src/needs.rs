@@ -18,6 +18,7 @@ use soulkit_server::by_target;
 use crate::contract::Answering;
 use crate::grants::{Cause, Grants};
 use crate::handler::Topic;
+use crate::kept::Chunks;
 use crate::movement::Movement;
 use crate::permits::{For, Gate};
 
@@ -64,6 +65,8 @@ pub struct Handlers {
     grants: Grants,
     /// Those for build permissions, which are awake together.
     permits: (Wake<For>, Gate),
+    /// The chunks regions keep loaded.
+    chunks: Chunks,
 }
 
 impl Handlers {
@@ -75,6 +78,7 @@ impl Handlers {
             changes: AtomicU64::new(0),
             grants: Grants::default(),
             permits,
+            chunks: Chunks::default(),
         }
     }
 
@@ -132,6 +136,7 @@ impl Follow<View> for Handlers {
             wake.rest(|_| false);
         }
         if let Some(movement) = self.movement.get() {
+            self.chunks.follow(now, &movement.bypass.worlds);
             movement::look(movement, needs.moves.follows);
             if by_target(false, true) {
                 self.grants.tell(&movement.texts, |cause| match cause {

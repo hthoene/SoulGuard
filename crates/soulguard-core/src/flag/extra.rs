@@ -14,6 +14,9 @@ flags! {
     FROSTWALKER = About::allow("frostwalker");
     /// Lighting nether portals.
     NETHER_PORTALS = About::allow("nether-portals");
+    /// Whether the chunks of the region may be unloaded; deny keeps them loaded as long as the
+    /// server runs.
+    CHUNK_UNLOAD = About::allow("chunk-unload");
     /// Wear of tools, weapons and armour.
     ITEM_DURABILITY = About::allow("item-durability");
     /// Damage to players by lightning.
@@ -81,7 +84,6 @@ const LATER: &[&str] = &[
     "chambered-enderpearl",
     "chat-prefix",
     "chat-suffix",
-    "chunk-unload",
     "deny-block-break",
     "deny-block-place",
     "deny-item-drops",
