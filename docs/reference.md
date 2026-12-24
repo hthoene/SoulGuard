@@ -661,7 +661,7 @@ How a player learns that something was refused. The text itself is in the langua
 |---|---|---|
 | `interaction-whitelist` | `[]` | Blocks and beings everybody may use everywhere, such as ["ender_chest", "oak_boat"]. Breaking and placing them stays protected, and so does changing them with a tool. |
 | `ignore-hopper-item-move-events` | `false` | Whether hoppers, hopper minecarts, droppers and crafters may move items over the border of a region. Not asking for each item saves time on servers with very many hoppers. |
-| `break-hoppers-on-denied-move` | `true` | Whether a hopper that may not move an item breaks and drops what it holds. Otherwise it tries again in every tick. |
+| `break-hoppers-on-denied-move` | `true` | Whether a hopper that may not move an item breaks and drops what it holds. Otherwise it goes on trying, 2.5 times a second. |
 
 ### `[gameplay]`
 
@@ -669,7 +669,7 @@ How a player learns that something was refused. The text itself is in the langua
 |---|---|---|
 | `block-potions` | `[]` | Effects nobody can drink, throw or shoot, such as ["invisibility", "instant_damage"]. Potions and arrows that have one of them do not work. Whoever has soulguard.override.potions may use them all the same. |
 | `block-potions-overly-reliably` | `false` | Whether somebody who holds a potion with such an effect cannot use one of the same kind in the other hand either. |
-| `disable-conduit-effects` | `false` | Whether conduits have no effect. Waits for the server: Soulshale 0.1.0-beta.38 says that a beacon gives it, and beacons are not meant here. |
+| `disable-conduit-effects` | `false` | Whether conduits have no effect. Waits for the server: Soulshale 0.1.0-beta.39 says that a beacon gives it, and beacons are not meant here. |
 
 ### `[default]`
 

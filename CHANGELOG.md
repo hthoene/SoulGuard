@@ -2,51 +2,77 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## Unreleased
+## 0.2.0
 
-- **Needs a build of Soulshale's `dev` branch from commit `7a8447e8f` (2026-12-24) on,** until the next beta is out: 0.1.0-beta.38 and the dev build of that day at 00:00 are too old. The WASM build also needs WebAssembly layer 0.1.4, which is not released yet. Version 0.1.0 runs on beta.38.
+Blacklists, build permissions, 47 extra flags and functions for other plugins. The files of 0.1.0 (`config.toml`, `regions.yml`) go on working.
+
+### Before you update
+
+- **Needs Soulshale 0.1.0-beta.39 or newer.** Update the server first: on beta.38 this version does not start. The WASM build needs WebAssembly layer 0.1.4, which beta.39 brings along.
+- **`/worldguard` and `/wg` are gone:** type `/soulguard`, such as `/soulguard reload`. The setting `commands.familiar-names` had no other use and is gone too. The line in `config.toml` may stay: it does nothing, and the console notes that.
+- **`regions.region-events` is gone:** SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` by itself while a plugin listens. The line in `config.toml` may stay: it does nothing, and the console notes that at the start and on `/soulguard reload`.
+- Flags that run commands need the permission `soulguard.region.flag.flags.<flag>` even from whoever may set all other flags, because they act with the rights of the console or of whoever walks in.
+- Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
+- The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
+
+### Blacklist and build permissions
+
 - **The blacklist:** `worlds/<world>/blacklist.txt` names blocks and items nobody may use in a world, or whose use is noted, in the format WorldGuard's users know, with all its events, actions and options. `blacklist.use-as-whitelist = true` turns it round. [How it is written](docs/blacklist.md).
 - `/soulguard import` takes the blacklists over, and `/soulguard reload` reads them again. With a mistake in one all settings and blacklists stay as they are, and file, line and reason are named.
 - What the blacklist notes goes to the console, to the staff with `soulguard.notify` and, with `blacklist.logging.file.enable = true`, into files. The same deed of a player is noted once in 3 seconds and counted meanwhile (`blacklist.repeat-after-ms`).
 - **Build permissions:** with `build-permission-nodes.enable = true` players need a permission for each kind of block, being and item they place, break, use or hurt, such as `soulguard.build.block.place.stone` or `soulguard.build.block.stone.place`, whether a region is there or not. [Which there are](docs/reference.md#build-permissions). `deny-message` is what is told, and `/soulguard why` names the permission somebody lacks.
 - What a player may is kept for 3 seconds (`build-permission-nodes.keep-answers-ms`), so a change in the plugin for permissions counts after that at the latest, and at once if that plugin tells Soulshale or after `/soulguard flushstates`.
-- **The first seven extra flags** many servers know from an add-on: `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`. [What they do](docs/extra-flags.md). The section `extra-flags` of the settings switches single ones off (`switched-off`), closes portals that stand already (`nether-portals-also-using`) and gives god mode back outside (`godmode-returns`).
-- **Eleven more extra flags** for commands, teleports and sounds: `command-on-entry`, `command-on-exit`, `console-command-on-entry`, `console-command-on-exit`, `console-command-repeat`, `console-command-timer`, `teleport-on-entry`, `teleport-on-exit`, `join-location`, `respawn-location` and `play-sounds`. The two that repeat commands are switched off until `extra-flags.switched-off` no longer names them.
-- **Six more extra flags** for what players can do inside: `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects` and `blocked-effects`. What a player had before comes back on leaving and quitting, also after a crash or a start without the plugin, and the time of earlier effects runs on meanwhile. `fly deny` leaves spectators their flight, and a changed flag counts at once for whoever is inside.
-- **Five more extra flags** for who may enter: `entry-min-level` and `entry-max-level` with a level of experience (`5 XP`) or the number of a placeholder (`30 %player_level%`), `entry-permission`, `entry-deny-permission` and `player-count-limit`. They hold for walking, riding and teleports; `entry-deny-message` replaces what is told. The console names a placeholder nobody answers once.
-- **Five more extra flags** with lists: `allow-block-place` and `allow-block-break` permit single blocks where `build` or `block-place` is deny, `deny-block-place` and `deny-block-break` refuse them, to members as well, and `deny-mobspawn` keeps beings away by name or by `ALL_HOSTILE`, `ALL_NEUTRAL`, `ALL_PEACEFUL` and `ALL`. Lists of blocks also take tags (`#minecraft:logs`), `WATER_BUCKET` and `LAVA_BUCKET`. In `extra-flags`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership` and `waterlogged-check` say how they count; `/soulguard import` takes these over.
-- **Seven more extra flags** for items: `deny-item-drops` and `deny-item-pickup` with items and tags, `disable-completely` for maces, tridents, rockets, wind charges, totems, goat horns and spears, `disable-throw` for eggs, snowballs, ender pearls and bottles o' enchanting, `permit-workbenches`, which forbids workstations in spite of its name, `inventory-craft`, and `chambered-enderpearl`, with which pearls thrown before entering vanish. No item is lost or doubled. The jab of a spear still works until Soulshale tells plugins about it. In `extra-flags`, `permit-workbenches-also-placing` and `permit-all-includes-enderchest` say how far `permit-workbenches` goes; `/soulguard import` takes both over, and `permit-completely` is read as `disable-completely`.
-- **Four more extra flags** for dying and chat: `keep-inventory` and `keep-exp` decide apart what a dead player keeps, whatever the game rule says, and `chat-prefix` and `chat-suffix` stand around the lines players write inside, with colours and placeholders. A chat plugin's own line wins.
+
+### Extra flags
+
+Flags many servers know from an add-on for WorldGuard. [What each of them does](docs/extra-flags.md).
+
+- **Seven** for trading, ender chests, frost walker, portals, wear and damage: `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`. The section `extra-flags` of the settings switches single ones off (`switched-off`), closes portals that stand already (`nether-portals-also-using`) and gives god mode back outside (`godmode-returns`).
+- **Eleven** for commands, teleports and sounds: `command-on-entry`, `command-on-exit`, `console-command-on-entry`, `console-command-on-exit`, `console-command-repeat`, `console-command-timer`, `teleport-on-entry`, `teleport-on-exit`, `join-location`, `respawn-location` and `play-sounds`. The two that repeat commands are switched off until `extra-flags.switched-off` no longer names them.
+- **Six** for what players can do inside: `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects` and `blocked-effects`. What a player had before comes back on leaving and quitting, also after a crash or a start without the plugin, and the time of earlier effects runs on meanwhile. `fly deny` leaves spectators their flight, and a changed flag counts at once for whoever is inside.
+- **Five** for who may enter: `entry-min-level` and `entry-max-level` with a level of experience (`5 XP`) or the number of a placeholder (`30 %player_level%`), `entry-permission`, `entry-deny-permission` and `player-count-limit`. They hold for walking, riding and teleports; `entry-deny-message` replaces what is told. The console names a placeholder nobody answers once.
+- **Five** with lists: `allow-block-place` and `allow-block-break` permit single blocks where `build` or `block-place` is deny, `deny-block-place` and `deny-block-break` refuse them, to members as well, and `deny-mobspawn` keeps beings away by name or by `ALL_HOSTILE`, `ALL_NEUTRAL`, `ALL_PEACEFUL` and `ALL`. Lists of blocks also take tags (`#minecraft:logs`), `WATER_BUCKET` and `LAVA_BUCKET`. In `extra-flags`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership` and `waterlogged-check` say how they count; `/soulguard import` takes these over.
+- **Seven** for items: `deny-item-drops` and `deny-item-pickup` with items and tags, `disable-completely` for maces, tridents, rockets, wind charges, totems, goat horns and spears, `disable-throw` for eggs, snowballs, ender pearls and bottles o' enchanting, `permit-workbenches`, which forbids workstations in spite of its name, `inventory-craft`, and `chambered-enderpearl`, with which pearls thrown before entering vanish. No item is lost or doubled. The jab of a spear still works until Soulshale tells plugins about it. In `extra-flags`, `permit-workbenches-also-placing` and `permit-all-includes-enderchest` say how far `permit-workbenches` goes; `/soulguard import` takes both over, and `permit-completely` is read as `disable-completely`.
+- **Four** for dying and chat: `keep-inventory` and `keep-exp` decide apart what a dead player keeps, whatever the game rule says, and `chat-prefix` and `chat-suffix` stand around the lines players write inside, with colours and placeholders. A chat plugin's own line wins.
+- **`worldedit`:** with `deny` SoulEdit and other editing tools change nothing in a region, for members either. `soulguard.worldedit.bypass` passes it.
+- **`chunk-unload`:** with `deny` the chunks of a region stay loaded from the start of the server on. A world keeps at most `extra-flags.max-kept-chunks` of them, 1,024 by default; a region that would go beyond that is not kept, and the console and `/rg flag` name it. It holds for everybody and not on `__global__`.
+- The places of extra flags may lie in another world: `/rg flag jail teleport-on-exit world_nether,10,64,10`. `extra-flags.teleport-on-exit-ignores-teleports = false` also brings back who is teleported out. A place in a world that is gone is named once on the console, now for `spawn` as well.
+- `/rg flag <region> <flag> clear` takes an extra flag away.
+
+### Regions, commands and settings
+
+- **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.
+- Fences, walls and panes no longer join while `/stoplag` holds.
+- `physics.vine-like-rope-ladders = true` lets ladders hang on the topmost one that has a wall, `physics.allow-portal-anywhere = true` lets portal blocks stay without a frame. `/soulguard import` takes both over.
+- `/soulguard why` for placing asks about the block in the player's hand.
+- `/rg flag` refuses lists of blocks, items and beings with a name the server does not know, for `deny-spawn` as well, and the console names such names in `regions.yml`. Old names of beings such as `PIG_ZOMBIE` count.
+- A flag whose value in `regions.yml` cannot be read is replaced when somebody sets it or takes it away. Until now the old value stayed in the file beside the new one.
+- The placeholder `%soulguard_players_in_region_<region>%` says how many players are in a region; it replaces `%wgefp_players_in_region_<region>%`.
+
+### Protection
+
 - **Closed gaps:** a sticky piston outside no longer pulls blocks out of a region, strangers no longer trample turtle eggs, break brittle ice or press wooden buttons with arrows, and each fire an explosion lights is asked by itself.
+- **Dispensers:** snowballs, eggs, wind and fire charges from a dispenser count as coming from its place. One inside a region now works there, one outside still does nothing inside.
 - Between two hoppers, the one that moves the item is asked. Until now the item moved if either of them was allowed to. A crafter that may not fill the container in front of it does not craft, so nothing drops there.
+- A refused hopper that stays (`break-hoppers-on-denied-move = false`) waits as long as after an item it has moved, instead of trying again in every tick.
+- Trees, huge mushrooms and bone meal at a border grow as far as they may, instead of not at all. If nothing may grow, a player keeps the bone meal.
+- A right click on a protected block refuses only the block, no longer what the hand holds, so other plugins and food go on working.
+- Refused drops (`item-drop`, `deny-item-drops`, the blacklist's `on-drop`) fall if the inventory has no room for them, also what is left over when a menu closes, so nothing is lost.
 - **`strict.spreading = true`** keeps grass, mycelium, vines, mushrooms and sculk from growing over a border.
 - The flag `enderdragon-block-damage` and the setting `mobs.block-enderdragon-block-damage` keep the ender dragon from breaking blocks.
-- Fences, walls and panes no longer join while `/stoplag` holds.
-- **`regions.region-events` is gone:** SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` by itself while a plugin listens. The line in `config.toml` may stay: it does nothing, and the console notes that at the start and on `/soulguard reload`.
-- A right click on a protected block refuses only the block, no longer what the hand holds, so other plugins and food go on working.
-- Trees, huge mushrooms and bone meal at a border grow as far as they may, instead of not at all. If nothing may grow, a player keeps the bone meal.
-- Refused drops (`item-drop`, `deny-item-drops`, the blacklist's `on-drop`) fall if the inventory has no room for them. Newer versions of Soulshale delete them otherwise, also what is left over when a menu closes.
-- `/rg flag` refuses lists of blocks, items and beings with a name the server does not know, for `deny-spawn` as well, and the console names such names in `regions.yml`. Old names of beings such as `PIG_ZOMBIE` count.
-- `/soulguard why` for placing asks about the block in the player's hand.
-- **`chunk-unload`:** with `deny` the chunks of a region stay loaded from the start of the server on. A world keeps at most `extra-flags.max-kept-chunks` of them, 1,024 by default; a region that would go beyond that is not kept, and the console and `/rg flag` name it. It holds for everybody and not on `__global__`.
-- The placeholder `%soulguard_players_in_region_<region>%` says how many players are in a region; it replaces `%wgefp_players_in_region_<region>%`.
-- Flags that run commands need the permission `soulguard.region.flag.flags.<flag>` even from whoever may set all other flags, because they act with the rights of the console or of whoever walks in.
-- The places of extra flags may lie in another world: `/rg flag jail teleport-on-exit world_nether,10,64,10`. `extra-flags.teleport-on-exit-ignores-teleports = false` also brings back who is teleported out. A place in a world that is gone is named once on the console, now for `spawn` as well.
+
+### With SoulEdit
+
 - **Edits only inside regions:** with `regions.edits-only-inside-regions = "member"` or `"owner"` players change blocks with SoulEdit only in regions they belong to or own. SoulEdit's `//wea` lifts that for whoever may, `//wer` selects the region one may edit.
-- **The extra flag `worldedit`:** with `deny` SoulEdit and other editing tools change nothing in a region, for members either. `soulguard.worldedit.bypass` passes it.
-- Other plugins ask for a whole box at once (`may_area`), so large edits with SoulEdit no longer ask for each block.
-- A flag whose value in `regions.yml` cannot be read is replaced when somebody sets it or takes it away. Until now the old value stayed in the file beside the new one.
-- `/rg flag <region> <flag> clear` takes an extra flag away.
-- Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
-- **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.
-- `physics.vine-like-rope-ladders = true` lets ladders hang on the topmost one that has a wall, `physics.allow-portal-anywhere = true` lets portal blocks stay without a frame. `/soulguard import` takes both over.
+- Large edits with SoulEdit ask for whole boxes at once instead of each block.
+
+### For other plugins
+
 - **Functions for other plugins:** they ask which regions are at a place and what flags come to, read and list regions, and make, change and remove them, up to 1,000 changes in one call that all count or none. [How it works](docs/for-developers.md#regions-and-flags-the-functions), [every function](docs/api.md); in Rust the crate `soulguard-api` has them as types, and `examples/rent` is a whole plugin.
 - **Flags of other plugins:** a plugin can add flags of its own, at any time, which admins set and see like all others: with `/rg flag`, groups, parents, in `regions.yml` and as placeholders. SoulGuard keeps and decides them, and the plugin asks. Their values stay in the file when the plugin is gone, and count again when it comes back. [How it works](docs/for-developers.md#flags-of-your-own).
-- `soulguard:region` names in `by` the plugin that has changed a region.
 - **Events in SoulGuard's own name:** the server lets no other plugin publish `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` that way. With the crate `soulguard-api` a plugin hears only genuine ones; [others look at the source](docs/for-developers.md#events). Without a listener SoulGuard prepares none of them.
+- `soulguard:region` names in `by` the plugin that has changed a region.
 - **New settings `[api]`:** switch these functions off, shut plugins out, write their changes into the log. Plugins in the sandbox set flags that run commands only with `api.commands-from-sandbox = true`.
-- The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
-- **`/worldguard` and `/wg` are gone:** type `/soulguard`, such as `/soulguard reload`. The setting `commands.familiar-names` had no other use and is gone too. The line in `config.toml` may stay: it does nothing, and the console notes that.
 
 ## 0.1.0 (2026-12-24)
 

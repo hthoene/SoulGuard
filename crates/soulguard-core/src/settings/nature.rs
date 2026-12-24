@@ -15,7 +15,7 @@ settings! {
         /// a region. Not asking for each item saves time on servers with very many hoppers.
         ignore_hopper_item_move_events: bool = false => Switch,
         /// Whether a hopper that may not move an item breaks and drops what it holds. Otherwise it
-        /// tries again in every tick.
+        /// goes on trying, 2.5 times a second.
         break_hoppers_on_denied_move: bool = true => Switch,
     }
 }

@@ -18,7 +18,7 @@ Region protection for [Soulshale](https://soulshale.org) servers, as a native pl
 
 ## Install
 
-This state of SoulGuard needs a build of [Soulshale's `dev` branch](https://github.com/hthoene/soulshale/tree/dev) from commit `7a8447e8f` (2026-12-24) on, until the next beta is out. **It does not start on 0.1.0-beta.38;** SoulGuard 0.1.0 does. Of the [dev builds](https://github.com/hthoene/soulshale/releases) take one that is newer than `dev-20261224-0000`.
+SoulGuard needs [Soulshale 0.1.0-beta.39](https://github.com/hthoene/soulshale/releases) or newer. **It does not start on 0.1.0-beta.38;** SoulGuard 0.1.0 does.
 
 Install **one** of the two builds and restart the server:
 
@@ -29,7 +29,7 @@ Install **one** of the two builds and restart the server:
 
 Soulshale's builds for 32-bit systems cannot run it.
 
-> **Take the native build.** Both decide the same, but the WASM build is slower and needs WebAssembly layer 0.1.4, **which is not released yet**; layer 0.1.3 does not load it. After a crash it is gone for at least 10 seconds: breaking, placing, clicking and fighting stay refused until it runs again, everything else is not protected meanwhile.
+> **Take the native build.** Both decide the same, but the WASM build is slower. It needs WebAssembly layer 0.1.4, which Soulshale 0.1.0-beta.39 brings along; layer 0.1.3 does not load it. After a crash it is gone for at least 10 seconds: breaking, placing, clicking and fighting stay refused until it runs again, everything else is not protected meanwhile.
 
 Some of the WASM build works only with a grant, given with `/wasm grant soulguard <grant>`. The console names each one that is needed:
 

@@ -119,19 +119,12 @@ class Dying(Trial):
         self.server.ask("kill Ben", "Killed")
         return self.lying()
 
-    def again(self, new=False):
-        """Ben quits and comes back, also as somebody the server has never seen."""
+    def again(self):
+        """Ben quits and comes back."""
         since = len(self.server.lines)
         self.ben.leave()
         self.server.wait_for("Ben lost connection", 10, since)
-        if new:
-            # The server writes the file of who left a little later.
-            self.server.ask("save-all flush", "Saved the game")
-            for file in (self.server.folder / "world/players").rglob("*.dat*"):
-                file.unlink()
         self.ben = self.new_player(self.server, "Ben")
-        if new:
-            self.mode("survival")
 
     def respawns(self):
         dead = "if entity @a[name=Ben,nbt={Health:0f}]"
@@ -147,10 +140,6 @@ class Dying(Trial):
         """All combinations at once, so that a mistake shows which."""
         wrong = []
         for (items, levels), x in WHERE.items():
-            # Soulshale 588cc4b still has the choices of an earlier death in the file of a player, and
-            # they count for who comes back dead: with them `earlier_death` fails, not this.
-            if quits:
-                self.again(new=True)
             lies, orbs = self.dies(x)
             if quits:
                 self.again()
@@ -168,7 +157,7 @@ class Dying(Trial):
         return has, lies, LEVEL if keeps_levels else 0, 0 if keeps_levels else POINTS
 
     def earlier_death(self):
-        """The one check that waits for Soulshale: until then it is told and does not count."""
+        """What an earlier death chose does not count for the next one, also not for who comes back dead."""
         self.server.ask("gamerule keep_inventory false", "keep_inventory|Gamerule")
         self.dies(WHERE[True, True])
         self.respawns()
@@ -176,10 +165,7 @@ class Dying(Trial):
         self.again()
         has, level = self.respawns()
         done = has, lies, level, orbs
-        if done == self.wanted(False, False):
-            self.check(True, "quitting while dead after a death with both flags: Soulshale is fixed, so let this check count")
-        else:
-            print(f"WAITS for Soulshale: who quits while dead gets what an earlier death chose: {done}", flush=True)
+        self.check(done == self.wanted(False, False), f"quitting while dead after a death with both flags: {done}")
 
     def spectator(self):
         self.server.ask("gamerule keep_inventory false", "keep_inventory|Gamerule")

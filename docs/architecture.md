@@ -380,7 +380,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Spawn eggs on fluids | ENTITY_SPAWN | a protecting region with `strict.spawn-eggs-on-fluids` | G7 | names no player: the one whose click with an egg came just before on the same thread |
 | Copying a block | PLAYER_PICK_BLOCK | never in SoulGuard, nobody can forbid it | G7 | |
 | Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | what a sticky piston pulls is asked like what is pushed |
-| Hoppers, droppers and crafters at containers | INVENTORY_MOVE_ITEM, CRAFTER_CRAFT | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; the event says whether the source pushes or the target pulls, and the one that acts is asked; refused, it comes again every tick unless the hopper breaks |
+| Hoppers, droppers and crafters at containers | INVENTORY_MOVE_ITEM, CRAFTER_CRAFT | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; the event says whether the source pushes or the target pulls, and the one that acts is asked; refused, it comes again every 8 ticks unless the hopper breaks |
 | Hoppers taking up items | INVENTORY_PICKUP_ITEM | a protecting region with `strict.hoppers-taking-items` | G8 | an item that has fallen into the hopper lies at the hopper's own place |
 | Sponges | SPONGE_ABSORB | a protecting region with `strict.sponges` | G8 | |
 | Dispensers, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, ENTITY_CHANGE_BLOCK | a protecting region; for blocks that shall not fall `no-physics-gravel`, `no-physics-sand` | G8 | what a dispenser does to the block in front of it is asked at BLOCK_DISPENSE, what it does to a being at the other two; a refused landing needs the item dropped by the handler |
@@ -403,7 +403,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, BLOCK_EXP, ENTITY_SPAWN, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | BLOCK_EXP names the block for grindstones, broken furnaces and results a number key takes; experience from breeding, trading and blocks broken without a player: the orb is refused at ENTITY_SPAWN by its `XP_ORB_REASON`; without `reward_exp` of PLAYER_TRADE a villager would never reach the next level |
 | Items and workstations of lists **(own)** | PLAYER_DROP_ITEM, ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_INTERACT, PLAYER_ATTACK_ENTITY, PLAYER_LAUNCH_PROJECTILE, ENTITY_RESURRECT, INVENTORY_OPEN, INVENTORY_CLICK, BLOCK_PLACE | its extra flag; the last one only with `extra-flags.permit-workbenches-also-placing` | G10 | the events about crafting do not name the menu, so the click on what is crafted is refused; no event for the jab of a spear |
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
-| Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting; ITEM_DAMAGE also `item-durability` | G11 | conduits are reported as beacons; no event for trampled turtle eggs in beta.38 |
+| Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting; ITEM_DAMAGE also `item-durability` | G11 | conduits are reported as beacons; trampled turtle eggs have an event since beta.39 |
 | Ladders and portals **(own)** | BLOCK_DESTROY; BLOCK_BREAK for ladders | `vine-like-rope-ladders`, `allow-portal-anywhere` | L9 | not BLOCK_PHYSICS, which comes far more often. The game asks a ladder only when its wall changes, so those below a ladder that goes are looked at once afterwards, from top to bottom; one gone without either event is missed |
 | `/stoplag` **(own)** | BLOCK_PHYSICS, BLOCK_FLUID_FLOW, ENTITY_SPAWN, ENTITIES_LOAD | as long as it holds | L9 | up to beta.38 BLOCK_PHYSICS says nothing of blocks that change their own shape, such as fences and torches |
 | Operator security | PLAYER_JOIN, PLAYER_COMMAND | its setting | G11 | |
@@ -479,11 +479,11 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 | Event | What, on what | By whom | From where | At which places | Note |
 |---|---|---|---|---|---|
 | BLOCK_PISTON | direction, lists of moved and broken blocks | the piston | old places | old places; new ones by the direction | Up to beta.38 the list is empty when a sticky piston pulls. Of a door only one half is among the broken ones. |
-| INVENTORY_MOVE_ITEM | one item | `minecart` for a hopper minecart, otherwise not named | centre of the source, or place of the minecart or boat | centre of the target | Of a double chest always the half `type=right`, also for copper. `pushed` says whether the source acts or the target. Refused: nothing moves, and the event **comes again every tick**; the handler may destroy the hopper in the same call, its contents drop. |
+| INVENTORY_MOVE_ITEM | one item | `minecart` for a hopper minecart, otherwise not named | centre of the source, or place of the minecart or boat | centre of the target | Of a double chest always the half `type=right`, also for copper. `pushed` says whether the source acts or the target. Refused: nothing moves, and the event comes again after the hopper's cooldown of 8 ticks (up to beta.38 in every tick); the handler may destroy the hopper in the same call, its contents drop. |
 | INVENTORY_PICKUP_ITEM | item lying about | as above | the item | the hopper | |
 | BLOCK_PRE_DISPENSE → BLOCK_DISPENSE | item, state with direction | the dispenser | dispenser | block in front | For fluids, fire, shulker boxes, honeycomb, shears at a hive and glowstone at an anchor nothing else follows. |
 | after it: TNT_PRIME, VEHICLE_CREATE, ENTITY_SPAWN, BLOCK_FERTILIZE, BLOCK_SHEAR_ENTITY, BLOCK_DISPENSE_ARMOR | TNT, boat and minecart, being, bone meal, sheep, armour | nobody; TNT_PRIME with cause and place of the dispenser | | | Refusing these keeps TNT, boats, minecarts and bone meal, but loses armour stands and arrows when ENTITY_SPAWN is refused, and throws armour out. |
-| ENTITY_SPAWN → PROJECTILE_LAUNCH from a dispenser | arrow, splash and lingering potion | nobody | place of launch | | **Snowballs, eggs, fire charges, wind charges, fireworks, bottles of experience: neither event, and no `ORIGIN`.** |
+| ENTITY_SPAWN → PROJECTILE_LAUNCH from a dispenser | arrow, splash and lingering potion; since beta.39 PROJECTILE_LAUNCH also for snowballs, eggs, fire charges, wind charges, fireworks and bottles of experience | nobody | place of launch | | Up to beta.38 the later ones had neither event nor `ORIGIN`. |
 | CRAFTER_CRAFT | recipe, result | the crafter | crafter | | A result put into a container gives INVENTORY_MOVE_ITEM as well; refused there it would drop, so the craft itself is refused. |
 | Dropper into a container | BLOCK_DISPENSE → INVENTORY_MOVE_ITEM | the dropper | dropper | container | |
 | ENTITY_CHANGE_BLOCK of a falling block | start: `air`; landing: the block | falling block | its `ORIGIN` is the place it fell from | where it starts or lands | **Refusing the landing destroys the block without an item.** The handler can drop the item itself in the same call. |
@@ -495,13 +495,13 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 | BLOCK_FLUID_FLOW | old and new state, each step | the fluid | source block | target | also washing away blocks and new sources; drying up is FLUID_LEVEL_CHANGE |
 | BLOCK_FORM | stone, cobblestone, obsidian, concrete, snow, ice, **copper that weathers** | nobody | not named | the block; of a copper door the lower half | waxing and scraping by a player: only PLAYER_INTERACT |
 | BLOCK_IGNITE → BLOCK_PLACE | fire by flint and steel | player | | fire | one action, two events; a fire charge only the first, with cause `FIREBALL`; candle and campfire likewise |
-| BLOCK_IGNITE | cause `LAVA` | nobody | the lava (after beta.38) | fire | |
-| BLOCK_IGNITE → BLOCK_SPREAD | cause `SPREAD` | nobody | the burning block (after beta.38) | new fire | two events for one spread |
-| BLOCK_BURN | the block burnt | nobody | the fire (after beta.38) | the block | TNT: TNT_PRIME with cause `FIRE` follows |
+| BLOCK_IGNITE | cause `LAVA` | nobody | the lava (since beta.39) | fire | |
+| BLOCK_IGNITE → BLOCK_SPREAD | cause `SPREAD` | nobody | the burning block (since beta.39) | new fire | two events for one spread |
+| BLOCK_BURN | the block burnt | nobody | the fire (since beta.39) | the block | TNT: TNT_PRIME with cause `FIRE` follows |
 | BLOCK_GROW | wheat, cane, cactus, pumpkin | nobody | not named | new or changed block | |
-| BLOCK_SPREAD | grass, mycelium, vines, bamboo, chorus, amethyst, sculk (SCULK_BLOOM at the catalyst first) | nobody | the block it spreads from (after beta.38) | target | |
+| BLOCK_SPREAD | grass, mycelium, vines, bamboo, chorus, amethyst, sculk (SCULK_BLOOM at the catalyst first) | nobody | the block it spreads from (since beta.39) | target | |
 | BLOCK_FADE, MOISTURE_CHANGE, LEAVES_DECAY | ice, snow, fire, grass, farmland, leaves | nobody | | the block | |
-| ENTITY_BLOCK_FORM | snow by a snow golem | the being, readable during the event after beta.38 | | the block | |
+| ENTITY_BLOCK_FORM | snow by a snow golem | the being, readable during the event since beta.39 | | the block | |
 | SPONGE_ABSORB | list of blocks | nobody | sponge | list | |
 
 **Fighting, explosions, beings**
@@ -667,9 +667,9 @@ plugins/soulguard/
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
 | Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
-| The container if it is a minecart; quiet after a refusal; the cost of the item | missing in INVENTORY_MOVE_ITEM |
+| The container if it is a minecart; the cost of the item | missing in INVENTORY_MOVE_ITEM |
 | Experience of breeding turtles, frogs and sniffers | neither ENTITY_BREED nor a reason at the orb (seen in beta.38 and `dev` `7a8447e8f`); `exp-drops` and `disable-xp-orb-drops` do not cover it |
-| Snowballs, eggs and charges from dispensers | neither ENTITY_SPAWN nor PROJECTILE_LAUNCH nor `ORIGIN`; their hits have an unknown subject |
+| Snowballs, eggs and charges from dispensers | PROJECTILE_LAUNCH and `ORIGIN` since beta.39: the dispenser is the subject |
 | Falling block refused to land | disappears without an item; the handler drops it |
 | Who lit a TNT that explodes, also through other TNT | only in the TNT's NBT, not at all in a chain |
 | The End's exit portal | no event (L6) |
@@ -733,7 +733,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer 0.1.4 (`7a619c4b3`, not released yet) |
+| | WASM layer 0.1.4 (`7a619c4b3`, comes with beta.39) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -818,7 +818,7 @@ Done on 2026-12-23 with a throwaway plugin that wrote down every event, on `v0.1
 | **Dispensers** | BLOCK_DISPENSE before the effect for every item, refused without loss |
 | **Connected chests, copper chests** | opening names the half clicked, moving items always the half `type=right` |
 | **Copper** | weathering BLOCK_FORM; waxing and scraping only PLAYER_INTERACT |
-| **Wind charges** | PROJECTILE_HIT with the shooter, for a being hit directly ENTITY_DAMAGE and KNOCKBACK, then ENTITY_EXPLODE with `flags` 0, which stands for levers, doors and the push together. From a dispenser `shooter` is empty and the place of launch unknown |
+| **Wind charges** | PROJECTILE_HIT with the shooter, for a being hit directly ENTITY_DAMAGE and KNOCKBACK, then ENTITY_EXPLODE with `flags` 0, which stands for levers, doors and the push together. From a dispenser `shooter` is empty; since beta.39 `ORIGIN` is the place of launch |
 | **Movement** | table "Movement" in 4.4 |
 | **Doors, beds, tall plants** | one event for the half clicked or placed |
 | **Source and target** | only fluids, pistons, hoppers and falling blocks name both |
@@ -968,11 +968,11 @@ Each of these packages has two halves that land together: the shared handlers wi
 
 | Package | Waits for |
 |---|---|
-| **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | the first Soulshale after beta.38, for `may_area` |
+| **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | nothing any more: `may_area` is there since beta.39 |
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** The End's exit portal | an event in Soulshale; the dragon's blocks are done |
-| **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | a build of Soulshale's `dev`, until the next beta |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8d and L8i for the first Soulshale after beta.38; L8j waits for Soulshale |
+| **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | nothing any more, works on beta.39 |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies
