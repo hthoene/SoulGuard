@@ -1293,7 +1293,10 @@ class Items(Trial):
         def launches(begin, end):
             self.stand(begin + 5.5)
             self.holds("trident[enchantments={riptide:3}]")
+            start = len(self.ben.heard)
             told = self.told("use main")[0]
+            if begin == OFF:
+                self.check("idle" in self.ben.heard[start:], "a refused trident does not stay drawn on the client")
             time.sleep(0.8)
             if begin != end:
                 self.stand(end + 5.5)

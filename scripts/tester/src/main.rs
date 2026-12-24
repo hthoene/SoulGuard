@@ -415,6 +415,10 @@ impl Player {
                     let sound = Identifier::decode(&mut rest).unwrap();
                     say(&format!("sound {sound}"));
                 }
+                // Nothing but the flags of a being: whether it uses what it holds.
+                if let (Ok(clientbound::SET_ENTITY_DATA), [.., 8, 0, flags, 0xFF]) = (&id, packet) {
+                    say(if flags & 1 == 0 { "idle" } else { "busy" });
+                }
                 let mut text = |kind: &str| {
                     let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();
                     say(&format!("{kind} {}", text.plain()));
