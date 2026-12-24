@@ -27,7 +27,6 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Trees, huge mushrooms and bone meal at a border grow as far as they may, instead of not at all. If nothing may grow, a player keeps the bone meal.
 - Refused drops (`item-drop`, `deny-item-drops`, the blacklist's `on-drop`) fall if the inventory has no room for them. Newer versions of Soulshale delete them otherwise, also what is left over when a menu closes.
 - `/rg flag` refuses lists of blocks, items and beings with a name the server does not know, for `deny-spawn` as well, and the console names such names in `regions.yml`. Old names of beings such as `PIG_ZOMBIE` count.
-- **`exp-drops` and `disable-xp-orb-drops` also cover breeding, trading, grindstones, broken furnaces and ore in explosions.** Villagers gain their levels all the same. A grindstone still takes the enchantment, only without experience for it. Turtles, frogs and sniffers still give experience until Soulshale tells plugins about it.
 - `/soulguard why` for placing asks about the block in the player's hand.
 - **`chunk-unload`:** with `deny` the chunks of a region stay loaded from the start of the server on. A world keeps at most `extra-flags.max-kept-chunks` of them, 1,024 by default; a region that would go beyond that is not kept, and the console and `/rg flag` name it. It holds for everybody and not on `__global__`.
 - The placeholder `%soulguard_players_in_region_<region>%` says how many players are in a region; it replaces `%wgefp_players_in_region_<region>%`.
@@ -43,11 +42,11 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `physics.vine-like-rope-ladders = true` lets ladders hang on the topmost one that has a wall, `physics.allow-portal-anywhere = true` lets portal blocks stay without a frame. `/soulguard import` takes both over.
 - The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
 
-## 0.1.0
+## 0.1.0 (2026-12-24)
 
 The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with the commands, flags and settings WorldGuard's users know. [Installation and first steps](README.md), [reference](docs/reference.md), [changing over from WorldGuard](docs/from-worldguard.md), [stricter protection and known gaps](docs/stricter.md).
 
-- **Take the native build, `soulguard.soul`.** After a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`, as long as the WebAssembly layer is 0.1.3.
+- **Take the native build, `soulguard.soul`.** After a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`. On a later Soulshale with WebAssembly layer 0.1.4 it starts again by itself, but protects nothing until then. On beta.38, layer 0.1.4 does not load SoulGuard at all.
 - **Not there yet:** the blacklist, build permissions, `/locate` and `/stoplag`. Java plugins that need WorldGuard do not find it with SoulGuard.
 
 ### Regions and commands
@@ -80,11 +79,11 @@ The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with 
 - Regions protect whatever players click: doors, buttons, chests, beds, signs, anvils, tools on blocks, bone meal, buckets, frames, armour stands, animals, boats and more, with the flags `use`, `interact`, `chest-access`, `ride`, `sleep`, `lighter` and the others. Both halves of doors, beds and tall plants count.
 - `event-handling.interaction-whitelist` names blocks and beings everybody may use. The section `strict` closes four gaps WorldGuard leaves open, among them chests placed beside one in a region.
 - Regions protect against fighting: players, animals, villagers, armour stands, frames, cushions, boats and minecarts follow `pvp`, `damage-animals`, `vehicle-destroy`, `firework-damage` and `potion-splash`, whoever shot the arrow, threw the potion or lit the TNT. Nobody shoots out of a place where `pvp` is deny, and there operators do not fight either.
-- Explosions break only what whoever is behind them may break, and harm no being beyond a border. Doors, beds and tall plants over a border stay whole. `creeper-explosion`, `tnt`, `ghast-fireball`, `wither-damage`, `breeze-charge-explosion`, `wind-charge-burst` and `other-explosion` forbid them.
+- Explosions break only what whoever is behind them may break, and harm no being, boat or minecart beyond a border. Doors, beds and tall plants over a border stay whole. `creeper-explosion`, `tnt`, `ghast-fireball`, `wither-damage`, `breeze-charge-explosion`, `wind-charge-burst` and `other-explosion` forbid them.
 - Mobs: `mob-spawning`, `deny-spawn`, `mob-damage`, `enderman-grief`, `ravager-grief`, `lightning`, `entity-painting-destroy` and `entity-item-frame-destroy`, and the settings of the section `mobs`. `regions.use-entity-origin = true` lets mobs belong to where they were created.
-- Pistons, hoppers, droppers, crafters, dispensers and falling blocks belong to the place they stand on or fell from, and reach over a border only where that place may. A refused hopper breaks (`event-handling.break-hoppers-on-denied-move`), a falling block that may not land becomes an item. Arrows and potions belong to the dispenser that shot them. The flag `pistons` stops pistons altogether.
+- Pistons, hoppers, droppers, crafters, dispensers and falling blocks belong to the place they stand on or fell from, and reach over a border only where that place may. A refused hopper breaks (`event-handling.break-hoppers-on-denied-move`), a falling block that may not land becomes an item. Arrows and potions belong to the dispenser that shot them. The flag `pistons` stops pistons altogether. A piston that draws back is asked for the place of its head as well, so one that an edit has left without a head removes nothing in a region.
 - Nature follows the flags for fluids, fire, snow, ice, plants, leaves, farmland, coral and copper. As in WorldGuard, fluids and fire are asked only with `regions.high-frequency-flags`, and water and lava from outside are kept out with `regions.protect-against-liquid-flow`.
-- Trees, and bone meal on the ground, do not grow where they could reach over a border. What a sticky piston pulls out of a region cannot be refused yet. Both wait for Soulshale to name the blocks.
+- Trees, and bone meal on the ground, do not grow where they could reach over a border. What a sticky piston outside pulls out of a region cannot be refused yet. Both wait for Soulshale to name the blocks.
 - `strict.pushing-vehicles` lets only those push boats and minecarts who may ride them.
 - `strict.sponges` and `strict.hoppers-taking-items` close two more gaps WorldGuard leaves open. `strict.copper-golems`, `strict.jukeboxes` and `strict.spreading` can be set, but wait for Soulshale; the console says so.
 
@@ -93,6 +92,7 @@ The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with 
 - `entry` and `exit` refuse steps, teleports, vehicles and beds, with `exit-via-teleport`, `exit-override` and `enderpearl` as WorldGuard's users know them. `refusals.repeat-entry-after-ms` says how often the message comes.
 - `greeting`, `farewell`, their titles, `notify-enter` and `notify-leave`; `game-mode`, `time-lock`, `weather-lock`, healing and feeding while a player is in a region. The earlier game mode comes back on leaving, on logging out and after a crash.
 - `blocked-cmds`, `allowed-cmds`, `send-chat`, `receive-chat`, `spawn`, `item-pickup`, `item-drop`, `exp-drops`, `natural-health-regen` and `natural-hunger-drain` count. The WASM build needs the grant `commands.watch` for the flags about commands.
+- `exp-drops` and the setting `disable-xp-orb-drops` cover beings, blocks, ore in explosions, furnaces, grindstones, fishing, bottles, breeding and trading. Villagers gain their levels all the same, and a grindstone still takes the enchantment. Turtles, frogs and sniffers give experience until Soulshale tells plugins about it.
 - The flags `invincible` and `fall-damage` and the section `player-damage`: which harm players do not take, and teleports out of walls and the void. `auto-invincible` and `auto-invincible-group` give god mode on joining.
 
 ### Settings for worlds
@@ -108,4 +108,4 @@ The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with 
 - Other plugins get SoulGuard's answer when they ask Soulshale whether a player may build, use, hurt or enter somewhere. So SoulEdit's edits, brushes and undo leave out what lies in regions of others. The WASM build needs the grant `services.provide` for it.
 - Placeholders `%soulguard_region%`, `regions`, `owners`, `members`, `can_build`, `region_count` and `flag_<flag>`.
 - Events for other plugins: changed regions, refused fights, which they can permit, and with `regions.region-events = true` players who come into regions and leave them. `docs/for-developers.md` describes all of this.
-- The WASM build names on the console each grant that a flag or setting in use needs. With a layer for WebAssembly plugins that knows `cancel-on-crash`, breaking, placing, clicking and fighting stay refused for everybody until the plugin runs again after a crash.
+- The WASM build names on the console each grant that a flag or setting in use needs.

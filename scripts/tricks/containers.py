@@ -124,7 +124,9 @@ def golems(t):
     t.both("clicking a golem", [f"unless data entity {golem} equipment.mainhand"], act=lambda s: meet(s, t.touch), items=True)
 
     def smash(player, id):
-        t.server.say("item replace entity Ben hotbar.0 with netherite_sword")
+        t.server.ask("item replace entity Ben hotbar.0 with netherite_sword", "Replaced")
+        # Right after the change of the weapon a hit is too weak.
+        time.sleep(1)
         t.hit(player, id)
 
     t.both("hitting a golem", [f"unless entity {golem}"], act=lambda s: meet(s, smash), items=True)
