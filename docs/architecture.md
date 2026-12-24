@@ -1167,8 +1167,34 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | `crates/soulguard-api` (new) | requests, answers, `Flag<T>`, `Region`, the four events, `SoulGuard::extend` |
 | `soulguard-core/src/set/batch.rs` | `RegionSet::apply`: many changes as one, which one failed |
 | `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
-| `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state. Whoever calls it holds the lock of the world's file, so that no loading comes in between, and takes the new state as the one in the file if the old one was: nothing has to be saved |
+| `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
 | `soulguard/src/foreign/` (new) | functions, extension, settings `[api]` |
+
+**What SG3 has to connect.**
+
+| Step | Rule |
+|---|---|
+| **The call** | One `Worlds::change` for the whole list, with `RegionSet::apply` inside: one swap, one file, one round of events. |
+| **Values** | `apply` takes a finished `Value`. SG3 turns the text into one as `/rg flag` does (`soulguard-commands/src/region/flag.rs`), with line breaks and places in other worlds, and refuses types of blocks, items and beings the server does not have (`known` there). That needs the server, so it comes before `Worlds::change`. |
+| **Errors** | `Worlds::change` answers with a `Message` for players. SG3 needs a way that keeps `Failed` and tells a missing world, a closed one and switched-off regions apart. `Failed::index` is the `index` of the refusal. |
+| **Refusals** | `Unfit::Region` holds a `Refused`: `Exists`, `Missing`, `TooMany`, `Global`, `Circle`, `HasChildren`. The others: `NoParent`, `Value` and `Group` with the flag, `People` for a list that is too long. |
+| **Parents** | They are settled at the end. A missing one is named with the change that wants it, a circle with the last change that is part of it. |
+| **`__global__`** | `set` makes it if it is not there. `make`, an area and a parent are refused. |
+| **`remove`** | `Children::Remove` or `Release`; without the field `Refuse`, so that a region with children stays. |
+| **Order in one change** | Flags before `groups`: removing a flag takes its group along. For people the whole list, then who goes, then who comes. |
+
+**What SG4 has to connect.**
+
+| Step | Rule |
+|---|---|
+| **When** | Plugins that are there already are asked before the first world is read. Otherwise the console warns of unknown flags at every start. |
+| **`Flag::add`** | Takes the fields of `describe` as text. `NotAdded` is the line for the log. Only flags that are new (`true`) go on to `read_again`; with none, nothing is read. |
+| **`read_again`** | For each open world, in the background, with `Files::disk` locked, so that no loading or saving comes in between. It looks at every region. `None`: nothing to do. Its problems go to the console. |
+| **Swapping** | Only if the regions are still the ones that were read (`is_same`), otherwise once more from the start. Then `events.changed` with the old and the new state. |
+| **Nothing to save** | If `in_file` was the old state, it becomes the new one; the same for `written`. Otherwise `/rg load` speaks of unsaved changes, and the file is written again at every start. |
+| **A plugin that goes** | Nothing: its flags stay until the next start. One that comes back gets the same flags, with `false`. |
+
+**To be measured again:** setting one flag among 50,000 regions (`change/flag` in `benches/decide.rs`). After SG1 and SG2 it took 9.6 and 11.5 µs in two runs under different load, against the 9 µs of 9.3. Whether it has become slower is open: compare with the state before on a quiet machine, or count instructions.
 
 ### 14.6 Work packages
 
