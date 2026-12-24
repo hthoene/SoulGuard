@@ -13,8 +13,8 @@ dependencies = [
 
 [[package]]
 name = "alloc-counter"
-version = "0.1.17"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.17#2654e78bb1928d2522132d76d87c09d74e67c693"
+version = "0.1.19"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.19#b9516716eb2fb08b5d318c4270db4b233cdc7381"
 
 [[package]]
 name = "alloca"
@@ -496,8 +496,8 @@ dependencies = [
 
 [[package]]
 name = "soulkit"
-version = "0.1.17"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.17#2654e78bb1928d2522132d76d87c09d74e67c693"
+version = "0.1.19"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.19#b9516716eb2fb08b5d318c4270db4b233cdc7381"
 dependencies = [
  "serde_json",
  "toml",
@@ -505,8 +505,8 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect"
-version = "0.1.17"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.17#2654e78bb1928d2522132d76d87c09d74e67c693"
+version = "0.1.19"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.19#b9516716eb2fb08b5d318c4270db4b233cdc7381"
 dependencies = [
  "arc-swap",
  "soulkit",
@@ -514,8 +514,8 @@ dependencies = [
 
 [[package]]
 name = "soulkit-protect-server"
-version = "0.1.17"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.17#2654e78bb1928d2522132d76d87c09d74e67c693"
+version = "0.1.19"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.19#b9516716eb2fb08b5d318c4270db4b233cdc7381"
 dependencies = [
  "soulkit",
  "soulkit-protect",
@@ -524,8 +524,8 @@ dependencies = [
 
 [[package]]
 name = "soulkit-server"
-version = "0.1.17"
-source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.17#2654e78bb1928d2522132d76d87c09d74e67c693"
+version = "0.1.19"
+source = "git+https://github.com/hthoene/SoulKit?tag=v0.1.19#b9516716eb2fb08b5d318c4270db4b233cdc7381"
 dependencies = [
  "serde_json",
  "soulkit",
