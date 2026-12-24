@@ -5,11 +5,11 @@ server runs under valgrind. Each kind of machine works for the same ticks twice:
 regions and the handlers rest, then there are 50,000 regions, up to four at each block of the
 machines, whose borders lie across them. The difference is everything: SoulGuard, the calls it
 makes, and what the server does to tell it. CLOCK=1 measures the time of the processor instead,
-without valgrind and in many short turns.
+without valgrind and in many short turns. The WASM build is always measured that way: under valgrind
+the WebAssembly layer 0.1.4 crashes in the first call that takes long.
 """
 
 import os
-import pathlib
 import random
 import re
 import statistics
@@ -293,10 +293,11 @@ def clock(wasm, kinds, new_server, pairs=6):
     build = "wasm" if wasm else "native"
     kinds = [kind for kind in kinds if kind != "walkers"]
     trial, spent = Trial(wasm, kinds, new_server, trial="-clock"), {kind: ([], []) for kind in kinds}
-    threads = pathlib.Path(f"/proc/{trial.server.process.pid}/task")
+    # The processor clock of the whole process, as Linux numbers it: threads that have ended count as well.
+    process = ~trial.server.process.pid << 3 | 2
 
     def used():
-        return sum(int((thread / "schedstat").read_text().split()[0]) for thread in threads.iterdir()) / 1e6
+        return time.clock_gettime_ns(process) / 1e6
 
     for number in range(2 * pairs):
         # The first of a pair is at rest and with regions in turn.
@@ -325,7 +326,7 @@ def measure(builds, kinds, new_server):
     kinds = kinds or list(KINDS)
 
     def one(wasm):
-        if os.environ.get("CLOCK"):
+        if wasm or os.environ.get("CLOCK"):
             clock(wasm, kinds, new_server)
         else:
             show("wasm" if wasm else "native", count(wasm, kinds, new_server))
