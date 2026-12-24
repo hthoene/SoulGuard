@@ -124,12 +124,8 @@ impl ConcurrentPlugin for SoulGuard {
                         shape,
                         lines,
                     } => {
-                        let is_done = match (ask.ctx(), ask.sender()) {
-                            (Some(ctx), Sender::Player(player)) => {
-                                around::select(ctx, select, player, world, &shape)
-                            }
-                            _ => false,
-                        };
+                        let who = (ask.ctx(), ask.sender());
+                        let is_done = around::select(who, select, world, &shape);
                         return Ok(if is_done {
                             lines
                         } else {
@@ -143,6 +139,7 @@ impl ConcurrentPlugin for SoulGuard {
                     } => {
                         asked.do_to(deed, players, is_told, (ask.sender(), ask.later()))?;
                     }
+                    Effect::Clear(lines) => asked.clear(lines, ask.later())?,
                     Effect::Stack(player) => deeds::stack(player, ask.later())?,
                     Effect::Why(question) => {
                         why::answer((&asked.bypass, &explains), question, ask.later())?;

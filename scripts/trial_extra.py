@@ -29,7 +29,7 @@ class Trial:
     def __init__(self, wasm, server, player, report):
         self.build, self.wasm = "WASM" if wasm else "native", wasm
         self.new_server, self.new_player, self.report = server, player, report
-        self.failed = []
+        self.failed, self.summoned = [], 0
 
     def check(self, is_right, what):
         """Goes on after a mistake, so that all of them are seen."""
@@ -100,13 +100,24 @@ class Trial:
         told = [text for text in self.ben.told(line) if "Protected!" in text]
         return told, "screen" in self.ben.heard[start:]
 
+    def summon(self, what, data=""):
+        """The id of a new being once Ben sees it."""
+        # Others come into sight at any time, so it is known by its UUID.
+        self.summoned += 1
+        start = len(self.ben.heard)
+        self.server.say(f"summon {what} {{UUID:[I;0,0,0,{self.summoned}],{data}}}")
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            seen = [text.split() for text in self.ben.heard[start:] if text.startswith("being ")]
+            for _, being, uuid in seen:
+                if int(uuid, 16) == self.summoned:
+                    return being
+            time.sleep(0.02)
+        raise SystemExit(f"Ben does not see {what}")
+
     def trades(self, x):
         self.stand(x + 5.5)
-        # Other beings come into sight on the way.
-        self.ben.settle()
-        start = len(self.ben.heard)
-        self.server.ask(f"summon villager {x + 5.5} {Y} 7.5 {{{OFFERS}}}", "Summoned")
-        being = self.ben.wait_for("being", start).split()[0]
+        being = self.summon(f"villager {x + 5.5} {Y} 7.5", OFFERS)
         done = self.told(f"touch main {being}")
         self.server.say("kill @e[type=villager]")
         return done
@@ -344,6 +355,12 @@ class Ways(Trial):
         self.check(done == (nothing, nothing), f"but not with bypass: {done}")
         self.server.ask("deop Ben", "operator")
 
+    def rides(self):
+        # Without a vehicle the server would answer nothing.
+        self.server.say("tag @e remove ridden")
+        self.server.say("execute as Ben on vehicle run tag @s add ridden")
+        return self.is_so("if entity @e[tag=ridden]")
+
     def circle(self):
         start = len(self.ben.heard)
         self.out(HERE + 1.5)
@@ -351,16 +368,13 @@ class Ways(Trial):
         greeted = [text for text in self.ben.heard[start:] if text in ("chat Here", "chat There")]
         self.check(is_there and greeted == ["chat Here", "chat There", "chat Here"], f"a circle of teleport-on-entry ends: {self.x()}, {greeted}")
         self.out(HERE - 3.5)
-        start = len(self.ben.heard)
-        self.server.ask(f"summon oak_boat {HERE - 1.5} {Y} 5.5", "Summoned")
-        boat = self.ben.wait_for("being", start).split()[0]
+        boat = self.summon(f"oak_boat {HERE - 1.5} {Y} 5.5")
         self.ben.do(f"touch main {boat}")
-        rides = "if entity @e[type=oak_boat,nbt={Passengers:[{}]}]"
-        did_ride = self.is_so(rides)
+        did_ride = self.rides()
         for step in range(1, 8):
             self.ben.do(f"drive {HERE - 1.5 + step * 0.4} {Y} 5.5")
         is_there = self.arrives(HERE + 5.5)
-        self.check(did_ride and is_there and not self.is_so(rides), f"riders get off first: {did_ride}, {self.x()}")
+        self.check(did_ride and is_there and not self.rides(), f"riders get off first: {did_ride}, {self.x()}")
         self.server.say("kill @e[type=oak_boat]")
 
     def jail(self):

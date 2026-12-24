@@ -26,6 +26,10 @@ settings! {
         no_physics_gravel: bool = false => Switch,
         /// The same for sand and red sand.
         no_physics_sand: bool = false => Switch,
+        /// Whether ladders hold without a wall as long as the topmost of them has one.
+        vine_like_rope_ladders: bool = false => Switch,
+        /// Whether the blocks of a nether portal stay where they have no frame.
+        allow_portal_anywhere: bool = false => Switch,
         /// Blocks water does not wash away, such as ["redstone_wire", "torch"].
         disable_water_damage_blocks: Vec<String> = Vec::new() => BLOCKS,
     }

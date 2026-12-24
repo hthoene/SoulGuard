@@ -198,6 +198,7 @@ all-flags-control:
   console-command-timer: true
   deny-mob-spawn: false
   frostwalker: off
+  teleport-on-exit-ignore-teleports: false
   fly: perhaps
   check-order: deny-first
 keep-inventory-settings:
@@ -209,6 +210,7 @@ other: 1
     let expected = [
         ("extra-flags.godmode-returns", "true"),
         ("extra-flags.switched-off", off),
+        ("extra-flags.teleport-on-exit-ignores-teleports", "false"),
     ];
     assert_eq!(
         new,
@@ -218,10 +220,10 @@ other: 1
     assert_eq!(
         lost,
         [
-            format!("{file}:7 all-flags-control.fly import.why.wrong"),
-            format!("{file}:8 all-flags-control.check-order import.why.later"),
-            format!("{file}:10 keep-inventory-settings.combat-log-restore import.why.other-plugin"),
-            format!("{file}:11 other import.why.unknown"),
+            format!("{file}:8 all-flags-control.fly import.why.wrong"),
+            format!("{file}:9 all-flags-control.check-order import.why.later"),
+            format!("{file}:11 keep-inventory-settings.combat-log-restore import.why.other-plugin"),
+            format!("{file}:12 other import.why.unknown"),
             "WorldGuard/messages-wgefp.yml:0  import.why.extra-messages".to_owned(),
         ]
     );
@@ -302,7 +304,9 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         ),
         &cuboid(
             "odd",
-            ", flags: {build: allow, build-group: NONE, use: deny, use-group: NONE}",
+            ", flags: {build: allow, build-group: NONE, use: deny, use-group: NONE, \
+             command-on-entry: [], command-on-exit: ['/\"tell @s {a', '/b}\"'], \
+             join-location: {world: old, x: 1.5, y: 2.0, z: 3.0}}",
         ),
     ];
     server.write("worlds/old/regions.yml", &regions.concat());
@@ -344,6 +348,7 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         [
             "build import.region.flag-value odd",
             "build-group import.region.flag-value odd",
+            "command-on-exit import.region.cut-command odd",
             "enderdragon-block-damage import.region.waits inn",
             "fly import.region.unknown-flag inn,mill",
             "owners import.region.names Town",
@@ -363,6 +368,10 @@ fn regions_come_with_everything_and_their_losses_are_named() {
     // For whom it was allowed is not known, so it is allowed for nobody.
     let odd = &region(all, "odd").unwrap().flags;
     assert!(!odd.has(crate::flag::BUILD) && odd.has(crate::flag::USE));
+    // The add-on leaves an empty list behind where somebody has taken a flag away.
+    assert!(!odd.has(crate::flag::COMMAND_ON_ENTRY));
+    let joins = odd.get(crate::flag::JOIN_LOCATION);
+    assert!(matches!(joins, Some(Value::Place(place)) if &*place.world == "world"));
 }
 
 #[test]

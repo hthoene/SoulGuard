@@ -70,12 +70,6 @@ const OTHERS: &[(&str, &str, &str)] = &[
         "10",
         "import.why.inner",
     ),
-    (
-        "physics.vine-like-rope-ladders",
-        "false",
-        "import.why.later",
-    ),
-    ("physics.allow-portal-anywhere", "false", "import.why.later"),
     ("simulation.sponge.enable", "false", "import.why.removed"),
     ("chest-protection.enable", "false", "import.why.removed"),
 ];

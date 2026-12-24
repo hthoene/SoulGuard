@@ -47,8 +47,12 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Slimes => true,
             // What is worn already cannot be refused.
             Topic::Blacklist(on) => !matches!(on, On::Equip),
-            // Admins need commands to repair things, and nothing here changes the world.
-            Topic::Chat
+            // Admins need commands to repair things, and nothing else here protects something.
+            // Refusing what makes blocks hold or stops lag would stop the whole game.
+            Topic::Rope
+            | Topic::Frameless
+            | Topic::Halt
+            | Topic::Chat
             | Topic::Command
             | Topic::Operator
             | Topic::Respawn

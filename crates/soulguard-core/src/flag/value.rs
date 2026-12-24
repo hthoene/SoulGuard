@@ -122,7 +122,8 @@ impl Place {
 
 impl Value {
     /// Reads what a player types or a file has as one text. A list separates its entries by
-    /// commas; one of commands takes quotes and brackets into account. A place gets `world`, which nothing else needs.
+    /// commas; one of commands takes quotes and brackets into account. A place gets `world`,
+    /// which nothing else needs.
     pub fn parse(kind: Kind, text: &str, world: &str) -> Result<Self, Wrong> {
         let word = text.trim();
         let is = |name: &str| word.eq_ignore_ascii_case(name);
@@ -195,7 +196,8 @@ impl Value {
     }
 }
 
-/// As a player types it; an entry of a list with a comma in it stands in quotes. The world of a place is left out.
+/// As a player types it; an entry of a list with a comma in it stands in quotes. The world of a
+/// place is left out.
 impl fmt::Display for Value {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

@@ -117,8 +117,20 @@ impl Server for Around {
         self.worlds.stop_fire(world, is_stopped)
     }
 
+    fn halt(&self, is_halted: bool) {
+        self.worlds.halt(is_halted);
+    }
+
     fn announce(&self, line: Message) {
         let players = self.known.kept().players.all().into_iter();
+        for to in players.map(Sender::Player).chain([Sender::Console]) {
+            self.worlds.send(to, vec![line.clone()]);
+        }
+    }
+
+    fn announce_to(&self, node: &str, line: Message) {
+        let players = self.known.kept().players.all().into_iter();
+        let players = players.filter(|&player| self.bypass.may(player, node));
         for to in players.map(Sender::Player).chain([Sender::Console]) {
             self.worlds.send(to, vec![line.clone()]);
         }
@@ -240,7 +252,10 @@ pub fn cannot_select() -> Message {
 }
 
 /// Lets the plugin for selections select a region for a player. Answers whether it did.
-pub fn select(ctx: &Ctx<'_>, event: u32, player: u128, world: WorldKey, shape: &Shape) -> bool {
+pub fn select(who: (Option<&Ctx<'_>>, Sender), event: u32, world: WorldKey, shape: &Shape) -> bool {
+    let (Some(ctx), Sender::Player(player)) = who else {
+        return false;
+    };
     let Some(name) = server_worlds::name(World(handle(world))) else {
         return false;
     };

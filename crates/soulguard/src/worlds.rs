@@ -302,6 +302,19 @@ impl Worlds {
         changed.is_ok()
     }
 
+    /// Stops everything `/stoplag` is about, or lets it go on.
+    pub fn halt(&self, is_halted: bool) {
+        // Without a change nobody has to wake or rest.
+        let _ = self.shared.state.change(&self.shared.handlers, |view| {
+            if view.is_halted == is_halted {
+                return Err(());
+            }
+            let mut next = view.clone();
+            next.is_halted = is_halted;
+            Ok((next, ()))
+        });
+    }
+
     /// Belongs behind each change of who has god mode: `has_gods` looks whether anybody has it.
     pub fn count_gods(&self, has_gods: impl Fn() -> bool) {
         // Without a change nobody has to wake or rest.

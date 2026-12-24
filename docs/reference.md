@@ -286,6 +286,21 @@ Lets fire spread again.
 - `world` – a loaded world
 - Permission: `soulguard.fire-toggle.stop`
 
+## Lag
+
+It exists below `/soulguard`, too.
+
+### `/stoplag [confirm] [-c] [-i] [-s]`
+
+In an emergency: removes beings and lying items from all worlds and stops fluids and redstone, until /stoplag -c or a restart.
+
+- Also: `/halt-activity`, `/haltactivity`
+- `confirm` – one of: confirm
+- `-c` – Lets everything go on
+- `-i` – Only tells whether activity is stopped
+- `-s` – Says nothing to the others
+- Permission: `soulguard.halt-activity`
+
 ## SoulGuard itself
 
 `/soulguard` can also be typed as `/worldguard`, `/wg`.
@@ -392,6 +407,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.god` | operators | `/god`, `/soulguard god`, `/ungod`, `/soulguard ungod` |
 | `soulguard.god.other` | operators | `/god` and `/ungod` for other players. |
 | `soulguard.god.override-regions` | operators | Keeping god mode where the flag `invincible` or `godmode` is deny. |
+| `soulguard.halt-activity` | operators | `/stoplag`, `/soulguard stoplag` |
 | `soulguard.heal` | operators | `/heal`, `/soulguard heal` |
 | `soulguard.heal.other` | operators | `/heal` for other players. |
 | `soulguard.import` | operators | `/soulguard import` |
@@ -648,6 +664,8 @@ How a player learns that something was refused. The text itself is in the langua
 |---|---|---|
 | `no-physics-gravel` | `false` | Whether gravel stays where it is instead of falling. |
 | `no-physics-sand` | `false` | The same for sand and red sand. |
+| `vine-like-rope-ladders` | `false` | Whether ladders hold without a wall as long as the topmost of them has one. |
+| `allow-portal-anywhere` | `false` | Whether the blocks of a nether portal stay where they have no frame. |
 | `disable-water-damage-blocks` | `[]` | Blocks water does not wash away, such as ["redstone_wire", "torch"]. |
 
 ### `[ignition]`

@@ -687,7 +687,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | Command | Permission | Importance | Effect |
 |---|---|---|---|
 | `/stopfire [world]`, `/allowfire [world]` | `soulguard.fire-toggle.stop` | common | Fire no longer spreads in this world, until `/allowfire` or a restart. Everybody is told. Works also while the regions of the world cannot be read. A world that is unloaded and comes back begins without it. |
-| `/stoplag` (`/halt-activity`, `/haltactivity`) `[-c] [-i] [-s]` | `soulguard.halt-activity` | rare | After a confirmation: removes entities (not players, tamed or named beings, armour stands, frames, vehicles with players) in all worlds and as chunks load, stops falling blocks and fluids. `-c` ends it, `-i` shows the state, `-s` without a message. *Later.* |
+| `/stoplag` (`/halt-activity`, `/haltactivity`) `[confirm] [-c] [-i] [-s]` | `soulguard.halt-activity` | rare | Only with `confirm`, otherwise it says what it does and how to agree. Removes from all worlds, and from chunks as they load: living beings unless tame (named ones, villagers and mannequins too), lying items, experience, lit TNT, TNT minecarts, falling blocks. What is tame, armour stands, frames, displays, boats, other minecarts, crystals and arrows stay. Until `-c` or a restart no living being and no armour stand appears, not even tame or by command; fluids do not flow, blocks do not react to redstone, and what loses its hold stays. Sand falls, items and TNT still appear. `-i` shows the state, `-s` tells only the sender. Told are the console and players with the permission; more than ten removed from a world are counted for the sender [T]. |
 
 ### 11.3 `/soulguard`
 
@@ -758,8 +758,8 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `default.pumpkin-scuba` | false | A carved pumpkin on the head lets breathe under water. | rare |
 | `default.disable-health-regain` | false | No healing by itself. | rare |
 | `physics.no-physics-gravel`, `.no-physics-sand` | false | Gravel; sand and red sand do not fall. | rare |
-| `physics.vine-like-rope-ladders` | false | Ladders hold as long as the topmost one holds. | later |
-| `physics.allow-portal-anywhere` | false | Portal blocks may stand without a frame. | later |
+| `physics.vine-like-rope-ladders` | false | Ladders hold without a wall as long as the topmost one has one. If the topmost goes, those below fall down to the next with a wall. One gone without a word, as in an explosion, leaves those below until the block behind them changes. | rare |
+| `physics.allow-portal-anywhere` | false | The blocks of a nether portal stay without a frame. | rare |
 | `physics.disable-water-damage-blocks` | empty | Water does not wash these away. | rare |
 | `ignition.block-tnt`, `.block-tnt-block-damage` | false | TNT does not explode; breaks nothing. | common |
 | `ignition.block-lighter` | false | Flint and steel and fire charges do not work, except with `soulguard.override.lighter`. | common |
@@ -1081,6 +1081,9 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Answers for build permissions are kept for a few seconds** (14), adjustable. | Speed; Soulshale does not say yet when a plugin for permissions changes something. |
 | **No `/wg profile`, no upload of reports.** | The server has its own measuring tools; data of a server should not go to a public site. |
 | **Settings without meaning here** (12.12). | Soulshale. |
+| **`vine-like-rope-ladders` and `allow-portal-anywhere` work.** With the original they change nothing on Minecraft 26.3 (21, row 30). | They do what its documentation says; both are off by default. |
+| **While `/stoplag` holds, fences, walls and panes still join** and other blocks take the shape their neighbours give them. | Soulshale has no event for it. It changes nothing but looks. |
+| **While `/stoplag` holds, beings still come through portals.** | Refused on the way, a tame animal would be lost. |
 | **`strict`** (12.14): switches that close gaps the original leaves open, all off. | Addition; changes nothing until switched on. |
 | **`/ tp` with spaces counts as `/tp`** for `blocked-cmds` (8.6). | The original lets it through, which nobody can rely on. |
 | **Edits in bulk** (SoulEdit and others) are checked through the protection contract, with regions but without blacklist and build permissions. | Speed: a question per block and kind would undo the gain. |
@@ -1147,6 +1150,14 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | 26 | A stranger outside puts a sponge beside water that reaches inside. | All water is gone, inside too. | nothing |
 | 27 | A stranger outside uses bone meal on moss and on grass one block from the border. | It grows outside only. | the same |
 
+**Tried for `/stoplag`, ladders and portals,** 2026-12-24, the same server and versions
+
+| # | Setup and action | What happened | Assumed before |
+|---|---|---|---|
+| 28 | `/stoplag` with and without `confirm`, `-c`, `-i`, `-s`, by an operator, with a player without the permission beside; around it 50 kinds of beings and things, tame, named, saved for good, leashed, riding; the same in chunks that load afterwards. | The table in section 11. | named beings stay |
+| 29 | While it holds: beings and things created, water, lava, sand, torches without a hold, lamps, pistons, redstone, fences. | Living beings and armour stands do not appear, the rest does. Sand falls. Nothing else moves or reacts, and fences do not join. | sand stops |
+| 30 | `vine-like-rope-ladders` and `allow-portal-anywhere` on, after a reload and after a restart: ladders and portals that lose wall and frame, by command and by a player. | As with both off: the ladders fall, the portal goes. | they work |
+
 **Not seen,** so these stay as written: the rows named below the tables in section 5; whether `interact deny` also keeps members from mounting; explosions other than creepers and TNT at a border; everything still marked **[A]** elsewhere, none of which holds up a package.
 
 ## 22. The first version and what can come later
@@ -1160,15 +1171,13 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
 | Service for plugins, flags of other plugins (17.4) | **later, with SoulPlots or the first plugin that asks** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **later, as soon as `may_area` is there** | Waits for Soulshale. |
-| `/stoplag` | **later** | Deletes beings of a whole server; Soulshale limits its load by itself. |
-| `/locate` | **later** | Rare; waits for a call that sets one player's compass. |
+| `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
 | `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
 | `gameplay.disable-conduit-effects` | **as soon as Soulshale names the cause** | It reports the effect of a conduit as that of a beacon. The setting is there and off by default. |
 | `chorus-fruit-teleport` | **later, as soon as Soulshale has the event** | Eating chorus fruit reports no teleport today. The flag can be set already; the answer says that it does nothing yet. |
 | `strict.copper-golems`, `strict.jukeboxes`, `strict.spreading` (12.14) | **later, as soon as Soulshale has the event or names the source** | Golems and jukeboxes move items without any event; plants name only where they grow to. All three are off by default, so nothing the original offers is missing. |
 | A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |
 | Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
-| `vine-like-rope-ladders`, `allow-portal-anywhere` | **later** | Rare, and both work against the game's own rules on every change of a neighbour, so they are costly. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
@@ -1232,7 +1241,7 @@ The original was tried on a test server; section 21 has the results.
 | `/stack` | `/;` | `soulguard.stack` | common | player | 1 |
 | `/locate` | | `soulguard.locate` | rare | player | later |
 | `/stopfire`, `/allowfire` | | `soulguard.fire-toggle.stop` | common | any | 1 |
-| `/stoplag` | `/halt-activity`, `/haltactivity` | `soulguard.halt-activity` | rare | any | later |
+| `/stoplag` | `/halt-activity`, `/haltactivity` | `soulguard.halt-activity` | rare | any | there, in the version after the first |
 | `/soulguard version` | | everybody with one of the nodes | common | any | 1 |
 | `/soulguard reload` | | `soulguard.reload` | common | any | 1 |
 | `/soulguard flushstates` | `clearstates` | `soulguard.flushstates` | rare | any | 1 |

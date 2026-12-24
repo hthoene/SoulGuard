@@ -5,7 +5,7 @@ SoulGuard takes over regions, flags, settings and blacklists from WorldGuard's f
 **Stay with WorldGuard for now if** you
 
 - have Java plugins that need it, such as ProtectionStones or AreaShop: **they do not find WorldGuard with SoulGuard**, because it is not a Java plugin and does not imitate one. WorldGuard itself goes on running on Soulshale's layer for Java plugins,
-- depend on `/locate` or `/stoplag`: [not there yet](#not-there-yet).
+- depend on `/locate`: [not there yet](#not-there-yet).
 
 ## Step by step
 
@@ -57,7 +57,8 @@ SoulGuard does not read `worldguard.*`. **Put `soulguard` in place of `worldguar
 | `worldguard.debug.event` | `soulguard.debug`, for `/soulguard why` |
 | none | `soulguard.import` |
 | `worldguard.build.block.…`, `worldguard.build.entity.…`, `worldguard.build.item.use.…` | `soulguard.build.block.…` and so on, in both orders: [list](reference.md#build-permissions) |
-| `worldguard.locate`, `worldguard.halt-activity` | not there yet |
+| `worldguard.halt-activity` | `soulguard.halt-activity` |
+| `worldguard.locate` | not there yet |
 | `worldguard.chest-protection.override`, `override.infinite-stack`, `stack.illegitimate`, `report.pastebin`, `profile`, `region.migratedb` | none: what they were for does not exist here |
 
 The groups `wg-invincible` and `wg-amphibious` keep their names. All permissions with what they allow: [reference](reference.md#permissions).
@@ -78,7 +79,6 @@ They have the same sections and names, but stand in `config.toml` instead of `co
 | `simulation.sponge.*`, `chest-protection.*` | none: WorldGuard is about to remove both |
 | `blacklist.logging.file.open-files` | none: a file is open only while something is written into it |
 | `blacklist.logging.file.path` | the same name, but counted from `plugins/soulguard` on; by default `logs/%Y-%m-%d.log` |
-| `physics.vine-like-rope-ladders`, `physics.allow-portal-anywhere` | not there yet |
 
 New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
 
@@ -107,6 +107,8 @@ Everything else is meant to work as you know it. If something does not, please [
 | With build permissions on, a change in your plugin for permissions counts after 3 seconds at the latest, at once after `/soulguard flushstates` | speed: breaking blocks asks often. `build-permission-nodes.keep-answers-ms` |
 | `on-acquire` refuses an item where it comes from, and takes away none a player has already | loss of data |
 | At most 255 characters in a name, 4,096 entries in a list, 1,024 people in a region and 100,000 regions in a world | memory |
+| `physics.vine-like-rope-ladders` and `physics.allow-portal-anywhere` work again. With WorldGuard 7.0.22 they change nothing on Minecraft 26.3 | look whether they are on in your old `config.yml`: the import takes them over |
+| While `/stoplag` holds, fences and walls still join | Soulshale has no event for it |
 | `strict`: switches for gaps WorldGuard leaves open, all off | [stricter protection](stricter.md) |
 
 The [specification](specification.md#20-differences-from-the-original) has all of it in detail.
@@ -116,6 +118,5 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 | What | State |
 |---|---|
 | `/locate` | waits for Soulshale: a compass for a single player |
-| `/stoplag` | planned later. `/stopfire` is there |
 | Most flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode` and all flags for commands, teleports and sounds are there, and `/soulguard import` reads `config-wgefp.yml` |
 | Some flags and settings that wait for Soulshale | [known gaps](stricter.md#known-gaps). You can set them already; the console and `/rg flag` say that they do nothing yet |

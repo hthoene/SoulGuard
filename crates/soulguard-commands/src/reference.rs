@@ -8,7 +8,7 @@ use crate::testing::english;
 use crate::{COMMANDS, Command, admin, player, region};
 
 /// The areas of [`COMMANDS`] in the order of the page.
-const AREAS: [(&str, &str, &[&Command]); 4] = [
+const AREAS: [(&str, &str, &[&Command]); 5] = [
     (
         "Regions",
         "`-w <world>` names another world than one's own.",
@@ -21,6 +21,7 @@ const AREAS: [(&str, &str, &[&Command]); 4] = [
         player::COMMANDS,
     ),
     ("Fire", "These, too, exist below `/soulguard`.", admin::FIRE),
+    ("Lag", "It exists below `/soulguard`, too.", admin::LAG),
     ("SoulGuard itself", "", admin::COMMANDS),
 ];
 
