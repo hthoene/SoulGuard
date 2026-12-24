@@ -11,6 +11,7 @@ use soulguard_core::set::{Refused, RegionNo, RegionSet};
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::files::Problem;
 use soulkit::message::Message;
+use soulkit::report::{AboutServer, Troubles};
 
 use crate::Running;
 
@@ -76,6 +77,9 @@ pub trait Server: Identity + Send + Sync {
     /// The server and its other plugins, for a report.
     fn about(&self) -> AboutServer;
 
+    /// What went wrong last, for a report.
+    fn troubles(&self) -> Troubles;
+
     /// Writes a file in SoulGuard's folder. Touches files.
     fn write(&self, file: &str, text: &str) -> Result<(), Message>;
 
@@ -129,17 +133,6 @@ pub struct Whereabouts {
     pub world: WorldKey,
     /// Their feet.
     pub at: [f64; 3],
-}
-
-/// What a report says about the server.
-#[derive(Clone, Debug, Default)]
-pub struct AboutServer {
-    /// The operating system and the kind of processor.
-    pub system: String,
-    /// The ids and versions of all plugins.
-    pub plugins: Vec<(String, String)>,
-    /// How many players are in the game.
-    pub players: usize,
 }
 
 /// One step of a change, called once.

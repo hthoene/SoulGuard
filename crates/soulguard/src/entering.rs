@@ -15,7 +15,7 @@ use soulkit::message::Message;
 use soulkit_protect_server::movement::{Place, Step, Way};
 use soulkit_server::sdk::scheduler::run_on;
 use soulkit_server::sdk::{Ctx, Owner, Player, Uuid, error};
-use soulkit_server::worlds;
+use soulkit_server::{trouble, worlds};
 
 use crate::bypass::Bypass;
 use crate::contract::placeholders;
@@ -233,6 +233,7 @@ impl Movement {
             Ok(())
         });
         if let Err(error) = started {
+            trouble::note("seeing who is inside a region", &error);
             error!("somebody can count as inside a region who is not: {error}");
         }
     }

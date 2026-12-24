@@ -16,6 +16,7 @@ use soulkit::message::Message;
 use soulkit::pos::ChunkPos;
 use soulkit_server::sdk::scheduler::{run_async, run_on};
 use soulkit_server::sdk::{Ctx, Owner, Result, error, raw};
+use soulkit_server::trouble;
 
 use crate::worlds::{Worlds, handle};
 
@@ -147,6 +148,7 @@ impl Chunks {
         };
         for (at, &(chunk, is_held)) in next.iter().enumerate() {
             if let Err(failed) = set(ctx, world, chunk, is_held) {
+                trouble::note("keeping chunks", &failed);
                 error!("chunk-unload: the server does not keep more chunks: {failed}");
                 if let Some(held) = self.lock().get_mut(&world) {
                     held.forget(&next[at..]);

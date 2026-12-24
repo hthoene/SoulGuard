@@ -7,13 +7,13 @@ use soulguard_commands::cleared;
 use soulguard_core::rule::halt::{THINGS, keeps_out, removes};
 use soulkit::message::Message;
 use soulkit_protect::catalog::Kind;
-use soulkit_server::Reply;
 use soulkit_server::sdk::abi::entities::EntityInfo;
 use soulkit_server::sdk::abi::events::spawn_reason;
 use soulkit_server::sdk::event::{
     BlockFluidFlow, BlockPhysics, EntitiesLoad, EntitySpawn, Event as _,
 };
 use soulkit_server::sdk::{Ctx, Key, Owner, Result, Uuid, Vec3, WorldHandle, raw, scheduler, warn};
+use soulkit_server::{Reply, trouble};
 
 use super::{Handlers, Topic};
 use crate::around::Around;
@@ -148,7 +148,10 @@ impl Around {
                         let mut counts = counts.unwrap_or_else(PoisonError::into_inner);
                         counts.push((name, count));
                     }
-                    Err(error) => warn!("nothing was removed from {name}: {error}"),
+                    Err(error) => {
+                        trouble::note("removing entities", &error);
+                        warn!("nothing was removed from {name}: {error}");
+                    }
                 }
                 Ok(())
             })?;

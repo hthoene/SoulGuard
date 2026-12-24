@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::SystemTime;
 
 use soulguard_core::decide::Identity;
 use soulguard_core::flag::Flag;
@@ -14,9 +15,10 @@ use soulkit::command::spec::all;
 use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit::report::{AboutServer, Troubles};
 use soulkit::testing::{English, Somebody, type_line};
 
-use crate::seen::{AboutServer, Edit, Location, NoPlayer, Renewed, Seen, Server, Whereabouts};
+use crate::seen::{Edit, Location, NoPlayer, Renewed, Seen, Server, Whereabouts};
 use crate::{COMMANDS, Effect, Running, SoulGuard};
 
 /// A player who is not online. Anna has the UUID 1, Ben 2, and both are.
@@ -428,6 +430,13 @@ impl Server for Town {
             plugins: vec![("souledit".to_owned(), "0.3.0".to_owned())],
             players: 2,
         }
+    }
+
+    fn troubles(&self) -> Troubles {
+        let mut troubles = Troubles::new();
+        let kind = "PermissionDenied".to_owned();
+        troubles.note("saving regions", kind, SystemTime::UNIX_EPOCH);
+        troubles
     }
 
     fn write(&self, _: &str, text: &str) -> Result<(), Message> {

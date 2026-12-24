@@ -5,6 +5,7 @@ use soulkit::command::Sender;
 use soulkit::message::Message;
 use soulkit_server::sdk::event::{Event as _, LoginEvent, PlayerCommand, PlayerJoin, PlayerLogin};
 use soulkit_server::sdk::{OfflinePlayer, Result, Text, error};
+use soulkit_server::trouble;
 
 use super::{Handlers, Topic};
 use crate::messages;
@@ -21,6 +22,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
         if player.is_op().unwrap_or(true)
             && let Err(failed) = player.set_op(false)
         {
+            trouble::note("taking away operator rights", &failed);
             error!("{} is still an operator: {failed}", event.name());
         }
     })?;

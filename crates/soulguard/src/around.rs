@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use soulguard_api::NewFlags;
 use soulguard_commands::Server;
-use soulguard_commands::seen::{AboutServer, Edit, Location, NoPlayer, Renewed, Whereabouts};
+use soulguard_commands::seen::{Edit, Location, NoPlayer, Renewed, Whereabouts};
 use soulguard_core::decide::Identity;
 use soulguard_core::flag::Entries;
 use soulguard_core::region::Shape;
@@ -16,6 +16,7 @@ use soulkit::command::Sender;
 use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockBox;
+use soulkit::report::{AboutServer, Troubles};
 use soulkit::selection::Request;
 use soulkit_server::api::Extensions;
 use soulkit_server::sdk::abi::game_mode;
@@ -23,7 +24,7 @@ use soulkit_server::sdk::services::{self, Contract, Groups};
 use soulkit_server::sdk::{
     self, Ctx, Owner, Player, Result, Uuid, Vec3, World, WorldHandle, raw, scheduler,
 };
-use soulkit_server::{Reply, worlds as server_worlds};
+use soulkit_server::{Reply, trouble, who, worlds as server_worlds};
 
 use crate::bypass::Bypass;
 use crate::identity::Known;
@@ -172,11 +173,11 @@ impl Server for Around {
     }
 
     fn about(&self) -> AboutServer {
-        AboutServer {
-            system: format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
-            plugins: sdk::plugins().unwrap_or_default(),
-            players: self.known.kept().players.count(),
-        }
+        who::about_server()
+    }
+
+    fn troubles(&self) -> Troubles {
+        trouble::last()
     }
 
     fn write(&self, file: &str, text: &str) -> std::result::Result<(), Message> {
