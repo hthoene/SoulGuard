@@ -9,4 +9,4 @@ mod event;
 mod placeholder;
 
 pub use event::{CROSS, CROSSED, PVP, REGION, all_regions, crossing, one_region, pvp};
-pub use placeholder::{Asked, Placeholder};
+pub use placeholder::{Asked, Placeholder, players_in};

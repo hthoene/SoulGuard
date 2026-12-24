@@ -44,6 +44,17 @@ flags! {
     CONSOLE_COMMAND_TIMER = About::new(
         "console-command-timer", Kind::List(Entries::Repeats { most: 300 }), Default::Nothing,
     );
+    /// The level of experience one needs to enter, or the number a placeholder has to have.
+    ENTRY_MIN_LEVEL = About::new("entry-min-level", Kind::Level, Default::Nothing);
+    /// The highest level of experience with which one may enter, or the highest number of a
+    /// placeholder.
+    ENTRY_MAX_LEVEL = About::new("entry-max-level", Kind::Level, Default::Nothing);
+    /// The permission one needs to enter.
+    ENTRY_PERMISSION = About::new("entry-permission", Kind::Permission, Default::Nothing);
+    /// The permission that keeps one out, unless `entry-permission` is set as well.
+    ENTRY_DENY_PERMISSION = About::new("entry-deny-permission", Kind::Permission, Default::Nothing);
+    /// How many players may be inside before nobody else gets in; 0 for any number.
+    PLAYER_COUNT_LIMIT = About::new("player-count-limit", Kind::Count, Default::Nothing);
     /// Sounds for whoever is inside.
     PLAY_SOUNDS = About::new("play-sounds", Kind::List(Entries::Sounds), Default::Nothing);
 }
@@ -79,10 +90,6 @@ const LATER: &[&str] = &[
     "disable-collision",
     "disable-completely",
     "disable-throw",
-    "entry-deny-permission",
-    "entry-max-level",
-    "entry-min-level",
-    "entry-permission",
     "fly",
     "fly-speed",
     "give-effects",
@@ -92,7 +99,6 @@ const LATER: &[&str] = &[
     "keep-exp",
     "keep-inventory",
     "permit-workbenches",
-    "player-count-limit",
     "walk-speed",
     "worldedit",
 ];

@@ -300,7 +300,8 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         ),
         &cuboid(
             "far",
-            ", flags: {teleport: {world: moon, x: 1.5, y: 2.0, z: 3.0}}",
+            ", flags: {teleport: {world: moon, x: 1.5, y: 2.0, z: 3.0}, \
+             entry-max-level: 9 %wgefp_players_in_region_inn%}",
         ),
         &cuboid(
             "odd",
@@ -372,6 +373,12 @@ fn regions_come_with_everything_and_their_losses_are_named() {
     assert!(!odd.has(crate::flag::COMMAND_ON_ENTRY));
     let joins = odd.get(crate::flag::JOIN_LOCATION);
     assert!(matches!(joins, Some(Value::Place(place)) if &*place.world == "world"));
+    let far = &region(all, "far").unwrap().flags;
+    let most = far
+        .get(crate::flag::ENTRY_MAX_LEVEL)
+        .map(|level| level.to_string());
+    let ours = "9 %soulguard_players_in_region_inn%";
+    assert_eq!(most.as_deref(), Some(ours));
 }
 
 #[test]

@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use soulshale_plugin::Action as EntityAction;
 use soulshale_plugin::abi::{item_stack, worlds::explode_flag};
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::services::{self, Action, Contract};
+use soulshale_plugin::services::{self, Action, Contract, ServicePriority};
 use soulshale_plugin::{
     BlockPos, Concurrent, Ctx, Owner, Vec3, World, WorldHandle, info, raw, scheduler,
 };
@@ -251,6 +251,8 @@ impl ConcurrentPlugin for Neighbour {
             given.reply(&Text::plain(format!("neighbour: {text}")))?;
             Ok(1)
         });
+        let nine = |_, name: &str| (name == "nine").then(|| "9".to_owned());
+        services::register_placeholders("neighbour", ServicePriority::Normal, nine)?;
         load.command(Command::literal("neighbour").requires_level(2).then(line))?;
         Ok(Self {
             cancelled: Mutex::default(),

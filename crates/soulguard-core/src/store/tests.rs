@@ -10,7 +10,7 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit::testing::{Rng, folder};
 
 use super::*;
-use crate::flag::{self, Flag, GameMode, Group, Kind, Place, State, Value, Weather};
+use crate::flag::{self, Flag, GameMode, Group, Kind, Level, Place, State, Value, Weather};
 use crate::region::{Person, Prism, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -364,6 +364,12 @@ fn random_value(random: &mut Rng, kind: Kind) -> Option<Value> {
             yaw: 0.1,
             pitch: -90.0,
         })),
+        Kind::Level => Value::Level(Arc::new(Level {
+            number: random.below(100).into(),
+            of: (random.below(2) == 0).then(|| "%player_level%".into()),
+        })),
+        Kind::Permission => Value::Text("vip.'area'".into()),
+        Kind::Count => Value::Whole(random.below(100).cast_signed()),
         Kind::List(entries) => {
             let texts: Vec<_> = (0..random.below(4)).map(|_| text(random)).collect();
             Value::list(entries, texts.iter().map(String::as_str)).ok()?

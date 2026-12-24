@@ -8,6 +8,7 @@ mod contract;
 #[cfg(test)]
 mod crash;
 mod deeds;
+mod entering;
 mod grants;
 mod handler;
 mod identity;

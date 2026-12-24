@@ -22,6 +22,7 @@ use crate::around::{self, Around};
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
+use crate::entering::Entering;
 use crate::handler::Causes;
 use crate::identity::Known;
 use crate::journal::Journal;
@@ -168,9 +169,10 @@ impl ConcurrentPlugin for SoulGuard {
             walks,
             events,
             passing: Passing::default(),
+            entering: Entering::default(),
         };
         worlds.follow_with(movement.clone());
-        worlds.answer_with(contract::contract(bypass.clone()));
+        worlds.answer_with(contract::contract(movement.clone()));
         placeholders::register(bypass.clone())?;
         let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
         listen(load)?;

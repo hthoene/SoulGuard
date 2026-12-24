@@ -13,6 +13,7 @@ pub mod access;
 mod beings;
 mod blocks;
 pub mod chat;
+pub mod entering;
 mod explosions;
 mod extra;
 mod fighting;

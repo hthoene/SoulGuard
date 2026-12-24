@@ -1,8 +1,11 @@
-"""The extra flags of docs/extra-flags.md. Part of `server.py test`, on two servers of its own: `Trial` has
-the switches, each once where it is deny and once in the open, `Ways` commands, teleports and sounds.
+"""The extra flags of docs/extra-flags.md. Part of `server.py test`, on three servers of its own: `Trial` has
+the switches, each once where it is deny and once in the open, `Ways` commands, teleports and sounds, `Doors`
+who may enter.
 """
 
 import time
+
+from trial_neighbour import install
 
 SETTINGS = "refusals.repeat-after-ms = 0\nrefusals.repeat-entry-after-ms = 0\n"
 Y = -60
@@ -466,3 +469,240 @@ class Ways(Trial):
 
         done = self.says(again, "welcome")
         self.check(self.arrives(WELCOME + 5.5) and done == [0], f"join-location, without the commands there: {self.x()}, {done}")
+
+
+ROOKIE, VETERAN, OWNERS, GHOST, VIP, BANNED, DUO, FULL, BOTH = range(100, 280, 20)
+DOORS = f"""regions:
+  veteran: {{{box(VETERAN)}, flags: {{entry-min-level: 5 XP}}}}
+  rookie: {{{box(ROOKIE)}, flags: {{entry-max-level: 5 XP, entry-deny-message: 'Only for beginners'}}}}
+  owners: {{{box(OWNERS)}, flags: {{entry-min-level: '1 %soulguard_region_count%'}}}}
+  ghost: {{{box(GHOST)}, flags: {{entry-max-level: '9 %nobody_says_this%'}}}}
+  vip: {{{box(VIP)}, flags: {{entry-permission: trial.vip}}}}
+  banned: {{{box(BANNED)}, flags: {{entry-deny-permission: trial.bad}}}}
+  both: {{{box(BOTH)}, flags: {{entry-permission: trial.vip, entry-deny-permission: trial.bad}}}}
+  duo: {{{box(DUO)}, flags: {{player-count-limit: '1'}}}}
+  full: {{{box(FULL)}, members: {{players: [ben]}}, flags: {{player-count-limit: '0'}}}}
+"""
+COUNT = "%soulguard_players_in_region_duo%"
+IS_FULL = "This place is full: no more than 1 players may be here."
+
+
+class Doors(Ways):
+    """Who may enter."""
+
+    def run(self):
+        self.server = self.new_server(self.wasm, trial="-doors")
+        plugins = self.server.folder / "plugins"
+        self.config = next(plugins.rglob("config.toml"))
+        self.server.stop()
+        install(plugins)
+        self.config.write_text(SETTINGS + "regions.region-events = true\n")
+        world = self.config.parent / "worlds/world"
+        world.mkdir(parents=True, exist_ok=True)
+        (world / "regions.yml").write_text(DOORS)
+        self.server = self.new_server(self.wasm, again=True, trial="-doors")
+        wrong = [line for line in self.server.lines if "regions.yml:" in line]
+        self.check(not wrong, f"all values are read: {wrong}")
+        self.server.ask(f"forceload add 0 0 {BOTH + 19} 19", "force loaded")
+        while not self.is_so(f"if loaded {BOTH + 19} 0 19"):
+            time.sleep(0.1)
+        self.ben, self.anna = self.new_player(self.server, "Ben"), self.new_player(self.server, "Anna")
+        self.levels()
+        self.inside()
+        self.other_ways()
+        self.placeholders()
+        self.permissions()
+        self.limit()
+        self.at_once()
+        self.cancelled()
+        self.joins()
+        self.at_rest(world / "regions.yml", ("Step", "Teleport", "Ride", "Moved", "Arrive"))
+        self.server.stop()
+        if self.failed:
+            raise SystemExit(f"{len(self.failed)} of the extra flags: {self.failed}")
+
+    def ask(self, line):
+        """What another plugin gets to know."""
+        return self.server.ask(f"neighbour {line}", "neighbour:").split("neighbour:", 1)[1].strip()
+
+    def x(self, player=None):
+        name = (player or self.ben).name
+        return float(self.server.ask(f"data get entity {name} Pos[0]", "entity data: ").rsplit(" ", 1)[1].rstrip("d"))
+
+    def level(self, level):
+        self.server.ask(f"xp set Ben {level} levels", "experience levels")
+
+    def walks(self, dx, player=None):
+        """What somebody reads who walks so far, each line once, and where they are then."""
+        player = player or self.ben
+        start = len(player.heard)
+        player.send(f"walk {0.25 if dx > 0 else -0.25} 0 {round(abs(dx) / 0.25)}")
+        player.wait_for("walked", start)
+        player.settle()
+        time.sleep(0.1)
+        told = dict.fromkeys(text[5:].removeprefix("Protected! ") for text in player.heard[start:] if text.startswith("chat ") and "chat.type" not in text)
+        return list(told), self.x(player)
+
+    def comes(self, x):
+        """What Ben reads who walks into the region at x, and whether they are inside."""
+        self.out(x - 1.5)
+        told, at = self.walks(3)
+        return told, at > x
+
+    def levels(self):
+        done = []
+        for level in (4, 5, 6):
+            self.level(level)
+            done.append((self.comes(VETERAN), self.comes(ROOKIE)))
+        comes_in, stays = ([], True), (["Only for beginners"], False)
+        few = (["You need level 5 to enter this place, and you have level 4."], False)
+        self.check(done == [(few, comes_in), (comes_in, comes_in), (comes_in, stays)], f"levels: {done}")
+        self.server.ask("rg flag -w world rookie entry-deny-message", "is no longer set")
+        told, _ = self.comes(ROOKIE)
+        self.check(told == ["You may enter this place only up to level 5, and you have level 6."], f"and what is told: {told}")
+        self.server.ask("op Ben", "operator")
+        self.check(self.comes(ROOKIE) == comes_in, "nobody holds up who has the bypass")
+        self.server.ask("deop Ben", "operator")
+
+    def inside(self):
+        self.level(5)
+        self.out(VETERAN + 5.5)
+        self.level(4)
+        told, x = self.walks(3)
+        self.check(len(told) == 1 and VETERAN + 5 < x < VETERAN + 6.5, f"who loses the level inside comes no deeper: {told}, {x}")
+        self.level(5)
+        self.out(VETERAN + 0.5)
+        self.level(4)
+        told, x = self.walks(-3)
+        self.check(not told and x < VETERAN, f"but out: {told}, {x}")
+
+    def jumps(self, x):
+        """What Ben reads who is teleported there, and whether they are there."""
+        self.out()
+        start = len(self.ben.heard)
+        self.server.say(f"tp Ben {x + 5.5} {Y} 5.5")
+        time.sleep(0.4)
+        told = [text[5:] for text in self.ben.heard[start:] if text.startswith("chat ") and "chat.type" not in text]
+        return len(told), abs(self.x() - x - 5.5) < 0.5
+
+    def rides(self, x):
+        """Whether Ben gets in with a boat."""
+        self.out(x - 3.5)
+        # Until then others can come into view.
+        time.sleep(0.4)
+        start = len(self.ben.heard)
+        self.server.ask(f"summon oak_boat {x - 1.5} {Y} 5.5", "Summoned")
+        self.ben.do(f"touch main {self.ben.wait_for('being', start).split()[0]}")
+        does_ride = self.is_so("as Ben on vehicle if entity @s[type=oak_boat]")
+        for step in range(1, 11):
+            self.ben.do(f"drive {x - 1.5 + step * 0.4} {Y} 5.5")
+        is_inside = self.x() > x
+        self.server.say("kill @e[type=oak_boat]")
+        self.out()
+        return does_ride, is_inside
+
+    def other_ways(self):
+        self.level(4)
+        done = self.jumps(VETERAN), self.rides(VETERAN)
+        self.check(done == ((1, False), (True, False)), f"nor by teleport or boat: {done}")
+        self.level(5)
+        done = self.jumps(VETERAN), self.rides(VETERAN)
+        self.check(done == ((0, True), (True, True)), f"with the level both work: {done}")
+
+    def placeholders(self):
+        few = (["You need at least 1 to enter this place, and you have 0."], False)
+        done = self.comes(OWNERS)
+        self.check(done == few, f"a placeholder counts instead of the level: {done}")
+        self.server.ask("rg addowner -w world full Ben", "full")
+        # The answer counts for a second.
+        time.sleep(1.1)
+        done = self.comes(OWNERS)
+        self.check(done == ([], True), f"and is asked again: {done}")
+        start = len(self.server.lines)
+        done = self.comes(GHOST), self.comes(GHOST)
+        unknown = (["It cannot be said right now whether you may enter this place."], False)
+        named = [line for line in self.server.lines[start:] if "%nobody_says_this%" in line]
+        self.check(done == (unknown, unknown) and len(named) == 1, f"one nobody answers refuses and is named once: {done}, {named}")
+        self.server.ask("rg flag -w world ghost entry-max-level 9 %neighbour_nine%", "is now")
+        done = self.comes(GHOST)
+        self.check(done == ([], True), f"other plugins can say the number: {done}")
+
+    def permissions(self):
+        lacks = (["You need the permission trial.vip to enter this place."], False)
+        has = (["With the permission trial.bad you may not enter this place."], False)
+        comes_in = ([], True)
+        done = [self.comes(x) for x in (VIP, BANNED, BOTH)]
+        self.check(done == [lacks, comes_in, lacks], f"without permissions: {done}")
+        answers = [self.ask(f"may Ben enter {x + 5} {Y} 5") for x in (VIP, BANNED)]
+        self.check(answers == ["false", "true"], f"other plugins get the same answer: {answers}")
+        self.ask("grant Ben trial.bad")
+        done = [self.comes(x) for x in (VIP, BANNED, BOTH)]
+        self.check(done == [lacks, has, lacks], f"with the one that keeps out: {done}")
+        self.ask("grant Ben trial.vip")
+        done = [self.comes(x) for x in (VIP, BANNED, BOTH)]
+        self.check(done == [comes_in, has, comes_in], f"with both only the one that lets in counts: {done}")
+
+    def limit(self):
+        self.out()
+        self.anna.go(OPEN + 5.5, Y, 5.5)
+        counts = [self.ask(f"read Ben {COUNT}")]
+        done = [self.comes(DUO)]
+        counts.append(self.ask(f"read Anna {COUNT}"))
+        self.anna.go(DUO - 1.5, Y, 5.5)
+        done.append(self.walks(3, self.anna)[0])
+        done.append(self.walks(1))
+        self.out()
+        counts.append(self.ask(f"read Ben {COUNT}"))
+        done.append(self.walks(3, self.anna)[0])
+        done.append(self.jumps(DUO))
+        x = DUO + 1.5
+        expected = [([], True), [IS_FULL], ([], x + 1), [], (1, False)]
+        self.check(done == expected, f"player-count-limit: {done}")
+        self.check(counts == ["0", "1", "0"], f"and the placeholder: {counts}")
+        self.check(self.comes(FULL) == ([], True), "0 is no limit")
+        self.out()
+        self.anna.go(OPEN + 5.5, Y, 5.5)
+
+    def are_in(self):
+        return sum(self.x(player) > DUO for player in (self.ben, self.anna))
+
+    def at_once(self):
+        found = []
+        for _ in range(5):
+            self.server.say(f"execute as @a run tp @s {DUO + 5.5} {Y} 5.5")
+            time.sleep(0.4)
+            found.append(self.are_in())
+            self.server.say(f"tp @a {DUO - 1.5} {Y} 5.5")
+            time.sleep(0.4)
+            self.ben.settle(), self.anna.settle()
+            starts = [(player, len(player.heard)) for player in (self.ben, self.anna)]
+            for player, _ in starts:
+                player.send("walk 0.25 0 12")
+            for player, start in starts:
+                player.wait_for("walked", start)
+                player.settle()
+            found.append(self.are_in())
+            self.server.say(f"tp @a {OPEN + 5.5} {Y} 5.5")
+            time.sleep(0.4)
+        self.check(found == [1] * 10, f"of two at once only one comes in: {found}")
+
+    def cancelled(self):
+        self.ask("cancel soulguard:cross")
+        _, is_inside = self.comes(DUO)
+        self.ask("cancel nothing")
+        self.anna.go(DUO - 1.5, Y, 5.5)
+        told, x = self.walks(3, self.anna)
+        self.check(not is_inside and not told and x > DUO, f"whom another plugin holds up takes no place: {is_inside}, {told}, {x}")
+        self.anna.go(OPEN + 5.5, Y, 5.5)
+
+    def joins(self):
+        self.out(DUO + 5.5)
+        self.ben.leave()
+        self.server.wait_for("Ben lost connection", 10)
+        self.anna.go(DUO + 2.5, Y, 5.5)
+        self.ben = self.new_player(self.server, "Ben")
+        count = self.ask(f"read Ben {COUNT}")
+        self.check(count == "2" and self.x() > DUO, f"who joins inside is in, however many there are: {count}")
+        self.out()
+        told, is_inside = self.comes(DUO)
+        self.check((told, is_inside) == ([IS_FULL], False), f"and counts like all others: {told}")

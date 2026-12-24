@@ -40,7 +40,7 @@ This works from any thread. It asks whichever protection plugins there are, and 
 | `Break`, `Place` | as if the player broke or placed a block there: the flags `block-break`, `block-place`, `build` and `passthrough`, members, priority |
 | `Interact` | as if the player used a door or a button there: `interact` and `use`. The question does not name the block, so the answer does not cover what is in a chest (`chest-access`) |
 | `Damage` | as if the player hit this being at this place: `pvp` for a player who is online, `damage-animals` for everything else, because the question does not name its kind. The place of the attacker is not part of the question; ask for it as well if `pvp` is to count there |
-| `Enter` | the flag `entry`. The question does not say where the player comes from, so `exit` is not part of it |
+| `Enter` | the flag `entry`, and who may enter by permission, placeholder and number of players ([extra flags](extra-flags.md#29-who-may-enter)). A level of experience is not part of it, because the server tells it only where the player ticks; the step itself asks for it. The question does not say where the player comes from, so `exit` is not part of it |
 
 - **Without a player** (`None`) the question is about nobody known, who is a stranger in every region.
 - **With the bypass** of a player (`soulguard.region.bypass.<world>`) everything is allowed, except fighting where `pvp` is deny.
@@ -60,6 +60,7 @@ This works from any thread. It asks whichever protection plugins there are, and 
 | `%soulguard_can_build%` | `true` or `false`, the bypass included |
 | `%soulguard_flag_<flag>%` | what the flag comes to for the player here, its default included: `%soulguard_flag_pvp%`, `%soulguard_flag_greeting%`. `_` and `-` are the same in its name |
 | `%soulguard_region_count%` | how many regions of this world the player owns |
+| `%soulguard_players_in_region_<region>%` | how many players are in the region with this name at this moment, in all worlds together; 0 if there is none. The same for every player |
 
 They are empty where there is nothing to say: no region here, a player who is offline, no player at all. The text of an unknown placeholder stays as it is.
 
