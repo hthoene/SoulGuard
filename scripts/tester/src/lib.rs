@@ -10,16 +10,18 @@
 //!   or by itself without asking anybody
 //! - `/neighbour explode <x> <y> <z>`
 //! - `/neighbour cancel <event>` cancels these events from now on; without an event, none
+//! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
+//!   regions do, and hands over the earlier one as they do
 //! - `/neighbour grant <player> <permission>`; it ends when the player leaves
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use soulshale_plugin::Action as EntityAction;
 use soulshale_plugin::abi::{item_stack, worlds::explode_flag};
 use soulshale_plugin::prelude::*;
 use soulshale_plugin::services::{self, Action, Contract};
 use soulshale_plugin::{
-    BlockPos, Concurrent, Owner, Vec3, World, WorldHandle, info, raw, scheduler,
+    BlockPos, Concurrent, Ctx, Owner, Vec3, World, WorldHandle, info, raw, scheduler,
 };
 
 const EVENTS: [&str; 4] = [
@@ -29,9 +31,85 @@ const EVENTS: [&str; 4] = [
     "soulguard:pvp",
 ];
 
+/// In which plugins that change a game mode for a while talk to each other.
+const EFFECT: &str = "soulkit:effect";
+const MODES: [&str; 4] = ["survival", "creative", "adventure", "spectator"];
+
 struct Neighbour {
     /// The name of the event that is cancelled.
     cancelled: Mutex<String>,
+    effect: u32,
+    held: Arc<Mutex<Option<Held>>>,
+}
+
+/// The game mode set for one player.
+#[derive(Clone, Copy)]
+struct Held {
+    player: Uuid,
+    mode: i64,
+    /// `None` if it lies with the other plugin.
+    earlier: Option<i64>,
+}
+
+fn mode(name: &str) -> Option<i64> {
+    let at = MODES.iter().position(|mode| *mode == name)?;
+    i64::try_from(at).ok()
+}
+
+/// Another plugin says something about a game mode. Answers whether it is taken.
+fn hear(neighbour: &Neighbour, ctx: &Ctx<'_>, data: &[u8]) -> Result<bool> {
+    let text = String::from_utf8_lossy(data);
+    let mut held = neighbour.held.lock().unwrap();
+    let Some(ours) = held.as_mut().filter(|held| {
+        let player = format!("{:032x} game-mode ", held.player.to_u128());
+        text.starts_with(&player)
+    }) else {
+        return Ok(false);
+    };
+    if let Some((_, given)) = text.split_once(" ends") {
+        ours.earlier = ours.earlier.or(mode(given.trim()));
+        let (player, mode) = (ours.player, ours.mode);
+        drop(held);
+        ctx.player(player).set_game_mode(mode)?;
+    }
+    Ok(true)
+}
+
+fn hold(neighbour: &Neighbour, player: Uuid, mode: i64) -> Result<()> {
+    let (effect, held) = (neighbour.effect, neighbour.held.clone());
+    scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
+        let present = ctx.player(player).game_mode()?;
+        let word = format!("{:032x} game-mode begins", player.to_u128());
+        let is_taken = ctx.fire(effect, word.as_bytes())?;
+        info!("heard hold: taken={is_taken}");
+        let earlier = (!is_taken).then_some(present);
+        *held.lock().unwrap() = Some(Held {
+            player,
+            mode,
+            earlier,
+        });
+        ctx.player(player).set_game_mode(mode)
+    })?;
+    Ok(())
+}
+
+fn release(neighbour: &Neighbour) -> Result<()> {
+    let Some(held) = neighbour.held.lock().unwrap().take() else {
+        return Ok(());
+    };
+    let effect = neighbour.effect;
+    scheduler::run_on(Owner::of_entity(held.player), 0, move |ctx| {
+        let earlier = held.earlier.and_then(|mode| MODES.get(mode as usize));
+        let earlier = earlier.map_or_else(String::new, |mode| format!(" {mode}"));
+        let word = format!("{:032x} game-mode ends{earlier}", held.player.to_u128());
+        let is_taken = ctx.fire(effect, word.as_bytes())?;
+        info!("heard release: taken={is_taken}");
+        match held.earlier {
+            Some(mode) if !is_taken => ctx.player(held.player).set_game_mode(mode),
+            _ => Ok(()),
+        }
+    })?;
+    Ok(())
 }
 
 fn player(name: &str) -> Result<Option<Uuid>> {
@@ -126,6 +204,17 @@ fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
             rest.clone_into(&mut neighbour.cancelled.lock().unwrap());
             rest.to_owned()
         }
+        "hold" => {
+            let Some(mode) = mode(second) else {
+                return Ok(format!("no game mode: {second}"));
+            };
+            hold(neighbour, Player::find(first)?.uuid(), mode)?;
+            "holds".to_owned()
+        }
+        "release" => {
+            release(neighbour)?;
+            "released".to_owned()
+        }
         "grant" => {
             raw::commands::grant(Player::find(first)?.uuid(), second, true, 0)?;
             second.to_owned()
@@ -148,6 +237,14 @@ impl ConcurrentPlugin for Neighbour {
                 Ok(())
             })?;
         }
+        load.on_custom(EFFECT)?
+            .ignore_cancelled()
+            .handle(|this, ctx, event| {
+                if hear(this, ctx, event.data())? {
+                    event.cancel();
+                }
+                Ok(())
+            })?;
         let line = Command::argument("line", ArgType::GreedyString).executes(|this, _, given| {
             let text = answer(this, given.string("line").unwrap_or_default())?;
             given.reply(&Text::plain(format!("neighbour: {text}")))?;
@@ -156,6 +253,8 @@ impl ConcurrentPlugin for Neighbour {
         load.command(Command::literal("neighbour").requires_level(2).then(line))?;
         Ok(Self {
             cancelled: Mutex::default(),
+            effect: load.event_kind(EFFECT)?,
+            held: Arc::default(),
         })
     }
 }

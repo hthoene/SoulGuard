@@ -146,12 +146,12 @@ class Trial:
         self.check("Ben" not in self.ops(), "Ben is no operator after joining")
         self.server.ask("op Ben", "operator")
         for line in ("/op Kim", "/minecraft:op Kim", "/execute run op Kim"):
-            told = ben.told(line)
+            told = ben.told(line, answers=True)
             is_told = told == ["Protected! Operators can only be made in the console here."]
             self.check(is_told and "Kim" not in self.ops(), f"nobody is made an operator by {line}: {told}")
-        told = ben.told("/rg define -g inn")
+        told = ben.told("/rg define -g inn", answers=True)
         self.check(len(told) >= 1 and "inn is a" not in told[0], f"an operator has no permissions of ours: {told}")
-        told = ben.told("/rg remove home")
+        told = ben.told("/rg remove home", answers=True)
         self.check(self.is_there("home"), f"nor those for a single region: {told}")
         self.breaks("an operator without permissions is held up", False)
 

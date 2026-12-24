@@ -22,6 +22,13 @@ Y, Z = -60, 3.5
 TEST = r"Test (passed|failed)"
 
 
+def install(plugins):
+    """Puts the other plugin beside SoulGuard."""
+    (plugins / "neighbour").mkdir()
+    shutil.copy(ROOT / "scripts/tester/plugin.toml", plugins / "neighbour")
+    shutil.copy(TARGET / "tester/debug/libneighbour.so", plugins / "neighbour")
+
+
 class Trial:
     def __init__(self, wasm, new_server, new_player, report):
         self.wasm, self.build = wasm, "WASM" if wasm else "native"
@@ -43,9 +50,7 @@ class Trial:
         config.write_text(settings.replace("\nregion-events = false\n", "\nregion-events = true\n"))
         self.file = config.parent / "worlds/world/regions.yml"
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        (plugins / "neighbour").mkdir()
-        shutil.copy(ROOT / "scripts/tester/plugin.toml", plugins / "neighbour")
-        shutil.copy(TARGET / "tester/debug/libneighbour.so", plugins / "neighbour")
+        install(plugins)
         editor = os.environ.get("SOULEDIT")
         if editor:
             package = pathlib.Path(editor) / f"souledit.{'wasm' if self.wasm else 'soul'}"

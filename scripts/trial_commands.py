@@ -71,7 +71,8 @@ class Trial:
     def hurt(self, name, kind="generic"):
         """How much a hit of three hearts takes."""
         self.server.say(f"effect give {name} instant_health 1 10")
-        time.sleep(0.7)
+        # Nobody is hurt twice within ten ticks, and ticks can be slow.
+        time.sleep(1.5)
         before = self.number(name, "Health")
         self.server.ask(f"damage {name} 6 minecraft:{kind}", "damage|invulnerable")
         return before - self.number(name, "Health")
@@ -103,9 +104,15 @@ class Trial:
         self.says("soulguard reload", r"world is loaded\. Regions: 1\.")
         self.says("rg info -w world home", r"Priority: 3|priority 3")
 
+    @staticmethod
+    def look(player, line):
+        """Looks there and waits until the server knows, for a command can overtake it."""
+        player.do(line)
+        time.sleep(0.5)
+
     def why(self):
         """What is asked and decided for the block and the player in the crosshairs."""
-        self.anna.do("look 0 90")
+        self.look(self.anna, "look 0 90")
         title = r"minecraft:grass_block at 4, -61, 2 in world, for {}"
         place = r"home \(priority 3\)"
         no = rf"no\. Not a member of {place}\."
@@ -115,13 +122,13 @@ class Trial:
         )
         excepted = r"\s*It happens all the same: .*Anna.*"
         self.types(self.anna, "/wg debug testbreak", title.format("Anna"), f"Break: {no}", excepted)
-        self.anna.do("look 0 0")
+        self.look(self.anna, "look 0 0")
         flag = rf"no\. pvp is deny in {place}\."
         victim = r"minecraft:player at 4, -60, 5 in world, for {}"
         self.types(self.anna, "/soulguard why hurt", victim.format("Anna"), f"Hurt: {flag}")
-        self.anna.do("look 0 -90")
+        self.look(self.anna, "look 0 -90")
         self.types(self.anna, "/soulguard why", r"Nothing is in the crosshairs within 20 blocks\.")
-        self.kim.do("look 0 90")
+        self.look(self.kim, "look 0 90")
         self.types(
             self.anna, "/soulguard why KimA place -t", r"minecraft:grass_block at 4, -61, 5 in world, for KimA",
             f"Place a block there: {no}",

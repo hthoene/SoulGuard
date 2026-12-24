@@ -957,7 +957,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Files | `regions.yml`, settings, import | read what was written; random and damaged files: no panic, bounded memory, world closed; writing cut off after every step leaves a whole file |
 | Commands | each command | line, expected change and answer, as in SoulEdit |
 | Memory | | counting allocator: a question requests none; 50,000 regions stay below the target |
-| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle; the cases of [known tricks](known-tricks.md#3-cases-for-the-server-test) |
+| On a real server | that events arrive and refusing works, both builds | `scripts/server.py test` with bots: break, place, open, hit, walk, restart, stop in the middle; `scripts/server.py tricks` with the cases of [known tricks](known-tricks.md#3-cases-for-the-server-test) |
 
 ### 9.2 The early trial (G2)
 
@@ -1025,21 +1025,32 @@ From section 19 of the specification, for the reference machine. All are goals *
 
 **What walking costs on a server (S6)** (native, beta.38, 200 scripted players who walk without crossing a border, `entry` and `greeting` in use, load 27 to 50 on 32 cores; time inside the handlers, the clock included): PLAYER_MOVE 0.1 µs per packet with the regions elsewhere and 0.15 µs inside three of them, PLAYERS_MOVED 0.1 µs per player. Together 0.04 to 0.05 ms per tick, so 0.1 to 0.13 ms for 500 players; at the higher load up to twice that. The time of a whole tick varied by several ms with and without the handlers, so no difference could be seen there.
 
+**What a server with 50,000 regions pays for machines (S4, S5, S13)** (`scripts/server.py costs`, beta.38; four regions on top of each other at every block of the machines, a border every three blocks, 128 stripes times four layers in one place, which is much denser than usual). "In all" is SoulGuard, the calls it makes and what Soulshale does to deliver the event, compared with handlers at rest. Time is processor time of the whole program, the median of six pairs at load 82 on 32 cores, so it is rough; instructions come from callgrind and do not depend on the load.
+
+| | Native, in all | Native, instructions | WASM, in all |
+|---|---|---|---|
+| One hopper event | 3.7 µs | 20,500 in all, 9,400 of them in the handler and its calls | 6.1 µs, 35,000 instructions |
+| One piston event | 1.8 µs | 5,900 in the handler and its calls | 4.1 µs |
+| Flowing water, 40 ticks | 2.5 ms, within the noise (−5.8 to 6.1) | not usable: the same run differed by more without regions | 6.4 ms (4.0 to 7.3) |
+| One explosion of 1,000 blocks | 2.3 ms, within the noise (0 to 4.3) | 1,150 for each block in the handler, from an explosion of 488 | within the noise |
+| One step of a player, regions as common as in the rest of the world | | 912 for PLAYER_MOVE, 357 for each player in PLAYERS_MOVED | |
+
+
 | | Target | Measured by |
 |---|---|---|
 | S1 no regions, default settings | 0 handlers awake except joining, leaving and worlds; no task; not registered as protection plugin; tick time with and without SoulGuard equal within the noise | count of awake handlers in a test; server |
 | S2 one question, 50,000 regions, no region here | 0.1 µs | benchmark, places at random so that the caches are cold |
 | S3 the same with up to four regions | 0.3 µs | the same |
-| S4 5,000 questions per tick from pistons, fluids, hoppers | 1.5 ms over all threads, the calls by Soulshale included. After G8: 0.6 ms for fluids, about 4 ms for pistons (9.3 above, on a loaded machine). In G2 Soulshale's part alone took about 1.3 µs for a hopper, so 6.5 ms for 5,000 of them: **out of reach for hoppers until the event gets cheaper** | server with machines at a border |
-| S5 explosion of 1,000 blocks | 0.1 ms more | benchmark, server |
-| S6 500 players walking, `entry` in use | 0.1 ms per tick | benchmark of the rule; server with bots |
+| S4 5,000 questions per tick from pistons, fluids, hoppers | 1.5 ms over all threads, the calls by Soulshale included. Fluids: 0.6 ms, met. **Pistons: missed**, 4 to 9 ms for 5,000 events. **Hoppers: missed**, 18 ms for 5,000 events where four regions overlap; more than half of the instructions are Soulshale's delivery, so our part alone cannot reach the target | server with machines at a border |
+| S5 explosion of 1,000 blocks | 0.1 ms more. Met with up to 20 regions around it; **missed where borders lie so close that each block is decided on its own**: about 0.7 ms with 150 regions | benchmark, server |
+| S6 500 players walking, `entry` in use | 0.1 ms per tick. Just about met: 0.1 to 0.13 ms, from 200 players | benchmark of the rule; server with bots |
 | S7 `may_area`, 131,072 blocks, ten regions | 0.2 ms; no region: 1 µs | benchmark |
 | S8 changing a region or flag among 50,000 | 1 ms on the calling thread; counts for the next question | benchmark |
 | S9 reading 50,000 regions | 1 s | benchmark |
 | S10 memory for them | 20 MB | counting allocator |
 | S11 saving them | nothing on a tick; below 1 MB of additional memory | counting allocator, server |
 | S12 memory requested by a question | none with up to 16 regions at a place | test |
-| S13 WASM | at most five times the time per event, no call above 25 ms | server |
+| S13 WASM | at most five times the time per event: met, 1.7 times for hoppers and 2.3 times for pistons. No call above 25 ms: not measured yet | server |
 | S14 one whole check, from the handler's first line to its answer, 50,000 regions, up to four here | below 1 µs, 0.35 µs expected; no memory requested; without Soulshale's own calls | benchmark with recorded events |
 | S15 the shared part alone, with rules that permit everything | 0.05 µs; at rest nothing: S1 holds with it | benchmark; S1 |
 
