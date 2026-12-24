@@ -9,7 +9,8 @@ usage: server.py run [--wasm]                     starts it with its console; `s
                                                   side; takes minutes
        server.py costs [--native|--wasm] [<what>...]
                                                   what 50,000 regions cost machines, explosions and
-                                                  walking players, counted in instructions with valgrind
+                                                  walking players: native in instructions, with
+                                                  valgrind, WASM and with CLOCK=1 in time
        server.py crash                            what stays refused while the WASM build starts
                                                   again after a crash
        server.py measure [--wasm] <command>...    tick time and peak memory after each command

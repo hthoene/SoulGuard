@@ -875,15 +875,15 @@ From section 19 of the specification, for the reference machine. All are goals *
 
 **What walking costs on a server (S6)** (native, beta.38, 200 scripted players who walk without crossing a border, `entry` and `greeting` in use, load 27 to 50 on 32 cores; time inside the handlers, the clock included): PLAYER_MOVE 0.1 µs per packet with the regions elsewhere and 0.15 µs inside three of them, PLAYERS_MOVED 0.1 µs per player. Together 0.04 to 0.05 ms per tick, so 0.1 to 0.13 ms for 500 players; at the higher load up to twice that. The time of a whole tick varied by several ms with and without the handlers, so no difference could be seen there.
 
-**What a server with 50,000 regions pays for machines (S4, S5, S13)** (`scripts/server.py costs`, beta.38; four regions on top of each other at every block of the machines, a border every three blocks, 128 stripes times four layers in one place, which is much denser than usual). "In all" is SoulGuard, the calls it makes and what Soulshale does to deliver the event, compared with handlers at rest. Time is processor time of the whole program, the median of six pairs at load 82 on 32 cores, so it is rough; instructions come from callgrind and do not depend on the load.
+**What a server with 50,000 regions pays for machines (S4, S5, S13)** (`scripts/server.py costs`, beta.39; four regions on top of each other at every block of the machines, a border every three blocks, 128 stripes times four layers in one place, which is much denser than usual). "In all" is SoulGuard, the calls it makes and what Soulshale does to deliver the event, compared with handlers at rest. Time is processor time of the whole program, the median of six pairs at load 78 to 100 on 32 cores, so it is rough; instructions come from callgrind and do not depend on the load. The WASM build has times only: under valgrind its layer 0.1.4 crashes in the first call that takes long.
 
 | | Native, in all | Native, instructions | WASM, in all |
 |---|---|---|---|
-| One hopper event | 3.7 µs | 20,500 in all, 9,400 of them in the handler and its calls | 6.1 µs, 35,000 instructions |
-| One piston event | 1.8 µs | 5,900 in the handler and its calls | 4.1 µs |
-| Flowing water, 40 ticks | 2.5 ms, within the noise (−5.8 to 6.1) | not usable: the same run differed by more without regions | 6.4 ms (4.0 to 7.3) |
-| One explosion of 1,000 blocks | 2.3 ms, within the noise (0 to 4.3) | 1,150 for each block in the handler, from an explosion of 488 | within the noise |
-| One step of a player, regions as common as in the rest of the world | | 912 for PLAYER_MOVE, 357 for each player in PLAYERS_MOVED | |
+| One hopper event | 3.5 µs | 19,700 in all, 8,100 of them in the handler and its calls | 7.1 µs |
+| One piston event | 1.5 µs | 5,700 in the handler and its calls | 4.8 µs |
+| Flowing water, 40 ticks | 0.9 ms, within the noise (−2.5 to 8.1) | 2,300 for each BLOCK_FLUID_FLOW in the handler | 10.9 ms (5.0 to 17.9) |
+| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 1,290 for each block in the handler | 1.8 ms, within the noise (0 to 6.2) |
+| One step of a player, regions as common as in the rest of the world | | 470 for PLAYER_MOVE, 330 for each player in PLAYERS_MOVED | |
 
 
 | | Target | Measured by |
