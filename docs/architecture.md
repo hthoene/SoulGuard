@@ -685,8 +685,9 @@ plugins/soulguard/
 | Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names nobody; the subject is unknown, so protected water stays, also for members |
 | Who cracks brittle ice | no event while it cracks, and BLOCK_FADE without the player when it breaks |
 | Who lit the TNT inside a sulfur cube | no TNT_PRIME, and ENTITY_EXPLODE names the cube only; the subject is unknown |
-| Refusing a click on a block but not the item in the hand; the compass of one player; playing out an event | missing; small or rare |
-| Resting handlers and asking for listeners in the SDK | there in `dev` (`Subscription::set_armed`, `has_handlers`), newer than the version SoulKit names (`v0.1.0-beta.37`) |
+| The compass of one player; playing out an event | missing; small or rare |
+| Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
+| Resting handlers and asking for listeners in the SDK | there (`Subscription::set_armed`, `has_handlers`) |
 
 What waits is handled as the specification says: a tree that could cross a border does not grow; flags without an event can be set and the answer says that they do nothing yet.
 

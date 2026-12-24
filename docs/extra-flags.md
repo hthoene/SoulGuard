@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a, L8b, L8c, L8e, L8f and L8h (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), chunks that stay loaded, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a to L8h (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -110,7 +110,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `lightning-damage` | state | – | deny: lightning strikes, but does not hurt players. The fire it lights and the damage of that are not part of it. |
 
 - `godmode` and `invincible`: a deny in either one counts first, then an allow in either one. `soulguard.god.override-regions` holds against both.
-- **Keeping one without the other:** with `keep-inventory true` alone no item drops, but experience does, as in the game. With `keep-exp true` alone it is the other way round **[T]**. An item with the curse of vanishing stays, too, as with the game rule.
+- **Keeping one without the other:** with `keep-inventory true` alone no item drops, but experience does, as in the game. With `keep-exp true` alone it is the other way round **[T]**. An item with the curse of vanishing stays, too, as with the game rule. Spectators keep everything, whatever the flags say, as in the game. The choice holds as well for whoever quits while they are dead (but see X7).
 - **false with the game rule on:** in the add-on the items and the experience are gone, neither kept nor dropped **[T]**. Here they drop as without the rule. With the rule off, false changes nothing.
 - `lightning-damage` stands beside `lightning`, which stops the bolt itself, and the setting `player-damage.disable-lightning-damage`, which holds for a world.
 
@@ -125,7 +125,8 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 
 - **Colour:** that of the prefix goes on over name and message until another one comes, as in the add-on **[T]**. Whoever does not want that ends the prefix with `&r` or `&f`.
 - **Whose place counts:** the speaker's, not the reader's **[T]**.
-- **Chat texts** take colours and placeholders like every text of a flag, also those of other plugins. They hold where the chat line is the server's own. A chat plugin that writes its own line wins; it gets both texts from the placeholders `%soulguard_flag_chat-prefix%` and `%soulguard_flag_chat-suffix%`.
+- **The name** in such a line is the one another plugin gives the player, or theirs in the format of their team, as in the server's own line.
+- **Chat texts** take colours and placeholders like every text of a flag, also those of other plugins. They hold where the chat line is the server's own. A chat plugin that writes its own line wins; it gets both texts from the placeholders `%soulguard_flag_chat-prefix%` and `%soulguard_flag_chat-suffix%`. A plugin that only changes the words of a message takes both texts off its line, too (X5). With Soulshale's profile `vanilla` every replaced line reaches the players as a message of the server, because that profile has no type of chat for it.
 - **`give-effects`:** milk, a totem and commands do not take the effect away inside. On leaving it ends, and an effect of the same kind the player had before, stronger or weaker, comes back with the time it has left. That time runs on inside; milk and commands end the earlier effect **[T]**.
 - **Typing it:** the pages of the add-on write `strength:1:false`, the add-on takes only spaces **[T]**. We read both. It writes `minecraft:strength 1 false` to the file.
 - **`blocked-effects`:** an effect the player brings along is taken away and comes back on leaving, with the time left; that runs on inside. One that is given inside does not take hold, wherever it comes from, but comes on leaving if there is time left **[T]**. An effect that is both given and blocked is blocked. Milk that is drunk inside does not end a blocked effect, because the game only tells of effects that are there.
@@ -173,7 +174,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **A name the server does not know** is refused when it is typed, and all of them are named. In a file it stays, does nothing, and the console names it at loading. Both also hold for the lists of beings, `deny-spawn` included.
 - **Whom:** players only. A piston moves a block that `deny-block-…` names **[T]**. Water, mobs and explosions go by the flags they always went by, too **[A]**. Editing tools do not count either: their question names no block (specification, section 20).
 - **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well. If a block opens the menu, its region counts, otherwise that of the player. Menus other plugins open are theirs.
-- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide is not worn, but with beta.38 it still launches its owner in water and rain (section 7).
+- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide neither wears nor launches its owner.
 - **Nothing is lost or doubled:** dropping, picking up, throwing and crafting are refused before the game moves an item. Two drops cannot be held back by any plugin: what has no room any more, such as an item at the cursor above a full inventory, falls to the ground; and so does what somebody has on them when they die.
 - **`deny-item-pickup`** says nothing, because it would do so in every tick for whoever stands on the item.
 - `permit-completely`, an old name of `disable-completely`, is read and written back under the new one. Version 4.4.7 does not know it and leaves it in the file unread **[T]**.
@@ -240,7 +241,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `keep-inventory`, `keep-exp` | `PLAYER_DEATH`: `keep_inventory`, `level_fate`, `experience` | **no,** needs events 1.50 for keeping one without the other | once per death |
 | `item-durability` | `ITEM_DAMAGE`, has a handler | yes | an answer per worn item |
 | `lightning-damage` | `ENTITY_DAMAGE`, has a handler | yes | only for damage by lightning |
-| `chat-prefix`, `-suffix` | `PLAYER_CHAT` with a renderer | yes | once per message and reader |
+| `chat-prefix`, `-suffix` | `PLAYER_CHAT`, whose whole line is replaced (`CHAT_LINE`) | yes | once per message |
 | `give-effects`, `blocked-effects` | `ENTITY_POTION_EFFECT`, `add_effect`, `remove_effect`; the effects somebody has: their NBT | yes | an answer per change of an effect on a player; 3 to 7 µs once on entering |
 | `play-sounds` | `players.sound`, `stop_sound` | yes | on entering |
 | `worldedit` | `may_area` of the protection contract, which may be stricter for tools | **no,** services 1.2 | one more flag per question; asked off the tick |
@@ -359,10 +360,10 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | The flag waits. |
 | **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
-| **X5 Adding to a chat line** | A plugin replaces the whole line or nothing. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
-| **X6 Riptide** | After a refused use beta.38 sends the inventory again, but not that the item is not in use. So the client goes on drawing the trident and launches the player by itself. | `disable-completely` | Read in the code, since a bot launches nobody. The build after beta.38 tells the client (`377c1aaa0`); then nothing is left to do here. |
+| **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
+| **X7 Quitting while dead** | The file of a player keeps what an earlier death chose, and it counts for whoever quits while they are dead and comes back: their levels are doubled, or items and levels are gone. | `keep-inventory`, `keep-exp` | Waits for Soulshale; `scripts/trial_dying.py` says when it is gone. |
 
-None of them blocks a package. Three things come with a newer Soulshale than beta.38: X6, keeping items and experience apart (events 1.50), and the question for whole areas (services 1.2).
+None of them blocks a package. Two things come with a newer Soulshale than beta.38, which SoulGuard needs from now on: keeping items and experience apart (events 1.50), and the question for whole areas (services 1.2).
 
 ## 8. What was observed
 
@@ -391,7 +392,7 @@ E1 to E13 on 2026-12-24 with the published build 4.4.7 on Paper 26.3, WorldGuard
 
 Each can be built, tested and landed on its own and brings its flags, texts, reference, tests and lines in the import with it. A flag that is not built yet stays an unknown flag and is kept.
 
-**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_chunks.py` this one. "Shared" names what goes to SoulKit.
+**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_dying.py` those for dying and chat, `scripts/trial_chunks.py` this one. "Shared" names what goes to SoulKit.
 
 | Package | Flags | Goal | Needs |
 |---|---|---|---|
@@ -399,7 +400,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8a** Frame and switches (done) | `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode` (7) | The section `extra-flags` with `switched-off`; `clear`; the import of `config-wgefp.yml`; the notice about flags that begin to work. Seven flags that only join questions which exist. *Shared: actions of their own for ender chests and, for `nether-portals-also-using`, for going through a portal.* | first release |
 | **L8b** Commands, teleports, sounds (done) | `command-on-…` (2), `console-command-…` (4), `teleport-on-…` (2), `join-location`, `respawn-location`, `play-sounds` (11) | What is entered and left per region; lists of lines with quotes; places in other worlds; chains of teleports that end; commands repeat in the task that exists, sounds in ticks | L8a |
 | **L8c** Effects on players (done) | `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects` (6) | Applied and taken back, safe against crashes. *Shared: flight, speeds and effects in `effect` and its notes on disk; SoulPlots uses the same for flight.* | L8a |
-| **L8d** Dying and chat | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
+| **L8d** Dying and chat (done) | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
 | **L8e** Who may enter (done) | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
 | **L8f** Blocks and mobs by list (done) | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
 | **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
@@ -456,6 +457,7 @@ flowchart LR
 | Values in `regions.yml` in an unexpected form are read or kept | The add-on deletes them. |
 | Placeholders in chat texts, `WATER_BUCKET` in lists of blocks, `nether-portals-also-using` | Additions. |
 | Commands repeat with the server's one clock per second | Speed; the times are whole seconds anyway. |
+| What `deny-item-drops` refuses falls if the player has no room for it | Soulshale and Paper delete it otherwise: data loss. |
 | A chat plugin's own line wins over prefix and suffix | Soulshale lets one plugin write the line; ours must not destroy another one's (X5). |
 | Integrations with other Java plugins are missing | Section 6. |
 | Tags in lists of blocks and items | Addition. |
