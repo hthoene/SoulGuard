@@ -44,6 +44,8 @@ import fights
 import trial_commands
 import trial_crash
 import trial_neighbour
+import trial_permits
+import trial_blacklist
 import trial_settings
 import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
@@ -71,8 +73,8 @@ pause-when-empty-seconds=-1
 CACHE = pathlib.Path(os.environ.get("XDG_CACHE_HOME") or pathlib.Path.home() / ".cache") / "soulshale-plugin-tools"
 START_SECONDS = 120
 STOP_SECONDS = 60
-# How long a player waits for what must not come, after a click on a being and after steps. The
-# server says when it is done with a click on a block.
+# How long a player waits for what must not come, after a click on a being and after steps, before
+# asking the server whether it is done with them. It says so by itself after a click on a block.
 PATIENCE_SECONDS = 0.25
 
 
@@ -282,7 +284,14 @@ class Player:
             time.sleep(0.1)
         else:
             time.sleep(PATIENCE_SECONDS)
+            self.settle()
         return self.heard[start:]
+
+    def settle(self):
+        """Waits until the server has dealt with everything the player did, however busy it is."""
+        start = len(self.heard)
+        self.send("settle")
+        self.wait_for("settled", start)
 
     def told(self, line, answers=False):
         """Does it and answers what the player reads then. `answers`: something comes, however late."""
@@ -329,7 +338,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -598,7 +607,8 @@ def test_tricks(server, anna, ben, check):
         return "passed" in server.ask(f"{around} {condition}", r"Test (passed|failed)")
 
     def prepare(player, before, item):
-        for command in (clean, *before, "kill @e[type=!player,distance=..12]"):
+        # Twice: an animal that has come by drops its meat when it dies.
+        for command in (clean, *before, *["kill @e[type=!player,distance=..12]"] * 2):
             server.say(f"{around} run {command}")
         server.ask(f"item replace entity {player.name} hotbar.0 with {item}", "Replaced")
 
@@ -609,7 +619,7 @@ def test_tricks(server, anna, ben, check):
         is_same = passes(f"if block {same}")
         no_item = passes("unless entity @e[type=item,distance=..12]")
         wanted = [f"Protected! You are not allowed to {what} here."]
-        check(is_same and no_item and told == wanted, f"nothing comes of it to {name}: {told}")
+        check(is_same and no_item and told == wanted, f"nothing comes of it to {name}: {told}, {is_same}, {no_item}")
 
     for player in (anna, ben):
         player.go(x + 0.5, y, z + 0.5)
@@ -859,6 +869,14 @@ def test_settings(wasm):
     trial_settings.Trial(wasm, Server, Player, report).run()
 
 
+def test_blacklist(wasm):
+    trial_blacklist.Trial(wasm, Server, Player, report).run()
+
+
+def test_permits(wasm):
+    trial_permits.Trial(wasm, Server, Player, report).run()
+
+
 def test_commands(wasm):
     trial_commands.Trial(wasm, Server, Player, report).run()
 
@@ -872,7 +890,9 @@ def try_import(server, wasm, config, ask, check):
     # A WASM plugin sees only its own folder.
     old = (config.parent if wasm else server.folder / "plugins") / "WorldGuard"
     settings = "ignition:\n    block-lighter: true\nsummary-on-start: false\n"
-    files = {"config.yml": settings, "worlds/castle/regions.yml": regions(3)}
+    # Nothing else here uses barriers.
+    listed = "[barrier]\non-place=deny\non-fly=deny\n"
+    files = {"config.yml": settings, "worlds/castle/regions.yml": regions(3), "worlds/castle/blacklist.txt": listed}
     for name, text in files.items():
         (old / name).parent.mkdir(parents=True, exist_ok=True)
         (old / name).write_text(text)
@@ -886,6 +906,8 @@ def try_import(server, wasm, config, ask, check):
     ask("soulguard import -w castle=world", r"world: regions taken over: 3\.")
     server.wait_for(r"world: fly: SoulGuard does not know this flag.*town", 10)
     server.wait_for(r"config\.yml:3: summary-on-start: ", 10)
+    server.wait_for(r"world: blacklist taken over, sections: 1\.", 10)
+    server.wait_for(r"blacklist\.txt:3: on-fly: ", 10)
     server.wait_for(r"The whole list is in import-report\.txt", 10)
     check(config.read_text() == before.replace("block-lighter = false", "block-lighter = true"), "one setting changed")
     check("fly: allow" in (config.parent / "worlds/world/regions.yml").read_text(), "the regions are in the file")
@@ -894,6 +916,7 @@ def try_import(server, wasm, config, ask, check):
     ask("soulguard import -f -w castle=world", r"world: regions taken over: 0, here already: 3")
     check({name: (old / name).read_text() for name in files} == files, "the old folder is as it was")
     config.write_text(before)
+    (config.parent / "worlds/world/blacklist.txt").unlink()
     shutil.rmtree(old)
 
 

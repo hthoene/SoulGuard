@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use soulkit::config::{self, Section as _};
-use soulkit::files::Problem;
+use soulkit::files::{self, Problem};
 use soulkit::message::Message;
 
-use super::folder::{Old, OldWorld};
+use super::folder::{Old, OldBlacklist, OldWorld, has_entries};
 use super::options::{Of, values, with};
 use super::regions::{Merged, merge};
+use crate::blacklist;
 use crate::set::RegionSet;
 use crate::settings::{self, AT_START, Settings};
 use crate::store::folder_name;
@@ -30,7 +31,9 @@ pub struct Plan {
     pub without_world: Vec<String>,
     /// The files with settings that change.
     pub settings: Vec<NewSettings>,
-    /// What of the settings is not taken over.
+    /// The blacklists that come over.
+    pub blacklists: Vec<NewBlacklist>,
+    /// What of the settings and blacklists is not taken over.
     pub lost: Vec<Problem>,
 }
 
@@ -60,6 +63,19 @@ pub struct NewSettings {
     path: PathBuf,
     from: Settings,
     to: Settings,
+}
+
+/// A blacklist for a world that has none.
+#[derive(Debug)]
+pub struct NewBlacklist {
+    /// The name of the world.
+    pub world: Arc<str>,
+    /// Our file as problems name it.
+    pub file: String,
+    /// How many sections it has.
+    pub sections: usize,
+    path: PathBuf,
+    text: String,
 }
 
 /// Why nothing can be taken over.
@@ -111,10 +127,13 @@ impl Plan {
             Vec::new()
         });
         let mut worlds = Vec::new();
+        let mut blacklists = Vec::new();
         for (world, here) in &pairs {
-            if let Some(file) = &world.blacklist {
-                let what = Message::new("import.why.blacklist");
-                lost.push(Problem::of(file.clone(), what));
+            if let Some(list) = &world.blacklist {
+                match new_blacklist(list, here, own, &mut lost) {
+                    Ok(list) => blacklists.extend(list),
+                    Err(problem) => problems.push(*problem),
+                }
             }
             match world.load() {
                 Ok(Some(loaded)) => {
@@ -137,6 +156,7 @@ impl Plan {
                 worlds,
                 without_world,
                 settings,
+                blacklists,
                 lost,
             })
         } else {
@@ -164,6 +184,46 @@ impl NewSettings {
         let keys = self.values.iter().map(|(key, _)| key.as_str());
         keys.filter(|key| AT_START.contains(key))
     }
+}
+
+impl NewBlacklist {
+    /// Writes the file. Touches files.
+    pub fn write(&self) -> io::Result<()> {
+        files::write(&self.path, self.text.as_bytes())
+    }
+}
+
+/// A blacklist for a world; `None` if that has one of its own. Lines that are wrong are commented
+/// out, because a file with mistakes would not be read.
+fn new_blacklist(
+    old: &OldBlacklist,
+    here: &World,
+    own: &Path,
+    lost: &mut Vec<Problem>,
+) -> Result<Option<NewBlacklist>, Box<Problem>> {
+    let file = format!("worlds/{}/{}", folder_name(&here.name), blacklist::FILE);
+    let path = own.join(&file);
+    let (sections, faults) = blacklist::parse(&old.text);
+    let text = blacklist::mend(&old.text, &faults);
+    let present = match blacklist::read_text(&path) {
+        Ok(present) => present.filter(|text| has_entries(text)),
+        Err(what) => return Err(Box::new(Problem::of(file, what))),
+    };
+    if let Some(present) = present {
+        if present != text {
+            let what = Message::new("import.why.blacklist");
+            lost.push(Problem::of(&*old.shown, what));
+        }
+        return Ok(None);
+    }
+    lost.extend(faults.into_iter().map(|fault| fault.problem(&old.shown)));
+    Ok(Some(NewBlacklist {
+        world: Arc::clone(&here.name),
+        file,
+        sections: sections.len(),
+        path,
+        text,
+    }))
 }
 
 /// The world here with this name, or whose folder has it.

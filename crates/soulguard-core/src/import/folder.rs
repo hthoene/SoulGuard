@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use soulkit::files::Problem;
 
 use super::options::Options;
+use crate::blacklist;
 use crate::store::{self, Loaded, REGIONS};
 
 const CONFIG: &str = "config.yml";
-const BLACKLIST: &str = "blacklist.txt";
 const WORLDS: &str = "worlds";
 
 /// An old folder with its settings. Its regions are read later, world by world.
@@ -25,11 +25,19 @@ pub struct Old {
 pub(super) struct OldWorld {
     pub(super) name: String,
     pub(super) config: Options,
-    /// The blacklist as problems name it, if something is in it.
-    pub(super) blacklist: Option<String>,
+    /// The blacklist, if something is in it.
+    pub(super) blacklist: Option<OldBlacklist>,
     regions: PathBuf,
     /// The file with the regions as problems name it.
     shown: String,
+}
+
+/// A blacklist as somebody has written it.
+#[derive(Debug)]
+pub(super) struct OldBlacklist {
+    /// The file as problems name it.
+    pub(super) shown: String,
+    pub(super) text: String,
 }
 
 /// The first of these places where an old folder is. Touches files.
@@ -55,18 +63,17 @@ impl Old {
         for name in folders {
             let folder = folder.join(WORLDS).join(&name);
             let shown = format!("{shown}/{WORLDS}/{name}");
-            let blacklist = format!("{shown}/{BLACKLIST}");
-            let is_used = match text(&folder.join(BLACKLIST)) {
-                Ok(text) => text.is_some_and(|text| has_entries(&text)),
-                Err(error) => {
-                    problems.push(Problem::failed(&*blacklist, &error));
-                    false
-                }
-            };
+            let list = format!("{shown}/{}", blacklist::FILE);
+            let text = blacklist::read_text(&folder.join(blacklist::FILE));
+            let text = text.unwrap_or_else(|what| {
+                problems.push(Problem::of(&*list, what));
+                None
+            });
+            let text = text.filter(|text| has_entries(text));
             worlds.push(OldWorld {
                 name,
                 config: options(&folder, &shown, &mut problems),
-                blacklist: is_used.then_some(blacklist),
+                blacklist: text.map(|text| OldBlacklist { shown: list, text }),
                 regions: folder.join(REGIONS),
                 shown: format!("{shown}/{REGIONS}"),
             });
@@ -134,7 +141,7 @@ fn folders(path: &Path) -> io::Result<Vec<String>> {
 }
 
 /// Whether a blacklist has anything but comments.
-fn has_entries(text: &str) -> bool {
+pub(super) fn has_entries(text: &str) -> bool {
     let mut lines = text.lines().map(str::trim);
     lines.any(|line| !line.is_empty() && !line.starts_with('#'))
 }

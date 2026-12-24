@@ -1,4 +1,4 @@
-//! Takes over the folder of the plugin admins come from: regions, flags and settings.
+//! Takes over the folder of the plugin admins come from: regions, flags, settings and blacklists.
 //!
 //! | Module | For |
 //! |---|---|
@@ -19,5 +19,5 @@ mod regions;
 mod tests;
 
 pub use folder::{Old, find};
-pub use plan::{Named, NewSettings, Plan, PlannedWorld, Stop};
+pub use plan::{Named, NewBlacklist, NewSettings, Plan, PlannedWorld, Stop};
 pub use regions::{Lost, Merged};

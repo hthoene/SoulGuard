@@ -12,7 +12,7 @@
 //! - `/neighbour cancel <event>` cancels these events from now on; without an event, none
 //! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
 //!   regions do, and hands over the earlier one as they do
-//! - `/neighbour grant <player> <permission>`; it ends when the player leaves
+//! - `/neighbour grant <player> <permission>`, `deny …`; it ends when the player leaves
 
 use std::sync::{Arc, Mutex};
 
@@ -215,8 +215,9 @@ fn answer(neighbour: &Neighbour, line: &str) -> Result<String> {
             release(neighbour)?;
             "released".to_owned()
         }
-        "grant" => {
-            raw::commands::grant(Player::find(first)?.uuid(), second, true, 0)?;
+        "grant" | "deny" => {
+            let is_granted = what == "grant";
+            raw::commands::grant(Player::find(first)?.uuid(), second, is_granted, 0)?;
             second.to_owned()
         }
         _ => format!("unknown: {what}"),

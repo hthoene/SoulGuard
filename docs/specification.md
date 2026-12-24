@@ -729,7 +729,8 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `security.block-in-game-op-command` **S** | false | Section 15. | rare |
 | `commands.familiar-names` **S** | true | Ours, section 2.1. | common |
 | `refusals.show`, `.repeat-after-ms`, `.repeat-entry-after-ms` | `chat`, 500, 2000 | Ours, section 2.6: where a refusal is told (`chat`, `action-bar`, `nowhere`) and how soon again; the last one for `entry` and `exit`. | common |
-| `build-permission-nodes.enable`, `.deny-message` | false, our text | Section 14. | later |
+| `build-permission-nodes.enable`, `.deny-message` | false, our text | Section 14. | common |
+| `build-permission-nodes.keep-answers-ms` | 3000 | Ours, section 14. | rare |
 
 ### 12.3 `protection`
 
@@ -854,6 +855,7 @@ An import names each of them if it was changed, with the reason.
 | `regions.use-creature-spawn-event`, `regions.use-pre-creature-spawn-event` | Switch inner details of the original. |
 | `security.host-keys-allow-forge-clients` | Soulshale hands over the address without the addition of such clients. |
 | `regions.sql.*`, `blacklist.logging.database.*` | Section 20. |
+| `blacklist.logging.file.open-files` | A file is open only while something is written into it. |
 | `simulation.sponge.*`, `chest-protection.*` | Section 22; the original is about to remove both. |
 
 ### 12.13 `colors` **S**
@@ -895,28 +897,50 @@ A setting that waits can be set already; the console says at the start that it d
 
 ## 13. Blacklist
 
-*Later, right after the first version.* `worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
+`worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
 
 - A section starts with a list of blocks and items in brackets; below it events and options.
 - **Events:** `on-break`, `on-destroy-with`, `on-place`, `on-use`, `on-interact`, `on-drop`, `on-acquire`, `on-equip`, `on-dispense`.
 - **Actions,** several with commas: `deny`, `allow` (only in whitelist mode), `notify` (all with `soulguard.notify`), `log`, `tell`, `kick`, `ban`.
 - **Options:** `ignore-groups`, `ignore-perms`, `message` (`%s` is the item's name), `comment`.
-- `blacklist.use-as-whitelist = true` turns it round: only what has `allow` is possible.
+- `blacklist.use-as-whitelist = true` turns it round: only what has `allow` is possible. Whoever is refused something the list does not name is told. Without a file, or with an empty one, nothing is refused; the console says so **[A]**.
+- A block goes by its name with all its states, also on a wall. Water and lava from a bucket are placed as the blocks `water` and `lava`.
+- `on-use` is a right click with the item, also on beings. A click that opens or switches the block (a door, a chest) does not use the item **[A]**. `on-interact` is a right click on the block.
+- `on-equip`: armour that may not be worn goes back into the inventory, because the server tells only afterwards **[A]**.
 - Several sections for one item: all their actions run. Tags are allowed as in the settings.
 - `on-acquire`: picking up and taking out of containers; refused means the item stays where it was. An item the player already has is not taken away **[A]**.
 - `on-dispense` has no player: `tell`, `kick` and `ban` do nothing.
-- `notify` and `log` for the same player, event and item at most once every 3 seconds with a counter **[A]**.
-- **Log:** `blacklist.logging.console.enable` (true), `blacklist.logging.file.enable` (false), `.file.path` with `%Y %m %d %W %H %h %i %s %u %%`, `.file.open-files` (10). `%u` is cleaned so that no name leads out of the folder. Written in the background.
+- `notify` and `log` for the same player, event and item at most once every 3 seconds with a counter **[A]**; `blacklist.repeat-after-ms` **S**.
+- **Log:** `blacklist.logging.console.enable` (true), `blacklist.logging.file.enable` (false), `.file.path` with `%Y %m %d %W %H %h %i %s %u %%`, `.file.max-size-mb` (100) **S**: a full file is kept once as `<file>.old`. The path counts from SoulGuard's folder on. `%u` is cleaned so that no name leads out of the folder. Written in the background, in local time; the WASM build knows only UTC.
 - Old names of items are translated if the meaning is certain; otherwise the console names line and word, and the rest of the file works.
+- **Mistakes** (an unknown event, option or action, a line that belongs to nothing) are named with file and line. At the start the other lines count; `/soulguard reload` leaves everything as it was.
 - Blacklist and regions are independent of each other: one refusal is enough.
 
 ## 14. Build permissions
 
-*Later, right after the first version.* With `build-permission-nodes.enable`, everything needs a permission, independently of regions [BP]:
+With `build-permission-nodes.enable`, everything needs a permission, independently of regions [BP]:
 
 - `soulguard.build.block.<place|remove|interact>.<block>`, `soulguard.build.entity.<place|remove|interact|damage>.<type>`, `soulguard.build.item.use.<item>`; also with action and name swapped (`soulguard.build.block.<block>.place`).
 - Without the permission the action is refused with `deny-message`.
-- Holds only for players. Answers are kept per player and name until its permissions change, because block breaking asks often.
+- Holds only for players, and in every world whose settings switch it on. It is asked last, after the regions with all their flags and the blacklist, and only about what those have let happen. `soulguard.region.bypass` does not help here: these permissions have nothing to do with regions **[A]**.
+- One of the two spellings is enough. Operators have all of them, unless the server's own setting takes that from them.
+- **What asks for what** **[A]**:
+
+| Permission | Deeds |
+|---|---|
+| `block.place` | placing, emptying a bucket (`lava`, `water`), lighting a fire (`fire`) |
+| `block.remove` | breaking, filling a bucket, a shot that breaks something |
+| `block.interact` | clicking what reacts, changing a block with an item (hoe, axe, bone meal), lighting a candle, a campfire or TNT, stepping on plates and tripwire; the last without a message |
+| `entity.place` | boats, minecarts, armour stands, frames, paintings, crystals, what comes out of a spawn egg |
+| `entity.remove` | breaking frames, paintings and leash knots |
+| `entity.interact` | right clicks that do something, mounting, turning and filling a frame |
+| `entity.damage` | hurting beings by hand, shot or potion, hitting boats, minecarts, armour stands and crystals; other players are `player` |
+| `item.use` | a right click with an item that places no block, unless the click opens or switches the block |
+
+- **A deed can be two** **[A]**: flint and steel needs `item.use.flint_and_steel` and `block.place.fire`, a bucket `item.use.lava_bucket` and `block.place.lava`, a boat `item.use.oak_boat` and `entity.place.oak_boat`.
+- **Not asked** **[A]**: explosions, picking up and dropping items, pushing boats and minecarts, and everything no player does.
+- **Answers are kept** per player and permission for `keep-answers-ms`, 3 seconds by default, because breaking blocks asks often. Soulshale beta.38 does not say when a plugin for permissions changes something. `/soulguard flushstates` and leaving forget them at once. At most 128 answers per player, 1 KB, and only for players who were asked anything.
+- Switched off, no handler wakes for it.
 
 ## 15. Host keys and operator security
 
@@ -954,8 +978,8 @@ The command
 - names old worlds without a match on this server and leaves them out, unless told with `-w <old>=<new>`, several with commas; `-w <old>=` leaves one out. Places in flags get the new names, too,
 - changes nothing at all if one of the files is damaged, a world here is closed, or the regions are in a database,
 - refuses if regions exist here already, unless `-f`, which adds the missing ones and never replaces any. A region whose parent is another one here than there is left out: it would get people and flags it never had,
-- writes the settings the old files have changed into `config.toml` and `worlds/<world>/config.toml`, before the regions. What an admin has set here already stays and is named. They count at once; those for the whole server after a restart,
-- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, flags that wait for Soulshale, parents with a higher priority than their children, places in worlds that are not here, and a blacklist with entries. In the answer the first 15 lines, in `import-report.txt` all of them with all regions.
+- writes the settings the old files have changed into `config.toml` and `worlds/<world>/config.toml`, before the regions. A blacklist is copied as it is, except that lines SoulGuard does not understand are commented out; one that is here already stays. What an admin has set here already stays and is named. They count at once; those for the whole server after a restart,
+- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, flags that wait for Soulshale, parents with a higher priority than their children, places in worlds that are not here, and lines of blacklists that are not understood. In the answer the first 15 lines, in `import-report.txt` all of them with all regions.
 
 **Regions in MySQL:** the original has deprecated this form and offers `/rg migratedb mysql yaml` [SD]. SoulGuard does not read MySQL. The admin runs that command in WorldGuard first; the import says so when it finds the setting switched on. **Very old data with names** comes over; `/rg migrateuuid` afterwards.
 
@@ -1054,6 +1078,7 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Changes take effect with the next action.** The original keeps answers for one or two seconds [D-S]. | We need no such store; it would only cost memory. |
 | **Works without SoulEdit**, with `-b` for the box. The original needs WorldEdit to start. | Two plugins of ours should not depend on each other; Soulshale treats a missing required plugin as a failure to load. |
 | **`/soulguard why` in place of `/wg debug test…`:** explains SoulGuard's own decision, does not play out an event and does not name other plugins. | Soulshale has no way to play out an event. The original's test can also really set off actions of other plugins, as its documentation warns. |
+| **Answers for build permissions are kept for a few seconds** (14), adjustable. | Speed; Soulshale does not say yet when a plugin for permissions changes something. |
 | **No `/wg profile`, no upload of reports.** | The server has its own measuring tools; data of a server should not go to a public site. |
 | **Settings without meaning here** (12.12). | Soulshale. |
 | **`strict`** (12.14): switches that close gaps the original leaves open, all off. | Addition; changes nothing until switched on. |
@@ -1132,8 +1157,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 
 | What | When | Why |
 |---|---|---|
-| Blacklist (13) | **later, right after the first version** | Large, but independent of regions; many servers do not use it. |
-| Build permissions (14) | **later, right after the first version** | The same; shares the kinds of actions with the blacklist. |
+| Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
 | Service for plugins, flags of other plugins (17.4) | **later, with SoulPlots or the first plugin that asks** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **later, as soon as `may_area` is there** | Waits for Soulshale. |
 | `/stoplag` | **later** | Deletes beings of a whole server; Soulshale limits its load by itself. |
@@ -1164,7 +1188,7 @@ About the trees until Soulshale names their blocks: SoulGuard knows the sapling'
 ## 24. Decisions on the scope
 
 1. **Permissions:** only `soulguard.*`, with a table for changing over, as in SoulEdit. `worldguard.*` is not read. (sections 20, 25)
-2. **Blacklist and build permissions** are not part of the first version; both follow right after it. (sections 12.2, 13, 14, 22)
+2. **Blacklist and build permissions** are not part of the first version; both followed right after it. (sections 12.2, 13, 14, 22)
 3. **Regions in MySQL** are imported only from the file, after WorldGuard's own command has written it. (sections 16.3, 20)
 4. **Chest protection by signs** is left out. (sections 12.12, 22)
 5. **Popular extra flags** of the add-on follow after the first version, as [extra flags](extra-flags.md) says. (section 22)

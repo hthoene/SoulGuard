@@ -9,9 +9,7 @@ use soulkit_protect::catalog::Machine;
 use soulkit_protect::{Action, BlockState, Subject};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
 use soulkit_server::sdk::abi::blocks::destroy_flag;
-use soulkit_server::sdk::{
-    self, Ctx, EntityMut, Location, Player, Uuid, Vec3, WorldHandle, abi, error, raw,
-};
+use soulkit_server::sdk::{self, Ctx, EntityMut, Location, Uuid, WorldHandle, abi, error, raw};
 
 use crate::identity::Own;
 use crate::messages;
@@ -101,8 +99,6 @@ impl Protects for SoulGuard {
         let Some(world) = view.world(key(refusal.world)) else {
             return;
         };
-        let uuid = Uuid::from_u128(player);
-        let to = Player::new(uuid);
         let told = messages::Told {
             texts: self.kit.texts(),
             known: &self.known,
@@ -113,13 +109,8 @@ impl Protects for SoulGuard {
         if let Some(message) = messages::refused(self, &told, world, refusal) {
             told.show(world.settings.refusals.show, &message);
         }
-        if world.settings.use_particle_effects
-            && let Some(at) = refusal.places.first()
-        {
-            let vec = |[x, y, z]: [f64; 3]| Vec3 { x, y, z };
-            let at = vec([at.x, at.y, at.z].map(|block| f64::from(block) + 0.5));
-            let spread = vec([0.4; 3]);
-            let _ = to.particles("minecraft:smoke", at, spread, 0.0, 12);
+        if let Some(&at) = refusal.places.first() {
+            messages::smoke(&self.worlds, refusal.world, player, at);
         }
     }
 }

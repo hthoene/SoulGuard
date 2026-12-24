@@ -1,6 +1,8 @@
 //! `/soulguard why` on a server: what is in the crosshairs, which questions the handlers would ask
 //! about it, and what the regions answer.
 
+use std::sync::Arc;
+
 use soulguard_commands::{Asked, Decided, Found, Question, Sight, explain};
 use soulguard_core::decide::Protection;
 use soulguard_core::view::World;
@@ -12,6 +14,7 @@ use soulkit_server::sdk::{Ctx, Owner, Player, Result, Uuid, Vec3, WorldHandle, r
 use soulkit_server::{Reply, worlds};
 
 use crate::bypass::Bypass;
+use crate::permits::Permits;
 use crate::worlds::key;
 
 /// So many blocks away something is still in the crosshairs. Farther than anybody reaches, so
@@ -19,11 +22,15 @@ use crate::worlds::key;
 const FAR: u8 = 20;
 
 /// Looks through the eyes in question and answers.
-pub fn answer(bypass: &Bypass, question: Question, reply: Reply) -> Result<()> {
-    let bypass = bypass.clone();
+pub fn answer(
+    (bypass, permits): (&Bypass, &Permits),
+    question: Question,
+    reply: Reply,
+) -> Result<()> {
+    let (bypass, permits) = (bypass.clone(), permits.clone());
     let eyes = Uuid::from_u128(question.eyes);
     scheduler::run_on(Owner::of_entity(eyes), 0, move |ctx| {
-        let lines = look(&bypass, ctx, &question)?;
+        let lines = look((&bypass, &permits), ctx, &question)?;
         reply.send(lines.unwrap_or_else(|| {
             let line = Message::new("admin.why.nothing").arg(FAR);
             vec![line.tone(Tone::Error)]
@@ -44,7 +51,11 @@ fn direction(yaw: f32, pitch: f32) -> [f64; 3] {
 }
 
 /// `None` if nothing is there.
-fn look(bypass: &Bypass, ctx: &Ctx<'_>, question: &Question) -> Result<Option<Vec<Message>>> {
+fn look(
+    (bypass, permits): (&Bypass, &Permits),
+    ctx: &Ctx<'_>,
+    question: &Question,
+) -> Result<Option<Vec<Message>>> {
     let eyes = Uuid::from_u128(question.eyes);
     let from = Player::new(eyes).position()?;
     let [x, y, z] = direction(from.yaw, from.pitch).map(|part| part * f64::from(FAR));
@@ -89,15 +100,22 @@ fn look(bypass: &Bypass, ctx: &Ctx<'_>, question: &Question) -> Result<Option<Ve
         .asked
         .as_ref()
         .map_or(fitting, std::slice::from_ref);
-    let found = asked.iter().map(|&asked| Found {
-        asked,
-        decided: decide(
-            (bypass, ctx),
-            world,
-            question.player.id,
+    let catalog = Arc::clone(&bypass.known.kept().catalog());
+    let id = Uuid::from_u128(question.player.id);
+    let found = asked.iter().map(|&asked| {
+        let deed = match asked {
+            Asked::Break => Deed::Break,
+            Asked::Place => Deed::Place,
+            Asked::Use => Deed::Use,
+            Asked::Hurt => Deed::Hurt,
+        };
+        let questions = probe::questions(ctx, &catalog, id, deed, (target, from.world));
+        let mut cases = questions.iter().map(|question| &question.case);
+        Found {
             asked,
-            (target, from.world),
-        ),
+            decided: decide(bypass, world, question.player.id, (&questions, from.world)),
+            lacks: cases.find_map(|case| permits.lacks(from.world, case)),
+        }
     });
     let found: Vec<_> = found.collect();
     Ok(Some(explain(world, &question.player.name, &sight, &found)))
@@ -105,23 +123,14 @@ fn look(bypass: &Bypass, ctx: &Ctx<'_>, question: &Question) -> Result<Option<Ve
 
 /// What the first question that is refused is refused for, or else what permits the first one.
 fn decide(
-    (bypass, ctx): (&Bypass, &Ctx<'_>),
+    bypass: &Bypass,
     world: &World,
     player: u128,
-    asked: Asked,
-    (target, here): (Target, WorldHandle),
+    (questions, here): (&[probe::Question], WorldHandle),
 ) -> Option<Decided> {
-    let deed = match asked {
-        Asked::Break => Deed::Break,
-        Asked::Place => Deed::Place,
-        Asked::Use => Deed::Use,
-        Asked::Hurt => Deed::Hurt,
-    };
-    let catalog = std::sync::Arc::clone(&bypass.known.kept().catalog());
     let protection = Protection::new(world, &bypass.known);
     let mut permitted = None;
-    let id = Uuid::from_u128(player);
-    for question in probe::questions(ctx, &catalog, id, deed, (target, here)) {
+    for question in questions {
         for &place in &question.places {
             let (steps, answer) = protection.explain(&question.case, place);
             let is_excepted = answer.is_err_and(|why| {

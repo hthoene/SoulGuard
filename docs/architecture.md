@@ -85,6 +85,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action; `Needs`: what they require from the other events |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`) |
+| `blacklist` | `blacklist.txt`: reading and mending it, old names, the table from block, item and event to the sections, how often something is noted, names of log files |
+| `permits` | build permissions: which one an action needs, its name, the answers kept per player |
 | `settings` | the list of all settings and their values per world |
 | `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
@@ -111,6 +113,9 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
 | `deeds` | what commands do to players, each where the player is |
+| `permits` | build permissions: the second rules the shared handlers ask, and the use of items |
+| `journal` | what blacklists note, worked off in the background: console, files, staff, kicking and banning |
+| `source` | names, tags and numbers of the server, for blacklists |
 | `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
@@ -680,7 +685,7 @@ What waits is handled as the specification says: a tree that could cross a borde
 | | Today | Use case | Proposal |
 |---|---|---|---|
 | **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, we use it; until then `regions.region-events` (off by default) switches our movement events on. |
-| **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Needed for L2, not before. |
+| **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Until then build permissions keep their answers only for some seconds. |
 | **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins, but `hostname` of PLAYER_LOGIN has the address on both. | Host keys compare exactly this address. | **Nothing is missing:** host keys use `hostname`; tried on beta.38, native and WASM. |
 
 **Perhaps later:** resting per world and not only per kind. A call costs 70 ns (9.2), which speaks against it, except for hoppers; G16 measures.
@@ -950,13 +955,12 @@ Each of these packages has two halves that land together: the shared handlers wi
 
 | Package | Waits for |
 |---|---|
-| **L1** Blacklist, **L2** build permissions | section 11; right after M3 |
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` | `may_area` in Soulshale |
 | **L4** Trees and bone meal block by block | the list of blocks in Soulshale |
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a first; L8f comes after L2, L8g after L1b, L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a first; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/stoplag`, `/locate`, `vine-like-rope-ladders`, `allow-portal-anywhere` | a call for the compass of one player, for `/locate` |
 
 ### 10.6 Dependencies
@@ -1005,15 +1009,17 @@ With fewer developers the order within a step is A, B, C, D from left to right; 
 
 ## 11. Blacklist and build permissions
 
-Both are built right after the first release. The first version is prepared for them, so nothing has to be rebuilt:
+The blacklist (L1) and build permissions (L2) are there. The first version was prepared for both, so nothing had to be rebuilt:
 
 | | Fits in | What it adds |
 |---|---|---|
 | **What an action is about** | already part of every question to a rule: block state, item or kind of being, because `interaction-whitelist` and the messages need it | nothing |
-| **Order** | after the regions' answer, in the same function that refuses and tells: one refusal is enough | one step that is skipped when both are switched off |
+| **Order** | after the regions' answer: one refusal is enough | handlers of their own, registered later and not asked about what is refused already; at rest when switched off |
 | **Waking** | "blacklist not empty" and "build permissions on" are two more reasons to wake | one line per handler concerned |
-| **Blacklist** | `core::kinds::blacklist`: reads the format, builds a table from block, item and event to the entries. An item without an entry costs one look into a table | INVENTORY_CLICK, EQUIPMENT_CHANGE, BLOCK_DISPENSE; the log written in the background |
-| **Build permissions** | `core::kinds::nodes`: names of nodes, made once per kind and action; answers kept per player and number | needs to know when permissions change (N2) |
+| **Blacklist** | `core::blacklist`: reads the format, builds a table from block, item and event to the entries. An item without an entry costs one search in a sorted list. `handler::blacklist` has one topic for each event, `journal` does what is slow | INVENTORY_CLICK, EQUIPMENT_CHANGE, BLOCK_DISPENSE; the log written in the background |
+| **Build permissions** | `core::permits`: which permission an action needs, as a deed, a class and a number of 31 bits; its name is made only when no answer is kept. Answers per player in 128 places of 8 bytes, without a lock, for some seconds. `permits` in the plugin: a second set of rules for the shared handlers (`Holds` in SoulKit) and the use of items | nothing; see below |
+
+**Kept answers** are read and forgotten in one place, `core::permits::Answers`. As soon as Soulshale reports changes of a permission plugin too (N2; `PERMISSIONS_CHANGED` with an empty node means that any may have changed, for one player or for all), that event forgets them and they can live longer. A node is not made in advance: the names of all blocks, beings and items with all deeds would take far more memory than the answers, and making one costs less than asking the server for it. Measured on a busy machine (load 85 to 130 on 16 cores): an answer that is kept costs about 0.1 µs, asking the server 1 to 2 µs; on WASM about 0.2 µs and 1.5 to 3 µs.
 
 **Work packages:**
 
@@ -1021,7 +1027,7 @@ Both are built right after the first release. The first version is prepared for 
 |---|---|---|
 | **L1a** Blacklist: format and decision | reader, table, whitelist mode, tests, import | M3 |
 | **L1b** Blacklist: actions | `notify`, `tell`, `kick`, `ban`, log files, taking up and equipping | L1a |
-| **L2** Build permissions | nodes, keeping answers, message | M3; word from Soulshale when permissions change (N2), otherwise answers are kept only a few seconds |
+| **L2** Build permissions | nodes, keeping answers, message | M3 |
 
 L1 and L2 do not depend on each other and can run side by side.
 

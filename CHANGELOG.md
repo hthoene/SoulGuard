@@ -2,6 +2,15 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
+## Unreleased
+
+- **The blacklist:** `worlds/<world>/blacklist.txt` names blocks and items nobody may use in a world, or whose use is noted, in the format WorldGuard's users know, with all its events, actions and options. `blacklist.use-as-whitelist = true` turns it round. [How it is written](docs/blacklist.md).
+- `/soulguard import` takes the blacklists over, and `/soulguard reload` reads them again. With a mistake in one all settings and blacklists stay as they are, and file, line and reason are named.
+- What the blacklist notes goes to the console, to the staff with `soulguard.notify` and, with `blacklist.logging.file.enable = true`, into files. The same deed of a player is noted once in 3 seconds and counted meanwhile (`blacklist.repeat-after-ms`).
+- **Build permissions:** with `build-permission-nodes.enable = true` players need a permission for each kind of block, being and item they place, break, use or hurt, such as `soulguard.build.block.place.stone` or `soulguard.build.block.stone.place`, whether a region is there or not. [Which there are](docs/reference.md#build-permissions). `deny-message` is what is told, and `/soulguard why` names the permission somebody lacks.
+- What a player may is kept for 3 seconds (`build-permission-nodes.keep-answers-ms`), so a change in the plugin for permissions counts after that at the latest, or at once after `/soulguard flushstates`.
+- The WASM build needs the grant `players.kick` for the action `kick`, and `server.access` as well for `ban`.
+
 ## 0.1.0
 
 The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with the commands, flags and settings WorldGuard's users know. [Installation and first steps](README.md), [reference](docs/reference.md), [changing over from WorldGuard](docs/from-worldguard.md), [stricter protection and known gaps](docs/stricter.md).

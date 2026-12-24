@@ -11,6 +11,7 @@
 //!   3 south, 4 west, 5 east
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
+//! - `take <slot>`: a shift click in the menu that was opened last
 //! - `sneak on|off`
 //! - `drop`: throws one of what the hand holds
 //! - `smash <blocks> <id>`: a left click on a being while falling from so far above
@@ -18,7 +19,9 @@
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
 //! - `pick <slot>`: a left click on a slot of the open menu
+//! - `copy <slot>`: puts the item the server gave last into a slot, as the creative inventory does
 //! - `say <text>`, `respawn`
+//! - `settle`: says `settled` once the server has dealt with everything before
 
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
@@ -31,6 +34,7 @@ use soulshale_protocol::chat::LastSeenUpdate;
 use soulshale_protocol::client::{ClientError, TestClient};
 use soulshale_protocol::codec::{DecodeLimited as _, Reader};
 use soulshale_protocol::ids::play::clientbound;
+use soulshale_protocol::item::ItemStack;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags};
 use soulshale_protocol::sets::ClientboundPlay as From;
@@ -52,6 +56,8 @@ struct Player {
     walk: Walk,
     /// The number of the menu the server opened last.
     menu: i32,
+    /// What the server put into a slot last.
+    given: ItemStack,
 }
 
 /// The steps a player still has to take.
@@ -168,6 +174,15 @@ impl Player {
             ["hit", id] => self.client.send(&to::Attack {
                 entity_id: number(id),
             }),
+            ["take", slot] => self.client.send(&to::ContainerClick {
+                container_id: self.menu,
+                state_id: 0,
+                slot: number(slot),
+                button: 0,
+                input: to::ContainerInput::QuickMove,
+                changed: Vec::new(),
+                carried: to::HashedStack { item: None },
+            }),
             ["sneak", how] => {
                 self.sneaks = how == "on";
                 self.client.send(&to::PlayerInput(to::Input {
@@ -250,6 +265,14 @@ impl Player {
                 signature: None,
                 last_seen: LastSeenUpdate::default(),
             }),
+            ["copy", slot] => self.client.send(&to::SetCreativeModeSlot {
+                slot: number(slot),
+                item: self.given.clone(),
+            }),
+            // The server answers it in its turn with the other packets.
+            ["settle"] => self.client.send(&to::ClientCommand {
+                action: to::ClientCommandAction::RequestStats,
+            }),
             ["respawn"] => self.client.send(&to::ClientCommand {
                 action: to::ClientCommandAction::PerformRespawn,
             }),
@@ -323,6 +346,9 @@ impl Player {
                 say(&format!("block {x} {y} {z} {}", one.state));
             }
             Ok(From::BlockChangedAck(_)) => say("done"),
+            Ok(From::AwardStats(_)) => say("settled"),
+            Ok(From::ContainerSetSlot(new)) => self.given = new.item,
+            Ok(From::SetPlayerInventory(new)) => self.given = new.item,
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
@@ -385,6 +411,7 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
             next: Instant::now(),
         },
         menu: 0,
+        given: ItemStack::EMPTY,
     }
 }
 

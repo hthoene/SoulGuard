@@ -20,8 +20,10 @@ use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
 use crate::handler::Causes;
 use crate::identity::Known;
+use crate::journal::Journal;
 use crate::movement::Movement;
 use crate::needs::Handlers;
+use crate::permits::{self, Gate, Permits};
 use crate::wand;
 use crate::worlds::Worlds;
 use crate::{deeds, nodes, why};
@@ -46,6 +48,10 @@ pub struct SoulGuard {
     pub(crate) events: Events,
     /// The server as commands see it.
     pub(crate) around: Around,
+    /// Writes down what blacklists note.
+    pub(crate) journal: Journal,
+    /// What players need a permission for.
+    pub(crate) permits: Permits,
 }
 
 impl ConcurrentPlugin for SoulGuard {
@@ -62,6 +68,8 @@ impl ConcurrentPlugin for SoulGuard {
         handler::register(load, &mut wake)?;
         movement::register(load, &mut wake, |plugin: &Self| &plugin.movement)?;
         crate::handler::register(load, &mut wake)?;
+        let (gate, mut permits_wake) = (Gate::new(), Wake::default());
+        permits::register(load, &mut permits_wake)?;
         let events = Events::new(load)?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let running = Running::default();
@@ -69,7 +77,7 @@ impl ConcurrentPlugin for SoulGuard {
         let worlds = Worlds::new(
             folder,
             settings,
-            Handlers::new(wake),
+            Handlers::new(wake, (permits_wake, gate.clone())),
             events,
             running.clone(),
         );
@@ -83,6 +91,8 @@ impl ConcurrentPlugin for SoulGuard {
             known: known.clone(),
             bypass: bypass.clone(),
         };
+        let permits = Permits::new(worlds.clone(), known.clone(), gate);
+        let explains = permits.clone();
         let server: Arc<dyn Server> = Arc::new(around.clone());
         let asked = around.clone();
         let select = load.event_kind(around::SELECT)?;
@@ -128,7 +138,9 @@ impl ConcurrentPlugin for SoulGuard {
                         asked.do_to(deed, players, is_told, (ask.sender(), ask.later()))?;
                     }
                     Effect::Stack(player) => deeds::stack(player, ask.later())?,
-                    Effect::Why(question) => why::answer(&asked.bypass, question, ask.later())?,
+                    Effect::Why(question) => {
+                        why::answer((&asked.bypass, &explains), question, ask.later())?;
+                    }
                     Effect::Teleport { to, line, text } => {
                         if let Sender::Player(player) = ask.sender() {
                             asked.teleport(player, to, line, text, ask.later())?;
@@ -156,6 +168,7 @@ impl ConcurrentPlugin for SoulGuard {
         worlds.follow_with(movement.clone());
         worlds.answer_with(contract::contract(bypass.clone()));
         placeholders::register(bypass.clone())?;
+        let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
         load.on::<event::WorldLoad>()
             .priority(Priority::LOWEST)
             .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
@@ -190,6 +203,8 @@ impl ConcurrentPlugin for SoulGuard {
             movement,
             events,
             around,
+            journal,
+            permits,
         })
     }
 
@@ -207,6 +222,7 @@ impl ConcurrentPlugin for SoulGuard {
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         movement::disable(&self.movement, ctx);
         self.worlds.disable();
+        self.journal.finish();
         Ok(())
     }
 }

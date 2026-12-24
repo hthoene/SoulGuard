@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime};
 
 use soulguard_commands::seen::{Edit, Renewed};
 use soulguard_commands::{Running, Worlds as Which};
+use soulguard_core::blacklist::{self, Blacklist, Section};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
@@ -30,6 +31,7 @@ use crate::contract::events::Events;
 use crate::handler::weather;
 use crate::movement::Movement;
 use crate::needs::Handlers;
+use crate::source::Source;
 
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
@@ -73,11 +75,12 @@ struct Shared {
     running: Running,
 }
 
-/// Settings and the blocks they name.
+/// Settings and the blocks they name, and the blacklist of a world.
 #[derive(Clone)]
 struct Read {
     settings: Arc<Settings>,
     blocks: Arc<Blocks>,
+    blacklist: Option<Arc<Blacklist>>,
 }
 
 #[derive(Debug)]
@@ -113,6 +116,7 @@ impl Read {
     fn put(&self, world: &mut World) {
         world.settings = Arc::clone(&self.settings);
         world.blocks = Arc::clone(&self.blocks);
+        world.blacklist.clone_from(&self.blacklist);
     }
 }
 
@@ -226,6 +230,11 @@ impl Worlds {
     /// Where problems are told. Once, before the first world.
     pub fn tell(&self, texts: &Arc<Texts>) {
         self.shared.texts.get_or_init(|| Arc::clone(texts));
+    }
+
+    /// What texts are made with; `None` before [`Self::tell`].
+    pub fn texts(&self) -> Option<&Texts> {
+        self.shared.texts.get().map(|texts| &**texts)
     }
 
     /// Tells somebody something.
@@ -591,7 +600,30 @@ impl Shared {
         Read {
             settings: Arc::new(settings),
             blocks,
+            blacklist: None,
         }
+    }
+
+    /// The blacklist of a world with these settings, from the sections of its file.
+    fn find_blacklist(
+        settings: &Settings,
+        sections: Option<Vec<Section>>,
+        shown: &str,
+        notes: &mut Vec<Problem>,
+    ) -> Option<Arc<Blacklist>> {
+        let is_whitelist = settings.blacklist.use_as_whitelist;
+        let sections = sections.unwrap_or_default();
+        if sections.is_empty() {
+            if is_whitelist {
+                // Otherwise nobody could do anything, not even an admin.
+                let what = Message::new("listed.empty-whitelist");
+                notes.push(Problem::of(format!("{shown}/{}", blacklist::FILE), what));
+            }
+            return None;
+        }
+        let (list, unknown) = Blacklist::new(sections, is_whitelist, &Source, shown);
+        notes.extend(unknown);
+        Some(Arc::new(list))
     }
 
     fn renew_settings(&self) -> Renewed {
@@ -604,7 +636,9 @@ impl Shared {
             let (folder, shown) = self.folder_of(&name);
             let (settings, wrong) = settings::load_world(&server, &folder, &shown);
             problems.extend(wrong);
-            worlds.push((name, settings, shown));
+            let (blacklist, wrong) = blacklist::load(&folder, &shown);
+            problems.extend(wrong);
+            worlds.push((name, settings, blacklist, shown));
         }
         if !problems.is_empty() {
             renewed.problems = problems;
@@ -615,11 +649,13 @@ impl Shared {
         let server = Read {
             settings: Arc::new(server),
             blocks,
+            blacklist: None,
         };
         let worlds: Vec<_> = worlds
             .into_iter()
-            .map(|(name, settings, shown)| {
-                let read = Self::find(&server, settings, &shown, notes);
+            .map(|(name, settings, blacklist, shown)| {
+                let mut read = Self::find(&server, settings, &shown, notes);
+                read.blacklist = Self::find_blacklist(&read.settings, blacklist, &shown, notes);
                 (name, read)
             })
             .collect();
@@ -659,9 +695,13 @@ impl Shared {
         let server = Read {
             settings: Arc::clone(&self.state.read().settings),
             blocks: self.blocks(),
+            blacklist: None,
         };
         let (settings, mut problems) = settings::load_world(&server.settings, &folder, &shown);
-        let read = Self::find(&server, settings, &shown, &mut problems);
+        let (blacklist, wrong) = blacklist::load(&folder, &shown);
+        problems.extend(wrong);
+        let mut read = Self::find(&server, settings, &shown, &mut problems);
+        read.blacklist = Self::find_blacklist(&read.settings, blacklist, &shown, &mut problems);
         self.log(&problems);
         // Without the world there is nothing to set.
         let _ = self.edit(name, |world| {

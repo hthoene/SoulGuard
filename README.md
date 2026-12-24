@@ -5,9 +5,11 @@ Region protection for [Soulshale](https://soulshale.org) servers, as a native pl
 - **Regions protect** against breaking and placing blocks, clicks on doors, chests and everything else, fighting, explosions, mobs, pistons, hoppers and dispensers, falling blocks, and other players' edits with SoulEdit.
 - **Flags** change that for each region and say more: who comes in and out, greetings, game mode, time and weather, healing, blocked commands, chat, fire, fluids, growth and more.
 - **Players can claim** regions of their own.
+- **A blacklist** for each world refuses, notes or punishes the use of single blocks and items: [blacklist.txt](docs/blacklist.md).
+- **Build permissions,** if switched on, for each kind of block, being and item: [which there are](docs/reference.md#build-permissions).
 - **Without a region and with the default settings** nothing is forbidden, and SoulGuard costs next to nothing.
 
-**Not there yet:** the blacklist, build permissions for each kind of block, `/locate` and `/stoplag`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
+**Not there yet:** `/locate` and `/stoplag`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
 
 **Java plugins that need WorldGuard,** such as ProtectionStones or AreaShop, do not find it with SoulGuard. More in [changing over from WorldGuard](docs/from-worldguard.md).
 
@@ -30,7 +32,8 @@ Some of the WASM build works only with a grant, given with `/wasm grant soulguar
 |---|---|
 | `services.provide` | other plugins, such as SoulEdit, do not hear what is protected, and there are no placeholders |
 | `commands.watch` | the flags `blocked-cmds` and `allowed-cmds` and the setting `security.block-in-game-op-command` do nothing |
-| `server.access` | the setting `security.deop-everyone-on-join` does nothing |
+| `server.access` | the setting `security.deop-everyone-on-join` and the action `ban` of blacklists do nothing |
+| `players.kick` | the actions `kick` and `ban` of blacklists send nobody away |
 
 ## First steps
 

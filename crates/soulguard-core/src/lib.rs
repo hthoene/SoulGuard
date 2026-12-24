@@ -2,10 +2,12 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blacklist;
 pub mod decide;
 pub mod flag;
 pub mod import;
 pub mod outside;
+pub mod permits;
 pub mod region;
 pub mod rule;
 pub mod say;

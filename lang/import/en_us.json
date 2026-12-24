@@ -11,7 +11,7 @@
   "soulguard.import.region.unknown-flag": "SoulGuard does not know this flag. It stays in the file.",
   "soulguard.import.region.waits": "The flag does nothing yet, because Soulshale does not tell about it.",
   "soulguard.import.why.addresses": "Not needed: Soulshale gives the address without what such clients add.",
-  "soulguard.import.why.blacklist": "SoulGuard has no blacklist yet, so what this file forbids is allowed.",
+  "soulguard.import.why.blacklist": "This world has another blacklist already, which stays as it is.",
   "soulguard.import.why.causes": "Not needed: Soulshale always says why something appears.",
   "soulguard.import.why.database": "SoulGuard writes nothing into databases.",
   "soulguard.import.why.infinite-stacks": "Not needed: there are no such stacks on Soulshale.",

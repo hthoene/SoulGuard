@@ -122,6 +122,7 @@ def jumping(t):
         start = len(ben.heard)
         ben.do("walk 0.25 0 20")
         ben.wait_for("walked", start)
+        ben.settle()
 
     comes_in(t, "walking", walk)
     t.mode(ben, "spectator")
@@ -134,6 +135,8 @@ def jumping(t):
 def chorus(t):
     t.flag(entry="deny")
     ben = t.ben
+    # In creative mode the fruit would not be gone afterwards.
+    t.mode(ben, "survival")
 
     def fruit(stage):
         """Leads anywhere within eight blocks, so it takes a few."""
@@ -141,7 +144,9 @@ def chorus(t):
             stage.stand(ben, -0.7, 0.5)
             stage.hold(ben, "chorus_fruit[!use_cooldown]")
             ben.do("use main")
-            time.sleep(1.9)
+            # Eating takes 1.6 seconds, on a busy server more.
+            t.becomes(stage, ["unless items entity Ben hotbar.0 *"], 15)
+            ben.settle()
             # A game tells at once where it is now.
             ben.do("look -90 0")
             if stays_in(stage):
@@ -149,6 +154,7 @@ def chorus(t):
         return False
 
     t.both("a chorus fruit", None, act=fruit)
+    t.mode(ben, "creative")
     t.flag(entry=None)
 
 
@@ -166,6 +172,7 @@ def pauses(t):
     start = len(ben.heard)
     ben.do("walk 0.1 0 60")
     ben.wait_for("walked", start)
+    ben.settle()
     entry = told(start)
     t.note(f"walking against a border for 3 seconds is told {entry} times", None, None, None, entry == 2)
     stage.stand(ben, -1.5, 0.5)

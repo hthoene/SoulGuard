@@ -31,6 +31,11 @@ const EXTRA: &[(&str, &str)] = &[
         "God mode from joining on, with the setting `auto-invincible`.",
     ),
     (
+        "soulguard.build",
+        "With `.block.place.<block>` and the like behind it: placing, breaking, using and hurting \
+         where `build-permission-nodes.enable` is true. See [below](#build-permissions).",
+    ),
+    (
         "soulguard.god.other",
         "`/god` and `/ungod` for other players.",
     ),
@@ -41,7 +46,8 @@ const EXTRA: &[(&str, &str)] = &[
     ("soulguard.heal.other", "`/heal` for other players."),
     (
         "soulguard.notify",
-        "Hearing who enters and leaves regions with `notify-enter` and `notify-leave`.",
+        "Hearing who enters and leaves regions with `notify-enter` and `notify-leave`, and what \
+         blacklists note with `notify`.",
     ),
     (
         "soulguard.override.lighter",
@@ -101,7 +107,28 @@ A permission for a command that is about one region holds for all regions. For a
 name behind it: `soulguard.region.info.inn`, `soulguard.region.info.own.inn` if it shall hold only
 for owners of the region, `soulguard.region.info.member.inn` for its members and owners. Whether
 `soulguard.*` or `soulguard.region.info.own.*` give everything below depends on the plugin for
-permissions.";
+permissions.
+
+### Build permissions
+
+With `build-permission-nodes.enable = true` players need a permission for each kind of block, being
+and item, whether a region is there or not. Names are those of the game, without `minecraft:`.
+
+| Permission | For |
+|---|---|
+| `soulguard.build.block.place.<block>` | Placing it. Lava, water and fire are blocks, too: `lava`, `water`, `fire`. |
+| `soulguard.build.block.remove.<block>` | Breaking it, or taking it away with a bucket. |
+| `soulguard.build.block.interact.<block>` | Clicking a block that reacts, changing it with an item, such as a hoe or bone meal, and stepping on plates and the like. |
+| `soulguard.build.entity.place.<type>` | Placing boats, minecarts, armour stands, frames, paintings and the like, and letting a being out of a spawn egg. |
+| `soulguard.build.entity.remove.<type>` | Breaking frames, paintings and leash knots. |
+| `soulguard.build.entity.interact.<type>` | A right click on it that does something, also getting on. |
+| `soulguard.build.entity.damage.<type>` | Hurting it, also with arrows and potions, and hitting boats, minecarts and armour stands. Other players are `player`. |
+| `soulguard.build.item.use.<item>` | A right click with an item that is no block, unless it opens or switches what was clicked. |
+
+The last two words can change places: `soulguard.build.block.stone.place` is the same as
+`soulguard.build.block.place.stone`. Some deeds are two: lighting a fire needs `item.use.flint_and_steel`
+and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak_boat`.
+`/soulguard why` names the permission that is missing.";
 
 const FLAGS: &str = "\
 `/rg flag <region> <flag> <value>` sets one, without a value it is taken away. `-g` says for whom it

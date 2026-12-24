@@ -69,7 +69,7 @@ class Trial:
         steps = round(abs(dx) / 0.25)
         player.do(f"walk {0.25 if dx > 0 else -0.25} 0 {steps}")
         player.wait_for("walked", start)
-        time.sleep(0.2)
+        player.settle()
         return player.heard[start:]
 
 

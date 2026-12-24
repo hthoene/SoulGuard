@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use soulkit_protect::Action;
 
+use crate::blacklist::{Blacklist, Deed, On};
 use crate::flag::FlagSet;
 use crate::rule::{self, Forbidden, movement};
 use crate::set::RegionSet;
@@ -50,6 +51,8 @@ pub struct World {
     pub settings: Arc<Settings>,
     /// The blocks the settings name.
     pub blocks: Arc<Blocks>,
+    /// What its blacklist says; `None`: it has none.
+    pub blacklist: Option<Arc<Blacklist>>,
     /// Whether an admin has stopped fire here, until they allow it again or the world is unloaded.
     pub is_fire_stopped: bool,
 }
@@ -86,6 +89,7 @@ impl World {
             is_open: false,
             settings: Arc::default(),
             blocks: Arc::default(),
+            blacklist: None,
             is_fire_stopped: false,
         }
     }
@@ -177,6 +181,24 @@ impl View {
     /// Whether something in one of the worlds has a say in this action.
     pub fn asks(&self, action: Action) -> bool {
         self.worlds().any(|world| world.asks(action))
+    }
+
+    /// Whether something can come of an event because of the blacklist of one of the worlds.
+    pub fn blacklists_ask(&self, on: On) -> bool {
+        let mut lists = self.worlds().filter_map(|world| world.blacklist.as_ref());
+        lists.any(|list| list.asks(on))
+    }
+
+    /// Whether players need build permissions in one of the worlds.
+    pub fn needs_permits(&self) -> bool {
+        let mut settings = self.worlds().map(|world| &world.settings);
+        settings.any(|settings| settings.build_permission_nodes.enable)
+    }
+
+    /// Whether one of the blacklists does this.
+    pub fn blacklists_do(&self, deed: Deed) -> bool {
+        let mut lists = self.worlds().filter_map(|world| world.blacklist.as_ref());
+        lists.any(|list| list.does(deed))
     }
 
     /// What all worlds together need besides.

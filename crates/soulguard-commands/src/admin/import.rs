@@ -1,9 +1,10 @@
 //! `/soulguard import`: takes over the folder of the plugin admins come from.
 
+use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use soulguard_core::import::{Lost, Merged, Named, NewSettings, Old, Plan, PlannedWorld, Stop, find};
+use soulguard_core::import::{Lost, Merged, Named, NewBlacklist, NewSettings, Old, Plan, PlannedWorld, Stop, find};
 use soulguard_core::region::RegionId;
 use soulkit::arguments;
 use soulkit::command::kind::Word;
@@ -122,7 +123,7 @@ fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
     )];
     let mut problems = Vec::new();
     if !input.only_shows {
-        problems = write_settings(seen, &plan.settings, &mut lost)?;
+        problems = write_settings(seen, &plan, &mut lost)?;
         problems.extend(put_regions(seen, &plan.worlds));
     }
     lines.extend(plan.worlds.iter().map(|world| about(&world.name, &world.after)));
@@ -132,13 +133,14 @@ fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
         ));
     }
     lines.extend(plan.settings.iter().map(settings_line));
+    lines.extend(plan.blacklists.iter().map(blacklist_line));
     let at_start: Vec<_> = plan.settings.iter().flat_map(NewSettings::at_start).collect();
     if !at_start.is_empty() {
         lines.push(look::hint(
             Message::new("admin.restart").arg(at_start.join(", ")),
         ));
     }
-    if plan.worlds.is_empty() && plan.settings.is_empty() {
+    if plan.worlds.is_empty() && plan.settings.is_empty() && plan.blacklists.is_empty() {
         lines.push(Message::new("admin.import.nothing"));
     }
     lines.extend(problems);
@@ -171,19 +173,23 @@ fn stopped(stop: Stop) -> Vec<Message> {
     lines
 }
 
-/// The settings come first, so that the regions protect in the way they are meant to from the
+/// The settings and blacklists come first, so that the regions protect in the way they are meant to from the
 /// beginning. Answers why they do not count, if a file has other mistakes.
 fn write_settings(
     seen: &Seen,
-    settings: &[NewSettings],
+    plan: &Plan,
     lost: &mut Vec<Loss>,
 ) -> Result<Vec<Message>, Message> {
-    for file in settings {
-        let left = file.write().map_err(|error| {
-            Message::new("admin.import.not-written")
-                .arg(file.file.as_str())
-                .arg(error.to_string())
-        })?;
+    let failed = |file: &str, error: &io::Error| {
+        Message::new("admin.import.not-written")
+            .arg(file)
+            .arg(error.to_string())
+    };
+    for list in &plan.blacklists {
+        list.write().map_err(|error| failed(&list.file, &error))?;
+    }
+    for file in &plan.settings {
+        let left = file.write().map_err(|error| failed(&file.file, &error))?;
         for key in left {
             let value = file.values.iter().find(|(other, _)| *other == key);
             let value = value.map_or("", |(_, value)| value);
@@ -191,7 +197,7 @@ fn write_settings(
             lost.push(Loss::line(settings_entry(&file.file, &key, what)));
         }
     }
-    if settings.is_empty() {
+    if plan.settings.is_empty() && plan.blacklists.is_empty() {
         return Ok(Vec::new());
     }
     let renewed = seen.server.renew_settings();
@@ -254,6 +260,12 @@ fn settings_line(new: &NewSettings) -> Message {
     Message::new("admin.import.settings")
         .arg(look::said(new.file.as_str()))
         .arg(values.join(", "))
+}
+
+fn blacklist_line(new: &NewBlacklist) -> Message {
+    Message::new("admin.import.blacklist")
+        .arg(look::said(&*new.world))
+        .arg(new.sections)
 }
 
 /// Something that is not taken over.

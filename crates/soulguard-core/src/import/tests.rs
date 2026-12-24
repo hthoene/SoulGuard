@@ -125,7 +125,7 @@ dynamics:
     disable-leaf-decay: perhaps
     snow-fall-blocks:
 build-permission-nodes: {enable: true, deny-message: Never!}
-blacklist: {use-as-whitelist: false, logging: {file: {enable: true, open-files: 10}}}
+blacklist: {use-as-whitelist: true, logging: {file: {enable: true, open-files: 20, path: 'worldguard/logs/%Y-%m-%d.log'}, database: {dsn: x}}}
 somebody-elses: 5
 switched-off: false
 regions.enable: false
@@ -140,7 +140,7 @@ op-permissions: true
             "WorldGuard/config.yml:10 summary-on-start import.why.statistics",
             "WorldGuard/config.yml:13 fire.disable-fire-spread-blocks import.why.wrong",
             "WorldGuard/config.yml:16 dynamics.disable-leaf-decay import.why.wrong",
-            "WorldGuard/config.yml:18 build-permission-nodes.enable import.why.later",
+            "WorldGuard/config.yml:19 blacklist.logging.file.open-files import.why.inner",
             "WorldGuard/config.yml:20 somebody-elses import.why.unknown",
         ]
     );
@@ -164,6 +164,10 @@ op-permissions: true
         "minecraft:bookshelf".to_owned(),
     ];
     expected.dynamics.disable_ice_melting = true;
+    expected.blacklist.use_as_whitelist = true;
+    expected.build_permission_nodes.enable = true;
+    expected.build_permission_nodes.deny_message = "Never!".to_owned();
+    expected.blacklist.logging.file.enable = true;
     assert_eq!(new, expected);
 
     let again = server.plan();
@@ -251,7 +255,7 @@ fn regions_come_with_everything_and_their_losses_are_named() {
     server.write("worlds/old/regions.yml", &regions.concat());
     server.write(
         "worlds/old/blacklist.txt",
-        "# Nothing.\n\n[tnt]\non-place=deny\n",
+        "# Ours.\n\n[tnt]\non-place=deny\non-fly=deny\n",
     );
     assert_eq!(server.plan().without_world, ["old"]);
 
@@ -259,6 +263,22 @@ fn regions_come_with_everything_and_their_losses_are_named() {
     let plan = server.plan_with(&named).unwrap();
     assert_eq!(
         shown(&plan.lost),
+        ["WorldGuard/worlds/old/blacklist.txt:5 on-fly listed.unknown-key"]
+    );
+    let [list] = &plan.blacklists[..] else {
+        panic!("one blacklist: {:?}", plan.blacklists)
+    };
+    assert_eq!((&*list.world, list.sections), ("world", 1));
+    list.write().unwrap();
+    let text = fs::read_to_string(server.own.join("worlds/world/blacklist.txt")).unwrap();
+    assert_eq!(text, "# Ours.\n\n[tnt]\non-place=deny\n# on-fly=deny\n");
+    let again = server.plan_with(&named).unwrap();
+    assert!(again.blacklists.is_empty() && again.lost.is_empty());
+    server.write("worlds/old/blacklist.txt", "[tnt]\non-place=log\n");
+    let again = server.plan_with(&named).unwrap();
+    assert!(again.blacklists.is_empty());
+    assert_eq!(
+        shown(&again.lost),
         ["WorldGuard/worlds/old/blacklist.txt:0  import.why.blacklist"]
     );
     let [world] = &plan.worlds[..] else {

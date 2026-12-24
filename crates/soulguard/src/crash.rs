@@ -3,12 +3,14 @@
 //! of these events that a handler which is awake would have been asked about. The list follows from
 //! all handlers, and the test here fails when it lacks one.
 
+use soulguard_core::blacklist::On;
 use soulkit_protect_server::handlers::Listed;
 use soulkit_protect_server::{Handlers, handler as shared};
 use soulkit_server::sdk::event::{EventKind, GameplayAction};
 
 use crate::handler::{self, Topic};
 use crate::needs::Need;
+use crate::permits;
 use crate::plugin::SoulGuard;
 
 const MANIFEST: &str = include_str!("../../../package/wasm-plugin.toml");
@@ -43,6 +45,8 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Lightning
             | Topic::Transform
             | Topic::Slimes => true,
+            // What is worn already cannot be refused.
+            Topic::Blacklist(on) => !matches!(on, On::Equip),
             // Admins need commands to repair things, and nothing here changes the world.
             Topic::Chat
             | Topic::Command
@@ -65,7 +69,7 @@ const fn stays_refused(need: Need) -> bool {
 }
 
 /// `BlockBreak` is `BLOCK_BREAK` for the sandbox, which does not tell actions apart.
-fn name(handler: &Listed<Need>) -> String {
+fn name<T>(handler: &Listed<T>) -> String {
     if handler.kind == GameplayAction::KIND {
         return "GAMEPLAY_ACTION".into();
     }
@@ -85,10 +89,14 @@ fn the_manifest_names_every_event_that_stays_refused() {
     let mut listing = Handlers::<SoulGuard, Need>::listing(&mut handlers);
     shared::add_all(&mut listing).unwrap();
     handler::add_all(&mut listing).unwrap();
-    let mut names: Vec<String> = handlers
+    let mut permits = Vec::new();
+    permits::add_all(Handlers::listing(&mut permits)).unwrap();
+    let refused = handlers
         .iter()
-        .filter(|handler| stays_refused(handler.topic))
+        .filter(|handler| stays_refused(handler.topic));
+    let mut names: Vec<String> = refused
         .map(name)
+        .chain(permits.iter().map(name))
         .filter(|name| !HARMFUL.contains(&name.as_str()))
         .collect();
     names.sort();

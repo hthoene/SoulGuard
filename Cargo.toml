@@ -14,13 +14,15 @@ publish = false
 soulguard-core = { path = "crates/soulguard-core" }
 soulguard-commands = { path = "crates/soulguard-commands" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.2", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.2" }
 # Protecting places, shared with SoulPlots.
-soulkit-protect = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
-soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
+soulkit-protect = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.2" }
+soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.2" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.0" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.2.2" }
+# The local time in log files.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Reads the profiles of players.
 serde_json = "1.0.157"
 # Reads YAML piece by piece, each with its line, without a tree of the whole file.
