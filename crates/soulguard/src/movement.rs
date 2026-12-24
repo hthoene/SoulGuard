@@ -20,6 +20,7 @@ use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::deeds;
 use crate::messages::{self, Told as Texted};
+use crate::passing::Passing;
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
@@ -35,6 +36,7 @@ pub struct Movement {
     pub texts: Arc<Texts>,
     pub walks: Walks,
     pub events: Events,
+    pub passing: Passing,
 }
 
 /// A place as the core names it; `None` in a world nobody knows.
@@ -111,6 +113,25 @@ impl Movement {
             if self.bypass.may(staff, NOTIFY) {
                 let _ = to.send(self.texts.text(&message, Some(uuid)));
             }
+        }
+    }
+
+    /// Says what the regions say on the way, to the player and to the staff.
+    fn greet(
+        &self,
+        ctx: &Ctx<'_>,
+        player: u128,
+        (from, to): (Option<&At<'_>>, &At<'_>),
+        said: &Said<'_>,
+    ) {
+        self.say(ctx, player, to.world, said);
+        if let Some(from) = from
+            && said.notifies_leave
+        {
+            self.notify(player, "movement.left", from, Some(to));
+        }
+        if said.notifies_enter {
+            self.notify(player, "movement.entered", to, from);
         }
     }
 }
@@ -236,13 +257,27 @@ impl Follows for Movement {
         })
     }
 
-    fn stays(&self, _: &Ctx<'_>, player: u128, at: Option<Place>) {
+    fn stays(&self, ctx: &Ctx<'_>, player: u128, at: Option<Place>) {
         if let Some(at) = at {
             self.take_god(player, &at);
         }
+        self.go_on(ctx, player, at.as_ref());
+    }
+
+    fn has_seconds(&self, player: u128) -> bool {
+        let players = &self.bypass.known.kept().players;
+        let online = players.get(player);
+        online.is_some_and(|online| online.own.passed.repeats())
+    }
+
+    fn second(&self, ctx: &Ctx<'_>, player: u128, _: Place) {
+        self.run_due(ctx, player);
     }
 
     fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step) {
+        if step.way == Way::Respawn || step.from.is_none_or(|from| !from.is_beside(&step.to)) {
+            self.begin_afresh(player);
+        }
         let view = self.view();
         let Some(to) = at(&view, &step.to) else {
             return;
@@ -253,17 +288,9 @@ impl Follows for Movement {
         }
         let acting = Acting::player(player, &self.bypass.known);
         let said = movement::said(from.as_ref(), &to, &acting);
-        if said == Said::default() {
-            return;
+        if said != Said::default() {
+            self.greet(ctx, player, (from.as_ref(), &to), &said);
         }
-        self.say(ctx, player, to.world, &said);
-        if let Some(from) = &from
-            && said.notifies_leave
-        {
-            self.notify(player, "movement.left", from, Some(&to));
-        }
-        if said.notifies_enter {
-            self.notify(player, "movement.entered", &to, from.as_ref());
-        }
+        self.pass(&view, player, (from.as_ref(), &to), step.way);
     }
 }

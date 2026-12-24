@@ -420,7 +420,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.region.claim` | operators | `/region claim` |
 | `soulguard.region.define` | operators | `/region define` |
 | `soulguard.region.flag` | operators | `/region flag` |
-| `soulguard.region.flag.flags` | operators | With `.<flag>.<value>` behind it, such as `soulguard.region.flag.flags.use.deny`, and together with the next one: giving regions only this value of this flag. The value is in lower case, without spaces, dots and commas, and `unset` for taking the flag away. A region's name can follow. |
+| `soulguard.region.flag.flags` | operators | With `.<flag>.<value>` behind it, such as `soulguard.region.flag.flags.use.deny`, and together with the next one: giving regions only this value of this flag. The value is in lower case, without spaces, dots and commas, and `unset` for taking the flag away. A region's name can follow. Flags that run commands always need it, also for whoever may change all flags of the region; for them `.<flag>` is enough. |
 | `soulguard.region.flag.regions` | operators | Changing the flags for which one has the permission above. |
 | `soulguard.region.info` | operators | `/region flags`, `/region info` |
 | `soulguard.region.list` | operators | `/region list` |
@@ -570,6 +570,17 @@ regions.
 | `item-durability` | `allow`, `deny` | `allow` | Wear of tools, weapons and armour. |
 | `lightning-damage` | `allow`, `deny` | `allow` | Damage to players by lightning. |
 | `godmode` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
+| `teleport-on-entry` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever enters is teleported. |
+| `teleport-on-exit` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever leaves is teleported. |
+| `join-location` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever joins the server in here appears. |
+| `respawn-location` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever dies here comes back to life, unless `spawn` holds for them. |
+| `command-on-entry` | commands, with commas; one with a comma in it in double quotes | none | Commands whoever enters runs, with their own permissions. |
+| `command-on-exit` | commands, with commas; one with a comma in it in double quotes | none | Commands whoever leaves runs, with their own permissions. |
+| `console-command-on-entry` | commands, with commas; one with a comma in it in double quotes | none | Commands the console runs when somebody enters. |
+| `console-command-on-exit` | commands, with commas; one with a comma in it in double quotes | none | Commands the console runs when somebody leaves. |
+| `console-command-repeat` | `<seconds> <command>`, several with commas between them | none | Commands the console runs every so many seconds for whoever is inside. |
+| `console-command-timer` | `<seconds> <command>`, several with commas between them | none | The same, but the time starts afresh whenever somebody comes in. |
+| `play-sounds` | `<sound> <ticks> [source] [volume] [pitch]`, several with commas between them; `-1` plays it once | none | Sounds for whoever is inside. |
 
 ## Settings
 
@@ -880,6 +891,7 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 | Setting | Default | What it does |
 |---|---|---|
 | `switched-off` | `["hide-players", "console-command-repeat", "console-command-timer"]` | These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here, also one that this version does not have yet. |
+| `teleport-on-exit-ignores-teleports` | `true` | Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to life elsewhere where they are. |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 

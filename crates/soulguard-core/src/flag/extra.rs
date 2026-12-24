@@ -2,7 +2,7 @@
 //! `extra-flags.switched-off` takes them, and `/rg flag <region> <flag> clear` takes them away.
 
 use super::list::{About, Default, flags};
-use super::{Flag, Kind};
+use super::{Entries, Flag, FlagSet, Kind};
 
 flags! {
     after super::players::END;
@@ -20,7 +20,46 @@ flags! {
     LIGHTNING_DAMAGE = About::allow("lightning-damage");
     /// Allow: no damage of any kind. Deny: takes `/god` away.
     GODMODE = About::new("godmode", Kind::State, Default::Nothing);
+    /// Where whoever enters is teleported.
+    TELEPORT_ON_ENTRY = About::new("teleport-on-entry", Kind::Place, Default::Nothing);
+    /// Where whoever leaves is teleported.
+    TELEPORT_ON_EXIT = About::new("teleport-on-exit", Kind::Place, Default::Nothing);
+    /// Where whoever joins the server in here appears.
+    JOIN_LOCATION = About::new("join-location", Kind::Place, Default::Nothing);
+    /// Where whoever dies here comes back to life, unless `spawn` holds for them.
+    RESPAWN_LOCATION = About::new("respawn-location", Kind::Place, Default::Nothing);
+    /// Commands whoever enters runs, with their own permissions.
+    COMMAND_ON_ENTRY = About::new("command-on-entry", LINES, Default::Nothing);
+    /// Commands whoever leaves runs, with their own permissions.
+    COMMAND_ON_EXIT = About::new("command-on-exit", LINES, Default::Nothing);
+    /// Commands the console runs when somebody enters.
+    CONSOLE_COMMAND_ON_ENTRY = About::new("console-command-on-entry", LINES, Default::Nothing);
+    /// Commands the console runs when somebody leaves.
+    CONSOLE_COMMAND_ON_EXIT = About::new("console-command-on-exit", LINES, Default::Nothing);
+    /// Commands the console runs every so many seconds for whoever is inside.
+    CONSOLE_COMMAND_REPEAT = About::new(
+        "console-command-repeat", Kind::List(Entries::Repeats { most: 60 }), Default::Nothing,
+    );
+    /// The same, but the time starts afresh whenever somebody comes in.
+    CONSOLE_COMMAND_TIMER = About::new(
+        "console-command-timer", Kind::List(Entries::Repeats { most: 300 }), Default::Nothing,
+    );
+    /// Sounds for whoever is inside.
+    PLAY_SOUNDS = About::new("play-sounds", Kind::List(Entries::Sounds), Default::Nothing);
 }
+
+const LINES: Kind = Kind::List(Entries::Lines);
+
+/// Those that run commands. Whoever sets them can make operators or the console do something, so
+/// the permission for all flags of a region is not enough.
+const RUN_COMMANDS: FlagSet = FlagSet::of(&[
+    COMMAND_ON_ENTRY,
+    COMMAND_ON_EXIT,
+    CONSOLE_COMMAND_ON_ENTRY,
+    CONSOLE_COMMAND_ON_EXIT,
+    CONSOLE_COMMAND_REPEAT,
+    CONSOLE_COMMAND_TIMER,
+]);
 
 /// Those this version does not have yet. Settings take them already. Whoever adds one above takes
 /// it out here.
@@ -32,12 +71,6 @@ const LATER: &[&str] = &[
     "chat-prefix",
     "chat-suffix",
     "chunk-unload",
-    "command-on-entry",
-    "command-on-exit",
-    "console-command-on-entry",
-    "console-command-on-exit",
-    "console-command-repeat",
-    "console-command-timer",
     "deny-block-break",
     "deny-block-place",
     "deny-item-drops",
@@ -56,15 +89,10 @@ const LATER: &[&str] = &[
     "glide",
     "hide-players",
     "inventory-craft",
-    "join-location",
     "keep-exp",
     "keep-inventory",
     "permit-workbenches",
-    "play-sounds",
     "player-count-limit",
-    "respawn-location",
-    "teleport-on-entry",
-    "teleport-on-exit",
     "walk-speed",
     "worldedit",
 ];
@@ -74,6 +102,11 @@ impl Flag {
     pub const fn is_extra(self) -> bool {
         let number = self.number();
         super::players::END <= number && number < END
+    }
+
+    /// Whether it makes players or the console run commands.
+    pub const fn runs_commands(self) -> bool {
+        RUN_COMMANDS.has(self)
     }
 
     /// The names of all extra flags, also of those that come with later versions.

@@ -38,7 +38,7 @@ pub const COMMAND: Command = Command::new(&["flags"], NODE, |given, call| {
             .number
             .and_then(|number| Some((number, Told::find(regions, number, flag)?)));
         let value = match told {
-            Some((number, told)) => told.shown(regions, number),
+            Some((number, told)) => told.shown(on.world, number),
             None => value::default(flag),
         };
         let line = Message::new("region.flags.line")

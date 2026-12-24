@@ -1,5 +1,6 @@
 {
   "soulguard.import.region.below-parent": "The parent has a higher priority, so its flags come first.",
+  "soulguard.import.region.cut-command": "A command begins with a quotation mark. The add-on has cut it at a comma, so set the flag again.",
   "soulguard.import.region.differs": "There is another region with this name here, which stays as it is.",
   "soulguard.import.region.entry": "SoulGuard does not understand this. It stays in the file.",
   "soulguard.import.region.flag-value": "This is no value SoulGuard understands. It stays in the file.",

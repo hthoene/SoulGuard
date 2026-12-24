@@ -4,7 +4,7 @@
 //! |---|---|
 //! | `list` | [`Flag`] and what is known about each one |
 //! | `overrides`, `protection`, `mobs`, `nature`, `movement`, `players`, `extra` | the flags themselves |
-//! | `value` | kinds of values, reading and writing them |
+//! | `value`, `entries` | kinds of values and of entries of lists, reading and writing them |
 //! | `group` | for whom a value holds |
 //! | `set` | compact sets of flags |
 //! | `table` | the flags of one region |
@@ -25,6 +25,7 @@
 //! assert_eq!(flags.group(chest), Group::Nonmembers);
 //! ```
 
+mod entries;
 mod extra;
 mod group;
 mod list;
@@ -38,6 +39,7 @@ mod set;
 mod table;
 mod value;
 
+pub use entries::{Entries, Sound, repeat};
 pub use extra::*;
 pub use group::{Group, Standing};
 pub use list::{Default, Flag, Note};
@@ -49,4 +51,4 @@ pub use players::*;
 pub use protection::*;
 pub use set::FlagSet;
 pub use table::{Flags, Unread};
-pub use value::{Entries, GameMode, Kind, MAX_ENTRIES, Place, State, Value, Weather, Wrong};
+pub use value::{GameMode, Kind, MAX_ENTRIES, Place, State, Value, Weather, Wrong};

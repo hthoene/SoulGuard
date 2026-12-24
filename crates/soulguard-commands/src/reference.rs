@@ -67,7 +67,8 @@ const EXTRA: &[(&str, &str)] = &[
         "With `.<flag>.<value>` behind it, such as `soulguard.region.flag.flags.use.deny`, and \
          together with the next one: giving regions only this value of this flag. The value is in \
          lower case, without spaces, dots and commas, and `unset` for taking the flag away. A \
-         region's name can follow.",
+         region's name can follow. Flags that run commands always need it, also for whoever may \
+         change all flags of the region; for them `.<flag>` is enough.",
     ),
     (
         "soulguard.region.flag.regions",
@@ -142,8 +143,9 @@ const SETTINGS: &str = "\
 They are in `plugins/soulguard/config.toml`; `/soulguard reload` reads them again. What differs in
 one world goes into `plugins/soulguard/worlds/<world>/config.toml`, under the same names.";
 
-fn value(kind: Kind) -> &'static str {
-    match kind {
+fn value(flag: Flag) -> &'static str {
+    match flag.kind() {
+        Kind::Place if flag.is_extra() => "`here`, `x,y,z` or `world,x,y,z`",
         Kind::State => "`allow`, `deny`",
         Kind::Switch => "`true`, `false`",
         Kind::Whole => "a whole number",
@@ -156,6 +158,15 @@ fn value(kind: Kind) -> &'static str {
         Kind::List(Entries::Names) => "names, with commas",
         Kind::List(Entries::Beings) => "types of beings, with commas",
         Kind::List(Entries::Commands) => "commands, with commas",
+        Kind::List(Entries::Lines) => {
+            "commands, with commas; one with a comma in it in double quotes"
+        }
+        Kind::List(Entries::Repeats { .. }) => {
+            "`<seconds> <command>`, several with commas between them"
+        }
+        Kind::List(Entries::Sounds) => {
+            "`<sound> <ticks> [source] [volume] [pitch]`, several with commas between them; `-1` plays it once"
+        }
     }
 }
 
@@ -210,7 +221,7 @@ fn the_reference_is_up_to_date() {
 
     page.section("Flags", FLAGS);
     let rows = Flag::all().map(|flag| {
-        let values = value(flag.kind()).to_owned();
+        let values = value(flag).to_owned();
         [code(flag.name()), values, default(flag), about(flag)]
     });
     page.table(["Flag", "Values", "Default", "What it is about"], rows);

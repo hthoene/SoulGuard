@@ -167,7 +167,7 @@ fn flags(caller: &dyn Caller<SoulGuard>, on: &On<'_>) -> Message {
         let command = access::typed(caller, on.world, &words);
         let line = Message::new("region.flags.line")
             .arg(look::name(flag.name()))
-            .arg(told.shown(regions, number));
+            .arg(told.shown(on.world, number));
         Some(look::sets(line, flag.name(), &command))
     };
     let unread = on.region.flags.unread().iter().map(|unread| {

@@ -204,6 +204,13 @@ fn look_at(all: &RegionSet, number: RegionNo, region: &Region, losses: &mut Loss
         losses.add(region, &entry.key, why);
     }
     for flag in region.flags.all().iter() {
+        // The add-on cuts a command at the commas in it and keeps the pieces.
+        if let Some(Value::List(list)) = region.flags.value(flag)
+            && flag.runs_commands()
+            && list.iter().any(|entry| entry.starts_with("/\""))
+        {
+            losses.add(region, flag.name(), "import.region.cut-command");
+        }
         if flag.note() == Some(Note::Waits) {
             losses.add(region, flag.name(), "import.region.waits");
         }

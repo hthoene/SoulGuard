@@ -4,6 +4,7 @@
 use soulkit::pos::BlockPos;
 use soulkit_protect::effect::{Steps, Time, Wants};
 
+use super::passing;
 use crate::decide::{Acting, Here, Why};
 use crate::flag::{
     CHORUS_FRUIT_TELEPORT, ENDERPEARL, ENTRY, EXIT, EXIT_OVERRIDE, EXIT_VIA_TELEPORT, FAREWELL,
@@ -21,7 +22,7 @@ pub static REFUSES: FlagSet = FlagSet::of(&[ENTRY, EXIT]);
 pub static REFUSES_TELEPORTS: FlagSet = FlagSet::of(&[ENDERPEARL, CHORUS_FRUIT_TELEPORT]);
 /// The flags whose value matters to whoever stands somewhere. All others change nothing about a
 /// player who comes or goes.
-pub static CHANGES: FlagSet = SAYS.union(&HOLDS);
+pub static CHANGES: FlagSet = SAYS.union(&HOLDS).union(&passing::ALL);
 
 const SAYS: FlagSet = FlagSet::of(&[
     GREETING,

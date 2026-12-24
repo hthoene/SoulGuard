@@ -447,6 +447,11 @@ impl Worlds {
         self.shared.log(&[Problem::of(settings::FILE, what)]);
     }
 
+    /// Names something wrong with the regions of a world on the console.
+    pub fn warn_of_regions(&self, name: &Arc<str>, what: Message) {
+        self.shared.warn_of_regions(name, what);
+    }
+
     /// Reads regions again, in the background, and answers from there.
     pub fn load(&self, which: Which, force: bool, reply: Reply) -> Result<()> {
         self.of_each(which, reply, move |shared, name, lines| {
@@ -746,9 +751,13 @@ impl Shared {
         let names: Vec<_> = begun.map(Flag::name).collect();
         if !names.is_empty() {
             let what = Message::new("store.begins").arg(names.join(", "));
-            let file = format!("{}/{REGIONS}", self.folder_of(name).1);
-            self.log(&[Problem::of(file, what.tone(Tone::Quiet))]);
+            self.warn_of_regions(name, what.tone(Tone::Quiet));
         }
+    }
+
+    fn warn_of_regions(&self, name: &Arc<str>, what: Message) {
+        let file = format!("{}/{REGIONS}", self.folder_of(name).1);
+        self.log(&[Problem::of(file, what)]);
     }
 
     /// Reads the regions of a closed world, and says on the console how it went.

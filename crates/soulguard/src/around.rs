@@ -266,7 +266,7 @@ pub fn select(who: (Option<&Ctx<'_>>, Sender), event: u32, world: WorldKey, shap
 
 /// Ticks until a player who was sent somewhere has arrived, or somebody has refused it. The way to
 /// another world can take some.
-const WAY: u32 = 100;
+pub const WAY: u32 = 100;
 
 impl Around {
     /// Takes a player somewhere and answers there. The server says to nobody that a handler has
@@ -311,7 +311,7 @@ impl Around {
 }
 
 /// Runs `then` as soon as the player is at a place; never, if they are not within so many ticks.
-fn arrived(
+pub fn arrived(
     player: u128,
     place: sdk::Location,
     ticks: u32,

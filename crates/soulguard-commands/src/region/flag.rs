@@ -98,11 +98,11 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
         (Some(value), None) => Message::new("region.flag.set")
             .arg(name)
             .arg(region)
-            .arg(look::said(value::shown(&value))),
+            .arg(look::said(value::shown(&value, &world.name))),
         (Some(value), Some(whom)) => Message::new("region.flag.set-for")
             .arg(name)
             .arg(region)
-            .arg(look::said(value::shown(&value)))
+            .arg(look::said(value::shown(&value, &world.name)))
             .arg(whom),
         (None, Some(whom)) => Message::new("region.flag.only-group")
             .arg(name)
@@ -131,23 +131,33 @@ fn wanted(
     let Some(text) = typed.filter(|text| !text.is_empty()) else {
         return match flag.kind() {
             _ if !empty => Ok(None),
+            // An empty list of an extra flag counts as none.
+            Kind::List(_) if flag.is_extra() => Err(no_empty(flag)),
             Kind::Text => Ok(Some(Value::Text("".into()))),
             Kind::List(_) => Ok(Some(Value::List([].into()))),
-            _ => Err(Message::new("region.flag.not-empty")
-                .arg(look::said(flag.name()))
-                .into()),
+            _ => Err(no_empty(flag)),
         };
     };
     if empty {
         return Err(Message::new("region.flag.empty-or-value").into());
     }
     let value = if flag.kind() == Kind::Place && text.trim().eq_ignore_ascii_case("here") {
-        here(call, on.world)?
+        here(call, on.world, flag.is_extra())?
     } else {
-        let value = value::read(flag, text, &on.world.name);
+        let (world, place) = match elsewhere(flag, text) {
+            Some((name, place)) => {
+                let world = call.own().view.find(name);
+                let unknown = || access::at(call, name, Message::new("common.unknown-world"));
+                (world.ok_or_else(unknown)?, place)
+            }
+            None => (on.world, text),
+        };
+        let value = value::read(flag, place, &world.name);
         value.map_err(|what| access::at(call, text, what))?
     };
+    // The extra flags usually lead somewhere else.
     if let Value::Place(place) = &value
+        && !flag.is_extra()
         && on.world.settings.regions.location_flags_only_inside_regions
         && !on.region.shape.contains(block(place))
         && !on.may(call.caller(), OUTSIDE)
@@ -159,6 +169,24 @@ fn wanted(
     Ok(Some(value))
 }
 
+/// Said if somebody wants an empty value where there is none.
+fn no_empty(flag: Flag) -> Failure {
+    let what = Message::new("region.flag.not-empty");
+    what.arg(look::said(flag.name())).into()
+}
+
+/// The world in front of a place, and the place: only an extra flag can lead to another world.
+fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
+    if flag.kind() != Kind::Place || !flag.is_extra() {
+        return None;
+    }
+    let (world, place) = text.split_once(',')?;
+    let world = world.trim();
+    // One that is called like a number is only known by the rest being a whole place.
+    let is_world = world.parse::<f64>().is_err() || place.split(',').count() == 5;
+    is_world.then_some((world, place))
+}
+
 #[allow(
     clippy::cast_possible_truncation,
     reason = "a cast to a smaller number stops at its limits"
@@ -168,10 +196,13 @@ fn block(place: &Place) -> BlockPos {
     BlockPos::new(x, y, z)
 }
 
-/// Where the player stands and looks.
-fn here(call: &Call<'_>, world: &Around) -> Result<Value, Failure> {
+/// Where the player stands and looks, in this world or, with `anywhere`, in any.
+fn here<'a>(call: &Call<'a>, mut world: &'a Around, anywhere: bool) -> Result<Value, Failure> {
     let location = call.own().server.location(call.player()?);
     let location = location.ok_or_else(|| Message::new("common.no-position"))?;
+    if anywhere && let Some(own) = call.own().view.world(location.world) {
+        world = own;
+    }
     if location.world != world.key {
         return Err(Message::new("region.flag.elsewhere")
             .arg(look::said(&*world.name))
@@ -188,10 +219,20 @@ fn here(call: &Call<'_>, world: &Around) -> Result<Value, Failure> {
     })))
 }
 
-/// Whether the sender may give the flag this value there; `None` takes it away.
+/// Whether the sender may give the flag this value there; `None` takes it away. A flag that runs
+/// commands needs its own permission besides, or whoever may set flags could do anything with it.
 fn may_set(call: &Call<'_>, on: &On<'_>, flag: Flag, value: Option<&Value>) -> bool {
     let caller = call.caller();
-    if on.may(caller, NODE) {
+    let runs = flag.runs_commands() && value.is_some();
+    let may_all = on.may(caller, NODE);
+    if may_all && !runs {
+        return true;
+    }
+    if !may_all && !on.may(caller, REGIONS) {
+        return false;
+    }
+    // Nobody writes whole commands into a permission.
+    if runs && on.may(caller, &format!("{FLAGS}.{flag}")) {
         return true;
     }
     let value = value.map_or_else(|| "unset".to_owned(), ToString::to_string);
@@ -201,7 +242,7 @@ fn may_set(call: &Call<'_>, on: &On<'_>, flag: Flag, value: Option<&Value>) -> b
         .filter(|c| !c.is_whitespace() && !matches!(c, '.' | ','))
         .take(NODE_VALUE)
         .collect::<String>();
-    on.may(caller, REGIONS) && on.may(caller, &format!("{FLAGS}.{flag}.{word}"))
+    on.may(caller, &format!("{FLAGS}.{flag}.{word}"))
 }
 
 /// What is often meant otherwise.
@@ -407,6 +448,66 @@ mod tests {
         assert_eq!(set("godmode Clear"), shape);
         // Everywhere else it is a text like others.
         assert_eq!(set("greeting clear"), format!("{shape} greeting=clear"));
+    }
+
+    #[test]
+    fn extra_flags_can_lead_to_other_worlds() {
+        let town = town();
+        town.settings(|settings| settings.regions.location_flags_only_inside_regions = true);
+        let anna = town.anna().without("soulguard.region.locationoverride");
+        let anna = anna.without("soulguard.region.locationoverride.inn");
+        let set = |line: &str| lines(&format!("/rg flag inn {line}"), &anna).swap_remove(0);
+        assert_eq!(
+            set("join-location World_Nether,1,2,3"),
+            "join-location of inn is now: world_nether,1,2,3,0,0"
+        );
+        assert_eq!(set("join-location 100,2,3"), "join-location of inn is now: 100,2,3,0,0");
+        assert_eq!(set("join-location moon,1,2,3"), "No loaded world has this name.");
+        let wrong = "This is no value for join-location, which needs ";
+        assert!(set("join-location world,1,2").starts_with(wrong));
+        assert!(set("spawn world,1,2,3").starts_with("This is no value for spawn"));
+    }
+
+    #[test]
+    fn commands_need_a_permission_of_their_own() {
+        let town = town();
+        lines("/rg addowner inn Anna", &town.anna());
+        let sets = |nodes: &[&str], line: &str| {
+            let answer = lines(&format!("/rg flag inn {line}"), &town.anna_with(nodes));
+            !answer[0].starts_with("You may not give")
+        };
+        let all = "soulguard.region.flag.own.inn";
+        let one = "soulguard.region.flag.flags.console-command-on-entry";
+        let exact = "soulguard.region.flag.flags.command-on-exit./sayhi";
+        let on_entry = "console-command-on-entry say Hi";
+        assert!(sets(&[all], "pvp deny") && !sets(&[all], on_entry));
+        assert!(!sets(&[all], "command-on-exit say Hi") && sets(&[all, exact], "command-on-exit say Hi"));
+        assert!(sets(&[all, one], on_entry));
+        // Nor may they widen what somebody else has set, but they may take it away.
+        assert!(!sets(&[all], "console-command-on-entry -g all"));
+        assert!(sets(&[all], "console-command-on-entry"));
+        let regions = "soulguard.region.flag.regions.own.inn";
+        assert!(sets(&[regions, one], on_entry) && !sets(&[regions], on_entry));
+    }
+
+    #[test]
+    fn lists_of_commands_and_sounds_say_what_they_need() {
+        let town = town();
+        let set = |line: &str| lines(&format!("/rg flag inn {line}"), &town.anna()).swap_remove(0);
+        assert_eq!(
+            set(r#"command-on-entry "say a, b", Spawn"#),
+            r#"command-on-entry of inn is now: "/say a, b",/Spawn"#
+        );
+        for (line, needs) in [
+            ("command-on-entry \"say a", "commands with commas between them"),
+            ("console-command-repeat 61 say a", "<seconds> <command>"),
+            ("play-sounds BLOCK_BELL_USE 20", "<sound> <ticks>"),
+        ] {
+            let answer = set(line);
+            assert!(answer.contains(needs), "{line}: {answer}");
+        }
+        let answer = set("play-sounds -e");
+        assert_eq!(answer, "play-sounds has no empty value. Without a value the flag is taken away.");
     }
 
     #[test]

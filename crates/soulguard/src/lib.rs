@@ -17,6 +17,7 @@ mod movement;
 mod names;
 mod needs;
 mod nodes;
+mod passing;
 mod permits;
 mod plugin;
 mod protects;
