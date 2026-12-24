@@ -192,4 +192,4 @@ similar_names = "allow"
 - **Commands** return an `Outcome` and never call the server.
 - **The specification** (`docs/specification.md`) decides on behaviour. Whoever deviates changes it in the same commit.
 - **Checks of our own:** `scripts/server.py test` tries both builds on a real server.
-- **Releases:** `scripts/release.sh` builds the packages for all systems, licences, checksums and notes into `dist/release/`; `--publish` makes the GitHub release of the version in `Cargo.toml`, whose section `CHANGELOG.md` must have. With `scripts/release.py` and `scripts/licences/` it knows nothing about SoulGuard, so other plugins take it over unchanged.
+- **Releases:** `scripts/release.sh` builds the packages for all systems, licences, checksums and notes into `dist/release/`; `--publish` makes the GitHub release of the version in `Cargo.toml`, whose section `CHANGELOG.md` must have. It and `scripts/release.py` are the same in all repositories, and SoulKit has the originals.
