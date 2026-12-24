@@ -212,10 +212,11 @@ impl Shared {
     fn send_away(&self, away: &Away) {
         let uuid = Uuid::from_u128(away.player);
         // Without the grant for it nothing happens, which the console says when the list is read.
+        // First, because the ban sends them away, too, but with the server's own words.
+        let _ = Player::new(uuid).kick(self.texts.text(&away.why, Some(uuid)));
         if away.is_banned {
             let _ = OfflinePlayer::of(uuid).ban(&self.texts.plain(&away.why));
         }
-        let _ = Player::new(uuid).kick(self.texts.text(&away.why, Some(uuid)));
     }
 
     /// Writes what is not in the files yet. What cannot be written waits for the next time.

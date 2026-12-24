@@ -1,6 +1,7 @@
 """What blacklist.txt does. Part of `server.py test`, on a server of its own."""
 
 import re
+import subprocess
 import time
 
 from project import ID
@@ -36,12 +37,19 @@ on-acquire=deny,tell
 [iron_helmet]
 on-equip=deny,tell
 
+[golden_boots]
+on-acquire=deny,tell
+
 [arrow]
 on-dispense=deny,log
 
 [bedrock]
 on-place=log,kick
 message=Not here.
+
+[obsidian]
+on-place=deny,ban
+message=Never again.
 
 [no_such_block]
 on-use=deny
@@ -53,6 +61,8 @@ on-place=allow
 on-interact=allow
 """
 X, Y, Z = 5, -60, 5
+# So long nobody is told again that they may not take something.
+ACQUIRE_SECONDS = 3.1
 THERE = f"{X} {Y} {Z + 2}"
 
 
@@ -81,11 +91,11 @@ class Trial:
         if self.wasm:
             (plugins / "wasm/permissions.toml").write_text("")
         self.start()
-        self.saw(r"worlds/world/blacklist\.txt:34: This server has no block, item or tag no_such_block")
+        self.saw(r"worlds/world/blacklist\.txt:41: This server has no block, item or tag no_such_block")
         if self.wasm:
             self.saw(r"kick needs the grant players\.kick")
             self.server.stop()
-            (plugins / "wasm/permissions.toml").write_text(f'[grants]\n{ID} = ["players.kick"]\n')
+            self.allow("players.kick", "server.access")
             self.start()
         self.server.ask("op Anna", "operator")
         self.anna, self.ben = self.new_player(self.server, "Anna"), self.new_player(self.server, "Ben")
@@ -96,8 +106,11 @@ class Trial:
         self.anna.go(X + 9.5, Y, Z + 0.5)
         self.blocks()
         self.items()
+        self.stand()
+        self.creative()
         self.reload()
         self.kick()
+        self.ban()
         self.server.stop()
         if self.failed:
             raise SystemExit(f"{len(self.failed)} of the blacklist: {self.failed}")
@@ -107,6 +120,11 @@ class Trial:
         self.server.ask("forceload add 0 0 15 15", "force loaded|No chunks")
         while "failed" in self.server.ask("execute if loaded 15 0 15", r"Test (passed|failed)"):
             time.sleep(0.1)
+
+    def allow(self, *grants):
+        """What the WASM build may do from the next start on."""
+        names = ", ".join(f'"{grant}"' for grant in grants)
+        (self.server.folder / "plugins/wasm/permissions.toml").write_text(f"[grants]\n{ID} = [{names}]\n")
 
     def saw(self, pattern):
         self.report("ok ", self.build, self.server.wait_for(pattern, 10))
@@ -212,6 +230,37 @@ class Trial:
         time.sleep(0.3)
         self.check(self.is_so("if items entity Ben armor.head diamond_helmet"), "another one is")
 
+    def stand(self):
+        """What somebody takes off an armour stand."""
+        stands = f"@e[type=armor_stand,x={X},y={Y},z={Z},distance=..9]"
+        refused = "Protected! You may not take this here: Golden Boots."
+        self.holds("air")
+        for item, wanted in (("golden_boots", [refused]), ("iron_boots", [])):
+            start = len(self.ben.heard)
+            self.server.say(f'summon armor_stand {X}.5 {Y} {Z + 2}.5 {{equipment:{{feet:{{id:"{item}",count:1}}}}}}')
+            stand = self.ben.wait_for("being", start).split()[0]
+            time.sleep(ACQUIRE_SECONDS)
+            told = self.ben.told(f"touch main {stand}")
+            is_worn = self.is_so(f"if items entity {stands} armor.feet {item}")
+            is_right = told == wanted and is_worn == bool(wanted) and self.has(item) != is_worn
+            self.check(is_right, f"{item} {'stay on' if wanted else 'come off'} an armour stand: {told}")
+            self.server.say(f"kill {stands}")
+        self.server.say("kill @e[type=item]")
+
+    def creative(self):
+        """What somebody takes out of the creative inventory: the second slot of the hotbar is 37."""
+        self.server.ask("gamemode creative Ben", "game mode")
+        for item, wanted in (("gold_ingot", ["Protected! You may not take this here: Gold Ingot."]), ("coal", [])):
+            self.holds("air", "hotbar.1")
+            self.holds(item)
+            # The player has to know the item.
+            self.ben.do("slot 0")
+            time.sleep(ACQUIRE_SECONDS)
+            told = self.ben.told("copy 37")
+            has = self.is_so(f"if items entity Ben hotbar.1 {item}")
+            self.check(told == wanted and has != bool(wanted), f"creative inventory, {item}: {told}, {has}")
+        self.server.ask("gamemode survival Ben", "game mode")
+
     def reload(self):
         server = self.server
         self.list.write_text("[dirt]\non-braek=deny\n")
@@ -247,3 +296,15 @@ class Trial:
         lines = (self.config.parent / "logs/Ben.log").read_text().splitlines()
         is_dated = all(re.match(r"\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] Ben ", line) for line in lines)
         self.check(is_dated and "tried to place TNT" in lines[0], f"the log file has {len(lines)} lines: {lines[0]}")
+
+    def ban(self):
+        self.ben = self.new_player(self.server, "Ben")
+        self.ben.go(X + 0.5, Y, Z + 0.5)
+        self.put("air")
+        self.holds("obsidian")
+        self.ben.send("click main 0 -1 2")
+        why = self.ben.wait_for("kicked")
+        self.check("Never again." in why and self.is_so(f"if block {THERE} air"), f"Ben is banned: {why}")
+        self.check("Never again." in self.server.ask("banlist players", r"banned by|no bans"), "with the reason")
+        again = subprocess.run([*self.ben.process.args], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        self.check(again.returncode != 0 and " at " not in again.stdout, f"and does not come in again: {again.stderr[-200:]}")
