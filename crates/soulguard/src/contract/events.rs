@@ -110,7 +110,7 @@ impl Events {
             Why::Flag { region, .. } | Why::NotMember { region } => Some(region),
             // Nobody knows what is protected there.
             Why::Closed => return false,
-            Why::Setting | Why::Plugin => None,
+            Why::Setting | Why::Outside | Why::Plugin => None,
         };
         let (Subject::Player(attacker), What::Being(victim), [at, ..]) =
             (refusal.case.subject, refusal.case.what, refusal.places)

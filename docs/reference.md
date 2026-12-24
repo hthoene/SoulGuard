@@ -449,6 +449,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.slay.other` | operators | `/slay` for other players. |
 | `soulguard.stack` | operators | `/stack`, `/soulguard stack` |
 | `soulguard.version` | operators | `/soulguard version` |
+| `soulguard.worldedit.bypass` | operators | Changing blocks with SoulEdit and other editing tools where the flag `worldedit` is deny. `/rg bypass` switches it off and on as well. |
 
 ## Flags
 
@@ -609,6 +610,7 @@ regions.
 | `permit-workbenches` | `ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER`, with commas | none | Workstations that do **not** open, in spite of its name. |
 | `inventory-craft` | `allow`, `deny` | `allow` | Crafting in the inventory. |
 | `chambered-enderpearl` | `allow`, `deny` | `allow` | Deny: ender pearls thrown before entering vanish on entering. |
+| `worldedit` | `allow`, `deny` | `allow` | Deny: SoulEdit and other editing tools change nothing here, for members either. |
 
 ## Settings
 
@@ -877,6 +879,7 @@ Permissions for everything players place, break, use and hurt, whether a region 
 | `use-entity-origin` | `false` | Whether mobs belong to the regions of the place where they came into the world. Otherwise it is the place where they are, so one that walks into a region counts as a member. |
 | `nether-portal-protection` | `true` | Whether nobody comes through a nether portal who would make a new one where they may not build. |
 | `region-events` | `false` | Whether SoulGuard tells other plugins when players come into regions and leave them, with the events soulguard:cross and soulguard:crossed. Following every player costs a little time, so switch it on only if one of your plugins wants it. |
+| `edits-only-inside-regions` | `"off"` | Whether players change blocks with SoulEdit and other editing tools only inside regions: "off" (also where no region is), "member" (only in regions they are a member or an owner of) or "owner" (only in their own). What they do by hand stays as it is. |
 | `location-flags-only-inside-regions` | `false` | Whether the places of the flags spawn and teleport must lie in their region. Whoever has soulguard.region.locationoverride may set others all the same. |
 | `cancel-chat-without-recipients` | `true` | Whether a chat message that nobody is left to receive, because of the flag receive-chat, is not sent at all. Otherwise the console and other plugins still get it. |
 | `titles-always-use-default-times` | `true` | Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they keep the times another plugin has set last. |

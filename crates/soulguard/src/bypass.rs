@@ -1,5 +1,6 @@
 //! Whether regions hold up a player: the permission to pass them, and `/rg bypass`.
 
+use std::cell::OnceCell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -22,6 +23,9 @@ pub struct Chosen(AtomicU8);
 
 const ON: u8 = 1;
 const OFF: u8 = 2;
+
+/// Whoever has it changes blocks with editing tools where the flag `worldedit` is deny.
+const EDITOR: &str = "soulguard.worldedit.bypass";
 
 /// Whoever has it lights fires although `ignition.block-lighter` is set.
 const LIGHTER: &str = "soulguard.override.lighter";
@@ -84,6 +88,21 @@ impl Bypass {
         let passes = |world: &World| !self.is_held_up(player, world);
         let world = key(refusal.world);
         self.worlds.with(world, passes).unwrap_or(false)
+    }
+
+    /// The same for tools that change many blocks. Keeps the answers, so it is for one question
+    /// from one player.
+    pub fn overrules_tools(&self, player: u128, world: WorldHandle) -> impl Fn(Why) -> bool {
+        let (regions, flag) = (OnceCell::new(), OnceCell::new());
+        move |why| {
+            let is_flag = matches!(why, Why::Flag { flag, .. } if flag == flag::WORLDEDIT);
+            why != Why::Setting
+                && (*regions.get_or_init(|| {
+                    let passes = |world: &World| !self.is_held_up(player, world);
+                    self.worlds.with(key(world), passes).unwrap_or(false)
+                }) || is_flag
+                    && *flag.get_or_init(|| self.is_on(player) && self.may(player, EDITOR)))
+        }
     }
 
     /// Whether it only uses something from `event-handling.interaction-whitelist`.

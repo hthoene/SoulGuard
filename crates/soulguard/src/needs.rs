@@ -116,7 +116,7 @@ impl Follow<View> for Handlers {
             gate.open();
             wake.wake(|_| true);
         }
-        if is_protected(next)
+        if next.answers()
             && let Some(contract) = self.contract.get()
         {
             contract.wake();
@@ -125,7 +125,7 @@ impl Follow<View> for Handlers {
 
     fn after(&self, now: &View) {
         self.changes.fetch_add(1, Ordering::Release);
-        if !is_protected(now)
+        if !now.answers()
             && let Some(contract) = self.contract.get()
         {
             contract.rest();
@@ -149,12 +149,6 @@ impl Follow<View> for Handlers {
             }
         }
     }
-}
-
-/// Whether other plugins have something to ask for: some region, or a world whose regions nobody
-/// knows.
-fn is_protected(view: &View) -> bool {
-    view.asks(Action::Break)
 }
 
 /// The flags about what hurts players.

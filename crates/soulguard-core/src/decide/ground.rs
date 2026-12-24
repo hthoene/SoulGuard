@@ -41,6 +41,10 @@ impl<'a> Protection<'a> {
         self.world
     }
 
+    pub(super) const fn identity(&self) -> &'a dyn Identity {
+        self.identity
+    }
+
     /// Whether the player has the right to build at a place, whatever the flags about single
     /// actions say.
     pub fn may_build(&self, player: u128, place: BlockPos) -> bool {
@@ -243,7 +247,7 @@ impl Ground for Protection<'_> {
 impl Near<'_> {
     /// Hands over the regions at a place, which lies in the box they were looked for in.
     #[inline]
-    fn at<R>(&self, at: BlockPos, then: impl FnOnce(&[Entry]) -> R) -> R {
+    pub(super) fn at<R>(&self, at: BlockPos, then: impl FnOnce(&[Entry]) -> R) -> R {
         let set = &self.protection.world.regions;
         let entries = self.entries.as_slice();
         let is_here = |entry: &Entry| entry.contains(at) && set.is_in(entry, at);
@@ -258,7 +262,7 @@ impl Near<'_> {
     }
 
     #[inline]
-    fn ranked(&self, here: &[Entry]) -> Ranked<'_> {
+    pub(super) fn ranked(&self, here: &[Entry]) -> Ranked<'_> {
         Ranked::new(self.protection.world, here)
     }
 

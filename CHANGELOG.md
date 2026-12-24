@@ -26,6 +26,9 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - The placeholder `%soulguard_players_in_region_<region>%` says how many players are in a region; it replaces `%wgefp_players_in_region_<region>%`.
 - Flags that run commands need the permission `soulguard.region.flag.flags.<flag>` even from whoever may set all other flags, because they act with the rights of the console or of whoever walks in.
 - The places of extra flags may lie in another world: `/rg flag jail teleport-on-exit world_nether,10,64,10`. `extra-flags.teleport-on-exit-ignores-teleports = false` also brings back who is teleported out. A place in a world that is gone is named once on the console, now for `spawn` as well.
+- **Edits only inside regions:** with `regions.edits-only-inside-regions = "member"` or `"owner"` players change blocks with SoulEdit only in regions they belong to or own. SoulEdit's `//wea` lifts that for whoever may, `//wer` selects the region one may edit.
+- **The extra flag `worldedit`:** with `deny` SoulEdit and other editing tools change nothing in a region, for members either. `soulguard.worldedit.bypass` passes it.
+- Other plugins ask for a whole box at once (`may_area`), so large edits with SoulEdit no longer ask for each block.
 - `/rg flag <region> <flag> clear` takes an extra flag away.
 - Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
 - **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.

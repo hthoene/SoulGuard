@@ -25,6 +25,8 @@ use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette, Style};
 use soulkit::settings;
 
+use crate::flag::Standing;
+
 pub use access::{HostKeys, Security};
 pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
@@ -255,6 +257,14 @@ settings! {
         /// events soulguard:cross and soulguard:crossed. Following every player costs a little time, so
         /// switch it on only if one of your plugins wants it.
         region_events: bool = false => Switch,
+        /// Whether players change blocks with SoulEdit and other editing tools only inside regions:
+        /// "off" (also where no region is), "member" (only in regions they are a member or an owner
+        /// of) or "owner" (only in their own). What they do by hand stays as it is.
+        edits_only_inside_regions: Option<Standing> = None => Choice(&[
+            ("off", None),
+            ("member", Some(Standing::Member)),
+            ("owner", Some(Standing::Owner)),
+        ]),
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,

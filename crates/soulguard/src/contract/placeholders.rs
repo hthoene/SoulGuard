@@ -3,7 +3,7 @@
 use soulguard_core::outside::{Asked, Placeholder, players_in};
 use soulguard_core::rule::movement::At;
 use soulkit_server::sdk::services::{self, ServicePriority};
-use soulkit_server::sdk::{Player, Result, Uuid};
+use soulkit_server::sdk::{Player, Result, Uuid, World};
 use soulkit_server::worlds;
 
 use crate::bypass::Bypass;
@@ -61,6 +61,7 @@ fn read(bypass: &Bypass, player: Option<Uuid>, placeholder: Placeholder) -> Opti
         player,
         identity: known,
         name_of: &names::known,
+        world_id: &|| worlds::name(World(place.world)).map(|name| name.id),
         passes: &|| !bypass.is_held_up(player, world),
         count: &|| {
             known.owned(player, (change, world.key), || {

@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a to L8h (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a to L8i (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -149,7 +149,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `inventory-craft` | state | B | deny: what one crafts in the four fields of the inventory cannot be taken out. A crafting table is not meant. |
 
 - **`worldedit deny` on `__global__`** and `allow` on one region: edits only in that region. `allow` gives nobody a right they lack: SoulGuard always asks for each edit whether the player may build, which the original does not.
-- **Bypass for `worldedit`** also comes with the permission `soulguard.worldedit.bypass`, by default for nobody but operators.
+- **Bypass for `worldedit`** also comes with the permission `soulguard.worldedit.bypass`, by default for nobody but operators. `/rg bypass` switches it off as well, so that an operator can try the flag.
 - **`chunk-unload`** has no player and no group; `/rg flag … -g` is refused. A child without a value of its own takes that of its parent, so a template can hold the flag. Whether the regions overlap does not matter: a chunk stays as soon as one region with `deny` has a block in it, whatever others with a higher priority say, and counts once.
 - **The limit:** a world keeps at most `extra-flags.max-kept-chunks` chunks. The regions with the highest priority come first, equal ones by their names. One that would go beyond the limit is not kept at all, smaller ones behind it still are; the console and `/rg flag` name it with the chunks of the box around it. The order depends on nothing else, so a restart changes nothing. Even with 0 no world keeps more than 1,000,000.
 - On `__global__` it is refused; if it stands there in the file, the console says that it does nothing.
@@ -244,7 +244,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `chat-prefix`, `-suffix` | `PLAYER_CHAT`, whose whole line is replaced (`CHAT_LINE`) | yes | once per message |
 | `give-effects`, `blocked-effects` | `ENTITY_POTION_EFFECT`, `add_effect`, `remove_effect`; the effects somebody has: their NBT | yes | an answer per change of an effect on a player; 3 to 7 µs once on entering |
 | `play-sounds` | `players.sound`, `stop_sound` | yes | on entering |
-| `worldedit` | `may_area` of the protection contract, which may be stricter for tools | **no,** services 1.2 | one more flag per question; asked off the tick |
+| `worldedit` | `may_area` of the protection contract, which may be stricter for tools | **no,** services 1.2 | one more flag per set of regions in a box; asked off the tick |
 | `nether-portals` | `PORTAL_CREATE`; with `nether-portals-also-using` `ENTITY_PORTAL_ENTER` | yes | once per portal lit; with the setting an answer per tick for each being in a portal |
 | `chunk-unload` | `chunks.set_ticket` | yes | nothing per event. After a change of regions one look at all of them, in the background, and at most 256 tickets per tick; the loaded chunks cost what they cost |
 | `villager-trade` | `PLAYER_INTERACT_ENTITY`, as `Action::Trade` | yes | one more flag |
@@ -405,7 +405,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8f** Blocks and mobs by list (done) | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
 | **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
-| **L8i** Editing tools | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a; `may_area` connected, as L3 |
+| **L8i** Editing tools (done) | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a, a Soulshale with services 1.2 |
 | **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2), the jab of a spear | | L8a, L8g; X1, X2, X3 |
 
 ```mermaid

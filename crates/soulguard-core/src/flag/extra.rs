@@ -110,6 +110,8 @@ flags! {
     INVENTORY_CRAFT = About::allow("inventory-craft");
     /// Deny: ender pearls thrown before entering vanish on entering.
     CHAMBERED_ENDERPEARL = About::allow("chambered-enderpearl");
+    /// Deny: SoulEdit and other editing tools change nothing here, for members either.
+    WORLDEDIT = About::allow("worldedit");
 }
 
 const LINES: Kind = Kind::List(Entries::Lines);
@@ -144,7 +146,7 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
 
 /// Those this version does not have yet. Settings take them already. Whoever adds one above takes
 /// it out here.
-const LATER: &[&str] = &["disable-collision", "hide-players", "worldedit"];
+const LATER: &[&str] = &["disable-collision", "hide-players"];
 
 /// Names a flag had before, the old one first. Files with them are written back with the new one.
 const RENAMED: &[(&str, Flag)] = &[("permit-completely", DISABLE_COMPLETELY)];

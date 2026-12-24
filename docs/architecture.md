@@ -658,7 +658,7 @@ plugins/soulguard/
 | Need | State |
 |---|---|
 | Resting handlers, contracts, groups, placeholders, own events, origin of beings | there |
-| `may_area` with `protection_area_register` | agreed with Soulshale; we write it. The answer is ready since G12 (`Protection::area` in the core: one answer for a box, or the parts that differ); it is connected as soon as SoulKit names an SDK that has the call. |
+| `may_area` with `protection_area_register` | there, in the first Soulshale after beta.38. `Protection::area` in the core gives one answer for a box, or the parts that differ; `Answers::edit` of the shared `contract` hands it over. |
 | The dispenser whose bone meal grows something | GROWTH_BLOCKS names only the block in front; that one is the subject |
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
@@ -715,17 +715,17 @@ Making and reading a text costs some µs, once per typed command. If nobody answ
 
 SoulEdit is asked when a command needs it, so neither has to be loaded first and nothing else ties the two together.
 
-**Edits.** SoulEdit asks the protection contract. Until `may_area` exists it asks twice per changed block in the background: with our 0.1 to 0.3 µs about 2 to 6 seconds of computing for 10 million blocks **[A]**, spread over its workers, never on a tick. With `may_area` it is next to nothing.
+**Edits.** SoulEdit asks the protection contract in the background, once for each chunk section an edit changes, and a second time for the single blocks where the answer is mixed. Never on a tick.
 
 **`//wea` and `//wer`** are commands of SoulEdit (L3):
 
-- `//wer` switches a mark in SoulEdit's session; it has an effect only with the bypass permission.
-- `//wea` shows where one may edit. SoulEdit asks for the list with a placeholder `soulguard_edit_areas` (boxes and outlines around the player, at most 100) and draws them with its outline.
-- `regions.edits-only-inside-regions` is one more condition where SoulGuard answers `may_area` and `may` for bulk edits.
+- `//wea` switches a mark in SoulEdit's session. While it is on, SoulEdit does not ask.
+- `//wer` selects the region at the player that they may edit. SoulEdit asks all plugins of the protection contract by priority for the placeholder `<plugin>_edit_region`, written like `souledit_selection`, and knows none of them by name.
+- `regions.edits-only-inside-regions` and the flag `worldedit` are two more conditions in `Protection::area`, asked once for each set of regions in a box. `may` stays the answer for hands.
 
 ### 7.3 Other plugins
 
-- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. `may_area` is SoulGuard's own (3.4).
+- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. For `may_area` the contract asks `Answers::edit`, which here is `Protection::area` (3.4).
 - **Placeholders:** a list like the flags (`outside::placeholder` in the core); answers come from the `View` and the player table, from any thread, without waiting.
 - **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described for authors of plugins in [for-developers.md](for-developers.md).
 - **Table of functions for native plugins** (L7) comes later. Prepared for it: flags have numbers only in memory and names in files, and there are 256 places, about 150 of them free for flags of others.
@@ -895,6 +895,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S5 explosion of 1,000 blocks | 0.1 ms more. Met with up to 20 regions around it; **missed where borders lie so close that each block is decided on its own**: about 0.7 ms with 150 regions | benchmark, server |
 | S6 500 players walking, `entry` in use | 0.1 ms per tick. Just about met: 0.1 to 0.13 ms, from 200 players | benchmark of the rule; server with bots |
 | S7 `may_area`, 131,072 blocks, ten regions | 0.2 ms; no region: 1 µs | benchmark |
+| `may_area` for a chunk section, 50,000 regions, counted instructions | no region there 685, inside one region 4,100, two regions in it 5,500; block by block it would be 4.6 million inside a region. `edits-only-inside-regions` adds about 600 where no region is | callgrind |
 | S8 changing a region or flag among 50,000 | 1 ms on the calling thread; counts for the next question | benchmark |
 | S9 reading 50,000 regions | 1 s | benchmark |
 | S10 memory for them | 20 MB | counting allocator |
@@ -967,11 +968,11 @@ Each of these packages has two halves that land together: the shared handlers wi
 
 | Package | Waits for |
 |---|---|
-| **L3** `//wea`, `//wer`, `edits-only-inside-regions` | `may_area` in Soulshale |
+| **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | the first Soulshale after beta.38, for `may_area` |
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e, L8f, L8g and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8d and L8i for the first Soulshale after beta.38; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies

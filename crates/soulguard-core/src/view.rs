@@ -9,7 +9,7 @@ use std::sync::Arc;
 use soulkit_protect::Action;
 
 use crate::blacklist::{Blacklist, Deed, On};
-use crate::flag::FlagSet;
+use crate::flag::{FlagSet, Standing};
 use crate::rule::{self, Forbidden, movement};
 use crate::set::RegionSet;
 use crate::settings::{Blocks, Settings};
@@ -121,6 +121,18 @@ impl World {
             || !rule.is_free() && (!self.is_open || is_protected())
     }
 
+    /// Whether other plugins get an answer here to what they ask before they change something.
+    pub fn answers(&self) -> bool {
+        self.tools_need().is_some() || self.asks(Action::Break)
+    }
+
+    /// What a player has to be in one of the regions at a block to change it with editing tools:
+    /// the setting `edits-only-inside-regions`.
+    pub fn tools_need(&self) -> Option<Standing> {
+        let regions = &self.settings.regions;
+        regions.edits_only_inside_regions.filter(|_| regions.enable)
+    }
+
     /// What this world needs besides.
     pub fn needs(&self) -> Needs {
         // A template alone lies nowhere.
@@ -189,6 +201,11 @@ impl View {
     /// Whether something in one of the worlds has a say in this action.
     pub fn asks(&self, action: Action) -> bool {
         self.worlds().any(|world| world.asks(action))
+    }
+
+    /// Whether other plugins get an answer in one of the worlds, see [`World::answers`].
+    pub fn answers(&self) -> bool {
+        self.worlds().any(World::answers)
     }
 
     /// Whether something can come of an event because of the blacklist of one of the worlds.

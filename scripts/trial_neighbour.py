@@ -48,6 +48,7 @@ class Trial:
         settings = config.read_text()
         self.check("\nregion-events = false\n" in settings, "players are not followed for others by default")
         config.write_text(settings.replace("\nregion-events = false\n", "\nregion-events = true\n"))
+        self.config = config
         self.file = config.parent / "worlds/world/regions.yml"
         self.file.parent.mkdir(parents=True, exist_ok=True)
         install(plugins)
@@ -257,3 +258,80 @@ class Trial:
         found = stones("stone", (8, 9), -61), stones("stone", (10, 11), -61)
         self.check(found == (2, 0), f"nor a brush: {found}, {told}")
         edit("//undo")
+        self.limits(stones)
+
+    def limits(self, stones):
+        """What the setting `edits-only-inside-regions` and the flag `worldedit` take from editing tools."""
+        anna, ben, everywhere = self.anna, self.ben, range(7, 13)
+        for node in ("selection.pos", "selection.allowed", "region.set", "history.undo", "bypass.regions.switch"):
+            self.ask(f"grant Anna souledit.{node}")
+
+        def say(player, *lines):
+            """The answer to the last one."""
+            for line in lines:
+                start = len(player.heard)
+                player.do(line)
+                until = time.monotonic() + 10
+                while not (told := [text[5:] for text in player.heard[start:] if text.startswith("chat ")]):
+                    if time.monotonic() > until:
+                        raise SystemExit(f"{self.build}: no answer to {line}")
+                    time.sleep(0.02)
+            return told
+
+        def changed(player, *lines):
+            """Which of the blocks from 7 to 12 are stone afterwards; three of them are nobody's."""
+            self.server.ask("fill 7 -60 4 12 -60 4 air", "filled|No blocks")
+            told = say(player, *lines)
+            return "".join("s" if stones("stone", [x]) else "." for x in everywhere), told
+
+        def expect(player, expected, what, *lines):
+            found, told = changed(player, *lines or ("//set stone",))
+            self.check(found == expected, f"{what}: {found}, {told}")
+
+        def limit(value):
+            text = self.config.read_text()
+            for old in ("off", "member", "owner"):
+                text = text.replace(f'\nedits-only-inside-regions = "{old}"\n', f'\nedits-only-inside-regions = "{value}"\n')
+            self.config.write_text(text)
+            self.server.ask("soulguard reload", "Settings and texts are up to date")
+
+        def select(player):
+            """Once and not before each edit: who sends many commands is thrown out."""
+            say(player, "//pos1 7,-60,4", "//pos2 12,-60,4")
+
+        # Anna stands in her home, Ben outside.
+        anna.go(12.5, Y, Z)
+        ben.go(5.5, Y, 2.5)
+        select(anna)
+        select(ben)
+        expect(anna, "ssssss", "Anna edits at home and outside")
+        limit("member")
+        told = say(anna, "//undo")
+        self.check(stones("stone", everywhere) == 3, f"with the limit //undo keeps to her home: {told}")
+        expect(anna, "...sss", "Anna edits only at home")
+        expect(ben, "......", "and Ben nowhere")
+        self.check(self.ask("may Ben break 5 -61 3") == "true", "though Ben still builds there by hand")
+        say(anna, "//wer")
+        found = self.ask("read Anna %souledit_selection%")
+        self.check(found == "cuboid minecraft:overworld 10,-64,0 29,99,9", f"//wer selects her home: {found}")
+        select(anna)
+        say(anna, "//wea")
+        expect(anna, "ssssss", "//wea lifts the limit")
+        say(anna, "//wea")
+        expect(anna, "...sss", "and brings it back")
+        self.ask("grant Ben soulguard.region.bypass.world")
+        expect(ben, "ssssss", "whoever passes regions passes the limit")
+        self.ask("deny Ben soulguard.region.bypass.world")
+        self.loads("regions: {}\n", 0)
+        self.is_asked(True)
+        expect(anna, "......", "without any region nobody edits")
+        limit("off")
+        self.is_asked(False)
+        self.loads(REGIONS.replace("entry: allow}", "entry: allow, worldedit: deny}"), 3)
+        expect(anna, "sss...", "worldedit deny holds for owners")
+        self.check(self.ask("may Anna break 12 -61 3") == "true", "who still build there by hand")
+        self.ask("grant Anna soulguard.worldedit.bypass")
+        expect(anna, "ssssss", "but not with soulguard.worldedit.bypass")
+        expect(ben, "sss...", "and Ben stays out")
+        self.ask("deny Anna soulguard.worldedit.bypass")
+        self.server.ask("fill 7 -60 4 12 -60 4 air", "filled")

@@ -10,7 +10,9 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::{Case, Ground as _};
 
 use super::ground::Near;
-use super::{Acting, Protection, Why};
+use super::here::Ranked;
+use super::{Acting, Here, Protection, Why};
+use crate::flag::{Standing, WORLDEDIT};
 use crate::set::Entry;
 
 /// What holds in a box.
@@ -41,8 +43,13 @@ struct Slab {
 }
 
 impl Protection<'_> {
-    /// Whether something may happen in a box, for each block as [`Spot::answer`] says it, but
-    /// once for all blocks in the same regions. Where the case comes from does not count.
+    /// Whether a tool may do something in a box, for each block as [`Spot::answer`] says it for
+    /// hands, but once for all blocks in the same regions. Where the case comes from does not
+    /// count. Beside it the setting `edits-only-inside-regions` and the flag `worldedit` can
+    /// refuse, and only refuse.
+    ///
+    /// `passes` says whether a refusal does not hold for the subject. It is asked last, once for
+    /// all blocks in the same regions.
     ///
     /// `part` gets the pieces that together are the box, each with whether it may happen there;
     /// `None` where no region has a say. Without it the answer ends at the first difference.
@@ -52,15 +59,22 @@ impl Protection<'_> {
         &self,
         case: &Case,
         within: BlockBox,
+        passes: &dyn Fn(Why) -> bool,
         mut part: Option<&mut dyn FnMut(BlockBox, Option<bool>)>,
     ) -> Area {
+        let tool = Tool {
+            needs: self.world().tools_need(),
+            asks_flag: self.world().used().has(WORLDEDIT),
+            passes,
+        };
         let mut whole = Whole(None);
         let mut rest = vec![within];
         while let Some(within) = rest.pop() {
             let Some(near) = self.spot(case.action, within) else {
-                whole.add(None);
+                let answer = tool.outside(self, case, within.min());
+                whole.add(answer);
                 if let Some(part) = &mut part {
-                    part(within, None);
+                    part(within, answer.map(|answer| answer.is_ok()));
                 }
                 continue;
             };
@@ -70,7 +84,7 @@ impl Protection<'_> {
                 rest.extend(halves);
                 continue;
             }
-            near.pieces(case, within, |piece, answer| {
+            near.pieces((case, &tool), within, |piece, answer| {
                 whole.add(answer);
                 if let Some(part) = &mut part {
                     part(piece, answer.map(|answer| answer.is_ok()));
@@ -82,6 +96,44 @@ impl Protection<'_> {
             }
         }
         whole.0.unwrap_or(Area::Nothing)
+    }
+}
+
+/// What holds for tools and not for hands.
+struct Tool<'a> {
+    /// What a player has to be in one of the regions at a block.
+    needs: Option<Standing>,
+    asks_flag: bool,
+    passes: &'a dyn Fn(Why) -> bool,
+}
+
+impl Tool<'_> {
+    /// The answer of these regions, after the one for hands.
+    fn judge(&self, by_hand: Answer, here: &Ranked<'_>, acting: &Acting<'_>) -> Answer {
+        let mut answer = by_hand;
+        if !matches!(answer, Some(Err(_))) {
+            // Whoever is no player builds nothing.
+            let needs = self.needs.filter(|_| acting.is_player());
+            if needs.is_some_and(|needs| !here.belongs(acting, needs)) {
+                answer = Some(Err(Why::Outside));
+            } else if self.asks_flag
+                && let Err(why) = here.permits(WORLDEDIT, acting)
+            {
+                answer = Some(Err(why));
+            }
+        }
+        answer
+            .map(|answer| answer.or_else(|why| if (self.passes)(why) { Ok(()) } else { Err(why) }))
+    }
+
+    /// The same where no region lies and that for the whole world does not hold up hands.
+    fn outside(&self, protection: &Protection<'_>, case: &Case, at: BlockPos) -> Answer {
+        if self.needs.is_none() && !self.asks_flag {
+            return None;
+        }
+        let acting = Acting::new(case.subject, protection.world(), protection.identity());
+        let here = Here::new(protection.world(), at);
+        self.judge(None, here.ranked(), &acting)
     }
 }
 
@@ -167,14 +219,15 @@ impl Near<'_> {
     /// the answer is the same, until `each` says `false`.
     fn pieces(
         &self,
-        case: &Case,
+        (case, tool): (&Case, &Tool<'_>),
         within: BlockBox,
         mut each: impl FnMut(BlockBox, Answer) -> bool,
     ) {
         let acting = match self.begin(case) {
             Ok(acting) => acting,
             Err(why) => {
-                each(within, Some(Err(why)));
+                let answer = if (tool.passes)(why) { Ok(()) } else { Err(why) };
+                each(within, Some(answer));
                 return;
             }
         };
@@ -194,6 +247,7 @@ impl Near<'_> {
         let mut answers = Answers {
             near: self,
             case,
+            tool,
             acting,
             known: HashMap::new(),
             last: None,
@@ -259,6 +313,7 @@ fn hand_over(
 struct Answers<'a> {
     near: &'a Near<'a>,
     case: &'a Case,
+    tool: &'a Tool<'a>,
     acting: Acting<'a>,
     known: HashMap<u64, Answer>,
     last: Option<(u64, Answer)>,
@@ -272,7 +327,16 @@ impl Answers<'_> {
             return answer;
         }
         // Only a single block can lie in more regions than there are bits.
-        let decide = || self.near.judge((&self.acting, self.case), at);
+        let decide = || {
+            let by_hand = self.near.judge((&self.acting, self.case), at);
+            let (tool, acting) = (self.tool, &self.acting);
+            if tool.needs.is_none() && !tool.asks_flag && !matches!(by_hand, Some(Err(_))) {
+                return by_hand;
+            }
+            self.near.at(at, |here| {
+                tool.judge(by_hand, &self.near.ranked(here), acting)
+            })
+        };
         let answer = *self.known.entry(regions).or_insert_with(decide);
         self.last = Some((regions, answer));
         answer
@@ -369,13 +433,13 @@ mod tests {
                     assert_eq!(seen.insert(at, may), None, "seed {seed}: twice {at:?}");
                 }
             };
-            let answer = ground.area(&case, within, Some(&mut part));
+            let answer = ground.area(&case, within, &|_| false, Some(&mut part));
             assert_eq!(seen.len(), each.len(), "seed {seed}");
             for (at, may) in seen {
                 let expected = each[&at].map(|answer| answer.is_ok());
                 assert_eq!(may, expected, "seed {seed}: {at:?}");
             }
-            let quick = ground.area(&case, within, None);
+            let quick = ground.area(&case, within, &|_| false, None);
             let kind = |area: Option<Area>| area.map(|area| std::mem::discriminant(&area));
             assert_eq!(kind(Some(answer)), kind(slow.0), "seed {seed}");
             assert_eq!(
@@ -384,5 +448,88 @@ mod tests {
                 "seed {seed}, without parts"
             );
         }
+    }
+
+    /// What `edits-only-inside-regions` and `worldedit` say at x 0, 10, ... to Anna, who is a member
+    /// of one region and an owner of another: `.` nothing, `+` yes, `f` the flag, `o` outside, `n`
+    /// no member.
+    fn with_tools(
+        needs: Option<Standing>,
+        flags: &[(&str, State)],
+        who: Subject,
+        passes: &dyn Fn(Why) -> bool,
+    ) -> String {
+        let mut rng = Rng::new(0);
+        let mut world = world(0, &mut rng);
+        let mut settings = crate::settings::Settings::default();
+        settings.regions.edits_only_inside_regions = needs;
+        world.settings = Arc::new(settings);
+        let at = |x| BlockPos::new(x, 64, 0);
+        for (index, id) in ["", "strange", "member", "owner", "open", "__global__"]
+            .into_iter()
+            .enumerate()
+            .skip(1)
+        {
+            let x = i32::try_from(index).unwrap() * 10;
+            let id = RegionId::parse(id).unwrap();
+            let shape = if id.as_str() == "__global__" {
+                Shape::Nowhere
+            } else {
+                Shape::Box(BlockBox::new(at(x), at(x + 9)))
+            };
+            let mut region = Region::new(id.clone(), shape);
+            match id.as_str() {
+                "member" => assert!(region.members.add(Person::Player(ANNA)).unwrap()),
+                "owner" => assert!(region.owners.add(Person::Player(ANNA)).unwrap()),
+                "open" => assert!(
+                    region
+                        .flags
+                        .set(flag::PASSTHROUGH, Value::State(State::Allow))
+                ),
+                _ => {}
+            }
+            for (_, state) in flags.iter().filter(|(name, _)| *name == id.as_str()) {
+                assert!(region.flags.set(WORLDEDIT, Value::State(*state)));
+            }
+            if id.as_str() != "__global__" || !region.flags.is_empty() {
+                world.regions.insert(region).unwrap();
+            }
+        }
+        let ground = Protection::new(&world, &Nobody);
+        let mut case = Case::new(Action::Place, What::Nothing);
+        case.subject = who;
+        let one = |x| match ground.area(&case, BlockBox::new(at(x), at(x + 9)), passes, None) {
+            Area::Nothing => '.',
+            Area::Allowed => '+',
+            Area::Refused(Why::Flag { flag, .. }) if flag == WORLDEDIT => 'f',
+            Area::Refused(Why::Outside) => 'o',
+            Area::Refused(Why::NotMember { .. }) => 'n',
+            other => panic!("{other:?} at {x}"),
+        };
+        (0..5).map(|number| one(number * 10)).collect()
+    }
+
+    #[test]
+    fn tools_can_do_less_than_hands() {
+        use State::{Allow, Deny};
+        let (anna, member, owner) = (
+            Subject::Player(ANNA),
+            Some(Standing::Member),
+            Some(Standing::Owner),
+        );
+        let never = |_| false;
+        // The places: outside, no member, member, owner, a region that protects nothing.
+        assert_eq!(with_tools(None, &[], anna, &never), ".n++.");
+        assert_eq!(with_tools(member, &[], anna, &never), "on++o");
+        assert_eq!(with_tools(owner, &[], anna, &never), "ono+o");
+        assert_eq!(with_tools(owner, &[], Subject::Unknown, &never), ".nnn.");
+        let only_there = [("__global__", Deny), ("strange", Allow), ("member", Allow)];
+        assert_eq!(with_tools(None, &only_there, anna, &never), "fn+ff");
+        assert_eq!(with_tools(None, &[("owner", Deny)], anna, &never), ".n+f.");
+        // An allow gives no right.
+        assert_eq!(with_tools(None, &[("open", Allow)], anna, &never), ".n++.");
+        let flag = |why| matches!(why, Why::Flag { .. });
+        assert_eq!(with_tools(member, &only_there, anna, &flag), "on++o");
+        assert_eq!(with_tools(member, &only_there, anna, &|_| true), "+++++");
     }
 }

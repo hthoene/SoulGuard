@@ -835,6 +835,7 @@ All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-fo
 | `set-parent-on-claim` | empty | Section 10. Only in the release notes [RN 7.0.7]. | rare |
 | `cancel-chat-without-recipients` | true | Section 8.6. | rare |
 | `nether-portal-protection` | true | Section 6. | common |
+| `edits-only-inside-regions` | off | `member`, `owner`: SoulEdit and other editing tools change blocks only in regions the player belongs to or owns. Section 18. | rare |
 | `location-flags-only-inside-regions` | false | Section 7.7. | rare |
 | `region-events` **S** | false | Ours: tells other plugins when players enter or leave regions (17.3). Needed only until Soulshale can say whether anybody listens. | rare |
 | `titles-always-use-default-times` | true | Section 8.2. | rare |
@@ -997,12 +998,12 @@ SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no know
 | `may` INTERACT | as `use` with `interact`. The question does not say what the block is, so contents are protected only by our own handling |
 | `may` DAMAGE | as an attack on this being; SoulGuard knows players, everything else counts as a peaceful being, because the question does not say more |
 | `may` ENTER | the flag `entry`; `exit` is not part of it, because the question does not say where the player comes from |
-| `may_area` (agreed, not there yet; the answer is ready) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
+| `may_area` | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block. It comes from editing tools, which may be allowed less than hands; section 18 |
 
 - With bypass, `pvp` excepted: allowed.
 - Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked. A region with `passthrough` decides nothing either.
 - Priority `High`. As "allowed" ends the question at the server, the highest priority stays free for plugins that only refuse.
-- Without any region SoulGuard is no provider, so whoever asks costs nothing.
+- Without any region SoulGuard is no provider, so whoever asks costs nothing. With `regions.edits-only-inside-regions` it is one all the same.
 - Without a player (a machine, a plugin): abstains outside regions, refuses inside, like an unknown subject.
 - Refuses everything in a closed world (2.7).
 - Every answer is possible from any thread and sees a consistent state of the regions.
@@ -1038,7 +1039,11 @@ The first version already keeps flags in one list with one entry each, so that t
 - SoulEdit asks the protection contract for every edit, also for undo and redo; blocks outside the allowed area stay as they are. `souledit.bypass.regions` on its side skips the question; our bypass permission answers "allowed". Either is enough.
 - `block-break`, `block-place`, `build`, `passthrough`, membership and priority count for edits. Blacklist and build permissions do not (they would need a question per block and kind) **[A]**.
 - `may_area` is asked with a player, a box and the action. Where no region touches the box, SoulGuard answers at once for the whole box; otherwise it applies the regions in order of rank and fills the bits. Every shape and overlap can be expressed that way, so the agreed form is enough.
-- **`//wea`, `//wer`** (show the area one may edit; switch the restriction): commands of SoulEdit that SoulGuard answers, once `may_area` exists. FastAsyncWorldEdit can also limit players to regions they own or belong to, so that they may not edit the wilderness. As a setting `regions.edits-only-inside-regions = off | member | owner`, off by default: only `may_area` answers differ. *Later, with `may_area`.*
+- **Edits only inside regions:** FastAsyncWorldEdit can limit players to regions they own or belong to, so that they do not edit the wilderness. Here that is the setting `regions.edits-only-inside-regions` with `off`, `member` or `owner`, `off` by default, because WorldGuard with WorldEdit alone has no such limit. It can differ per world. A block may be changed if hands may change it **and** the player is a member (an owner always is one) or, with `owner`, an owner of at least one region there, also through a parent. `__global__` does not count, since it is no place. A region with `passthrough` counts, if the player belongs to it. Only `may_area` answers differ; what players do by hand stays as it is. Questions without a player are not limited.
+- **The flag `worldedit`** ([extra flags](extra-flags.md#26-the-world)) is asked last. It only takes away: `allow` permits nothing that `build` or the limit refuse.
+- **Who passes:** `soulguard.region.bypass.<world>` lifts all three (regions, limit, flag), `soulguard.worldedit.bypass` only the flag; `/rg bypass` switches both off. On SoulEdit's side `souledit.bypass.regions` skips the question. Either side is enough, so an operator who wants to feel the limit switches off both, with `/rg bypass` and `//wea`.
+- **`//wea`** (switch the limit off and on for oneself) and **`//wer`** (select the region one may edit) are commands of SoulEdit. `//wea` counts for the player until they leave, for every protection plugin. For `//wer` SoulEdit asks each plugin that answers the protection contract, the one that decides first before the others, for its placeholder `edit_region`; SoulGuard answers with the highest region at the player that they belong to as the setting wants it (`member` while it is off), as a box or polygon.
+- **Beside SoulPlots or another protection plugin** nobody comes first by name: the priorities of the contract count. Where SoulGuard refuses, nobody else can permit. With the limit SoulGuard refuses everywhere outside of its regions, so also on plots: whoever wants edits on plots sets it only for the worlds without them.
 
 **Without SoulEdit**
 
@@ -1087,6 +1092,7 @@ Everything not listed here follows the original. What is only missing so far is 
 | **`strict`** (12.14): switches that close gaps the original leaves open, all off. | Addition; changes nothing until switched on. |
 | **`/ tp` with spaces counts as `/tp`** for `blocked-cmds` (8.6). | The original lets it through, which nobody can rely on. |
 | **Edits in bulk** (SoulEdit and others) are checked through the protection contract, with regions but without blacklist and build permissions. | Speed: a question per block and kind would undo the gain. |
+| **The limit to own regions is a setting of SoulGuard,** `regions.edits-only-inside-regions`, and off by default. FastAsyncWorldEdit has it on its own side, on by default and with one permission per protection plugin. | Only the protection plugin knows its regions, and one answer serves every editing tool. With plain WorldEdit and WorldGuard there is no limit. |
 | **Conflicts the original leaves open** (same priority, different texts) are decided in a fixed way (4.6). | The result does not depend on the order in memory. |
 | **Claims with a polygon** count exactly. The original warns that they are not fully supported. | Otherwise claims could overlap other people's regions. |
 | **`/soulguard` and `/rg bypass` cannot be blocked** by `blocked-cmds` for those who may use them. | Admins could lock themselves out with `allowed-cmds`. |
@@ -1170,7 +1176,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 |---|---|---|
 | Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
 | Service for plugins, flags of other plugins (17.4) | **later, with SoulPlots or the first plugin that asks** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
-| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **later, as soon as `may_area` is there** | Waits for Soulshale. |
+| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there, with the first Soulshale after beta.38** | Needs `may_area`. |
 | `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
 | `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
 | `gameplay.disable-conduit-effects` | **as soon as Soulshale names the cause** | It reports the effect of a conduit as that of a beacon. The setting is there and off by default. |
@@ -1258,6 +1264,7 @@ The original was tried on a test server; section 21 has the results.
 | `soulguard.god.override-regions` | stay invincible where `invincible` is deny |
 | `soulguard.auto-invincible` | section 8.4 |
 | `soulguard.override.potions`, `soulguard.override.lighter` | use what the settings forbid |
+| `soulguard.worldedit.bypass` | edit with tools where the flag `worldedit` is deny, section 18 |
 | `soulguard.build.…` | section 14, later |
 | *gone:* `chest-protection.override`, `override.infinite-stack`, `stack.illegitimate`, `report.pastebin`, `profile`, `region.migratedb`, `debug.event` | belong to things that do not exist here |
 
