@@ -53,7 +53,6 @@ pub const ONLY_SERVER: &[&str] = &[
     "security.deop-everyone-on-join",
     "security.block-in-game-op-command",
     "use-player-move-event",
-    "commands.familiar-names",
     "regions.disable-bypass-by-default",
     "regions.announce-bypass-status",
     "regions.uuid-migration.perform-on-next-start",
@@ -118,7 +117,6 @@ settings! {
         /// worlds.
         host_keys: HostKeys = HostKeys::default() => access::HOST_KEYS,
         security: Security,
-        commands: Commands,
         refusals: Refusals,
         protection: Protection,
         event_handling: EventHandling,
@@ -142,14 +140,8 @@ settings! {
         api: Api,
         colors: Colors,
     }
-}
-
-settings! {
-    /// Only here, not for single worlds.
-    pub struct Commands {
-        /// Whether SoulGuard also answers to the names admins know from elsewhere: /worldguard and /wg.
-        /// A name another plugin has already taken stays with it. Takes effect after a restart.
-        familiar_names: bool = true => Switch,
+    gone {
+        "commands.familiar-names" => "SoulGuard answers only to its own name, /soulguard.",
     }
 }
 
@@ -390,21 +382,16 @@ impl Colors {
 
 /// Settings that count from the next start on: the server asks for commands and their permissions
 /// only then.
-pub const AT_START: &[&str] = &["op-permissions", "commands.familiar-names"];
+pub const AT_START: &[&str] = &["op-permissions"];
 
 impl Settings {
     /// Puts back what [`AT_START`] names to how it was at the start, and answers what somebody
     /// has changed of it.
     pub fn keep_from_start(&mut self, start: &Self) -> Vec<&'static str> {
-        let [permissions, names] = [
-            (&mut self.op_permissions, start.op_permissions),
-            (
-                &mut self.commands.familiar_names,
-                start.commands.familiar_names,
-            ),
-        ]
-        .map(|(now, before)| std::mem::replace(now, before) != before);
-        let changed = [permissions, names].into_iter().zip(AT_START);
+        let permissions = std::mem::replace(&mut self.op_permissions, start.op_permissions);
+        let changed = [permissions != start.op_permissions]
+            .into_iter()
+            .zip(AT_START);
         changed
             .filter(|(is_changed, _)| *is_changed)
             .map(|(_, name)| *name)
@@ -512,8 +499,6 @@ mod tests {
         assert_eq!(new.keep_from_start(&start), [""; 0]);
         new.op_permissions = false;
         assert_eq!(new.keep_from_start(&start), ["op-permissions"]);
-        new.commands.familiar_names = false;
-        assert_eq!(new.keep_from_start(&start), ["commands.familiar-names"]);
         assert_eq!(new, expected);
     }
 
@@ -582,20 +567,33 @@ mod tests {
     }
 
     #[test]
+    fn the_switch_for_other_names_is_only_noted() {
+        let folder = folder("settings-names");
+        let text = Settings::default().text();
+        let old = format!("{text}\n[commands]\nfamiliar-names = false\n");
+        fs::write(folder.join(FILE), &old).unwrap();
+        let (server, problems) = load(&folder);
+        assert_eq!((server, problems.len()), (Settings::default(), 1));
+        assert!(problems[0].is_notice() && problems[0].line.is_some());
+        assert_eq!(problems[0].key, "commands.familiar-names");
+        assert_eq!(fs::read_to_string(folder.join(FILE)).unwrap(), old);
+    }
+
+    #[test]
     fn a_world_differs_only_in_what_its_file_names() {
         let folder = folder("settings-world");
-        fs::write(folder.join(FILE), "commands.familiar-names = false").unwrap();
+        fs::write(folder.join(FILE), "op-permissions = false").unwrap();
         let (server, problems) = load(&folder);
         // The setting the file lacks is added, which is no mistake.
-        assert!(problems.iter().all(Problem::is_notice) && !server.commands.familiar_names);
+        assert!(problems.iter().all(Problem::is_notice) && !server.op_permissions);
         let world = folder.join("worlds/world");
         assert_eq!(load_world(&server, &world, ""), (server.clone(), vec![]));
 
         fs::create_dir_all(&world).unwrap();
-        let text = "protection.use-max-priority-association = true\ncommands.familiar-names = true";
+        let text = "protection.use-max-priority-association = true\nop-permissions = true";
         fs::write(world.join(FILE), text).unwrap();
         let (here, problems) = load_world(&server, &world, "worlds/world");
-        assert!(here.protection.use_max_priority_association && !here.commands.familiar_names);
+        assert!(here.protection.use_max_priority_association && !here.op_permissions);
         assert_eq!(problems.len(), 1);
         assert_eq!(
             (problems[0].file.as_str(), problems[0].line),

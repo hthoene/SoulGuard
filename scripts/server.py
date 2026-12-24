@@ -847,10 +847,9 @@ def test_build(wasm):
 
     version = rf"SoulGuard {re.escape(VERSION)} \({build}\) on Soulshale \S+ for Minecraft \d"
     ask("soulguard version", version)
-    ask("wg version", version)
     config = next((server.folder / "plugins").rglob("config.toml"))
     settings = config.read_text()
-    if "\nfamiliar-names = true\n" not in settings:
+    if "\nop-permissions = true\n" not in settings:
         sys.exit(f"config.toml lacks its defaults:\n{settings}")
     server.stop()
     config.write_text(settings.replace("\nannounce-bypass-status = false\n", "\nannounce-bypass-status = true\n"))

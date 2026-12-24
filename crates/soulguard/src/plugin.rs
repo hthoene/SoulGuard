@@ -7,7 +7,6 @@ use soulguard_commands::{COMMANDS, Effect, Running, Seen, Server, migrate_uuids}
 use soulguard_core::flag::FlagSet;
 use soulguard_core::settings::Settings;
 use soulguard_core::{settings, store};
-use soulkit::command::spec::Familiar;
 use soulkit::command::{Caller, Sender};
 use soulkit::files::Problem;
 use soulkit::message::Message;
@@ -64,11 +63,6 @@ impl ConcurrentPlugin for SoulGuard {
     fn load(load: &mut Load<Self, Concurrent>) -> Result<Self> {
         let folder = data_dir()?;
         let (settings, begun, problems) = read(&folder);
-        let familiar = if settings.commands.familiar_names {
-            Familiar::With
-        } else {
-            Familiar::Without
-        };
         let known = Known::new()?;
         let mut wake = Wake::default();
         handler::register(load, &mut wake)?;
@@ -155,8 +149,7 @@ impl ConcurrentPlugin for SoulGuard {
                 }
                 Ok(Vec::new())
             },
-        )
-        .familiar(familiar);
+        );
         kit.texts().use_palette(palette);
         kit.log(&problems);
         kit.load(load)?;

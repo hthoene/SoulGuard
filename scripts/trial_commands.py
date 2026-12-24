@@ -121,7 +121,7 @@ class Trial:
             f"Break: {no}", f"Place a block there: {no}", r"Use: nothing SoulGuard is asked about\.",
         )
         excepted = r"\s*It happens all the same: .*Anna.*"
-        self.types(self.anna, "/wg debug testbreak", title.format("Anna"), f"Break: {no}", excepted)
+        self.types(self.anna, "/soulguard debug testbreak", title.format("Anna"), f"Break: {no}", excepted)
         self.look(self.anna, "look 0 0")
         flag = rf"no\. pvp is deny in {place}\."
         victim = r"minecraft:player at 4, -60, 5 in world, for {}"
@@ -141,7 +141,7 @@ class Trial:
         self.reads(self.kim, "is told", start, r"Anna has made you invincible\.")
         self.check(self.hurt("KimA") == self.hurt("KimB") == 0, "nothing hurts them")
         start = len(self.other.heard)
-        self.types(self.anna, "/wg ungod @KimB -s", r"They can be hurt again: KimB\.")
+        self.types(self.anna, "/soulguard ungod @KimB -s", r"They can be hurt again: KimB\.")
         self.reads(self.other, "is told nothing", start)
         self.check(self.hurt("KimB") > 0 and self.hurt("KimA") == 0, "one of them can be hurt again")
         self.types(self.anna, "/god @kima", r"Nobody here has exactly this name.*", ".*", "Usage: .*")

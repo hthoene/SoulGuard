@@ -31,7 +31,7 @@ pub fn is_blocked(here: &Here<'_>, acting: &Acting<'_>, typed: &str) -> bool {
 pub fn own(typed: &str) -> Option<Own> {
     let typed = Typed::new(typed);
     let is = |commands: &[&str]| commands.iter().any(|command| typed.starts_with(command));
-    if is(&["/soulguard", "/worldguard", "/wg"]) {
+    if is(&["/soulguard"]) {
         Some(Own::Main)
     } else if is(&[
         "/rg bypass",
@@ -122,10 +122,10 @@ mod tests {
 
     #[test]
     fn admins_keep_their_way_out() {
-        assert_eq!(own("wg reload"), Some(Own::Main));
+        assert_eq!(own("SoulGuard reload"), Some(Own::Main));
         assert_eq!(own("soulguard:soulguard"), Some(Own::Main));
         assert_eq!(own("RG bypass on"), Some(Own::Bypass));
         assert_eq!(own("rg flag spawn pvp deny"), None);
-        assert_eq!(own("wgx"), None);
+        assert_eq!(own("soulguardx"), None);
     }
 }

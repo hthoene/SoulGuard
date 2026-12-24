@@ -36,8 +36,8 @@ mod tests {
         assert_eq!(shown.len(), 3);
         assert!(shown[1].starts_with("Loading the regions of world, for 0."), "{shown:?}");
         drop(first);
-        assert_eq!(lines("/wg queue", &town.anna()).len(), 2);
+        assert_eq!(lines("/soulguard queue", &town.anna()).len(), 2);
         drop(second);
-        assert_eq!(lines("/wg queue", &town.anna()), ["Nothing works in the background."]);
+        assert_eq!(lines("/soulguard queue", &town.anna()), ["Nothing works in the background."]);
     }
 }

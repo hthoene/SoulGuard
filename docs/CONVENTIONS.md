@@ -181,6 +181,7 @@ similar_names = "allow"
 # Part 2: SoulGuard
 
 - **Crates:** `soulguard-core`, `soulguard-commands`, `soulguard`, and `soulguard-api` for other plugins, with a version of its own. The protection shared with SoulPlots, `soulkit-protect` and `soulkit-protect-server`, comes from SoulKit. Who may depend on what is in section 1 of the architecture plan.
+- **Our own names:** commands, aliases and arguments are those people know from the original plugin, but no command or alias stands for that plugin's own name, not even behind a setting: no `/worldedit`, `/we`, `/fawe`, `/worldguard`, `/wg`, `/plotsquared`, `/p2`, `/ps`, `/2` or `/plotme`. A plugin goes by its own name: `/souledit`, `/soulguard`, `/soulplots`.
 - **The shared protection knows no plugin.** A change there is a new version of SoulKit; what only regions need belongs here.
 - **A new `Action` is decided in each plugin** by a `match` without an arm for the rest.
 - **Each topic has one table of situations** in `soulkit_protect::testing`, which also runs with SoulGuard's rules here.

@@ -201,7 +201,7 @@ mod tests {
             for (line, is_told) in [
                 (format!("/{name}"), true),
                 (format!("/soulguard {name} -s"), false),
-                (format!("/wg {name} anna"), true),
+                (format!("/soulguard {name} anna"), true),
             ] {
                 let players = town.anna().players();
                 let expected = Effect::Do {

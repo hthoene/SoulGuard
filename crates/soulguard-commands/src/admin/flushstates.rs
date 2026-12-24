@@ -44,7 +44,7 @@ mod tests {
             ["Everything around these players is looked at afresh: Anna, Ben."]
         );
         assert_eq!(town.flushed(), [1, 2]);
-        lines("/wg clearstates be", &town.anna());
+        lines("/soulguard clearstates be", &town.anna());
         assert_eq!(town.flushed(), [2]);
     }
 }

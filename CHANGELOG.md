@@ -46,6 +46,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Events in SoulGuard's own name:** the server lets no other plugin publish `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` that way. With the crate `soulguard-api` a plugin hears only genuine ones; [others look at the source](docs/for-developers.md#events). Without a listener SoulGuard prepares none of them.
 - **New settings `[api]`:** switch these functions off, shut plugins out, write their changes into the log. Plugins in the sandbox set flags that run commands only with `api.commands-from-sandbox = true`.
 - The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
+- **`/worldguard` and `/wg` are gone:** type `/soulguard`, such as `/soulguard reload`. The setting `commands.familiar-names` had no other use and is gone too. The line in `config.toml` may stay: it does nothing, and the console notes that.
 
 ## 0.1.0 (2026-12-24)
 

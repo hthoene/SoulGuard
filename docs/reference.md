@@ -303,8 +303,6 @@ In an emergency: removes beings and lying items from all worlds and stops fluids
 
 ## SoulGuard itself
 
-`/soulguard` can also be typed as `/worldguard`, `/wg`.
-
 ### `/soulguard version`
 
 Shows version, build and server.
@@ -638,14 +636,6 @@ Only here, not for single worlds.
 |---|---|---|
 | `deop-everyone-on-join` | `false` | Whether everybody who joins loses the rights of an operator. |
 | `block-in-game-op-command` | `false` | Whether players cannot make anybody an operator with /op. The console still can. |
-
-### `[commands]`
-
-Only here, not for single worlds.
-
-| Setting | Default | What it does |
-|---|---|---|
-| `familiar-names` | `true` | Whether SoulGuard also answers to the names admins know from elsewhere: /worldguard and /wg. A name another plugin has already taken stays with it. Takes effect after a restart. |
 
 ### `[refusals]`
 

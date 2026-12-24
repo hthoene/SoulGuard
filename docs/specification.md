@@ -54,7 +54,7 @@ Commands look like this:
 
 ### 2.1 Names of commands
 
-- Main commands: `/region` and `/rg` for regions, `/soulguard` for the plugin itself. `/worldguard` and `/wg` are aliases of `/soulguard`; `commands.familiar-names = false` switches these two off from the next start on. That is the same rule as in SoulEdit.
+- Main commands: `/region` and `/rg` for regions, `/soulguard` for the plugin itself. There is no `/worldguard` or `/wg` (section 20).
 - `/god`, `/heal`, `/locate`, `/stack` and the others keep their names. If a plugin that loaded earlier owns one, it keeps it (Soulshale skips the later one). Each of these commands therefore also exists below the main command: `/soulguard god`, `/soulguard heal` and so on.
 - `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`.
 - `/;` is an alias of `/stack` in the original and of `//sel` in SoulEdit (as in WorldEdit). Whichever plugin loads first gets it. We recommend nobody rely on it.
@@ -707,7 +707,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 
 - `config.toml` in SoulGuard's folder holds the settings for all worlds; `worlds/<world>/config.toml` holds only what differs in one world. A key marked **S** exists only for the whole server.
 - Sections and keys have the same names as in the original, so that its documentation and guides still help. The format is TOML instead of YAML, as in all our plugins (difference, section 20). Each key in the shipped file has a comment of ours.
-- `/soulguard reload` takes over changes of all files at once while the server runs, also `regions.enable`. A wrong value: the message names file, key and line, and all settings stay as they were. Only `op-permissions` and `commands.familiar-names` wait for a restart; the answer says so if one of them was changed.
+- `/soulguard reload` takes over changes of all files at once while the server runs, also `regions.enable`. A wrong value: the message names file, key and line, and all settings stay as they were. Only `op-permissions` waits for a restart; the answer says so if it was changed.
 - Lists of blocks, items, beings and effects use Minecraft's names (`minecraft:` may be left out). Tags such as `#minecraft:logs` are allowed, too.
 - **Everything is off or neutral after installation**, as in the original: without regions and changed settings SoulGuard forbids nothing.
 
@@ -727,7 +727,6 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `host-keys` **S** | empty | Section 15. | rare |
 | `security.deop-everyone-on-join` **S** | false | Section 15. | rare |
 | `security.block-in-game-op-command` **S** | false | Section 15. | rare |
-| `commands.familiar-names` **S** | true | Ours, section 2.1. | common |
 | `refusals.show`, `.repeat-after-ms`, `.repeat-entry-after-ms` | `chat`, 500, 2000 | Ours, section 2.6: where a refusal is told (`chat`, `action-bar`, `nowhere`) and how soon again; the last one for `entry` and `exit`. | common |
 | `build-permission-nodes.enable`, `.deny-message` | false, our text | Section 14. | common |
 | `build-permission-nodes.keep-answers-ms` | 3000 | Ours, section 14. | rare |
@@ -1084,6 +1083,7 @@ Everything not listed here follows the original. What is only missing so far is 
 
 | Difference | Reason |
 |---|---|
+| **No `/worldguard` or `/wg`** (2.1): the plugin's own command is `/soulguard`. | The plugins go by their own names. |
 | **Own names for permissions** (`soulguard.*`) with a table for changing over (section 25). | SoulGuard is a plugin of its own; the same rule as in SoulEdit. |
 | **Settings in TOML** instead of YAML, with the same sections and keys. The import converts. | All our plugins share one way to read settings; TOML names the wrong line. Regions and blacklist keep their format, because people have much data in them. |
 | **No MySQL**, neither for regions nor for the log of the blacklist; no `/rg migratedb`. | The original itself advises against it because of major issues and will remove it; loss of data. |
