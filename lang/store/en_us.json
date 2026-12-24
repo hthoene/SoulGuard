@@ -27,6 +27,7 @@
   "soulguard.store.unknown-effect": "This server has no effect %s, so it does nothing in the list.",
   "soulguard.store.unknown-flag": "Unknown flag. It stays in the file but does nothing. Regions with it: %s.",
   "soulguard.store.unknown-part": "Nothing but regions: may stand here.",
+  "soulguard.store.unknown-types": "This server does not know these names in lists of blocks or beings, so they do nothing: %s",
   "soulguard.store.waits": "%s does nothing yet, because Soulshale does not say what it needs for that.",
   "soulguard.store.wrong-name": "Not a name for a region: letters, digits and _ , ' - + / are allowed.",
   "soulguard.store.wrong-value": "This value is wrong. It stays in the file but does nothing."

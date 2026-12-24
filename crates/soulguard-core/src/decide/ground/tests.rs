@@ -9,11 +9,15 @@ use soulkit_protect::{Being, Blast, BlockState, Mob, Origin, Subject, Thing, Wha
 
 use super::*;
 use crate::decide::{Nobody, Why};
-use crate::flag::{self, Flag, Group, Standing, State, Value};
+use crate::flag::{self, Entries, Flag, Group, Standing, State, Value};
 use crate::region::{Person, Region, RegionId, Shape};
 use crate::rule::Otherwise;
 use crate::set::{RegionNo, RegionSet};
-use crate::settings::{Blocks, Settings};
+use crate::settings::{Blocks, Order, Settings, Soaked};
+use crate::types::{
+    self,
+    testing::{being, block, find},
+};
 use crate::view::WorldKey;
 
 const KIM: u128 = 3;
@@ -691,7 +695,7 @@ fn flags_about_fighting_refuse_and_permit() {
     );
 }
 
-/// Knows two types of beings by their numbers.
+/// Knows the types of a small server.
 struct Types;
 
 impl Identity for Types {
@@ -704,7 +708,11 @@ impl Identity for Types {
     }
 
     fn is_type(&self, number: u32, name: &str) -> bool {
-        name == ["minecraft:bat", "minecraft:pig"][number as usize]
+        name.strip_prefix("minecraft:").map(being) == Some(number)
+    }
+
+    fn find_types(&self, of: Entries, names: &[Arc<str>]) -> Option<Arc<types::Types>> {
+        Some(find(of, names))
     }
 }
 
@@ -725,7 +733,7 @@ fn lists_of_beings_keep_only_these_away() {
         assert_eq!(answer, ground.explain(&case, at(place)).1);
         answer
     };
-    let [bat, pig] = [0, 1];
+    let [bat, pig] = ["bat", "villager"].map(being);
     assert!(matches!(
         appears(&world, bat, Origin::Nature, 5),
         Err(Why::Flag { flag, .. }) if flag == flag::DENY_SPAWN
@@ -734,7 +742,7 @@ fn lists_of_beings_keep_only_these_away() {
     assert_eq!(appears(&world, bat, Origin::Nature, 50), Ok(()));
 
     let mut settings = Settings::default();
-    settings.mobs.block_creature_spawn = vec!["minecraft:pig".to_owned()];
+    settings.mobs.block_creature_spawn = vec!["minecraft:villager".to_owned()];
     world.settings = Arc::new(settings.clone());
     for place in [5, 50] {
         let answer = appears(&world, pig, Origin::Nature, place);
@@ -748,6 +756,135 @@ fn lists_of_beings_keep_only_these_away() {
         appears(&world, bat, Origin::Plugin, 5).is_err()
     };
     assert!(by_plugin(&mut settings, true) && !by_plugin(&mut settings, false));
+}
+
+#[test]
+fn armour_stands_are_peaceful_beings_and_frames_are_none() {
+    let world = world(regions(&["town 0..15 +3 deny-mobspawn=ALL_PEACEFUL"]));
+    let places = |name| {
+        let being = What::Being(Being {
+            kind: Kind::Other,
+            harm: Harm::Nothing,
+            is_tame: false,
+            number: being(name),
+            id: 0,
+        });
+        let mut case = Case::new(Action::PlaceThing, being);
+        ask::all(
+            &Protection::new(&world, &Types),
+            &mut case,
+            &[at(5)],
+            || player(KIM),
+        )
+    };
+    assert_eq!(places("oak_boat"), Ok(()));
+    assert!(matches!(
+        places("armor_stand"),
+        Err(Why::Flag { flag, .. }) if flag == flag::DENY_MOBSPAWN
+    ));
+}
+
+#[test]
+fn lists_of_blocks_decide_before_everything_else() {
+    use Action::{Break, Light, Place};
+    let mut world = world(regions(&[
+        "town 0..15 +3 block-place=deny allow-block-place=stone,torch deny-block-place=stone,fire \
+         allow-block-break=water deny-block-break=oak_slab,#logs",
+        "__global__ deny-block-place=torch:nonmembers",
+    ]));
+    let ask = |world: &World, action, what, who, place| {
+        let mut case = Case::new(action, what);
+        let ground = Protection::new(world, &Types);
+        let answer = ask::all(&ground, &mut case, &[at(place)], || who);
+        assert_eq!(answer, ground.explain(&case, at(place)).1);
+        match answer {
+            Ok(()) => "yes",
+            Err(Why::Flag { flag, .. }) => flag.name(),
+            Err(why) => panic!("{why:?}"),
+        }
+    };
+    let place = |world: &World, name, who| ask(world, Place, What::Block(block(name)), who, 5);
+    let [kim, lee] = [KIM, LEE].map(player);
+    for who in [kim, lee] {
+        assert_eq!(place(&world, "torch", who), "yes");
+        assert_eq!(place(&world, "wall_torch", who), "yes");
+        assert_eq!(place(&world, "stone", who), "yes");
+        assert_eq!(place(&world, "crafting_table", who), "block-place");
+        assert_eq!(
+            ask(&world, Light, What::Nothing, who, 5),
+            "deny-block-place"
+        );
+        assert_eq!(
+            ask(&world, Break, What::Block(block("oak_log")), who, 5),
+            "deny-block-break"
+        );
+    }
+    // A piston or dispenser is no player, and an editing tool names no block.
+    let by_piston = Subject::Place(at(6));
+    assert_eq!(
+        ask(&world, Break, What::Block(block("oak_log")), by_piston, 5),
+        "yes"
+    );
+    assert_eq!(ask(&world, Break, What::Nothing, kim, 5), "yes");
+    let torch = What::Block(block("torch"));
+    assert_eq!(ask(&world, Place, torch, lee, 50), "deny-block-place");
+
+    let set = |world: &mut World, change: &dyn Fn(&mut Settings)| {
+        let mut settings = Settings::default();
+        change(&mut settings);
+        world.settings = Arc::new(settings);
+    };
+    set(&mut world, &|settings| {
+        settings.extra_flags.check_order = Order::DenyFirst;
+    });
+    assert_eq!(place(&world, "stone", kim), "deny-block-place");
+    set(&mut world, &|settings| {
+        settings.extra_flags.allow_block_place_needs_membership = true;
+    });
+    assert_eq!(
+        (place(&world, "torch", kim), place(&world, "torch", lee)),
+        ("yes", "block-place")
+    );
+
+    // A slab in water: one list permits water, the other one refuses slabs.
+    let slab = What::Block(block("oak_slab"));
+    for (check, order, expected) in [
+        (Soaked::Both, Order::AllowFirst, "yes"),
+        (Soaked::Both, Order::DenyFirst, "deny-block-break"),
+        (Soaked::Host, Order::AllowFirst, "deny-block-break"),
+        (Soaked::Liquid, Order::DenyFirst, "yes"),
+    ] {
+        set(&mut world, &|settings| {
+            settings.extra_flags.waterlogged_check = check;
+            settings.extra_flags.check_order = order;
+        });
+        assert_eq!(
+            ask(&world, Break, slab, kim, 5),
+            expected,
+            "{check:?} {order:?}"
+        );
+    }
+}
+
+#[test]
+fn a_bucket_asks_for_the_water_and_the_block_it_goes_into() {
+    let world = world(regions(&[
+        "town 0..15 +3 deny-block-place=oak_slab",
+        "sea 20..30 +3 deny-block-place=water",
+    ]));
+    let pours = |into, place| {
+        let water = What::Block(block("water"));
+        let mut case = Case::new(Action::Place, water).poured_into(into);
+        ask::all(
+            &Protection::new(&world, &Types),
+            &mut case,
+            &[at(place)],
+            || player(KIM),
+        )
+        .is_ok()
+    };
+    assert!(pours(None, 5) && !pours(Some(block("oak_slab")), 5));
+    assert!(!pours(None, 25) && !pours(Some(block("oak_slab")), 25));
 }
 
 #[test]

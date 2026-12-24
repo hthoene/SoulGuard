@@ -7,7 +7,8 @@ use soulkit::message::Message;
 use soulkit_protect::BlockState;
 use soulkit_protect::catalog::Source;
 
-use super::{Deed, Deeds, FILE, On, Section, names};
+use super::{Deed, Deeds, FILE, On, Section};
+use crate::types::old;
 
 const BLOCKS: &str = "minecraft:block";
 const ITEMS: &str = "minecraft:item";
@@ -262,7 +263,7 @@ impl<'a, S: Source> Finder<'a, S> {
             return true;
         }
         let mut is_known = false;
-        for name in names::today(name) {
+        for name in old::today(name) {
             is_known |= self.find_one(&full(&name), things);
         }
         is_known

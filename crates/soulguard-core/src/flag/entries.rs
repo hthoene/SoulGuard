@@ -4,12 +4,17 @@ use std::fmt;
 use std::sync::Arc;
 
 /// What the entries of a list are, which decides how they are written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Entries {
     /// Names, as they were given.
     Names,
     /// Types of beings: lower case, with their namespace.
     Beings,
+    /// Types of beings and words for many of them: capitals, without the game's own namespace.
+    Mobs,
+    /// Types of blocks, written the same way, and tags of them: lower case, with `#` and their
+    /// namespace.
+    Blocks,
     /// Commands to compare with: lower case, with a slash.
     Commands,
     /// Commands to run, as they were given, with a slash.
@@ -48,6 +53,7 @@ impl Entries {
             Self::Names => entry.into(),
             Self::Beings if entry.contains(':') => entry.to_lowercase().into(),
             Self::Beings => format!("minecraft:{}", entry.to_lowercase()).into(),
+            Self::Mobs | Self::Blocks => type_name(entry).ok_or(NoEntry)?.into(),
             Self::Commands => format!("/{}", without_slash(&entry.to_lowercase())).into(),
             Self::Lines => format!("/{}", without_slash(entry)).into(),
             Self::Repeats { most } => {
@@ -60,6 +66,26 @@ impl Entries {
             Self::Sounds => Sound::parse(entry).ok_or(NoEntry)?.to_string().into(),
         }))
     }
+}
+
+/// A type as the add-on for extra flags writes it, `STONE`, or a tag or a type of a mod with its
+/// namespace; `None` for what can be neither.
+fn type_name(entry: &str) -> Option<String> {
+    let name = entry.to_lowercase();
+    let (sign, name) = match name.strip_prefix('#') {
+        Some(tag) => ("#", tag),
+        None => ("", &*name),
+    };
+    let is_part = |c: char| c.is_alphanumeric() || "_-./:".contains(c);
+    if name.is_empty() || !name.chars().all(is_part) {
+        return None;
+    }
+    let own = name.strip_prefix("minecraft:").unwrap_or(name);
+    Some(match (sign, own.contains(':')) {
+        ("", false) => own.to_uppercase(),
+        (_, false) => format!("{sign}minecraft:{own}"),
+        (_, true) => format!("{sign}{own}"),
+    })
 }
 
 /// The seconds and the command, without a slash, of an entry of [`Entries::Repeats`].

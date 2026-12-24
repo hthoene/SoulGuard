@@ -1,13 +1,15 @@
 //! Who or what acts, and how it belongs to a region.
 
 use std::fmt;
+use std::sync::Arc;
 
 use soulkit::pos::BlockPos;
 use soulkit_protect::{Few, Subject};
 
-use crate::flag::{NONPLAYER_PROTECTION_DOMAINS, Standing, Value};
+use crate::flag::{Entries, NONPLAYER_PROTECTION_DOMAINS, Standing, Value};
 use crate::region::People;
 use crate::set::{Entry, RegionNo, RegionSet};
+use crate::types::Types;
 use crate::view::World;
 
 /// What only the server knows about players and types of beings. Asked only where a region or a
@@ -22,6 +24,11 @@ pub trait Identity {
     /// namespace in lower case. Without a server no type is known.
     fn is_type(&self, _number: u32, _name: &str) -> bool {
         false
+    }
+
+    /// The types of blocks or beings these entries of a list name; `None` without a server.
+    fn find_types(&self, _of: Entries, _names: &[Arc<str>]) -> Option<Arc<Types>> {
+        None
     }
 }
 
@@ -103,6 +110,12 @@ impl<'a> Acting<'a> {
     /// Something nobody is behind: a non-member everywhere.
     pub const fn nature() -> Self {
         Self(Who::Unknown)
+    }
+
+    /// Whether it is a player.
+    #[inline]
+    pub(super) const fn is_player(&self) -> bool {
+        matches!(self.0, Who::Player(..))
     }
 
     /// How the subject belongs to a region, by itself or through the region's parents.

@@ -345,6 +345,10 @@ impl RegionSet {
         let mut nodes: Vec<Node> = Vec::new();
         let mut parents = Vec::new();
         let mut names = HashSet::new();
+        #[allow(
+            clippy::mutable_key_type,
+            reason = "what a list names is no part of its hash"
+        )]
         let mut known: HashSet<ByContent> = HashSet::new();
         for (mut region, parent) in regions {
             let refused = if nodes.len() == MAX_REGIONS {

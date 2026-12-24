@@ -2,10 +2,12 @@
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use soulguard_core::decide::Identity;
+use soulguard_core::flag::Entries;
 use soulguard_core::permits::Answers;
+use soulguard_core::types::{Index, Types};
 use soulguard_core::view::WorldKey;
 use soulkit_protect_server::Kept;
 use soulkit_server::sdk::{Key, Result, Uuid, services};
@@ -14,6 +16,7 @@ use crate::bypass::Chosen;
 use crate::entering::Numbers;
 use crate::passing::Passed;
 use crate::plugin::SoulGuard;
+use crate::source::Server;
 
 /// Knows the players online, and the groups of everybody. Copies share it.
 #[derive(Clone)]
@@ -21,6 +24,8 @@ pub struct Known(Arc<Shared>);
 
 struct Shared {
     kept: Kept<SoulGuard>,
+    /// The types of blocks and beings, once a list of a flag names some.
+    types: OnceLock<Arc<Index>>,
     /// Counts the changes of groups, so that older ones do not count any more.
     changes: AtomicU64,
 }
@@ -72,6 +77,7 @@ impl Known {
     pub fn new() -> Result<Self> {
         let shared = Arc::new(Shared {
             kept: Kept::default(),
+            types: OnceLock::new(),
             changes: AtomicU64::new(0),
         });
         let changing = Arc::clone(&shared);
@@ -160,6 +166,14 @@ impl Identity for Known {
 
     fn is_type(&self, number: u32, name: &str) -> bool {
         Key::of(name).is_ok_and(|key| key.raw() == number)
+    }
+
+    fn find_types(&self, of: Entries, names: &[Arc<str>]) -> Option<Arc<Types>> {
+        let index = self.0.types.get_or_init(|| {
+            let catalog = Arc::clone(&self.kept().catalog());
+            Arc::new(Index::new(&Server, |being| catalog.harm(being)))
+        });
+        Some(Arc::new(Types::find(index, of, names, &Server)))
     }
 }
 

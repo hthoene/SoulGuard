@@ -3,6 +3,7 @@
 use soulguard_core::flag::{Default, Entries, Flag, Group, Kind, Value, Wrong};
 use soulguard_core::region::Region;
 use soulguard_core::set::{RegionNo, RegionSet};
+use soulguard_core::types::CATEGORIES;
 use soulguard_core::view::World;
 use soulkit::message::Message;
 
@@ -19,6 +20,7 @@ pub fn offered(kind: Kind) -> &'static [&'static str] {
         Kind::GameMode => &["survival", "creative", "adventure", "spectator"],
         Kind::Weather => &["clear", "rain"],
         Kind::Place => &["here"],
+        Kind::List(Entries::Mobs) => &CATEGORIES,
         Kind::Whole
         | Kind::Decimal
         | Kind::Text
@@ -68,6 +70,10 @@ fn expected(flag: Flag, kind: Kind) -> Message {
             return Message::new("region.value.repeats").arg(most);
         }
         Kind::List(Entries::Sounds) => "region.value.sounds",
+        Kind::List(Entries::Blocks) => "region.value.blocks",
+        Kind::List(Entries::Mobs) => {
+            return Message::new("region.value.mobs").arg(CATEGORIES.join(", "));
+        }
         Kind::List(Entries::Names | Entries::Beings | Entries::Commands) => "region.value.list",
     };
     Message::new(key)

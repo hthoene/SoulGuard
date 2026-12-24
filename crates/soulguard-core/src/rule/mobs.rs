@@ -4,7 +4,7 @@ use soulkit_protect::{Mob, Thing};
 
 use super::{Question, Rule};
 use crate::flag::{
-    BLOCK_BREAK, BLOCK_PLACE, DENY_SPAWN, ENDERMAN_GRIEF, ENTITY_ITEM_FRAME_DESTROY,
+    BLOCK_BREAK, BLOCK_PLACE, DENY_MOBSPAWN, DENY_SPAWN, ENDERMAN_GRIEF, ENTITY_ITEM_FRAME_DESTROY,
     ENTITY_PAINTING_DESTROY, MOB_SPAWNING, RAVAGER_GRIEF, WITHER_DAMAGE,
 };
 
@@ -14,7 +14,8 @@ const ENDERMAN: Question = Question::flags(&[ENDERMAN_GRIEF]);
 const RAVAGER: Question = Question::flags(&[RAVAGER_GRIEF]);
 const WITHER: Question = Question::flags(&[WITHER_DAMAGE]);
 
-pub(super) static APPEAR: Rule = Rule::new(&[Question::flags(&[MOB_SPAWNING])]).but_not(DENY_SPAWN);
+pub(super) static APPEAR: Rule =
+    Rule::new(&[Question::flags(&[MOB_SPAWNING])]).but_not(&[DENY_SPAWN, DENY_MOBSPAWN]);
 
 /// Breaking, placing and changing a block, for one kind of mob.
 type Deeds = [Rule; 3];

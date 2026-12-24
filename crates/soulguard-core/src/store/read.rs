@@ -10,7 +10,7 @@ use soulkit::pos::{BlockBox, BlockPos};
 
 use super::write::{FIRST, LAST, Scalar, Written};
 use super::yaml::{Damage, Node, Piece, Placed, Text, Yaml, in_one_line};
-use crate::flag::{Flag, Flags, Group, Kind, Place, State, Unread, Value, Wrong};
+use crate::flag::{Flag, Flags, Group, Kind, List, Place, State, Unread, Value, Wrong};
 use crate::region::{People, Person, Prism, Region, RegionId, Shape};
 use crate::set::{Refused, RegionSet};
 
@@ -348,7 +348,7 @@ impl<'a> Reader<'a> {
                 Some((flag, IsGroup::No)) => {
                     let value = value(flag.kind(), &node);
                     // The add-on for extra flags leaves empty lists behind when it takes one away.
-                    if flag.is_extra() && value == Some(Value::List([].into())) {
+                    if flag.is_extra() && value == Some(Value::List(List::default())) {
                         continue;
                     }
                     value.is_some_and(|value| flags.set(flag, value))

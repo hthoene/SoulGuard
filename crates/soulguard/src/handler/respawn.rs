@@ -1,8 +1,11 @@
 //! Where players come back to life and where they appear on joining.
 
+use std::sync::Arc;
+
 use soulguard_core::decide::{Acting, Identity};
-use soulguard_core::flag::{Flag, JOIN_LOCATION, RESPAWN_LOCATION, SPAWN, Value};
+use soulguard_core::flag::{Entries, Flag, JOIN_LOCATION, RESPAWN_LOCATION, SPAWN, Value};
 use soulguard_core::rule::movement::At;
+use soulguard_core::types::Types;
 use soulkit_server::sdk::abi::events::respawn_reason;
 use soulkit_server::sdk::event::{PlayerRespawnLocation, PlayerSpawnLocation};
 use soulkit_server::sdk::{Location, Result};
@@ -75,5 +78,9 @@ impl Identity for Arriving<'_> {
 
     fn is_in_group(&self, player: u128, group: &str) -> bool {
         self.known.is_in_group(player, group)
+    }
+
+    fn find_types(&self, of: Entries, names: &[Arc<str>]) -> Option<Arc<Types>> {
+        self.known.find_types(of, names)
     }
 }

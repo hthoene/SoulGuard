@@ -272,7 +272,7 @@ impl Answers<'_> {
             return answer;
         }
         // Only a single block can lie in more regions than there are bits.
-        let decide = || self.near.judge((&self.acting, self.case.what), at);
+        let decide = || self.near.judge((&self.acting, self.case), at);
         let answer = *self.known.entry(regions).or_insert_with(decide);
         self.last = Some((regions, answer));
         answer

@@ -586,6 +586,11 @@ regions.
 | `entry-deny-permission` | a permission | none | The permission that keeps one out, unless `entry-permission` is set as well. |
 | `player-count-limit` | a whole number from 0 on | none | How many players may be inside before nobody else gets in; 0 for any number. |
 | `play-sounds` | `<sound> <ticks> [source] [volume] [pitch]`, several with commas between them; `-1` plays it once | none | Sounds for whoever is inside. |
+| `allow-block-place` | blocks and tags such as `#logs`, with commas | none | Blocks players may place although `build` or `block-place` say no. |
+| `deny-block-place` | blocks and tags such as `#logs`, with commas | none | Blocks nobody may place, members included. |
+| `allow-block-break` | blocks and tags such as `#logs`, with commas | none | Blocks players may break although `build` or `block-break` say no. |
+| `deny-block-break` | blocks and tags such as `#logs`, with commas | none | Blocks nobody may break, members included. |
+| `deny-mobspawn` | types of beings, `ALL`, `ALL_HOSTILE`, `ALL_NEUTRAL` or `ALL_PEACEFUL`, with commas | none | Beings that do not appear. |
 
 ## Settings
 
@@ -897,6 +902,10 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 |---|---|---|
 | `switched-off` | `["hide-players", "console-command-repeat", "console-command-timer"]` | These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here, also one that this version does not have yet. |
 | `teleport-on-exit-ignores-teleports` | `true` | Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to life elsewhere where they are. |
+| `check-order` | `"allow-first"` | What counts for a block that both allow-block-place and deny-block-place name, or both allow-block-break and deny-block-break: "allow-first" permits it, "deny-first" refuses it. |
+| `allow-block-place-needs-membership` | `false` | Whether allow-block-place helps only owners and members of the region. |
+| `allow-block-break-needs-membership` | `false` | Whether allow-block-break helps only owners and members of the region. |
+| `waterlogged-check` | `"both"` | Which name these four flags look for where a block stands in water or takes it in from a bucket: "host" (the block), "liquid" (water) or "both" (one of them is enough). |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 

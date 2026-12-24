@@ -160,6 +160,10 @@ fn value(flag: Flag) -> &'static str {
         Kind::Count => "a whole number from 0 on",
         Kind::List(Entries::Names) => "names, with commas",
         Kind::List(Entries::Beings) => "types of beings, with commas",
+        Kind::List(Entries::Mobs) => {
+            "types of beings, `ALL`, `ALL_HOSTILE`, `ALL_NEUTRAL` or `ALL_PEACEFUL`, with commas"
+        }
+        Kind::List(Entries::Blocks) => "blocks and tags such as `#logs`, with commas",
         Kind::List(Entries::Commands) => "commands, with commas",
         Kind::List(Entries::Lines) => {
             "commands, with commas; one with a comma in it in double quotes"

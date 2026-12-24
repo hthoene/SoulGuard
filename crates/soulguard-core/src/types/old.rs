@@ -297,6 +297,24 @@ pub fn today(name: &str) -> Vec<String> {
     today
 }
 
+/// Names of beings, the old one first.
+const BEINGS: &[(&str, &str)] = &[
+    ("evocation_illager", "evoker"),
+    ("illusion_illager", "illusioner"),
+    ("mushroom_cow", "mooshroom"),
+    ("pig_zombie", "zombified_piglin"),
+    ("snowman", "snow_golem"),
+    ("villager_golem", "iron_golem"),
+    ("vindication_illager", "vindicator"),
+    ("zombie_pigman", "zombified_piglin"),
+];
+
+/// What the old name of a being is today.
+pub fn being(name: &str) -> Option<&'static str> {
+    let mut all = BEINGS.iter();
+    all.find(|(old, _)| *old == name).map(|(_, today)| *today)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

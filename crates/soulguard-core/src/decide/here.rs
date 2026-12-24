@@ -7,7 +7,7 @@ use soulkit::pos::BlockPos;
 use soulkit_protect::Few;
 
 use super::Acting;
-use crate::flag::{BUILD, Flag, FlagSet, PASSTHROUGH, State, Value};
+use crate::flag::{BUILD, Flag, FlagSet, List, PASSTHROUGH, State, Value};
 use crate::rule::{Otherwise, Question};
 use crate::set::{Entry, Node, RegionNo, RegionSet};
 use crate::view::World;
@@ -183,7 +183,7 @@ impl<'a> Here<'a> {
     /// What each region here says with a list flag, no matter whose value counts: the one with the
     /// highest priority first, then by name, and that for the whole world last. The same list is
     /// there once.
-    pub fn lists(&self, flag: Flag, acting: &Acting<'_>) -> Vec<&'a Arc<[Arc<str>]>> {
+    pub fn lists(&self, flag: Flag, acting: &Acting<'_>) -> Vec<&'a List> {
         let (set, mut lists) = (self.ranked.set, Vec::new());
         if !self.ranked.used.has(flag) {
             return lists;
@@ -301,28 +301,34 @@ impl<'a> Ranked<'a> {
         Ok(())
     }
 
-    /// Whether this list flag refuses something: `is_it` says whether an entry means it.
-    pub(super) fn is_listed(
+    /// What this list flag says if it names something: `state`, with the reason for a deny. `is_it`
+    /// says whether the list of a region means it.
+    pub(super) fn listed(
         &self,
-        flag: Flag,
+        (flag, state): (Flag, State),
         acting: &Acting<'_>,
-        is_it: impl Fn(&str) -> bool,
+        is_it: impl Fn(RegionNo, &List) -> bool,
         note: &mut impl FnMut(Step),
-    ) -> Result<(), Why> {
-        if !self.used.has(flag) {
-            return Ok(());
-        }
+    ) -> Option<Result<(), Why>> {
         for holder in self.holders(flag, acting).as_slice().iter().flatten() {
             let region = self.set.get(holder.from);
             if let Some(Value::List(list)) = region.and_then(|region| region.flags.value(flag))
-                && list.iter().any(|entry| is_it(entry))
+                && is_it(holder.region, list)
             {
-                note(holder.step(flag, State::Deny));
-                return Err(holder.why(flag));
+                note(holder.step(flag, state));
+                return Some(match state {
+                    State::Allow => Ok(()),
+                    State::Deny => Err(holder.why(flag)),
+                });
             }
         }
-        note(Step::Unset(flag));
-        Ok(())
+        None
+    }
+
+    /// Whether a flag has a value anywhere.
+    #[inline]
+    pub(super) const fn uses(&self, flag: Flag) -> bool {
+        self.used.has(flag)
     }
 
     /// Whether the subject may build here, by section 4.4 of the specification.

@@ -6,8 +6,10 @@ use std::sync::Arc;
 use soulguard_commands::Server;
 use soulguard_commands::seen::{AboutServer, Edit, Location, NoPlayer, Renewed, Whereabouts};
 use soulguard_core::decide::Identity;
+use soulguard_core::flag::Entries;
 use soulguard_core::region::Shape;
 use soulguard_core::say;
+use soulguard_core::types::Types;
 use soulguard_core::view::WorldKey;
 use soulkit::command::Sender;
 use soulkit::files::{self, Problem};
@@ -47,6 +49,10 @@ impl Identity for Around {
 
     fn is_in_group(&self, player: u128, group: &str) -> bool {
         self.known.is_in_group(player, group)
+    }
+
+    fn find_types(&self, of: Entries, names: &[Arc<str>]) -> Option<Arc<Types>> {
+        self.known.find_types(of, names)
     }
 }
 

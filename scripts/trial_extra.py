@@ -1,6 +1,6 @@
-"""The extra flags of docs/extra-flags.md. Part of `server.py test`, on three servers of its own: `Trial` has
+"""The extra flags of docs/extra-flags.md. Part of `server.py test`, on four servers of its own: `Trial` has
 the switches, each once where it is deny and once in the open, `Ways` commands, teleports and sounds, `Doors`
-who may enter.
+who may enter, `Lists` the blocks and mobs a list names.
 """
 
 import time
@@ -706,3 +706,161 @@ class Doors(Ways):
         self.out()
         told, is_inside = self.comes(DUO)
         self.check((told, is_inside) == ([IS_FULL], False), f"and counts like all others: {told}")
+
+
+FOREST, MINE, EITHER, POND, ZOO, MEADOW = range(100, 220, 20)
+LISTS = f"""regions:
+  forest: {{{box(FOREST)}, flags: {{allow-block-break: ['OAK_LOG'], allow-block-place: ['TORCH', 'FIRE']}}}}
+  mine: {{{box(MINE)}, members: {{players: [ben]}}, flags: {{deny-block-break: ['#minecraft:logs'], deny-block-place: ['TNT', 'FIRE', 'NO_SUCH_BLOCK']}}}}
+  either: {{{box(EITHER)}, flags: {{allow-block-place: ['STONE'], deny-block-place: ['STONE']}}}}
+  pond: {{{box(POND)}, members: {{players: [ben]}}, flags: {{deny-block-place: ['WATER_BUCKET'], deny-block-break: ['OAK_SLAB']}}}}
+  zoo: {{{box(ZOO)}, flags: {{build: allow, deny-mobspawn: ['ALL_HOSTILE', 'COW']}}}}
+  meadow: {{{box(MEADOW)}, flags: {{build: allow, deny-mobspawn: ['ALL_PEACEFUL']}}}}
+"""
+BREAK, PLACE = refusal("break blocks"), refusal("place blocks")
+
+
+class Lists(Trial):
+    """Blocks and mobs that a list names."""
+
+    def run(self):
+        self.server = self.new_server(self.wasm, trial="-lists")
+        self.config = next((self.server.folder / "plugins").rglob("config.toml"))
+        self.server.stop()
+        self.config.write_text(SETTINGS)
+        world = self.config.parent / "worlds/world"
+        world.mkdir(parents=True, exist_ok=True)
+        (world / "regions.yml").write_text(LISTS)
+        self.server = self.new_server(self.wasm, again=True, trial="-lists")
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        self.check(len(wrong) == 1 and wrong[0].endswith("do nothing: NO_SUCH_BLOCK"), f"unknown names are named once: {wrong}")
+        self.server.ask(f"forceload add 0 0 {MEADOW + 19} 19", "force loaded")
+        while not self.is_so(f"if loaded {MEADOW + 19} 0 19"):
+            time.sleep(0.1)
+        self.ben = self.new_player(self.server, "Ben")
+        self.breaking()
+        self.placing()
+        self.orders()
+        self.water()
+        self.mobs()
+        self.typed()
+        self.at_rest(world / "regions.yml", ("Break", "Place", "Bucket"))
+        self.server.stop()
+        if self.failed:
+            raise SystemExit(f"{len(self.failed)} of the extra flags: {self.failed}")
+
+    def breaks(self, x, block):
+        """What Ben reads on breaking a block, and whether it is gone."""
+        self.server.say(f"setblock {x + 5} {Y} 7 {block}")
+        self.stand(x + 5.5)
+        told, _ = self.told("break 0 0 2")
+        gone = self.is_so(f"unless block {x + 5} {Y} 7 {block.split('[')[0]}")
+        self.server.say(f"setblock {x + 5} {Y} 7 air")
+        return told, gone
+
+    def puts(self, x, item, block, face="against main 0 -1 2 1", before="air", up=0):
+        """What Ben reads on placing something, and whether it is there."""
+        self.server.say(f"setblock {x + 5} {Y + up} 7 {before}")
+        self.holds(item)
+        self.stand(x + 5.5)
+        told, _ = self.told(face)
+        there = self.is_so(f"if block {x + 5} {Y + up} 7 {block}")
+        self.server.say(f"setblock {x + 5} {Y + up} 7 air")
+        return told, there
+
+    def breaking(self):
+        done = [self.breaks(FOREST, block) for block in ("oak_log", "stone")]
+        self.check(done == [([], True), ([BREAK], False)], f"allow-block-break: {done}")
+        done = [self.breaks(MINE, block) for block in ("birch_log", "stone")]
+        self.check(done == [([BREAK], False), ([], True)], f"deny-block-break with a tag, for members too: {done}")
+
+    def placing(self):
+        done = [self.puts(FOREST, item, item) for item in ("torch", "stone")]
+        self.check(done == [([], True), ([PLACE], False)], f"allow-block-place: {done}")
+        self.server.say(f"setblock {FOREST + 5} {Y} 8 stone")
+        done = self.puts(FOREST, "torch", "wall_torch", "against main 0 0 3 2")
+        self.server.say(f"setblock {FOREST + 5} {Y} 8 air")
+        self.check(done == ([], True), f"a torch at a wall is one as well: {done}")
+        done = [self.puts(MINE, item, item) for item in ("tnt", "torch")]
+        self.check(done == [([PLACE], False), ([], True)], f"deny-block-place, for members too: {done}")
+        done = [self.puts(x, "flint_and_steel", "fire") for x in (FOREST, MINE)]
+        self.check(done[0] == ([], True) and len(done[1][0]) == 1 and not done[1][1], f"a fire is a block, too: {done}")
+
+    def orders(self):
+        done = [self.puts(EITHER, "stone", "stone")]
+        self.reload('extra-flags.check-order = "deny-first"\n')
+        done.append(self.puts(EITHER, "stone", "stone"))
+        self.check(done == [([], True), ([PLACE], False)], f"check-order: {done}")
+        self.reload("extra-flags.allow-block-place-needs-membership = true\n")
+        done = [self.puts(FOREST, "torch", "torch")]
+        self.server.ask("rg addmember -w world forest Ben", "forest")
+        self.server.ask("rg flag -w world forest block-place deny", "is now")
+        done += [self.puts(FOREST, item, item) for item in ("torch", "stone")]
+        self.check(done == [([PLACE], False), ([], True), ([PLACE], False)], f"allow-block-place-needs-membership: {done}")
+        self.reload()
+
+    def water(self):
+        dry, wet = "oak_slab[waterlogged=false]", "oak_slab[waterlogged=true]"
+
+        def pours(x, look, *what):
+            self.server.say(f"setblock {x + 5} {Y} 7 {what[1]}")
+            self.holds(what[0])
+            self.stand(x + 5.5, look="look 0 38")
+            told, _ = self.told("use main")
+            there = self.is_so(f"if block {x + 5} {Y} 7 {look}")
+            self.server.say(f"setblock {x + 5} {Y} 7 air")
+            self.server.say(f"fill {x} {Y} 0 {x + 9} {Y + 1} 19 air replace water")
+            return told, there
+
+        done = pours(POND, wet, "water_bucket", dry), pours(OPEN, wet, "water_bucket", dry)
+        self.check(done == (([PLACE], False), ([], True)), f"no water from a bucket into a slab: {done}")
+        done = pours(POND, dry, "bucket", wet), pours(OPEN, dry, "bucket", wet)
+        self.check(done == (([BREAK], False), ([], True)), f"nor out of a slab nobody may break: {done}")
+        self.server.ask("rg flag -w world pond deny-block-place oak_slab", "is now: OAK_SLAB")
+        done = pours(POND, wet, "water_bucket", dry)
+        self.check(done == ([PLACE], False), f"the slab the water goes into counts: {done}")
+        self.reload('extra-flags.waterlogged-check = "liquid"\n')
+        done = pours(POND, wet, "water_bucket", dry), pours(POND, dry, "bucket", wet)
+        self.check(done == (([], True), ([], True)), f"unless only the water is asked: {done}")
+        self.reload()
+
+    def appears(self, x, being):
+        self.server.say(f"summon {being} {x + 5.5} {Y} 8.5 {{NoAI:1b,Tags:[tried]}}")
+        there = self.is_so(f"if entity @e[type={being},tag=tried]")
+        self.server.say("kill @e[tag=tried]")
+        return there
+
+    def mobs(self):
+        beings = ("zombie", "cow", "pig", "wolf", "armor_stand")
+        done = [[self.appears(x, being) for being in beings] for x in (ZOO, MEADOW, OPEN)]
+        # The game says of an armour stand that a command makes nothing a plugin could refuse as a being.
+        self.check([one[:4] for one in done] == [[False, False, True, True], [True, False, False, True], [True] * 4], f"deny-mobspawn: {done}")
+        self.holds("cow_spawn_egg")
+        self.stand(ZOO + 5.5)
+        self.ben.do("against main 0 -1 2 1")
+        there = self.is_so(f"if entity @e[type=cow,x={ZOO},dx=9,y={Y},dy=5,z=0,dz=19]")
+        self.check(not there, "nor out of an egg")
+
+        def stands(x):
+            self.holds("armor_stand")
+            self.stand(x + 5.5)
+            told, _ = self.told("against main 0 -1 2 1")
+            there = self.is_so("if entity @e[type=armor_stand]")
+            self.server.say("kill @e[type=armor_stand]")
+            return len(told), there
+
+        # Nobody can put one up where something lies, such as what the pigs left.
+        self.server.say("kill @e[type=item]")
+        done = stands(ZOO), stands(MEADOW)
+        self.check(done == ((0, True), (1, False)), f"an armour stand is a peaceful being: {done}")
+
+    def typed(self):
+        flag = "rg flag -w world mine"
+        self.server.ask(f"{flag} deny-block-place stone,no_such,#nothing", "does not know: NO_SUCH, #minecraft:nothing")
+        self.server.ask(f"{flag} deny-mobspawn all_hostil", "does not know: ALL_HOSTIL")
+        self.server.ask(f"{flag} deny-block-place minecraft:stone,#logs", r"is now: STONE,#minecraft:logs")
+        done = self.puts(MINE, "stone", "stone")
+        self.check(done == ([PLACE], False), f"a new list counts at once: {done}")
+        self.server.ask(f"{flag} deny-block-place clear", "is no longer set")
+        done = self.puts(MINE, "stone", "stone")
+        self.check(done == ([], True), f"and is gone at once: {done}")

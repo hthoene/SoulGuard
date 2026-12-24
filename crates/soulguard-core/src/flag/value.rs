@@ -1,11 +1,14 @@
 //! The values of flags, read from what players and files write.
 
 use std::fmt;
-use std::sync::Arc;
+use std::hash::{Hash, Hasher};
+use std::ops::Deref;
+use std::sync::{Arc, OnceLock};
 
 pub use soulkit_protect::effect::{GameMode, Weather};
 
 use super::Entries;
+use crate::types::Types;
 
 /// Entries of one list.
 pub const MAX_ENTRIES: usize = 4096;
@@ -63,7 +66,18 @@ pub enum Value {
     /// Of [`Kind::Level`].
     Level(Arc<Level>),
     /// Of [`Kind::List`].
-    List(Arc<[Arc<str>]>),
+    List(List),
+}
+
+/// The entries of a list. Copies share them, and what they stand for on this server.
+#[derive(Clone, Debug, Default)]
+pub struct List(Arc<Listed>);
+
+#[derive(Debug, Default)]
+struct Listed {
+    entries: Box<[Arc<str>]>,
+    /// Only of lists that name types.
+    types: OnceLock<Arc<Types>>,
 }
 
 /// Permitted or refused.
@@ -105,6 +119,50 @@ pub enum Wrong {
     Form(Kind),
     /// The list has more than [`MAX_ENTRIES`].
     TooMany,
+}
+
+impl List {
+    /// The types the entries name. `find` looks them up, once for all copies; `None` if it cannot.
+    #[inline]
+    pub fn types(&self, find: impl FnOnce(&[Arc<str>]) -> Option<Arc<Types>>) -> Option<&Types> {
+        if let Some(types) = self.0.types.get() {
+            return Some(types);
+        }
+        let found = find(&self.0.entries)?;
+        Some(self.0.types.get_or_init(|| found))
+    }
+}
+
+impl From<Vec<Arc<str>>> for List {
+    fn from(entries: Vec<Arc<str>>) -> Self {
+        Self(Arc::new(Listed {
+            entries: entries.into(),
+            types: OnceLock::new(),
+        }))
+    }
+}
+
+impl Deref for List {
+    type Target = [Arc<str>];
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.0.entries
+    }
+}
+
+impl PartialEq for List {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl Eq for List {}
+
+impl Hash for List {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        (**self).hash(state);
+    }
 }
 
 impl State {
@@ -352,6 +410,17 @@ mod tests {
                 Kind::List(Entries::Beings),
                 "Cow,minecraft:cow,x:y",
                 Some("minecraft:cow,x:y"),
+            ),
+            (
+                Kind::List(Entries::Blocks),
+                "stone, minecraft:TNT,Stone,#logs,#Mod:x,mod:Lamp",
+                Some("STONE,TNT,#minecraft:logs,#mod:x,mod:lamp"),
+            ),
+            (Kind::List(Entries::Blocks), "a b", None),
+            (
+                Kind::List(Entries::Mobs),
+                "all_hostile",
+                Some("ALL_HOSTILE"),
             ),
             (
                 Kind::List(Entries::Commands),

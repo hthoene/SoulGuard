@@ -7,9 +7,11 @@ use soulkit_protect::{Action, Case, Few, Ground, Spot, What};
 
 use super::here::{Ranked, silent};
 use super::{Acting, Here, Identity, Step, Why};
-use crate::flag::{self, Value};
-use crate::rule::{self, Forbidden, Question, Rule};
+use crate::flag::{self, Flag, Kind, List, State, Value};
+use crate::rule::{self, Forbidden, Lists, Question, Rule};
 use crate::set::Entry;
+use crate::settings::{Order, Soaked};
+use crate::types::Types;
 use crate::view::World;
 
 /// The regions of a world as the ones who answer.
@@ -74,27 +76,102 @@ impl<'a> Protection<'a> {
         });
         let answer = source.and_then(|()| {
             let here = Here::new(self.world, place);
-            let ranked = here.ranked();
-            ranked.decide(rule.questions, &acting, &mut note)?;
-            self.is_named(rule, ranked, case.what, &mut note)
+            self.decide(rule, here.ranked(), (&acting, case), &mut note)
         });
         (steps, answer)
     }
 
-    /// Whether a list of beings refuses what this is about.
+    /// The answer where these regions have a say.
     #[inline]
-    fn is_named(
+    fn decide(
         &self,
         rule: &Rule,
+        here: &Ranked<'_>,
+        (acting, case): (&Acting<'_>, &Case),
+        note: &mut impl FnMut(Step),
+    ) -> Result<(), Why> {
+        match rule.lists {
+            Lists::Nothing => here.decide(rule.questions, acting, note),
+            Lists::Beings(lists) => {
+                here.decide(rule.questions, acting, note)?;
+                self.no_being(lists, here, case.what, note)
+            }
+            Lists::Blocks { allow, deny } => {
+                let is_used = here.uses(allow) || here.uses(deny);
+                let by_list = is_used
+                    .then(|| self.by_list((allow, deny), here, (acting, case), note))
+                    .flatten();
+                by_list.unwrap_or_else(|| here.decide(rule.questions, acting, note))
+            }
+        }
+    }
+
+    /// Whether one of these lists refuses the being this is about.
+    #[inline]
+    fn no_being(
+        &self,
+        lists: &[Flag],
         here: &Ranked<'_>,
         what: What,
         note: &mut impl FnMut(Step),
     ) -> Result<(), Why> {
-        let (Some(list), What::Being(being)) = (rule.list, what) else {
+        let What::Being(being) = what else {
             return Ok(());
         };
-        let is_it = |name: &str| self.identity.is_type(being.number, name);
-        here.is_listed(list, &Acting::nature(), is_it, note)
+        for &flag in lists.iter().filter(|flag| here.uses(**flag)) {
+            let is_it = |_, list: &List| {
+                let types = self.types(flag, list);
+                types.is_some_and(|types| types.has_being(being.number))
+            };
+            let listed = here.listed((flag, State::Deny), &Acting::nature(), is_it, note);
+            match listed {
+                Some(answer) => answer?,
+                None => note(Step::Unset(flag)),
+            }
+        }
+        Ok(())
+    }
+
+    /// What the lists about blocks say of the one a player places or breaks; `None` if none of them
+    /// names it.
+    fn by_list(
+        &self,
+        (allow, deny): (Flag, Flag),
+        here: &Ranked<'_>,
+        (acting, case): (&Acting<'_>, &Case),
+        note: &mut impl FnMut(Step),
+    ) -> Option<Result<(), Why>> {
+        if !acting.is_player() {
+            return None;
+        }
+        let settings = &self.world.settings.extra_flags;
+        let needs_membership = if allow == flag::ALLOW_BLOCK_PLACE {
+            settings.allow_block_place_needs_membership
+        } else {
+            settings.allow_block_break_needs_membership
+        };
+        let mut lists = [(allow, State::Allow), (deny, State::Deny)];
+        if settings.check_order == Order::DenyFirst {
+            lists.reverse();
+        }
+        let mut lists = lists.into_iter().filter(|(flag, _)| here.uses(*flag));
+        lists.find_map(|(flag, state)| {
+            let set = &self.world.regions;
+            let is_it = |region, list: &List| {
+                let types = self.types(flag, list);
+                types.is_some_and(|types| names(types, case, settings.waterlogged_check))
+                    && (state == State::Deny || !needs_membership || acting.is_member(set, region))
+            };
+            here.listed((flag, state), acting, is_it, note)
+        })
+    }
+
+    /// The types a list of this flag names.
+    fn types<'l>(&self, flag: Flag, list: &'l List) -> Option<&'l Types> {
+        list.types(|names| match flag.kind() {
+            Kind::List(of) => self.identity.find_types(of, names),
+            _ => None,
+        })
     }
 
     /// What an admin has written for refusals like this one, from the first of these places that
@@ -226,7 +303,7 @@ impl Near<'_> {
     /// The answer for one place; `None` if no region there has a say.
     pub(super) fn judge(
         &self,
-        (acting, what): (&Acting<'_>, What),
+        about: (&Acting<'_>, &Case),
         place: BlockPos,
     ) -> Option<Result<(), Why>> {
         let mut has_say = false;
@@ -237,12 +314,8 @@ impl Near<'_> {
             );
         };
         let answer = self.at(place, |here| {
-            let here = self.ranked(here);
-            here.decide(self.rule.questions, acting, &mut note)?;
-            let Self {
-                protection, rule, ..
-            } = self;
-            protection.is_named(rule, &here, what, &mut note)
+            let (protection, here) = (&self.protection, self.ranked(here));
+            protection.decide(self.rule, &here, about, &mut note)
         });
         (has_say || answer.is_err()).then_some(answer)
     }
@@ -252,18 +325,14 @@ impl Near<'_> {
     #[inline]
     fn answers(
         &self,
-        (acting, what): (&Acting<'_>, What),
+        about: (&Acting<'_>, &Case),
         places: &[BlockPos],
         mut each: impl FnMut(usize, Result<(), Why>) -> Result<(), Why>,
     ) -> Result<(), Why> {
         let decide = |at| {
             self.at(at, |here| {
-                let here = self.ranked(here);
-                here.decide(self.rule.questions, acting, &mut silent)?;
-                let Self {
-                    protection, rule, ..
-                } = self;
-                protection.is_named(rule, &here, what, &mut silent)
+                let (protection, here) = (&self.protection, self.ranked(here));
+                protection.decide(self.rule, &here, about, &mut silent)
             })
         };
         if let [only] = places {
@@ -300,7 +369,7 @@ impl Spot for Near<'_> {
     #[inline]
     fn may(&self, case: &Case, places: &[BlockPos]) -> Result<(), Why> {
         let acting = self.begin(case)?;
-        self.answers((&acting, case.what), places, |_, answer| answer)
+        self.answers((&acting, case), places, |_, answer| answer)
     }
 
     /// Where a region says nothing and holds nobody up, such as one with `passthrough`, others may
@@ -310,7 +379,7 @@ impl Spot for Near<'_> {
             Ok(acting) => acting,
             Err(why) => return Some(Err(why)),
         };
-        self.judge((&acting, case.what), place)
+        self.judge((&acting, case), place)
     }
 
     #[inline]
@@ -329,7 +398,7 @@ impl Spot for Near<'_> {
             let of = |question: &Question| matches!(why, Why::Flag { flag, .. } if question.flags.contains(&flag));
             self.rule.is_strict && self.rule.source.iter().any(of)
         };
-        let all = self.answers((&acting, case.what), places, |index, answer| {
+        let all = self.answers((&acting, case), places, |index, answer| {
             match answer {
                 Err(why) if is_strict(why) => return Err(why),
                 Err(_) => stay(index),
@@ -342,6 +411,23 @@ impl Spot for Near<'_> {
             (0..places.len()).for_each(stay);
         }
         Ok(())
+    }
+}
+
+/// Whether a list names the block a case is about.
+fn names(types: &Types, case: &Case, check: Soaked) -> bool {
+    let (host, is_soaked) = match (case.what, case.into) {
+        (What::Block(_), Some(host)) => (host, true),
+        (What::Block(block), None) => (block, types.is_soaked(block)),
+        // Where it is no block that is lit, a fire is.
+        (What::Nothing, _) => return case.action == Action::Light && types.has_fire(),
+        (What::Being(_), _) => return false,
+    };
+    match check {
+        _ if !is_soaked => types.has_block(host),
+        Soaked::Host => types.has_block(host),
+        Soaked::Liquid => types.has_water(),
+        Soaked::Both => types.has_block(host) || types.has_water(),
     }
 }
 

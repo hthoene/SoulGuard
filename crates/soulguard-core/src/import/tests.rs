@@ -201,6 +201,8 @@ all-flags-control:
   teleport-on-exit-ignore-teleports: false
   fly: perhaps
   check-order: deny-first
+allow-block-place: {require-membership: true}
+allow-block-break-settings: {waterlogged-material-check: perhaps}
 keep-inventory-settings:
   combat-log-restore: false
 other: 1
@@ -208,6 +210,8 @@ other: 1
     );
     let off = r#"["hide-players", "console-command-repeat", "deny-mobspawn", "frostwalker"]"#;
     let expected = [
+        ("extra-flags.allow-block-place-needs-membership", "true"),
+        ("extra-flags.check-order", "\"deny-first\""),
         ("extra-flags.godmode-returns", "true"),
         ("extra-flags.switched-off", off),
         ("extra-flags.teleport-on-exit-ignores-teleports", "false"),
@@ -221,9 +225,11 @@ other: 1
         lost,
         [
             format!("{file}:8 all-flags-control.fly import.why.wrong"),
-            format!("{file}:9 all-flags-control.check-order import.why.later"),
-            format!("{file}:11 keep-inventory-settings.combat-log-restore import.why.other-plugin"),
-            format!("{file}:12 other import.why.unknown"),
+            format!(
+                "{file}:11 allow-block-break-settings.waterlogged-material-check import.why.wrong"
+            ),
+            format!("{file}:13 keep-inventory-settings.combat-log-restore import.why.other-plugin"),
+            format!("{file}:14 other import.why.unknown"),
             "WorldGuard/messages-wgefp.yml:0  import.why.extra-messages".to_owned(),
         ]
     );
