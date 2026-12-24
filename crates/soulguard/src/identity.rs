@@ -1,11 +1,11 @@
 //! Names and groups of players, as regions name them as members.
 
 use std::fmt;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use soulguard_core::decide::Identity;
-use soulguard_core::flag::Entries;
+use soulguard_core::flag::{Entries, Glide};
 use soulguard_core::permits::Answers;
 use soulguard_core::types::{Index, Types};
 use soulguard_core::view::WorldKey;
@@ -47,6 +47,8 @@ pub struct Own {
     pub passed: Passed,
     /// God mode, until they leave.
     is_god: AtomicBool,
+    /// What regions say about gliding where they are: the place in [`Glide::ALL`] and one more, or 0.
+    glides: AtomicU8,
 }
 
 impl Own {
@@ -61,6 +63,20 @@ impl Own {
     /// Whether they have god mode.
     pub fn is_god(&self) -> bool {
         self.is_god.load(Ordering::Relaxed)
+    }
+
+    /// What regions say about gliding where they are.
+    pub fn glides(&self) -> Option<Glide> {
+        let at = usize::from(self.glides.load(Ordering::Relaxed)).checked_sub(1)?;
+        Glide::ALL.get(at).copied()
+    }
+
+    /// Notes that down.
+    pub fn set_glides(&self, how: Option<Glide>) {
+        let at = Glide::ALL.into_iter().zip(1..);
+        let mut at = at.filter(|(one, _)| Some(*one) == how);
+        let at = at.next().map_or(0, |(_, at)| at);
+        self.glides.store(at, Ordering::Relaxed);
     }
 
     /// Gives or takes god mode.

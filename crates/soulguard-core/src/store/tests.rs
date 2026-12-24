@@ -10,7 +10,9 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit::testing::{Rng, folder};
 
 use super::*;
-use crate::flag::{self, Flag, GameMode, Group, Kind, Level, List, Place, State, Value, Weather};
+use crate::flag::{
+    self, Flag, GameMode, Glide, Group, Kind, Level, List, Place, State, Value, Weather,
+};
 use crate::region::{Person, Prism, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -358,6 +360,7 @@ fn random_value(random: &mut Rng, kind: Kind) -> Option<Value> {
         Kind::Time => Value::Text("+500".into()),
         Kind::GameMode => Value::GameMode(*random.pick(&GameMode::ALL)?),
         Kind::Weather => Value::Weather(Weather::Rain),
+        Kind::Glide => Value::Glide(*random.pick(&Glide::ALL)?),
         Kind::Place => Value::Place(Arc::new(Place {
             world: text(random).into(),
             at: [decimal(random), 64.0, decimal(random)],
@@ -658,4 +661,53 @@ fn saving_that_fails_leaves_the_old_file() {
         Saved::Done(Some(_))
     ));
     assert!(file.load().unwrap().regions.is_empty());
+}
+
+#[test]
+fn folders_with_a_former_name_are_taken_over_once() {
+    let worlds = folder("store-former");
+    let put = |file: &str, text: &str| {
+        let file = worlds.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    };
+    let text = |file: &str| fs::read_to_string(worlds.join(file)).ok();
+    let take = |name: &str| take_over(&worlds, name, &format!("world_dimensions_minecraft_{name}"));
+    let taken = |from: &[&str], left: &[&str]| TakenOver {
+        from: from.iter().map(|name| (*name).to_owned()).collect(),
+        left: left.iter().map(|name| (*name).to_owned()).collect(),
+    };
+    assert_eq!(take("extra").unwrap(), TakenOver::default());
+
+    // Everything, beside what the world has already.
+    let former = "world_dimensions_minecraft_extra";
+    put(&format!("{former}/regions.yml"), "former");
+    put(&format!("{former}/config.toml"), "former");
+    put(&format!("{former}/backups/regions-1.yml"), "backup");
+    put("extra/config.toml", "own");
+    let left = format!("{former}/config.toml");
+    assert_eq!(take("extra").unwrap(), taken(&[former], &[&left]));
+    assert_eq!(text("extra/regions.yml").as_deref(), Some("former"));
+    assert_eq!(
+        text("extra/backups/regions-1.yml").as_deref(),
+        Some("backup")
+    );
+    assert_eq!(text("extra/config.toml").as_deref(), Some("own"));
+    assert_eq!(text(&left).as_deref(), Some("former"));
+
+    // With regions in both nothing changes.
+    let left = format!("{former}/regions.yml");
+    put(&left, "later");
+    put(&format!("{former}/blacklist.txt"), "later");
+    assert_eq!(take("extra").unwrap(), taken(&[], &[&left]));
+    assert_eq!(text("extra/regions.yml").as_deref(), Some("former"));
+    assert_eq!(text("extra/blacklist.txt"), None);
+    assert_eq!(text(&left).as_deref(), Some("later"));
+
+    // A folder that was brought along can have capital letters.
+    put("Plots/regions.yml", "brought");
+    assert_eq!(take("plots").unwrap(), taken(&["Plots"], &[]));
+    assert_eq!(text("plots/regions.yml").as_deref(), Some("brought"));
+    assert!(!names(&worlds).contains(&"Plots".to_owned()));
+    assert_eq!(take("plots").unwrap(), TakenOver::default());
 }

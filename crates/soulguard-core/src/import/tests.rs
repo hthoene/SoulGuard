@@ -298,11 +298,11 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         ),
         &cuboid(
             "inn",
-            ", parent: Town, flags: {fly: allow, pvp: perhaps, enderdragon-block-damage: deny}",
+            ", parent: Town, flags: {worth: 5, pvp: perhaps, enderdragon-block-damage: deny}",
         ),
         &cuboid(
             "mill",
-            ", parent: nowhere, flags: {fly: deny, spawn: {world: old, x: 1.5, y: 2.0, z: 3.0}}",
+            ", parent: nowhere, flags: {worth: 6, spawn: {world: old, x: 1.5, y: 2.0, z: 3.0}}",
         ),
         &cuboid(
             "far",
@@ -357,13 +357,13 @@ fn regions_come_with_everything_and_their_losses_are_named() {
             "build-group import.region.flag-value odd",
             "command-on-exit import.region.cut-command odd",
             "enderdragon-block-damage import.region.waits inn",
-            "fly import.region.unknown-flag inn,mill",
             "owners import.region.names Town",
             "parent import.region.no-parent mill",
             "priority import.region.below-parent inn",
             "pvp import.region.flag-value inn",
             "teleport import.region.no-world far",
             "use-group import.region.flag-value odd",
+            "worth import.region.unknown-flag inn,mill",
         ]
     );
     let all = &world.after.regions;

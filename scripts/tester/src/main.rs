@@ -16,6 +16,7 @@
 //! - `drop`: throws one of what the hand holds
 //! - `smash <blocks> <id>`: a left click on a being while falling from so far above
 //! - `fall <blocks>`: from so far above to the feet
+//! - `hover <blocks>`: stays so far above the feet; `glide`: opens the elytra there
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
 //! - `pick <slot>`: a left click on a slot of the open menu
@@ -36,7 +37,7 @@ use soulshale_protocol::codec::{Decode as _, DecodeLimited as _, Reader};
 use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::item::ItemStack;
 use soulshale_protocol::packets::handshake::Intent;
-use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags};
+use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags, PlayerAction};
 use soulshale_protocol::sets::ClientboundPlay as From;
 use soulshale_protocol::text::Component;
 use soulshale_protocol::types::{BlockPos, Identifier, LpVec3, Vec3};
@@ -230,6 +231,25 @@ impl Player {
                 }
                 Ok(())
             }
+            ["hover", height] => {
+                let [x, y, z] = self.at;
+                self.client.send(&to::MovePlayerPos {
+                    x,
+                    y: y + number::<f64>(height),
+                    z,
+                    flags: MoveFlags {
+                        on_ground: false,
+                        horizontal_collision: false,
+                    },
+                })?;
+                self.client.send(&to::ClientTickEnd)
+            }
+            // The server knows by itself whose packet it is.
+            ["glide"] => self.client.send(&to::PlayerCommand {
+                entity_id: 0,
+                action: PlayerAction::StartFallFlying,
+                data: 0,
+            }),
             ["walk", dx, dz, steps] => {
                 self.walk = Walk {
                     step: [number(dx), number(dz)],

@@ -1,17 +1,21 @@
 //! Coming, going and being there: whether a player may, what is said on the way, and what holds
 //! for them inside.
 
+use std::cell::LazyCell;
+use std::sync::Arc;
+
 use soulkit::pos::BlockPos;
-use soulkit_protect::effect::{Steps, Time, Wants};
+use soulkit_protect::effect::{Given, Status, Steps, Time, Wants};
 
 use super::{entering, passing};
 use crate::decide::{Acting, Here, Why};
 use crate::flag::{
-    CHORUS_FRUIT_TELEPORT, ENDERPEARL, ENTRY, EXIT, EXIT_OVERRIDE, EXIT_VIA_TELEPORT, FAREWELL,
-    FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY, FEED_MAX_HUNGER, FEED_MIN_HUNGER, Flag, FlagSet,
-    GAME_MODE, GODMODE, GREETING, GREETING_TITLE, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH,
-    HEAL_MIN_HEALTH, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, PLAYER_COUNT_LIMIT, State, TIME_LOCK,
-    Value, WEATHER_LOCK,
+    BLOCKED_EFFECTS, CHORUS_FRUIT_TELEPORT, ENDERPEARL, ENTRY, EXIT, EXIT_OVERRIDE,
+    EXIT_VIA_TELEPORT, Effect, FAREWELL, FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY, FEED_MAX_HUNGER,
+    FEED_MIN_HUNGER, FLY, FLY_SPEED, Flag, FlagSet, GAME_MODE, GIVE_EFFECTS, GLIDE, GODMODE,
+    GREETING, GREETING_TITLE, Glide, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH, HEAL_MIN_HEALTH,
+    INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, PLAYER_COUNT_LIMIT, State, TIME_LOCK, Value,
+    WALK_SPEED, WEATHER_LOCK,
 };
 use crate::region::RegionId;
 use crate::set::RegionNo;
@@ -43,7 +47,15 @@ const HOLDS: FlagSet = FlagSet::of(&[
     HEAL_DELAY,
     FEED_DELAY,
     GODMODE,
+    FLY,
+    WALK_SPEED,
+    FLY_SPEED,
+    GLIDE,
+    GIVE_EFFECTS,
+    BLOCKED_EFFECTS,
 ]);
+/// The flags that give status effects or take them.
+pub static EFFECTS: FlagSet = FlagSet::of(&[GIVE_EFFECTS, BLOCKED_EFFECTS]);
 
 /// A block of a world.
 #[derive(Clone, Copy, Debug)]
@@ -209,13 +221,28 @@ pub fn said<'a>(from: Option<&At<'a>>, to: &At<'a>, acting: &Acting<'_>) -> Said
     }
 }
 
-/// What holds for a player at a place, by section 8.3 of the specification. `is_held_up` is
-/// asked only where there is a game mode: it does not change whoever passes regions.
+/// What holds for a player at a place, by section 8.3 of the specification and sections 2.3 and 2.5
+/// of `docs/extra-flags.md`. `is_held_up` is asked only where something holds that leaves alone
+/// whoever passes regions.
 pub fn wants(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool) -> Wants {
     if !at.uses_any(&HOLDS) {
         return Wants::default();
     }
     let here = at.here();
+    let is_held_up = LazyCell::new(is_held_up);
+    let speed = |flag| {
+        let speed = number(&here, flag, acting).filter(|_| *is_held_up)?;
+        // The scale is twice that of the game.
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "the game stores it as short"
+        )]
+        Some((speed.clamp(-1.0, 1.0) / 2.0) as f32)
+    };
+    let mut status = status(&here, acting);
+    if !status.is_empty() && !*is_held_up {
+        status.clear();
+    }
     let steps = |[every, by, min, max]: [Flag; 4]| {
         let Some(&Value::Whole(seconds @ 1..)) = here.value(every, acting) else {
             return None;
@@ -229,9 +256,16 @@ pub fn wants(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool
     };
     Wants {
         mode: match here.value(GAME_MODE, acting) {
-            Some(&Value::GameMode(mode)) if is_held_up() => Some(mode),
+            Some(&Value::GameMode(mode)) if *is_held_up => Some(mode),
             _ => None,
         },
+        flight: here
+            .state(FLY, acting)
+            .filter(|_| *is_held_up)
+            .map(|state| state == State::Allow),
+        walk_speed: speed(WALK_SPEED),
+        fly_speed: speed(FLY_SPEED),
+        status,
         time: text(&here, TIME_LOCK, acting).and_then(time),
         weather: match here.value(WEATHER_LOCK, acting) {
             Some(&Value::Weather(weather)) => Some(weather),
@@ -240,6 +274,53 @@ pub fn wants(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool
         heal: steps([HEAL_DELAY, HEAL_AMOUNT, HEAL_MIN_HEALTH, HEAL_MAX_HEALTH]),
         feed: steps([FEED_DELAY, FEED_AMOUNT, FEED_MIN_HUNGER, FEED_MAX_HUNGER]),
         is_safe: safety(&here, acting) == Some(State::Allow),
+    }
+}
+
+/// The status effects that hold at a place, each once. One that is both given and blocked is
+/// blocked, and of one that is given twice the stronger one holds.
+fn status(here: &Here<'_>, acting: &Acting<'_>) -> Vec<Status> {
+    let mut all: Vec<Status> = Vec::new();
+    here.list(BLOCKED_EFFECTS, acting, |name| {
+        if !all.iter().any(|one| one.name == *name) {
+            all.push(Status {
+                name: Arc::clone(name),
+                given: None,
+            });
+        }
+    });
+    here.list(GIVE_EFFECTS, acting, |entry| {
+        let Some(effect) = Effect::parse(entry) else {
+            return;
+        };
+        let given = Given {
+            level: effect.level,
+            has_particles: effect.has_particles,
+        };
+        let name = entry.split(' ').next().unwrap_or_default();
+        match all.iter_mut().find(|one| *one.name == *name) {
+            Some(Status {
+                given: Some(other), ..
+            }) if other.level < given.level => *other = given,
+            Some(_) => {}
+            None => all.push(Status {
+                name: name.into(),
+                given: Some(given),
+            }),
+        }
+    });
+    all
+}
+
+/// What happens to a player in the air here. `is_held_up` is asked only where a region says
+/// something about it.
+pub fn glide(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool) -> Option<Glide> {
+    if !at.uses(GLIDE) {
+        return None;
+    }
+    match at.here().value(GLIDE, acting) {
+        Some(&Value::Glide(glide)) if is_held_up() => Some(glide),
+        _ => None,
     }
 }
 
@@ -476,6 +557,53 @@ mod tests {
         assert_eq!(house.time, Some(Time::Fixed(6000)));
         assert!(house.weather.is_some() && house.is_safe && !town.is_safe);
         assert_eq!(wants(&at(&world, 5), &acting, || false).mode, None);
+    }
+
+    #[test]
+    fn regions_let_players_fly_change_speeds_and_effects() {
+        let world = world(
+            0,
+            &[
+                ("town", "fly", "allow"),
+                ("town", "walk-speed", "3"),
+                ("town", "glide", "force"),
+                ("town", "give-effects", "speed 1 true, speed, haste, jump:2"),
+                ("house", "blocked-effects", "speed, poison"),
+                ("house", "fly", "deny"),
+                ("house", "fly-speed", "0.3"),
+                ("house", "glide", "allow"),
+            ],
+        );
+        let acting = Acting::player(BEN, &Nobody);
+        let town = wants(&at(&world, 0), &acting, || true);
+        assert_eq!((town.flight, town.walk_speed), (Some(true), Some(0.5)));
+        assert_eq!(town.fly_speed, None);
+        let names = |wants: &Wants| {
+            let all = wants.status.iter().map(|one| {
+                let given = one.given.map(|given| (given.level, given.has_particles));
+                (one.name.trim_start_matches("minecraft:").to_owned(), given)
+            });
+            all.collect::<Vec<_>>()
+        };
+        let is = |name: &str, given| (name.to_owned(), given);
+        let given = [
+            is("speed", Some((1, true))),
+            is("haste", Some((0, false))),
+            is("jump_boost", Some((2, false))),
+        ];
+        assert_eq!(names(&town), given);
+        let house = wants(&at(&world, 5), &acting, || true);
+        assert_eq!((house.flight, house.walk_speed), (Some(false), Some(0.5)));
+        assert_eq!(house.fly_speed, Some(0.15));
+        let [_, haste, jump] = given;
+        let both = [is("speed", None), is("poison", None), haste, jump];
+        assert_eq!(names(&house), both);
+        assert_eq!(wants(&at(&world, 5), &acting, || false), Wants::default());
+        let glides = |x, is_held_up| glide(&at(&world, x), &acting, || is_held_up);
+        assert_eq!(
+            [glides(0, true), glides(5, true), glides(0, false)],
+            [Some(Glide::Force), Some(Glide::Allow), None]
+        );
     }
 
     #[test]

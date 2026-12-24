@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Write as _};
 use std::io;
 
-use crate::flag::{Flag, Flags, Group, Kind, Unread, Value};
+use crate::flag::{Flag, Flags, Glide, Group, Kind, Unread, Value};
 use crate::region::{People, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -208,6 +208,8 @@ pub(super) struct Written<'a>(pub(super) &'a Value);
 impl Display for Written<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
+            // As the add-on has it, which knows no other form.
+            Value::Glide(Glide::Force) => f.write_str("FORCE"),
             Value::Text(text) => write!(f, "{}", Scalar(text)),
             Value::Level(level) => write!(f, "{}", Scalar(&level.to_string())),
             // With a point, so that it stays a decimal number for others.

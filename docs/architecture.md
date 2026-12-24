@@ -391,7 +391,9 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
 | Vehicles | VEHICLE_ENTITY_COLLISION, VEHICLE_MOVE for empty ones | `strict.pushing-vehicles`; never in SoulGuard, whose minecarts may roll | G9 | placing and mounting belong to "Using", hitting to "Fighting" |
 | Portals | PORTAL_CREATE; BLOCK_IGNITE right before it for one lit by hand; ENTITY_PORTAL_ENTER | a protecting region with `nether-portal-protection`, `nether-portals`; the last one only with `extra-flags.nether-portals-also-using` | G9 | PORTAL_CREATE names the traveller, but nobody for a portal lit by hand, so whoever has just lit the fire counts; no event for the End's exit portal; ENTITY_PORTAL_ENTER comes in every tick |
-| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports and sounds | G10 | no riders of living mounts |
+| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding and effects | G10 | no riders of living mounts |
+| Effects | ENTITY_POTION_EFFECT | `give-effects`, `blocked-effects` | G10 | milk that finds no effect is not told |
+| Gliding **(own)** | ENTITY_TOGGLE, PLAYERS_MOVED | `glide` | G10 | with `force` one event per tick for whoever glides without elytra |
 | Appearing **(own)** | PLAYER_SPAWN_LOCATION; PLAYER_RESPAWN_LOCATION | `join-location`; `spawn`, `respawn-location` | G10 | the first comes before the player is online, so the groups come from the login |
 | Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | |
@@ -577,7 +579,7 @@ When a region or flag with an effect changes, the players in this world are look
 
 ### 5.3 Game mode
 
-The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, the mode goes back, also if a command changed it inside **[O7]**; the file is marked as over and deleted once the server has saved the player. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region. The shared part writes the file into the folder the plugin names; SoulPlots adds flight as a further line in it.
+The earlier game mode is written to disk **before** the new one is set: the background writes `players/<uuid>.toml`, then a task on the player's world sets the mode. When the player leaves the region, the mode goes back, also if a command changed it inside **[O7]**; the file is marked as over and deleted once the server has saved the player. After a crash the file is found when the player joins, and the mode goes back if the player is no longer in such a region. The shared part writes the file into the folder the plugin names. Flight, speeds and status effects go the same way and stand in the same file; the time of an earlier effect runs on meanwhile.
 
 **Two plugins that change it (R4).** A region over a plot could otherwise give back the wrong mode, for example creative. Each plugin has its own copy of `effect`; the copies talk through one event of their own, fired only when an effect begins or ends and only if somebody listens:
 
@@ -602,10 +604,10 @@ plugins/soulguard/
     regions.yml                   the format of the original
     backups/regions-<time>.yml    the last five
     regions.conflict.yml          only after a conflict
-  players/<uuid>.toml             only while a region has changed the game mode
+  players/<uuid>.toml             only while a region has changed the game mode, flight, speeds or effects
 ```
 
-**Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. A dimension of a data pack that lies in the default world's folder is called `<folder>_<namespace>_<path>`. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]** `<time>` is `YYYYMMDD-HHMMSS` in UTC.
+**Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. For an extra world among the dimensions of the default world Soulshale gives the path to it since beta.38 (`world/dimensions/minecraft/extra`); it is called by the last part of its dimension key, `extra`, which has no capital letters. A dimension of a data pack or of a plugin's own namespace that belongs to the default world is called `<folder>_<namespace>_<path>`. What earlier versions have saved in a folder named after the path (`worlds/world_dimensions_minecraft_extra/`), or an admin has brought along in one with capital letters, moves to the folder with the usual name before anything is read. Nothing is written over; if both have regions, those in the folder with the usual name count and the console names the others. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]** `<time>` is `YYYYMMDD-HHMMSS` in UTC.
 
 ### 6.2 Reading
 
@@ -968,7 +970,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8e, L8f and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e, L8f and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies
