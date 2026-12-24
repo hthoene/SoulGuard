@@ -109,6 +109,7 @@ pub fn shown(value: &Value, world: &str) -> Message {
 /// What holds for a flag where nobody has set it.
 pub fn default(flag: Flag) -> Message {
     look::hint(match flag.default() {
+        Default::Text(text) => return look::hint(shown(&Value::Text(text.into()), "")),
         Default::Build => Message::new("region.value.default-build"),
         Default::State(state) => Message::text(state.name()),
         Default::Switch(on) => Message::text(on.to_string()),

@@ -76,6 +76,7 @@
   "soulguard.region.flag.unknown-types": "This server does not know: %s",
   "soulguard.region.flag.waits": "This flag does nothing yet: the server does not tell plugins about it.",
   "soulguard.region.flags.change": "Click to change the flag %s",
+  "soulguard.region.flags.change-foreign": "Click to change the flag %s of the plugin %s: %s",
   "soulguard.region.flags.flag-p": "The page.",
   "soulguard.region.flags.flag-w": "The world; without it yours.",
   "soulguard.region.flags.help": "Lists all flags of a region with their values; a click changes one.",

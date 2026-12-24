@@ -170,9 +170,17 @@ impl Flag {
         RUN_COMMANDS.has(self)
     }
 
+    /// Whether it is or was the name of one of our flags, or will be.
+    pub(super) fn is_ours(name: &str) -> bool {
+        // Placeholders take both for the same.
+        let name = name.replace('_', "-");
+        let mut names = Self::ours().map(Self::name).chain(LATER.iter().copied());
+        names.any(|ours| ours.eq_ignore_ascii_case(&name)) || Self::renamed(&name).is_some()
+    }
+
     /// The names of all extra flags, also of those that come with later versions.
     pub fn extra_names() -> impl Iterator<Item = &'static str> {
-        let present = Self::all().filter(|flag| flag.is_extra());
+        let present = Self::ours().filter(|flag| flag.is_extra());
         present.map(Self::name).chain(LATER.iter().copied())
     }
 }

@@ -44,7 +44,7 @@ pub const COMMAND: Command = Command::new(&["flags"], NODE, |given, call| {
         let line = Message::new("region.flags.line")
             .arg(look::name(flag.name()))
             .arg(value);
-        look::sets(line, flag.name(), &command)
+        look::sets(line, flag, &command)
     })?;
     Ok(lines.into())
 })

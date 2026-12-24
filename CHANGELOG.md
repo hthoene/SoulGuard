@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Needs a build of Soulshale's `dev` branch from commit `7a8447e8f` (2026-12-24) on,** until the next beta is out: 0.1.0-beta.38 and the dev build of that day at 00:00 are too old. The WASM build also needs WebAssembly layer 0.1.4, which is not released yet. Version 0.1.0 runs on beta.38.
 - **The blacklist:** `worlds/<world>/blacklist.txt` names blocks and items nobody may use in a world, or whose use is noted, in the format WorldGuard's users know, with all its events, actions and options. `blacklist.use-as-whitelist = true` turns it round. [How it is written](docs/blacklist.md).
 - `/soulguard import` takes the blacklists over, and `/soulguard reload` reads them again. With a mistake in one all settings and blacklists stay as they are, and file, line and reason are named.
 - What the blacklist notes goes to the console, to the staff with `soulguard.notify` and, with `blacklist.logging.file.enable = true`, into files. The same deed of a player is noted once in 3 seconds and counted meanwhile (`blacklist.repeat-after-ms`).
@@ -16,8 +17,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Five more extra flags** with lists: `allow-block-place` and `allow-block-break` permit single blocks where `build` or `block-place` is deny, `deny-block-place` and `deny-block-break` refuse them, to members as well, and `deny-mobspawn` keeps beings away by name or by `ALL_HOSTILE`, `ALL_NEUTRAL`, `ALL_PEACEFUL` and `ALL`. Lists of blocks also take tags (`#minecraft:logs`), `WATER_BUCKET` and `LAVA_BUCKET`. In `extra-flags`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership` and `waterlogged-check` say how they count; `/soulguard import` takes these over.
 - **Seven more extra flags** for items: `deny-item-drops` and `deny-item-pickup` with items and tags, `disable-completely` for maces, tridents, rockets, wind charges, totems, goat horns and spears, `disable-throw` for eggs, snowballs, ender pearls and bottles o' enchanting, `permit-workbenches`, which forbids workstations in spite of its name, `inventory-craft`, and `chambered-enderpearl`, with which pearls thrown before entering vanish. No item is lost or doubled. The jab of a spear still works until Soulshale tells plugins about it. In `extra-flags`, `permit-workbenches-also-placing` and `permit-all-includes-enderchest` say how far `permit-workbenches` goes; `/soulguard import` takes both over, and `permit-completely` is read as `disable-completely`.
 - **Four more extra flags** for dying and chat: `keep-inventory` and `keep-exp` decide apart what a dead player keeps, whatever the game rule says, and `chat-prefix` and `chat-suffix` stand around the lines players write inside, with colours and placeholders. A chat plugin's own line wins.
-- Needs a newer Soulshale than 0.1.0-beta.38.
 - **Closed gaps:** a sticky piston outside no longer pulls blocks out of a region, strangers no longer trample turtle eggs, break brittle ice or press wooden buttons with arrows, and each fire an explosion lights is asked by itself.
+- Between two hoppers, the one that moves the item is asked. Until now the item moved if either of them was allowed to. A crafter that may not fill the container in front of it does not craft, so nothing drops there.
 - **`strict.spreading = true`** keeps grass, mycelium, vines, mushrooms and sculk from growing over a border.
 - The flag `enderdragon-block-damage` and the setting `mobs.block-enderdragon-block-damage` keep the ender dragon from breaking blocks.
 - Fences, walls and panes no longer join while `/stoplag` holds.
@@ -26,6 +27,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Trees, huge mushrooms and bone meal at a border grow as far as they may, instead of not at all. If nothing may grow, a player keeps the bone meal.
 - Refused drops (`item-drop`, `deny-item-drops`, the blacklist's `on-drop`) fall if the inventory has no room for them. Newer versions of Soulshale delete them otherwise, also what is left over when a menu closes.
 - `/rg flag` refuses lists of blocks, items and beings with a name the server does not know, for `deny-spawn` as well, and the console names such names in `regions.yml`. Old names of beings such as `PIG_ZOMBIE` count.
+- **`exp-drops` and `disable-xp-orb-drops` also cover breeding, trading, grindstones, broken furnaces and ore in explosions.** Villagers gain their levels all the same. A grindstone still takes the enchantment, only without experience for it. Turtles, frogs and sniffers still give experience until Soulshale tells plugins about it.
 - `/soulguard why` for placing asks about the block in the player's hand.
 - **`chunk-unload`:** with `deny` the chunks of a region stay loaded from the start of the server on. A world keeps at most `extra-flags.max-kept-chunks` of them, 1,024 by default; a region that would go beyond that is not kept, and the console and `/rg flag` name it. It holds for everybody and not on `__global__`.
 - The placeholder `%soulguard_players_in_region_<region>%` says how many players are in a region; it replaces `%wgefp_players_in_region_<region>%`.
@@ -34,6 +36,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Edits only inside regions:** with `regions.edits-only-inside-regions = "member"` or `"owner"` players change blocks with SoulEdit only in regions they belong to or own. SoulEdit's `//wea` lifts that for whoever may, `//wer` selects the region one may edit.
 - **The extra flag `worldedit`:** with `deny` SoulEdit and other editing tools change nothing in a region, for members either. `soulguard.worldedit.bypass` passes it.
 - Other plugins ask for a whole box at once (`may_area`), so large edits with SoulEdit no longer ask for each block.
+- A flag whose value in `regions.yml` cannot be read is replaced when somebody sets it or takes it away. Until now the old value stayed in the file beside the new one.
 - `/rg flag <region> <flag> clear` takes an extra flag away.
 - Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
 - **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.

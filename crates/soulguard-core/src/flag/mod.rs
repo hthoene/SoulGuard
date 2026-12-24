@@ -3,6 +3,7 @@
 //! | Module | For |
 //! |---|---|
 //! | `list` | [`Flag`] and what is known about each one |
+//! | `foreign` | flags of other plugins, which come while the server runs |
 //! | `overrides`, `protection`, `mobs`, `nature`, `movement`, `players`, `extra` | the flags themselves |
 //! | `value`, `entries` | kinds of values and of entries of lists, reading and writing them |
 //! | `group` | for whom a value holds |
@@ -27,6 +28,7 @@
 
 mod entries;
 mod extra;
+mod foreign;
 mod group;
 mod list;
 mod mobs;
@@ -41,6 +43,9 @@ mod value;
 
 pub use entries::{Effect, Entries, Sound, repeat};
 pub use extra::*;
+#[cfg(test)]
+pub(crate) use foreign::testing::hundred;
+pub use foreign::{KINDS, MAX_NAME, New, NotAdded};
 pub use group::{Group, Standing};
 pub use list::{Default, Flag, Note};
 pub use mobs::*;

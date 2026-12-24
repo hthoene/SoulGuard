@@ -9,10 +9,8 @@ import time
 from fights import offline
 from trial_neighbour import install
 
-KEEP_SECONDS = 1.0
 OFF = "refusals.repeat-after-ms = 0\n"
 ON = f"""{OFF}build-permission-nodes.enable = true
-build-permission-nodes.keep-answers-ms = {int(KEEP_SECONDS * 1000)}
 """
 X, Y, Z = 5, -60, 5
 THERE = f"{X} {Y} {Z + 2}"
@@ -112,8 +110,6 @@ class Trial:
             is_refused = wanted in told and not self.is_so(after)
             self.check(is_refused and len(set(told)) == 1, f"not {name} without {node}: {told}")
             self.grant(f"soulguard.build.{node}")
-            # As long as the answer from before is kept.
-            time.sleep(KEEP_SECONDS + 0.1)
         told = self.told(line)
         self.check(not told and self.is_so(after), f"{name} with it: {told}")
 
@@ -170,22 +166,17 @@ class Trial:
         self.server.say(f"setblock {X + 7} {Y} {Z + 2} air")
 
     def kept(self):
-        """An answer counts for a while, but no longer, and `flushstates` forgets it."""
+        """A change the server tells about counts at once, however long answers are kept."""
         self.around("setblock ~ ~ ~ air")
         self.holds("stone 64")
         self.told(GROUND)
         self.around("setblock ~ ~ ~ air")
         self.grant("soulguard.build.block.place.stone", "deny")
-        time.sleep(KEEP_SECONDS + 0.1)
         self.refused(GROUND, lacks("place", "Stone"))
         self.grant("soulguard.build.block.place.stone")
-        start = time.monotonic()
         told = self.told(GROUND)
-        if time.monotonic() - start < KEEP_SECONDS / 2:
-            self.check(told == [lacks("place", "Stone")], f"the answer is kept: {told}")
+        self.check(told == [] and self.is_so("if block ~ ~ ~ stone"), f"a change counts at once: {told}")
         self.server.ask("soulguard flushstates Ben", r"Ben")
-        told = self.told(GROUND)
-        self.check(told == [] and self.is_so("if block ~ ~ ~ stone"), f"until it is forgotten: {told}")
 
     def others(self):
         """Regions and the blacklist are asked before, and one refusal is enough."""

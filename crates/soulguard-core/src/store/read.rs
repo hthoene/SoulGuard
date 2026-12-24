@@ -1,6 +1,7 @@
 //! Regions from a text.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use soulkit::files::Problem;
@@ -10,9 +11,9 @@ use soulkit::pos::{BlockBox, BlockPos};
 
 use super::write::{FIRST, LAST, Scalar, Written};
 use super::yaml::{Damage, Node, Piece, Placed, Text, Yaml, in_one_line};
-use crate::flag::{Flag, Flags, Group, Kind, List, Place, State, Unread, Value, Wrong};
+use crate::flag::{Flag, FlagSet, Flags, Group, Kind, List, Place, State, Unread, Value, Wrong};
 use crate::region::{People, Person, Prism, Region, RegionId, Shape};
-use crate::set::{Refused, RegionSet};
+use crate::set::{Refused, RegionNo, RegionSet};
 
 /// Problems of one file that are named one by one.
 const MAX_PROBLEMS: usize = 50;
@@ -29,13 +30,7 @@ pub struct Loaded {
 /// Reads the text of a `regions.yml`; `file` stands before each problem. If the regions cannot be
 /// used, all of them are missing, and the problems say why.
 pub fn read(file: &str, text: &str) -> Result<Loaded, Vec<Problem>> {
-    let mut reader = Reader {
-        yaml: Yaml::new(text),
-        problems: Problems::new(file),
-        fatal: Problems::new(file),
-        unknown: HashMap::new(),
-        flags: Flag::all().map(|flag| (flag.name(), flag)).collect(),
-    };
+    let mut reader = Reader::new(file, text);
     let regions = match reader.file(text) {
         Ok(regions) => regions,
         Err(damage) => {
@@ -93,6 +88,77 @@ pub fn read(file: &str, text: &str) -> Result<Loaded, Vec<Problem>> {
     Ok(Loaded {
         regions: set,
         problems: reader.finish(),
+    })
+}
+
+/// Reads the values of these flags that nobody knew when the regions were read, in one new state.
+/// `None` if there are none. What cannot be used even now stays as it is, and the problems name
+/// it. Looks at every region.
+pub fn read_again(file: &str, regions: &RegionSet, new: &FlagSet) -> Option<Loaded> {
+    let new: Vec<_> = new.iter().collect();
+    let is_meant = |entry: &&Unread| {
+        let key = &*entry.key;
+        new.iter()
+            .any(|flag| flag.is_key(key) || flag.is_group_key(key))
+    };
+    // Many regions can share their flags, and go on sharing them.
+    let mut shared: Vec<(&Flags, &RegionId, Vec<RegionNo>)> = Vec::new();
+    let mut known = HashMap::new();
+    let mut text = String::new();
+    for (number, region) in regions.iter() {
+        let mut meant = region.flags.unread().iter().filter(is_meant).peekable();
+        if meant.peek().is_none() {
+            continue;
+        }
+        let place = *known.entry(region.flags.address()).or_insert_with(|| {
+            for (index, Unread { key, text: value }) in meant.enumerate() {
+                let before = if index == 0 { "- " } else { "  " };
+                // Writing into a text never fails.
+                let _ = writeln!(text, "{before}{}: {value}", Scalar(key));
+            }
+            shared.push((&region.flags, &region.id, Vec::new()));
+            shared.len() - 1
+        });
+        shared[place].2.push(number);
+    }
+    if shared.is_empty() {
+        return None;
+    }
+
+    let mut reader = Reader::new(file, &text);
+    let mut next = regions.clone();
+    // The texts were read before, so nothing about their form can be wrong.
+    let _ = reader.yaml.begin();
+    for (old, id, numbers) in shared {
+        let Ok((Piece::Map, _)) = reader.yaml.next() else {
+            break;
+        };
+        let Ok(read) = reader.flags(id) else { break };
+        if read.told().is_empty() {
+            continue;
+        }
+        let mut flags = old.clone();
+        for &flag in &new {
+            // The value and the group fit, as they have just been read.
+            let _ = read.get(flag).is_none_or(|value| flags.set(flag, value));
+            let group = read.own_group(flag);
+            let _ = group.is_none() || flags.set_group(flag, group);
+        }
+        let others = old.unread().iter().filter(|entry| !is_meant(entry));
+        flags.set_unread(others.chain(read.unread()).cloned().collect());
+        for number in numbers {
+            // Only names and places are ever refused.
+            let _ = next.change(number, |region| region.flags = flags.clone());
+        }
+    }
+    let mut problems = reader.finish();
+    for problem in &mut problems {
+        // Lines of the text above, which nobody knows.
+        problem.line = None;
+    }
+    Some(Loaded {
+        regions: next,
+        problems,
     })
 }
 
@@ -162,6 +228,16 @@ impl Problems {
 }
 
 impl<'a> Reader<'a> {
+    fn new(file: &str, text: &'a str) -> Self {
+        Self {
+            yaml: Yaml::new(text),
+            problems: Problems::new(file),
+            fatal: Problems::new(file),
+            unknown: HashMap::new(),
+            flags: Flag::all().map(|flag| (flag.name(), flag)).collect(),
+        }
+    }
+
     fn finish(mut self) -> Vec<Problem> {
         for (flag, (line, count)) in self.unknown {
             let what = Message::new("store.unknown-flag").arg(count);

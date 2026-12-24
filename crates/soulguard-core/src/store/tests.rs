@@ -396,7 +396,7 @@ fn random_value(random: &mut Rng, kind: Kind) -> Option<Value> {
 }
 
 fn random_regions(random: &mut Rng, count: u32) -> RegionSet {
-    let flags: Vec<_> = Flag::all().collect();
+    let flags: Vec<_> = Flag::ours().collect();
     let number = |random: &mut Rng| random.below(60_000).cast_signed() - 30_000;
     let regions = (0..count).map(|index| {
         let id = RegionId::parse(&["r", "12", "no", "a/b"][index as usize % 4].repeat(3));

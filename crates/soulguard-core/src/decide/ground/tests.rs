@@ -1332,6 +1332,72 @@ fn random_regions_are_decided_as_the_specification_says() {
     }
 }
 
+/// The same world, but each region has values and groups for a hundred flags of other plugins.
+fn crowded(world: &World, random: &mut Rng) -> World {
+    let flags = flag::hundred();
+    let mut world = world.clone();
+    let numbers: Vec<_> = world.regions.iter().map(|(number, _)| number).collect();
+    for number in numbers {
+        let crowd = |region: &mut Region| {
+            for &flag in &flags {
+                let text = match flag.kind() {
+                    flag::Kind::State => *random.pick(&["allow", "deny"]).unwrap(),
+                    flag::Kind::Switch => "true",
+                    flag::Kind::Place => "1,2,3",
+                    _ => "7",
+                };
+                let value = Value::parse(flag.kind(), text, "world").unwrap();
+                assert!(region.flags.set(flag, value));
+                let group = random.pick(&Group::ALL).copied();
+                assert!(region.flags.set_group(flag, group));
+            }
+        };
+        world.regions.change(number, crowd).unwrap();
+    }
+    world
+}
+
+#[test]
+fn flags_of_other_plugins_change_no_decision() {
+    let tables = [BLOCKS, USING, MACHINES, NATURE, FIGHTING];
+    let all = |world: &World| {
+        let ground = Protection::new(world, &Nobody);
+        tables.map(|table| answers(&ground, table))
+    };
+    for seed in 0..200 {
+        let mut random = Rng::new(seed);
+        let mut world = random_world(&mut random);
+        let numbers: Vec<_> = world.regions.iter().map(|(number, _)| number).collect();
+        let ours: Vec<_> = Flag::ours().collect();
+        for &number in &numbers {
+            let more = |region: &mut Region| {
+                for _ in 0..10 {
+                    let flag = *random.pick(&ours).unwrap();
+                    let state = *random.pick(&[State::Allow, State::Deny]).unwrap();
+                    // Only some of the flags have a state.
+                    let _ = region.flags.set(flag, Value::State(state));
+                }
+            };
+            world.regions.change(number, more).unwrap();
+        }
+        let crowded = crowded(&world, &mut random);
+        assert_eq!(all(&world), all(&crowded), "seed {seed}");
+        let needs = [&world, &crowded].map(|world| world.needs(false));
+        assert_eq!(needs[0].moves, needs[1].moves, "seed {seed}");
+        for action in [BREAK, PLACE, PUSH, Action::Explode(Blast::Other)] {
+            assert_eq!(world.asks(action), crowded.asks(action));
+            for place in -2..26 {
+                let case = Case::new(action, What::Nothing).from(at(3));
+                let [one, other] = [&world, &crowded].map(|world| {
+                    let ground = Protection::new(world, &Nobody);
+                    ground.explain(&case, at(place))
+                });
+                assert_eq!(one, other, "seed {seed}, {action:?} at {place}");
+            }
+        }
+    }
+}
+
 #[test]
 fn many_regions_at_one_place_are_no_problem() {
     let lines: Vec<_> = (0..100)

@@ -9,10 +9,10 @@ use std::hint::black_box;
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use landscape::{KEY, places, world};
 use soulguard_core::decide::{Acting, Nobody, Protection};
-use soulguard_core::flag::{self, State as Says, Value};
+use soulguard_core::flag::{self, Flag, New, State as Says, Value};
 use soulguard_core::region::{Region, RegionId, Shape};
 use soulguard_core::rule::movement::{self, At, How};
-use soulguard_core::set::{Children, RegionNo};
+use soulguard_core::set::{Act, Children, IfExists, RegionChange, RegionNo, RegionSet, Wanted};
 use soulguard_core::view::{View, World};
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_protect::testing::Doors;
@@ -95,7 +95,44 @@ fn questions(c: &mut Criterion) {
             (answer, stays)
         });
     });
+    // The same with values of a hundred flags of other plugins in each region.
+    let crowded = crowded(&view.world(KEY).expect("a world").regions);
+    let crowded = World {
+        regions: crowded,
+        ..view.world(KEY).expect("a world").clone()
+    };
+    let ground = Protection::new(&crowded, &Nobody);
+    group.bench_function("up_to_four_regions_with_foreign_flags", |b| {
+        b.iter(|| {
+            let mut case = Case::new(Action::Break, What::Nothing);
+            ask::all(&ground, &mut case, &[next(&town, &mut at)], player)
+        });
+    });
     group.finish();
+}
+
+/// The same regions, each with values of a hundred flags of other plugins.
+#[allow(clippy::expect_used, reason = "a benchmark may stop")]
+fn crowded(regions: &RegionSet) -> RegionSet {
+    let flags: Vec<Flag> = (0..100)
+        .map(|number| {
+            let new = New {
+                name: &format!("bench-{number}"),
+                kind: "state",
+                plugin: "bench",
+                ..New::default()
+            };
+            Flag::add(&new).expect("room for a hundred").0
+        })
+        .collect();
+    let all = regions.stored().map(|(region, parent)| {
+        let mut region = region.clone();
+        for &flag in &flags {
+            assert!(region.flags.set(flag, Value::State(Says::Deny)));
+        }
+        (region, parent.cloned())
+    });
+    RegionSet::build(all).0
 }
 
 /// S6: a player walks onto the next block, in a world that refuses steps and greets.
@@ -177,6 +214,34 @@ fn changes(c: &mut Criterion) {
             });
         });
     });
+    // The worst case: whoever removes a region has to look for its children among all.
+    let towns: Vec<_> = (0..REGIONS / 100)
+        .map(|town| {
+            let id = RegionId::parse(&format!("town{town}_0")).expect("a name");
+            let act = Act::Remove(Children::Release);
+            RegionChange { id, act }
+        })
+        .collect();
+    let plots: Vec<_> = (0..1000)
+        .map(|number| {
+            let from = from.offset([number % 32 * 300, 0, number / 32 * 300]);
+            let shape = Some(Shape::Box(BlockBox::new(from, from.offset([9, 9, 9]))));
+            let wanted = Box::new(Wanted {
+                shape,
+                ..Wanted::default()
+            });
+            let id = RegionId::parse(&format!("new{number}")).expect("a name");
+            let act = Act::Make(IfExists::Refuse, wanted);
+            RegionChange { id, act }
+        })
+        .collect();
+    let view = state.get();
+    let regions = &view.world(KEY).expect("a world").regions;
+    for (name, changes) in [("make_1000", &plots), ("remove_500_with_children", &towns)] {
+        group.bench_function(name, |b| {
+            b.iter(|| regions.clone().apply(changes).expect("changes that fit"));
+        });
+    }
     group.sample_size(10);
     group.bench_function("build_50000", |b| {
         b.iter_batched(|| (), |()| world(REGIONS, false), BatchSize::LargeInput);

@@ -18,7 +18,7 @@ pub fn begun(folder: &Path) -> (FlagSet, Option<Problem>) {
     let path = folder.join(FILE);
     // Without the file the version before had none of them.
     let before = fs::read_to_string(&path).unwrap_or_default();
-    let present: Vec<_> = Flag::all().filter(|flag| flag.is_extra()).collect();
+    let present: Vec<_> = Flag::ours().filter(|flag| flag.is_extra()).collect();
     let is_new = |flag: &Flag| !before.lines().any(|line| line.trim() == flag.name());
     let new = present.iter().copied().filter(is_new).collect();
     let now = present

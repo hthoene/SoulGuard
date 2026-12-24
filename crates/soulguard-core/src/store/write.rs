@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Write as _};
 use std::io;
 
-use crate::flag::{Flag, Flags, Glide, Group, Kind, Unread, Value};
+use crate::flag::{Flags, Glide, Group, Kind, Unread, Value};
 use crate::region::{People, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -99,7 +99,7 @@ fn write_flags(out: &mut String, flags: &Flags) -> fmt::Result {
         return writeln!(out, "        flags: {{}}");
     }
     writeln!(out, "        flags:")?;
-    for flag in Flag::all() {
+    for flag in flags.told().iter() {
         if let Some(value) = flags.get(flag) {
             // Others read this number only as a text.
             if flag.kind() == Kind::Count {

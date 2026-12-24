@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use soulguard_core::decide::Identity;
 use soulguard_core::region::{Region, RegionId, Shape};
-use soulguard_core::set::{Children, Refused, RegionNo, RegionSet};
+use soulguard_core::set::{Refused, RegionNo, RegionSet};
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::files::Problem;
 use soulkit::message::Message;
@@ -192,7 +192,7 @@ impl Seen {
             if let Some(edit) = edit.take() {
                 result = Some(edit(regions)?);
             }
-            forget_empty_global(regions);
+            regions.forget_empty_global();
             Ok(())
         })?;
         result.ok_or_else(|| Message::new("region.no-world"))
@@ -217,21 +217,6 @@ impl fmt::Debug for Seen {
         f.debug_struct("Seen")
             .field("view", &self.view)
             .finish_non_exhaustive()
-    }
-}
-
-/// As long as there is a region for the whole world, handlers are awake for it. One that says
-/// nothing any more is as good as none.
-fn forget_empty_global(regions: &mut RegionSet) {
-    let Some(number) = regions.global() else {
-        return;
-    };
-    let is_empty = regions
-        .get(number)
-        .is_some_and(|region| *region == Region::new(region.id.clone(), Shape::Nowhere));
-    if is_empty {
-        // Nothing can have it as its parent, so nothing refuses.
-        let _ = regions.remove(number, Children::Refuse);
     }
 }
 

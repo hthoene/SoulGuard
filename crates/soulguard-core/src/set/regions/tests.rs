@@ -4,8 +4,9 @@ use soulkit::polygon::Polygon;
 use soulkit::testing::Rng;
 
 use super::*;
-use crate::flag::{self, State, Value};
+use crate::flag::{self, Flag, State, Value};
 use crate::region::{Person, Prism};
+use crate::set::{Act, IfExists, RegionChange, Wanted};
 
 fn id(text: &str) -> RegionId {
     RegionId::parse(text).unwrap()
@@ -298,4 +299,93 @@ fn a_changed_copy_is_told_from_an_unchanged_one() {
     assert!(set.is_same(&before) && !set.is_same(&RegionSet::default()));
     set.change(one, |region| region.priority = 1).unwrap();
     assert!(!set.is_same(&before));
+}
+
+/// What `apply` does, done one by one: the slow version. `None` if one of them is refused.
+fn one_by_one(set: &RegionSet, changes: &[RegionChange]) -> Option<RegionSet> {
+    let mut set = set.clone();
+    for change in changes {
+        let known = set.find(&change.id);
+        let (number, wanted) = match &change.act {
+            Act::Remove(children) => {
+                set.remove(known?, *children).ok()?;
+                continue;
+            }
+            Act::Make(_, wanted) => {
+                let region = Region::new(change.id.clone(), Shape::Nowhere);
+                (set.insert(region).ok()?, wanted)
+            }
+            Act::Set(wanted) => (known?, wanted),
+        };
+        let put = |region: &mut Region| {
+            if let Some(shape) = &wanted.shape {
+                region.shape = shape.clone();
+            }
+        };
+        set.change(number, put).ok()?;
+        if let Some(parent) = &wanted.parent {
+            let parent = match parent {
+                Some(parent) => Some(set.find(parent)?),
+                None => None,
+            };
+            set.set_parent(number, parent).ok()?;
+        }
+    }
+    Some(set)
+}
+
+#[test]
+fn many_changes_at_once_come_to_the_same_as_one_by_one() {
+    let mut compared = 0;
+    for seed in 0..60 {
+        let mut random = Rng::new(seed);
+        let mut set = RegionSet::default();
+        for _ in 0..60 {
+            let name = |random: &mut Rng| id(&format!("r{}", random.below(60)));
+            // Names are mostly right, or hardly a list would be accepted.
+            let mut there: Vec<_> = set.iter().map(|(_, one)| one.id.clone()).collect();
+            let mut changes = Vec::new();
+            for _ in 0..=random.below(12) {
+                let known = random.pick(&there).cloned();
+                let wanted = Box::new(Wanted {
+                    shape: Some(shape(&mut random)),
+                    parent: match random.below(4) {
+                        0 => Some(None),
+                        1 => known.clone().map(Some),
+                        _ => None,
+                    },
+                    ..Wanted::default()
+                });
+                let (id, act) = match (random.below(6), random.pick(&there).cloned()) {
+                    (0, Some(gone)) => {
+                        there.retain(|one| *one != gone);
+                        let children =
+                            *random.pick(&[Children::Remove, Children::Release]).unwrap();
+                        (gone, Act::Remove(children))
+                    }
+                    (1 | 2, Some(id)) => (id, Act::Set(wanted)),
+                    _ => (name(&mut random), Act::Make(IfExists::Refuse, wanted)),
+                };
+                there.push(id.clone());
+                if matches!(act, Act::Remove(_)) {
+                    there.pop();
+                }
+                changes.push(RegionChange { id, act });
+            }
+            let Some(expected) = one_by_one(&set, &changes) else {
+                continue;
+            };
+            compared += 1;
+            set.apply(&changes).unwrap();
+            let mut plain = Plain::default();
+            for (region, parent) in expected.stored() {
+                let parent = parent.map(ToString::to_string);
+                plain
+                    .0
+                    .insert(region.id.to_string(), (region.clone(), parent));
+            }
+            check(&set, &plain, &mut random, seed);
+        }
+    }
+    assert!(compared > 500, "{compared}");
 }

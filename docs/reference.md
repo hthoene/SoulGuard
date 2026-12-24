@@ -541,7 +541,7 @@ regions.
 | `teleport-message` | a text | SoulGuard's text | What is said after `/rg teleport`. |
 | `item-pickup` | `allow`, `deny` | `allow` | Picking items up. |
 | `item-drop` | `allow`, `deny` | `allow` | Dropping items. |
-| `exp-drops` | `allow`, `deny` | `allow` | Experience from anything. |
+| `exp-drops` | `allow`, `deny` | `allow` | Experience from anything. With `deny` a grindstone still takes the enchantment, without experience for it. |
 | `deny-message` | a text | SoulGuard's text | What is said when something is refused. |
 | `invincible` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
 | `fall-damage` | `allow`, `deny` | `allow` | Damage by falling. |
@@ -662,7 +662,7 @@ How a player learns that something was refused. The text itself is in the langua
 | Setting | Default | What it does |
 |---|---|---|
 | `item-durability` | `true` | Whether tools, weapons and armour of players wear out. |
-| `disable-xp-orb-drops` | `false` | Whether nothing gives experience any more: no being, block, furnace, bottle or catch. |
+| `disable-xp-orb-drops` | `false` | Whether nothing gives experience any more: no being, block, furnace, grindstone, bottle, catch, breeding or trade. A grindstone takes the enchantment all the same. |
 | `use-max-priority-association` | `false` | Where regions overlap, only those with the highest priority there say who is a member. Advisable for plots in a town, whose people shall not count as members of the plots. |
 
 ### `[event-handling]`

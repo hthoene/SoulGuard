@@ -1,6 +1,7 @@
 //! How the parts of an answer look. Commands say what a part is, never how it looks; this is the
 //! one place that ties the two together.
 
+use soulguard_core::flag::Flag;
 use soulkit::message::{Click, Message, Tone};
 
 /// The title of a list.
@@ -20,8 +21,14 @@ pub fn shows(name: Message, id: &str, info: String) -> Message {
 }
 
 /// A line about a flag of a region; a click writes `command`, which sets the flag.
-pub fn sets(line: Message, flag: &str, command: &str) -> Message {
-    let explained = Message::new("region.flags.change").arg(flag);
+pub fn sets(line: Message, flag: Flag, command: &str) -> Message {
+    let explained = match flag.plugin() {
+        Some(plugin) => Message::new("region.flags.change-foreign")
+            .arg(flag.name())
+            .arg(plugin)
+            .arg(flag.help()),
+        None => Message::new("region.flags.change").arg(flag.name()),
+    };
     line.click(Click::Suggest(format!("{command} ")))
         .hover(explained)
 }

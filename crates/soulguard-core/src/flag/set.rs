@@ -92,8 +92,14 @@ impl FlagSet {
 
     /// Its flags in the order of the list.
     pub fn iter(&self) -> impl Iterator<Item = Flag> + use<> {
-        let set = *self;
-        Flag::all().filter(move |&flag| set.has(flag))
+        let words = self.0.into_iter().enumerate();
+        words.flat_map(|(at, mut word)| {
+            std::iter::from_fn(move || {
+                let bit = (word != 0).then(|| word.trailing_zeros() as usize)?;
+                word &= word - 1;
+                Some(Flag::numbered(at * 64 + bit))
+            })
+        })
     }
 }
 
@@ -120,6 +126,6 @@ mod tests {
         assert_eq!(set.iter().collect::<Vec<_>>(), [flag::RECEIVE_CHAT]);
         set.put(flag::RECEIVE_CHAT, false);
         assert!(set.is_empty());
-        assert_eq!(Flag::all().collect::<FlagSet>().iter().count(), Flag::COUNT);
+        assert!(Flag::ours().collect::<FlagSet>().iter().eq(Flag::ours()));
     }
 }
