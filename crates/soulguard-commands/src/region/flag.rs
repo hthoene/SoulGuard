@@ -11,7 +11,7 @@ use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 
 use super::REGION;
-use super::kind::{FlagValue, Known, OneFlag, Whom, World};
+use super::kind::{CLEAR, FlagValue, Known, OneFlag, Whom, World};
 use crate::access::{self, On};
 use crate::seen::{find_or_global, refused};
 use crate::{Call, Command, SoulGuard, look, value};
@@ -42,13 +42,19 @@ arguments! {
 pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
     let input = Input::read(given)?;
     let world = access::world(call, input.world.as_ref())?;
-    let (flag, group) = (input.flag, input.group);
+    let flag = input.flag;
+    let is_cleared = |text: &String| flag.is_extra() && text.trim().eq_ignore_ascii_case(CLEAR);
+    let (typed, group) = if input.value.as_ref().is_some_and(is_cleared) {
+        (None, None)
+    } else {
+        (input.value.as_deref(), input.group)
+    };
     let all = access::region_for(call, world, &input.id, NODE);
     let on = match all {
         Err(_) => access::region_for(call, world, &input.id, REGIONS)?,
         Ok(on) => on,
     };
-    let value = wanted(call, &on, flag, input.value.as_deref(), input.empty)?;
+    let value = wanted(call, &on, flag, typed, input.empty)?;
     let id = on.id();
     let present = on.region.flags.get(flag);
     let after = match (&value, group) {
@@ -214,6 +220,9 @@ fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group
     if flag.is_nature() && matches!(group, Group::Members | Group::Owners) {
         lines.push("region.flag.nature-group");
     }
+    if world.settings.extra_flags.switched_off.flags().has(flag) {
+        lines.push("region.flag.switched-off");
+    }
     match flag.note() {
         Some(Note::HighFrequency) if !world.settings.regions.high_frequency_flags => {
             lines.push("region.flag.high-frequency");
@@ -242,6 +251,7 @@ fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group
 
 #[cfg(test)]
 mod tests {
+    use soulguard_core::settings::SwitchedOff;
     use soulkit::testing::complete_line;
 
     use crate::COMMANDS;
@@ -379,6 +389,24 @@ mod tests {
         assert_eq!(advice("inn blocked-cmds tp,minecraft:msg,home a:b"), 1);
         town.settings(|settings| settings.regions.high_frequency_flags = true);
         assert_eq!(advice("inn lava-flow deny"), 0);
+        assert_eq!(advice("inn godmode deny"), 0);
+        let off = || SwitchedOff::new(["godmode"]);
+        town.settings(|settings| settings.extra_flags.switched_off = off());
+        assert_eq!(advice("inn godmode deny"), 1);
+    }
+
+    #[test]
+    fn clear_takes_an_extra_flag_away() {
+        let town = town();
+        let set = |line: &str| {
+            lines(&format!("/rg flag inn {line}"), &town.anna());
+            town.show("inn")
+        };
+        let shape = "inn 0,0,0 9,9,9";
+        assert_eq!(set("godmode deny -g members"), format!("{shape} godmode=deny/members"));
+        assert_eq!(set("godmode Clear"), shape);
+        // Everywhere else it is a text like others.
+        assert_eq!(set("greeting clear"), format!("{shape} greeting=clear"));
     }
 
     #[test]
@@ -389,6 +417,7 @@ mod tests {
         assert_eq!(offered("/rg flag i"), ["/rg flag inn"]);
         assert_eq!(offered("/rg flag inn item-p"), ["/rg flag inn item-pickup"]);
         assert_eq!(offered("/rg flag inn pvp d"), ["/rg flag inn pvp deny"]);
+        assert_eq!(offered("/rg flag inn godmode c"), ["/rg flag inn godmode clear"]);
         assert_eq!(offered("/rg flag inn game-mode a"), ["/rg flag inn game-mode adventure"]);
         assert_eq!(offered("/rg flag inn pvp -g o"), ["/rg flag inn pvp -g owners"]);
     }

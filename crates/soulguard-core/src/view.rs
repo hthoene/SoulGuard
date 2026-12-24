@@ -101,14 +101,19 @@ impl World {
         self.settings.protection.use_max_priority_association
     }
 
+    /// The flags that at least one region sets and no setting has switched off.
+    #[inline]
+    pub fn used(&self) -> FlagSet {
+        let off = self.settings.extra_flags.switched_off.flags();
+        self.regions.used().without(off)
+    }
+
     /// Whether something here has a say in this action: a region, a flag of one, or a setting.
     /// If not, whoever hears of it need not listen.
     pub fn asks(&self, action: Action) -> bool {
         let rule = rule::of(action, &self.settings);
-        let is_protected = || {
-            let flags = self.regions.used();
-            self.regions.protects() && (rule.asks_build || flags.meets(&rule.flags))
-        };
+        let is_protected =
+            || self.regions.protects() && (rule.asks_build || self.used().meets(&rule.flags));
         rule::forbidden(action, self) != Forbidden::Nothing
             || !rule.is_free() && (!self.is_open || is_protected())
     }
@@ -117,7 +122,7 @@ impl World {
     pub fn needs(&self) -> Needs {
         // A template alone lies nowhere.
         let flags = if self.regions.protects() {
-            *self.regions.used()
+            self.used()
         } else {
             FlagSet::EMPTY
         };
@@ -251,7 +256,7 @@ mod tests {
                 Action::Break,
                 Action::DecayLeaves,
                 Action::FlowWater,
-                Action::Trade,
+                Action::UseWorkstation,
             ];
             actions.map(|action| view.asks(action))
         };

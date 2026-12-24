@@ -169,7 +169,6 @@ const fn what(action: Action) -> &'static str {
         | Action::FillComposter
         | Action::FillPortalFrame
         | Action::UseBeing
-        | Action::Trade
         | Action::LightCreeper
         | Action::GiveToAllay
         | Action::UseInteraction
@@ -247,6 +246,9 @@ const fn what(action: Action) -> &'static str {
         | Action::HurtArmorStand
         | Action::HurtByFirework => "refused.what.hurt",
         Action::SplashPotion => "refused.what.potion",
-        Action::MakePortal => "refused.what.portal",
+        Action::MakePortal | Action::LightPortal => "refused.what.portal",
+        Action::EnterPortal(_) => "refused.what.use-portal",
+        Action::Trade => "refused.what.trade",
+        Action::OpenEnderChest => "refused.what.ender-chest",
     }
 }

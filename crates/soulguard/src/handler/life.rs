@@ -1,6 +1,7 @@
 //! Items that do not wear out, breathing under water, and conduits.
 
 use soulguard_core::decide::Identity as _;
+use soulguard_core::flag;
 use soulkit_server::sdk::abi::events::effect_cause;
 use soulkit_server::sdk::event::{
     ActionEvent, EntityAirChange, EntityPotionEffect, Event as _, ItemDamage,
@@ -17,11 +18,7 @@ const PUMPKIN: &str = "minecraft:carved_pumpkin";
 
 pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<ItemDamage>(Topic::Wear, |plugin, ctx, event| {
-        if is_player(plugin, event.entity())
-            && plugin.is_set_around(ctx, event.entity(), |settings| {
-                !settings.protection.item_durability
-            })
-        {
+        if is_player(plugin, event.entity()) && lasts(plugin, ctx, event.entity()) {
             event.cancel();
         }
     })?;
@@ -40,6 +37,20 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
 
 fn is_player(plugin: &SoulGuard, being: Uuid) -> bool {
     plugin.known.kept().players.is_online(being.to_u128())
+}
+
+/// Whether what a player wears and holds does not wear out where they are.
+fn lasts(plugin: &SoulGuard, ctx: &Ctx<'_>, player: Uuid) -> bool {
+    let Ok(at) = ctx.entity(player).location() else {
+        return false;
+    };
+    let player = player.to_u128();
+    let lasts = plugin.at_player(&at, player, |at, acting| {
+        !at.world.settings.protection.item_durability
+            || at.refuses(flag::ITEM_DURABILITY, acting)
+                && plugin.bypass.is_held_up(player, at.world)
+    });
+    lasts.unwrap_or(false)
 }
 
 /// Whoever would lose air gets all of it instead, so that they do not drown with the last bit.

@@ -253,6 +253,7 @@ pub fn uses_block(catalog: &Catalog, ctx: &Ctx<'_>, event: &InteractEvent<'_>) -
             Action::Operate
                 | Action::OpenContainer
                 | Action::UseWorkstation
+                | Action::OpenEnderChest
                 | Action::UseAnvil
                 | Action::AdjustBlock
                 | Action::Sleep

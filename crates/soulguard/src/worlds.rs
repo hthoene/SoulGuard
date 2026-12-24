@@ -14,6 +14,7 @@ use std::time::{Duration, SystemTime};
 use soulguard_commands::seen::{Edit, Renewed};
 use soulguard_commands::{Running, Worlds as Which};
 use soulguard_core::blacklist::{self, Blacklist, Section};
+use soulguard_core::flag::{Flag, FlagSet};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
@@ -58,6 +59,8 @@ struct Shared {
     folder: PathBuf,
     /// The settings of the server as they were at the start.
     start: Settings,
+    /// The flags that are new since the last start.
+    begun: FlagSet,
     /// The blocks the settings of the server name; known as soon as there is a world.
     blocks: Mutex<Option<Arc<Blocks>>>,
     /// Locked as long as somebody reads settings and puts them into force, so never by whoever
@@ -188,6 +191,7 @@ impl Worlds {
     pub fn new(
         folder: PathBuf,
         settings: Settings,
+        begun: FlagSet,
         handlers: Handlers,
         events: Events,
         running: Running,
@@ -197,6 +201,7 @@ impl Worlds {
         let shared = Arc::new(Shared {
             folder,
             start: settings,
+            begun,
             blocks: Mutex::default(),
             reading: Mutex::default(),
             state: State::new(view),
@@ -713,7 +718,24 @@ impl Shared {
     /// Reads the settings and regions of a world that has come, and says what is wrong.
     fn open(&self, name: &Arc<str>) {
         self.set_up(name);
+        let is_first = !lock(&self.files).contains_key(name);
         self.read_regions(name);
+        if is_first {
+            self.tell_begun(name);
+        }
+    }
+
+    /// Names the flags of a world that did nothing before this version.
+    fn tell_begun(&self, name: &Arc<str>) {
+        let used = self.state.read().find(name).map(World::used);
+        let begun = used.into_iter().flat_map(|used| used.iter());
+        let begun = begun.filter(|flag| self.begun.has(*flag));
+        let names: Vec<_> = begun.map(Flag::name).collect();
+        if !names.is_empty() {
+            let what = Message::new("store.begins").arg(names.join(", "));
+            let file = format!("{}/{REGIONS}", self.folder_of(name).1);
+            self.log(&[Problem::of(file, what.tone(Tone::Quiet))]);
+        }
     }
 
     /// Reads the regions of a closed world, and says on the console how it went.

@@ -12,11 +12,17 @@ use crate::store::{self, Loaded, REGIONS};
 
 const CONFIG: &str = "config.yml";
 const WORLDS: &str = "worlds";
+/// The settings of the add-on for extra flags, and its messages.
+const EXTRA: [&str; 2] = ["config-wgefp.yml", "messages-wgefp.yml"];
 
 /// An old folder with its settings. Its regions are read later, world by world.
 #[derive(Debug)]
 pub struct Old {
     pub(super) config: Options,
+    /// The settings for extra flags.
+    pub(super) extra: Options,
+    /// The file with messages about them, as problems name it, if there is one.
+    pub(super) extra_messages: Option<String>,
     pub(super) worlds: Vec<OldWorld>,
 }
 
@@ -51,7 +57,10 @@ impl Old {
     pub fn open(folder: &Path) -> Result<Self, Vec<Problem>> {
         let shown = folder.file_name().unwrap_or_default().to_string_lossy();
         let mut problems = Vec::new();
-        let config = options(folder, &shown, &mut problems);
+        let config = options(folder, CONFIG, &shown, &mut problems);
+        let [extra, messages] = EXTRA;
+        let extra = options(folder, extra, &shown, &mut problems);
+        let has_messages = folder.join(messages).is_file();
         let mut worlds = Vec::new();
         let folders = match folders(&folder.join(WORLDS)) {
             Ok(folders) => folders,
@@ -72,14 +81,19 @@ impl Old {
             let text = text.filter(|text| has_entries(text));
             worlds.push(OldWorld {
                 name,
-                config: options(&folder, &shown, &mut problems),
+                config: options(&folder, CONFIG, &shown, &mut problems),
                 blacklist: text.map(|text| OldBlacklist { shown: list, text }),
                 regions: folder.join(REGIONS),
                 shown: format!("{shown}/{REGIONS}"),
             });
         }
         if problems.is_empty() {
-            Ok(Self { config, worlds })
+            Ok(Self {
+                config,
+                extra,
+                extra_messages: has_messages.then(|| format!("{shown}/{messages}")),
+                worlds,
+            })
         } else {
             Err(problems)
         }
@@ -101,9 +115,9 @@ impl OldWorld {
 }
 
 /// The settings of a file. Without one there are none.
-fn options(folder: &Path, shown: &str, problems: &mut Vec<Problem>) -> Options {
-    let file = format!("{shown}/{CONFIG}");
-    let read = match text(&folder.join(CONFIG)) {
+fn options(folder: &Path, name: &str, shown: &str, problems: &mut Vec<Problem>) -> Options {
+    let file = format!("{shown}/{name}");
+    let read = match text(&folder.join(name)) {
         Ok(text) => Options::read(&file, text.as_deref().unwrap_or_default()),
         Err(error) => Err(Box::new(Problem::failed(file, &error))),
     };

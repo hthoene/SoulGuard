@@ -8,8 +8,8 @@ use crate::decide::{Acting, Here, Why};
 use crate::flag::{
     CHORUS_FRUIT_TELEPORT, ENDERPEARL, ENTRY, EXIT, EXIT_OVERRIDE, EXIT_VIA_TELEPORT, FAREWELL,
     FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY, FEED_MAX_HUNGER, FEED_MIN_HUNGER, Flag, FlagSet,
-    GAME_MODE, GREETING, GREETING_TITLE, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH, HEAL_MIN_HEALTH,
-    INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, State, TIME_LOCK, Value, WEATHER_LOCK,
+    GAME_MODE, GODMODE, GREETING, GREETING_TITLE, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH,
+    HEAL_MIN_HEALTH, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, State, TIME_LOCK, Value, WEATHER_LOCK,
 };
 use crate::region::RegionId;
 use crate::set::RegionNo;
@@ -31,7 +31,14 @@ const SAYS: FlagSet = FlagSet::of(&[
     NOTIFY_ENTER,
     NOTIFY_LEAVE,
 ]);
-const HOLDS: FlagSet = FlagSet::of(&[GAME_MODE, TIME_LOCK, WEATHER_LOCK, HEAL_DELAY, FEED_DELAY]);
+const HOLDS: FlagSet = FlagSet::of(&[
+    GAME_MODE,
+    TIME_LOCK,
+    WEATHER_LOCK,
+    HEAL_DELAY,
+    FEED_DELAY,
+    GODMODE,
+]);
 
 /// A block of a world.
 #[derive(Clone, Copy, Debug)]
@@ -88,12 +95,12 @@ impl<'a> At<'a> {
     }
 
     fn uses(&self, flag: Flag) -> bool {
-        self.world.regions.used().has(flag)
+        self.world.used().has(flag)
     }
 
     /// Whether any region of the world sets one of these flags.
     pub fn uses_any(&self, flags: &FlagSet) -> bool {
-        self.world.regions.used().meets(flags)
+        self.world.used().meets(flags)
     }
 
     /// Whether a flag whose default is allow says no here.
@@ -227,8 +234,16 @@ pub fn wants(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool
         },
         heal: steps([HEAL_DELAY, HEAL_AMOUNT, HEAL_MIN_HEALTH, HEAL_MAX_HEALTH]),
         feed: steps([FEED_DELAY, FEED_AMOUNT, FEED_MIN_HUNGER, FEED_MAX_HUNGER]),
-        is_safe: here.state(INVINCIBLE, acting) == Some(State::Allow),
+        is_safe: safety(&here, acting) == Some(State::Allow),
     }
+}
+
+/// Whether anything hurts a player here, by `invincible` and `godmode`: a deny in one of them comes
+/// first, then an allow.
+pub fn safety(here: &Here<'_>, acting: &Acting<'_>) -> Option<State> {
+    let states = [INVINCIBLE, GODMODE].map(|flag| here.state(flag, acting));
+    let has = |state| states.contains(&Some(state)).then_some(state);
+    has(State::Deny).or_else(|| has(State::Allow))
 }
 
 fn text<'a>(here: &Here<'a>, flag: Flag, acting: &Acting<'_>) -> Option<&'a str> {
@@ -270,8 +285,9 @@ mod tests {
 
     use super::*;
     use crate::decide::Nobody;
+    use crate::flag::PVP;
     use crate::region::{Person, Region, Shape};
-    use crate::settings::Settings;
+    use crate::settings::{Settings, SwitchedOff};
     use crate::view::WorldKey;
 
     const ANNA: u128 = 1;
@@ -455,5 +471,42 @@ mod tests {
         assert_eq!(house.time, Some(Time::Fixed(6000)));
         assert!(house.weather.is_some() && house.is_safe && !town.is_safe);
         assert_eq!(wants(&at(&world, 5), &acting, || false).mode, None);
+    }
+
+    #[test]
+    fn a_deny_in_one_of_both_flags_about_god_mode_counts_first() {
+        let says = |flags: &[(&str, &str, &str)]| {
+            let world = world(0, flags);
+            safety(&at(&world, 5).here(), &Acting::player(BEN, &Nobody))
+        };
+        let (allow, deny) = (Some(State::Allow), Some(State::Deny));
+        let (invincible, godmode) = (
+            ("house", "invincible", "allow"),
+            ("house", "godmode", "deny"),
+        );
+        assert_eq!((says(&[]), says(&[invincible])), (None, allow));
+        assert_eq!(
+            (says(&[godmode]), says(&[invincible, godmode])),
+            (deny, deny)
+        );
+        assert_eq!(says(&[("house", "godmode", "allow")]), allow);
+    }
+
+    #[test]
+    fn a_flag_that_is_switched_off_does_nothing() {
+        let mut world = world(0, &[("house", "godmode", "deny"), ("house", "pvp", "deny")]);
+        let settings = |names: &[&'static str]| {
+            let mut settings = Settings::default();
+            settings.extra_flags.switched_off = SwitchedOff::new(names.iter().copied());
+            Arc::new(settings)
+        };
+        let godmode = |world: &World| safety(&at(world, 5).here(), &Acting::player(BEN, &Nobody));
+        world.settings = settings(&["frostwalker"]);
+        assert_eq!(godmode(&world), Some(State::Deny));
+        assert!(world.used().has(GODMODE) && world.needs().moves.follows);
+        world.settings = settings(&["godmode"]);
+        assert_eq!(godmode(&world), None);
+        assert!(!world.used().has(GODMODE) && !world.needs().moves.follows);
+        assert!(world.used().has(PVP));
     }
 }

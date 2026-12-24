@@ -14,6 +14,7 @@ mod beings;
 mod blocks;
 pub mod chat;
 mod explosions;
+mod extra;
 mod fighting;
 mod forbid;
 mod items;
@@ -25,7 +26,7 @@ pub mod potions;
 mod using;
 pub mod weather;
 
-use soulkit_protect::{Action, Origin, Shot};
+use soulkit_protect::{Action, Gate, Origin, Shot};
 
 use crate::flag::{BUILD, Flag, FlagSet, PASSTHROUGH};
 use crate::settings::Settings;
@@ -75,13 +76,18 @@ static FREE: Rule = Rule::new(&[]);
 pub fn of(action: Action, settings: &Settings) -> &'static Rule {
     match action {
         Action::Break => &blocks::BREAK,
-        Action::MakePortal if !settings.regions.nether_portal_protection => &FREE,
-        Action::Place | Action::MakePortal | Action::LeaveCobwebs => &blocks::PLACE,
+        Action::Place | Action::LeaveCobwebs => &blocks::PLACE,
+        Action::MakePortal if settings.regions.nether_portal_protection => &extra::BUILD_PORTAL,
+        Action::MakePortal | Action::LightPortal => &extra::USE_PORTALS,
+        Action::EnterPortal(Gate::Nether) if settings.extra_flags.nether_portals_also_using => {
+            &extra::USE_PORTALS
+        }
         Action::Operate | Action::PressPlate | Action::CrossTripwire | Action::SetOffSensor => {
             &using::OPERATE
         }
         Action::OpenContainer | Action::TakeBook => &using::OPEN_CONTAINER,
         Action::UseAnvil => &using::USE_ANVIL_BLOCK,
+        Action::OpenEnderChest => &extra::OPEN_ENDER_CHEST,
         Action::AdjustBlock | Action::PutOutCandle | Action::EditSign | Action::PutOutSelf => {
             &using::ADJUST
         }
@@ -105,6 +111,8 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::TiltDripleaf => &using::TILT_DRIPLEAF,
         Action::Trample => &using::TRAMPLE,
         Action::UseBeing | Action::UseInteraction => &beings::USE,
+        Action::Trade if settings.strict.trading => &extra::TRADE_STRICTLY,
+        Action::Trade => &extra::TRADE,
         Action::Mount => &beings::MOUNT,
         Action::TurnFrame => &beings::TURN_FRAME,
         Action::PlaceVehicle => &beings::PLACE_VEHICLE,
@@ -133,7 +141,6 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
         Action::TakeItem if settings.strict.hoppers_taking_items => &machines::MOVE_ITEM,
         Action::SoakUp if settings.strict.sponges => &blocks::BREAK,
-        Action::Trade if settings.strict.trading => &beings::USE,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
         Action::PushVehicle if settings.strict.pushing_vehicles => &beings::MOUNT,
         Action::UseWorkstation
@@ -144,8 +151,8 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::SpawnInFluid
         | Action::TakeItem
         | Action::SoakUp
-        | Action::Trade
         | Action::LightCreeper
+        | Action::EnterPortal(_)
         | Action::HardenConcrete
         | Action::HurtMonster
         | Action::RollVehicle
@@ -370,14 +377,20 @@ mod tests {
             assert_eq!(written(action), flags, "{action:?}");
             assert!(of(action, &Settings::default()).asks_build, "{action:?}");
         }
-        for (action, flags) in [(Action::PickUp, "item-pickup"), (Action::Drop, "item-drop")] {
+        for (action, flags) in [
+            (Action::PickUp, "item-pickup"),
+            (Action::Drop, "item-drop"),
+            (Action::Trade, "villager-trade"),
+            (Action::OpenEnderChest, "enderchest-access"),
+            (Action::LightPortal, "nether-portals"),
+        ] {
             assert_eq!(written(action), flags, "{action:?}");
             assert!(!of(action, &Settings::default()).asks_build, "{action:?}");
         }
         for action in [
             Action::UseWorkstation,
-            Action::Trade,
             Action::LightCreeper,
+            Action::EnterPortal(Gate::Nether),
             Action::CopyBlock,
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
@@ -398,7 +411,6 @@ mod tests {
             (Action::JoinChest, Action::Place),
             (Action::SplitChest, Action::Break),
             (Action::SpawnInFluid, Action::SpawnBeing),
-            (Action::Trade, Action::UseBeing),
             (Action::LightCreeper, Action::Light),
             (Action::PushVehicle, Action::Mount),
             (Action::TakeItem, Action::MoveItem),
@@ -407,6 +419,8 @@ mod tests {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
             assert!(std::ptr::eq(of(action, &strict), of(like, &strict)));
         }
+        let trade = of(Action::Trade, &strict).questions.iter().map(names);
+        assert_eq!(trade.collect::<Vec<_>>(), ["villager-trade", "interact"]);
     }
 
     #[test]
@@ -439,7 +453,7 @@ mod tests {
             (Action::MeltSnow, "snow-melt"),
             (Action::FreezeWater, "ice-form"),
             (Action::MeltIce, "ice-melt"),
-            (Action::FreezeUnderfoot, "frosted-ice-form"),
+            (Action::FreezeUnderfoot, "frostwalker + frosted-ice-form"),
             (Action::MeltFrostedIce, "frosted-ice-melt"),
             (Action::TrailSnow, "snowman-trails"),
             (Action::DecayLeaves, "leaf-decay"),
@@ -490,6 +504,7 @@ mod tests {
             ),
             (Action::MobChanges(Mob::Other), "block-place + block-break"),
             (Action::LeaveCobwebs, "block-place"),
+            (Action::MakePortal, "nether-portals + block-place"),
             (
                 Action::DestroyThing(Thing::Frame),
                 "entity-item-frame-destroy + ",
@@ -538,11 +553,9 @@ mod tests {
             Action::Fish,
             Action::HurtMonster,
             Action::RollVehicle,
-            Action::MakePortal,
             Action::HurtByBlast(Blast::WindCharge),
         ] {
-            let is_free = of(action, &Settings::default()).is_free();
-            assert_eq!(is_free, action != Action::MakePortal, "{action:?}");
+            assert!(of(action, &Settings::default()).is_free(), "{action:?}");
         }
     }
 
@@ -552,7 +565,10 @@ mod tests {
         settings.regions.explosion_flags_block_entity_damage = false;
         assert!(of(Action::HurtByBlast(Blast::Creeper), &settings).is_free());
         settings.regions.nether_portal_protection = false;
-        assert!(of(Action::MakePortal, &settings).is_free());
+        assert!(!of(Action::MakePortal, &settings).asks_build);
+        settings.extra_flags.nether_portals_also_using = true;
+        assert!(!of(Action::EnterPortal(Gate::Nether), &settings).is_free());
+        assert!(of(Action::EnterPortal(Gate::End), &settings).is_free());
         let tame = Action::Appear(Origin::Tame);
         assert!(of(tame, &settings).is_free());
         settings.mobs.allow_tamed_spawns = false;

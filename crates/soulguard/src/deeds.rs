@@ -8,15 +8,18 @@ use soulkit::command::Sender;
 use soulkit::command::caller::OnlinePlayer;
 use soulkit::message::Message;
 use soulkit_server::Reply;
-use soulkit_server::sdk::{Ctx, ItemStack, Owner, Result, Uuid, abi, scheduler};
+use soulkit_server::sdk::{Ctx, ItemStack, Owner, Player, Result, Uuid, abi, scheduler};
 
 use crate::around::Around;
+use crate::bypass::Bypass;
 
 /// The slots of the inventory that `/stack` tidies: not armour and not the other hand.
 const SLOTS: usize = 36;
 const MOST: &str = "minecraft:max_stack_size";
 /// A full bar of food.
 const FULL: u8 = 20;
+/// Keeps god mode where the flags `invincible` or `godmode` are deny.
+const OVERRIDE: &str = "soulguard.god.override-regions";
 
 /// Collects whom it reached. Once nobody has it any more, everybody is told.
 struct Reached {
@@ -97,7 +100,7 @@ impl Around {
                 reached.add(at, player);
             }
         }
-        self.count_gods(None);
+        count_gods(&self.bypass, None);
         Ok(())
     }
 
@@ -109,19 +112,25 @@ impl Around {
             true
         })
     }
+}
 
-    /// Wakes what keeps harm from players as long as somebody has god mode. `leaving` does not
-    /// count any more.
-    pub fn count_gods(&self, leaving: Option<u128>) {
-        let players = &self.known.kept().players;
-        self.worlds.count_gods(|| {
-            let mut all = players.all().into_iter();
-            all.any(|player| {
-                let online = players.get(player);
-                leaving != Some(player) && online.is_some_and(|online| online.own.is_god())
-            })
-        });
-    }
+/// Wakes what keeps harm from players as long as somebody has god mode. `leaving` does not count
+/// any more.
+pub fn count_gods(all: &Bypass, leaving: Option<u128>) {
+    let players = &all.known.kept().players;
+    all.worlds.count_gods(|| {
+        let mut all = players.all().into_iter();
+        all.any(|player| {
+            let online = players.get(player);
+            leaving != Some(player) && online.is_some_and(|online| online.own.is_god())
+        })
+    });
+}
+
+/// Whether a player keeps god mode where a region takes it away.
+pub fn keeps_god(player: u128) -> bool {
+    let player = Player::new(Uuid::from_u128(player));
+    player.has_permission(OVERRIDE).unwrap_or(false)
 }
 
 /// Heals or kills a player, unless they are dead already. Answers whether it did.

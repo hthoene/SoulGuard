@@ -117,5 +117,5 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 |---|---|
 | `/locate` | waits for Soulshale: a compass for a single player |
 | `/stoplag` | planned later. `/stopfire` is there |
-| Flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then |
+| Most flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode` are there, and `/soulguard import` reads `config-wgefp.yml` |
 | Some flags and settings that wait for Soulshale | [known gaps](stricter.md#known-gaps). You can set them already; the console and `/rg flag` say that they do nothing yet |

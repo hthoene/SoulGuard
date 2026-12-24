@@ -41,7 +41,7 @@ const EXTRA: &[(&str, &str)] = &[
     ),
     (
         "soulguard.god.override-regions",
-        "Keeping god mode where the flag `invincible` is deny.",
+        "Keeping god mode where the flag `invincible` or `godmode` is deny.",
     ),
     ("soulguard.heal.other", "`/heal` for other players."),
     (

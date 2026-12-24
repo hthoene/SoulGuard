@@ -391,7 +391,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.flushstates` | operators | `/soulguard flushstates` |
 | `soulguard.god` | operators | `/god`, `/soulguard god`, `/ungod`, `/soulguard ungod` |
 | `soulguard.god.other` | operators | `/god` and `/ungod` for other players. |
-| `soulguard.god.override-regions` | operators | Keeping god mode where the flag `invincible` is deny. |
+| `soulguard.god.override-regions` | operators | Keeping god mode where the flag `invincible` or `godmode` is deny. |
 | `soulguard.heal` | operators | `/heal`, `/soulguard heal` |
 | `soulguard.heal.other` | operators | `/heal` for other players. |
 | `soulguard.import` | operators | `/soulguard import` |
@@ -547,6 +547,13 @@ regions.
 | `send-chat` | `allow`, `deny` | `allow` | Sending chat messages. |
 | `receive-chat` | `allow`, `deny` | `allow` | Getting chat messages. |
 | `potion-splash` | `allow`, `deny` | `allow` | Splash and lingering potions. |
+| `villager-trade` | `allow`, `deny` | `allow` | Trading with villagers and wandering traders. |
+| `enderchest-access` | `allow`, `deny` | `allow` | Opening ender chests. |
+| `frostwalker` | `allow`, `deny` | `allow` | Ice below boots with frost walker. |
+| `nether-portals` | `allow`, `deny` | `allow` | Lighting nether portals. |
+| `item-durability` | `allow`, `deny` | `allow` | Wear of tools, weapons and armour. |
+| `lightning-damage` | `allow`, `deny` | `allow` | Damage to players by lightning. |
+| `godmode` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
 
 ## Settings
 
@@ -847,6 +854,16 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |
 | `pushing-vehicles` | `false` | Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride. |
 | `limit-added-owners` | `false` | Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number. |
+
+### `[extra-flags]`
+
+Only here, not for single worlds. The flags many servers know from an add-on, such as villager-trade and godmode; docs/extra-flags.md describes them.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `switched-off` | `["hide-players", "console-command-repeat", "console-command-timer"]` | These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here, also one that this version does not have yet. |
+| `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
+| `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 
 ### `[colors]`
 

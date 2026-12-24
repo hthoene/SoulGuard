@@ -8,6 +8,7 @@
 //! | `write` | regions as a text |
 //! | `file` | [`RegionFile`]: the file of a world, its backups, edits from outside |
 //! | `names` | what worlds are called |
+//! | `known` | which flags begin to do something with this version |
 //!
 //! What this version does not know in a file, or cannot use, is kept as text and written back.
 //! A region whose place cannot be read makes the whole file unusable, because nobody could say
@@ -29,6 +30,7 @@
 //! ```
 
 mod file;
+mod known;
 mod names;
 mod read;
 mod write;
@@ -38,6 +40,7 @@ pub(crate) mod yaml;
 mod tests;
 
 pub use file::{BACKUPS, REGIONS, RegionFile, Saved, time_name};
+pub use known::begun;
 pub use names::{folder_name, world_name};
 pub use read::{Loaded, read};
 pub use write::{uuid, write};

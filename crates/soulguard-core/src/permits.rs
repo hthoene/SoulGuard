@@ -70,6 +70,7 @@ pub const fn deed(action: Action) -> Option<Deed> {
         | Action::ShearBlock
         | Action::Operate
         | Action::UseWorkstation
+        | Action::OpenEnderChest
         | Action::OpenContainer
         | Action::UseAnvil
         | Action::AdjustBlock
@@ -169,6 +170,8 @@ pub const fn deed(action: Action) -> Option<Deed> {
         | Action::LeaveCobwebs
         | Action::DestroyThing(_)
         | Action::MakePortal
+        | Action::LightPortal
+        | Action::EnterPortal(_)
         | Action::RollVehicle => return None,
     })
 }

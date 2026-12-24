@@ -18,6 +18,7 @@ use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle, packets};
 
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
+use crate::deeds;
 use crate::messages::{self, Told as Texted};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
@@ -110,6 +111,26 @@ impl Movement {
             if self.bypass.may(staff, NOTIFY) {
                 let _ = to.send(self.texts.text(&message, Some(uuid)));
             }
+        }
+    }
+}
+
+impl Movement {
+    /// The flag `godmode`: takes god mode for good from whoever comes here, unless a setting or a
+    /// permission lets them keep it.
+    fn take_god(&self, player: u128, place: &Place) {
+        let players = &self.bypass.known.kept().players;
+        let Some(online) = players.get(player).filter(|online| online.own.is_god()) else {
+            return;
+        };
+        let is_taken = self.bypass.worlds.look(|view| {
+            let acting = Acting::player(player, &self.bypass.known);
+            !view.settings.extra_flags.godmode_returns
+                && at(view, place).is_some_and(|at| at.refuses(flag::GODMODE, &acting))
+        });
+        if is_taken && !deeds::keeps_god(player) {
+            online.own.set_god(false);
+            deeds::count_gods(&self.bypass, None);
         }
     }
 }
@@ -213,6 +234,12 @@ impl Follows for Movement {
                 movement::wants(&at, &acting, is_held_up)
             })
         })
+    }
+
+    fn stays(&self, _: &Ctx<'_>, player: u128, at: Option<Place>) {
+        if let Some(at) = at {
+            self.take_god(player, &at);
+        }
     }
 
     fn crossed(&self, ctx: &Ctx<'_>, player: u128, step: &Step) {

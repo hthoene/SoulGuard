@@ -85,7 +85,12 @@ impl Protects for SoulGuard {
 
     fn tells(&self, refusal: &Refusal<'_, Why>, last: Option<Told<Why>>) -> bool {
         let settings = |settings: &Settings| {
-            let after = settings.refusals.repeat_after_ms;
+            let refusals = &settings.refusals;
+            let after = match refusal.case.action {
+                // A portal asks for whoever stands in it in every tick.
+                Action::EnterPortal(_) => refusals.repeat_entry_after_ms,
+                _ => refusals.repeat_after_ms,
+            };
             last.is_none_or(|last| last.ago >= Duration::from_millis(after.into()))
         };
         self.worlds

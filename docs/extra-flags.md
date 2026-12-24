@@ -1,6 +1,8 @@
 # SoulGuard: the popular extra flags
 
-This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8). Nothing of it is built yet.
+This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
+
+**Built so far:** L8a, that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, with everything that holds for all of them (section 9). All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -134,7 +136,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | Flag | Value | Bypass | What it does |
 |---|---|---|---|
 | `worldedit` | state | B | deny: SoulEdit and other editing tools change nothing here, for members either. allow: as not set, to lift a deny of a region below. |
-| `nether-portals` | state | B | deny: nobody lights a nether portal here. Those that stand here still take players and beings through **[T]**, although the add-on's page speaks of using them, too; `extra-flags.nether-portals-also-using = true` stops that as well. Beside it `build` and `regions.nether-portal-protection` count as before. |
+| `nether-portals` | state | B | deny: nobody lights a nether portal here. Those that stand here still take players and beings through **[T]**, although the add-on's page speaks of using them, too; `extra-flags.nether-portals-also-using = true` stops that as well. A portal that somebody who travels would make here is refused as well, whether they may build or not **[A]**. Beside it `build` and `regions.nether-portal-protection` count as before. |
 | `chunk-unload` | state | – | deny: the chunks of the region stay loaded and go on working as long as the server runs. |
 | `villager-trade` | state | B | deny: no trading with villagers and wandering traders. Beside it `strict.trading` counts. |
 | `enderchest-access` | state | B | deny: ender chests do not open. |
@@ -266,13 +268,15 @@ Section `extra-flags` in `config.toml`. All hold for the whole server, as in the
 | `godmode-returns` | false | Section 2.4. |
 | `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit. |
 
+So far there are `switched-off`, `nether-portals-also-using` and `godmode-returns`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
+
 Messages are in the language files like all others; an empty text means silence.
 
 ## 5. Bringing the add-on's data over
 
 **Regions.** The add-on keeps its flags in WorldGuard's `regions.yml`, beside all others. SoulGuard already reads and keeps flags it does not know. So:
 
-- **A server that has imported before** needs nothing: with the version that knows a flag, its value counts from the next start on. Flags that begin to do something this way are named on the console once, because commands and teleports could surprise after a year.
+- **A server that has imported before** needs nothing: with the version that knows a flag, its value counts from the next start on. Flags that begin to do something this way are named on the console once, because commands and teleports could surprise after a year. `known-flags.txt` in the plugin's folder holds those of the last start for that.
 - **`/soulguard import`** takes them over with the regions. The report no longer lists them as unknown.
 - **Forms of values,** as version 4.4.7 writes them **[T]**:
 
@@ -311,7 +315,7 @@ Messages are in the language files like all others; an empty text means silence.
 | `allow-block-place-settings.require-membership`, `allow-block-break-settings.require-membership`, `allow-block-break-settings.waterlogged-material-check` | the settings of 2.7 |
 | `all-flags-control.papi-placeholders`, `keep-inventory-settings.combat-log-restore`, `worldedit-settings.*`, `logging.*` | nothing; named if changed, with the reason (section 6) |
 
-These are the names in the file of version 4.4.7 **[T]**. The public pages also name the sections without `-settings` (`allow-block-place`, `keep-inventory`); both are read. `messages-wgefp.yml` is not taken over: its texts are the add-on's unless changed, and nobody could tell. The report says so if the file exists.
+These are the names in the file of version 4.4.7 **[T]**. The public pages also name the sections without `-settings` (`allow-block-place`, `keep-inventory`); both are read. `messages-wgefp.yml` is not taken over: its texts are the add-on's unless changed, and nobody could tell. The report says so if the file exists. What belongs to a flag that is not built yet is named as lost if somebody has changed it.
 
 **Permissions:** `worldguardextraflagsplus.worldedit.bypass` becomes `soulguard.worldedit.bypass`. The other two have no counterpart.
 
@@ -371,12 +375,14 @@ E1 to E13 on 2026-12-24 with the published build 4.4.7 on Paper 26.3, WorldGuard
 
 ## 9. Work packages
 
-Each can be built, tested and landed on its own and brings its flags, texts, reference, tests and lines in the import with it. A flag that is not built yet stays an unknown flag and is kept. "Shared" names what goes to SoulKit.
+Each can be built, tested and landed on its own and brings its flags, texts, reference, tests and lines in the import with it. A flag that is not built yet stays an unknown flag and is kept.
+
+**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server. "Shared" names what goes to SoulKit.
 
 | Package | Flags | Goal | Needs |
 |---|---|---|---|
 | **L8t** Watch the add-on | | Done: section 8. | nothing |
-| **L8a** Frame and switches | `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode` (7) | The section `extra-flags` with `switched-off`; `clear`; the import of `config-wgefp.yml`; the notice about flags that begin to work. Seven flags that only join questions which exist. *Shared: actions of their own for ender chests and, for `nether-portals-also-using`, for going through a portal.* | first release |
+| **L8a** Frame and switches (done) | `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode` (7) | The section `extra-flags` with `switched-off`; `clear`; the import of `config-wgefp.yml`; the notice about flags that begin to work. Seven flags that only join questions which exist. *Shared: actions of their own for ender chests and, for `nether-portals-also-using`, for going through a portal.* | first release |
 | **L8b** Commands, teleports, sounds | `command-on-…` (2), `console-command-…` (4), `teleport-on-…` (2), `join-location`, `respawn-location`, `play-sounds` (11) | What is entered and left per region; lists of lines with quotes; places in other worlds; chains of teleports that end; commands repeat in the task that exists, sounds in ticks | L8a |
 | **L8c** Effects on players | `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects` (6) | Applied and taken back, safe against crashes. *Shared: flight, speeds and effects in `effect` and its notes on disk; SoulPlots needs flight, too, and whoever comes first builds it.* | L8a |
 | **L8d** Dying and chat | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
