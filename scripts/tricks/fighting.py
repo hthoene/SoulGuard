@@ -33,6 +33,15 @@ def tnt_minecart(t):
     t.both("a TNT minecart rolls in", [BROKEN], rails, roll, wait=9, after=1)
 
 
+@case("explosions at vehicles")
+def blown_up_vehicles(t):
+    for kind in ("minecart", "oak_boat"):
+        gone = [f"unless entity @e[type={kind},distance=..8]"]
+        before = [f"summon {kind} ~1.5 ~ ~0.5"]
+        blast = lambda s: s.summon("tnt", -1.5, 0, 0, f"fuse:10,owner:{BEN}")
+        t.both(f"TNT outside breaks a {kind}", gone, before, blast, items=True)
+
+
 @case(10)
 def sulfur_cube(t):
     before = [GLASS]

@@ -114,9 +114,13 @@ class Trial:
 
     def comes(self, condition, seconds=3):
         """Whether it becomes so within this time."""
+        return self.until(lambda: self.is_so(condition), seconds)
+
+    def until(self, holds, seconds=10):
+        """Whether it holds within this time. Drinking alone takes 1.6 s, and longer on a busy machine."""
         until = time.monotonic() + seconds
         while time.monotonic() < until:
-            if self.is_so(condition):
+            if holds():
                 return True
             time.sleep(0.1)
         return False
@@ -196,13 +200,13 @@ class Trial:
         potion = '{}[potion_contents={{potion:"{}"}}]'.format
         self.gives(ben, potion("potion", "night_vision"))
         ben.do("use main")
-        time.sleep(1.8)
-        self.check(has("night_vision"), f"{no}other potions work")
+        self.check(self.until(lambda: has("night_vision")), f"{no}other potions work")
         self.gives(ben, potion("potion", "swiftness"))
         start = len(ben.heard)
         ben.do("use main")
-        time.sleep(1.8)
-        said = [text for text in ben.heard[start:] if "use this potion" in text]
+        told_so = lambda: [text for text in ben.heard[start:] if "use this potion" in text]
+        self.until(lambda: told_so() or has("speed"))
+        said = told_so()
         self.check(has("speed") != is_on and bool(said) == is_on, f"{no}swiftness cannot be drunk: {said}")
         time.sleep(0.6)
         self.gives(ben, potion("splash_potion", "long_swiftness"))
@@ -213,7 +217,7 @@ class Trial:
         arrow = '{id:"tipped_arrow",components:{potion_contents:{potion:"harming"}}}'
         self.gives(ben, f"crossbow[charged_projectiles=[{arrow}]]")
         told("use main")
-        self.check(self.is_so("if entity @e[type=arrow]") != is_on, f"{no}nor shot")
+        self.check(self.comes("if entity @e[type=arrow]", 1 if is_on else 5) != is_on, f"{no}nor shot")
         time.sleep(0.6)
         items = '{Items:[{Slot:0b,id:"splash_potion",count:1,components:{potion_contents:{potion:"harming"}}}]}'
         server.say("setblock 20 -60 20 air")

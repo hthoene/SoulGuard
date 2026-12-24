@@ -73,6 +73,7 @@ These are open today. Most wait for Soulshale to tell plugins about something; S
 | Grass, mycelium, vines, mushrooms and sculk grow over a border | the flags for growth, such as `grass-growth` and `vine-growth`, deny |
 | The push of explosions, wind charges and maces moves players and animals inside, without harming them | none |
 | Brittle ice breaks under strangers | none |
+| Breeding turtles, frogs and sniffers gives experience in spite of `exp-drops` and `disable-xp-orb-drops` | none |
 | The ender dragon breaks blocks: `enderdragon-block-damage` and `mobs.block-enderdragon-block-damage` do nothing | no regions where the dragon flies |
 | `gameplay.disable-conduit-effects` does nothing | none |
 | Turtle eggs are trampled in spite of regions, flags and settings, with Soulshale 0.1.0-beta.38; the next version tells plugins about it | a newer Soulshale, as soon as there is one |

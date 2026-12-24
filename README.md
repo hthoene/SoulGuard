@@ -16,7 +16,7 @@ Region protection for [Soulshale](https://soulshale.org) servers, as a native pl
 
 ## Install
 
-SoulGuard needs Soulshale 0.1.0-beta.38 or newer. Install **one** of the two builds and restart the server:
+SoulGuard needs Soulshale 0.1.0-beta.38 or newer. Download **one** of the two builds from the [releases](https://github.com/hthoene/SoulGuard/releases), install it and restart the server:
 
 | File | Copy it into | Runs on |
 |---|---|---|

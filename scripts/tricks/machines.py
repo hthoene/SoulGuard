@@ -75,6 +75,22 @@ def pistons(t):
            why="(known gap: Soulshale names no blocks when a piston pulls)")
 
 
+@case("extended pistons")
+def extended_pistons(t):
+    """They are put there extended, as by an edit, with the head inside, and draw back."""
+    draw_back = lambda s: s.run("setblock ~-1 ~1 ~ stone")
+    for piston, kind in (("piston", "normal"), ("sticky_piston", "sticky")):
+        before = [f"setblock ~-1 ~ ~ {piston}[facing=east,extended=true]", f"setblock ~ ~ ~ piston_head[facing=east,type={kind}]"]
+        t.both(f"an extended {piston} draws back", ["unless block ~ ~ ~ piston_head"], before, draw_back)
+    t.home.clear()
+    t.home.run("setblock ~-1 ~ ~ piston[facing=east,extended=true]", "setblock ~ ~ ~ gold_block")
+    draw_back(t.home)
+    time.sleep(1)
+    is_gone = t.home.is_so("unless block ~ ~ ~ gold_block")
+    # On the open stage the server keeps the block as well, unless its `headless-pistons` is on.
+    t.note("a piston without a head removes a block", is_gone, None, False, not is_gone)
+
+
 @case(17)
 def pistons_denied(t):
     t.flag(pistons="deny")

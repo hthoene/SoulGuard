@@ -55,7 +55,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 25 | Push blocks in or pull them out with a piston | [T 2543], 2017; [R 28], 2017 | Stopped, §6. What a sticky piston outside pulls out waits: Soulshale names no blocks when a piston pulls (§22) |
 | 26 | Slime and honey blocks drag blocks sideways; flying machines | [WG 1215], 2015; [T 2417], 2016 | Stopped, §6: every moved block is asked |
 | 27 | Sticky piston pulls although `pistons` is deny | [WG 1423], 2017 | Stopped, §6: asked at the piston. Pulling blocks with `pistons deny` over to a piston outside waits as 25 |
-| 28 | Headless pistons and the moving block remove blocks that cannot be broken | [WG 677], 2013; [R 1449], 2026; [PaperMC] | Server: `exploits.headless-pistons`, `break-unbreakable-blocks`, off in Soulshale's default profile. A click on a moving block is asked like any other |
+| 28 | Headless pistons and the moving block remove blocks that cannot be broken | [WG 677], 2013; [R 1449], 2026; [PaperMC] | Server: `exploits.headless-pistons`, `break-unbreakable-blocks`, off in Soulshale's default profile. A piston that draws back is also asked for the place of its head. A click on a moving block is asked like any other |
 | 29 | Shoot sand, gravel, anvils or concrete powder in with TNT or slime | [GP 664], 2019; [GP 981], 2020; [T 6312], 2022; [T] | Stopped, §6 |
 | 30 | Dripstone, sulfur spikes, icicles, scaffolding dropped in from above or from a neighbour | [Wiki 26.2], [Wiki 26.4] | Stopped, §6 |
 | 31 | A falling block through an end portal comes out inside | [R 1496], 2026 | Stopped, §4.1: it keeps the place it started from |
