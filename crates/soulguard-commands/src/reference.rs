@@ -201,6 +201,7 @@ fn default(flag: Flag) -> String {
         Default::Whole(value) => code(&value.to_string()),
         Default::Decimal(value) => code(&value.to_string()),
         Default::OurText => "SoulGuard's text".to_owned(),
+        Default::Text(text) => code(text),
         Default::Nothing => "none".to_owned(),
     }
 }
@@ -242,7 +243,7 @@ fn the_reference_is_up_to_date() {
     page.permissions(COMMANDS, EXTRA, "soulguard", format!("{root}/crates"));
 
     page.section("Flags", FLAGS);
-    let rows = Flag::all().map(|flag| {
+    let rows = Flag::ours().map(|flag| {
         let values = value(flag).to_owned();
         [code(flag.name()), values, default(flag), about(flag)]
     });

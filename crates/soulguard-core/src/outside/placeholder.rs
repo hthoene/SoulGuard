@@ -181,6 +181,7 @@ fn flag_value(asked: &Asked<'_>, flag: Flag) -> String {
         Default::Switch(on) => on.to_string(),
         Default::Whole(number) => number.to_string(),
         Default::Decimal(number) => number.to_string(),
+        Default::Text(text) => text.to_owned(),
         Default::OurText | Default::Nothing => String::new(),
     })
 }
@@ -191,7 +192,7 @@ mod tests {
 
     use super::*;
     use crate::decide::Nobody;
-    use crate::flag::Value;
+    use crate::flag::{New, Value};
     use crate::region::{Person, RegionId, Shape};
     use crate::view::WorldKey;
 
@@ -276,5 +277,48 @@ mod tests {
         assert_eq!(players("region"), None);
         assert_eq!(read(BEN, 5, "flag_worth"), None);
         assert_eq!(read(BEN, 5, "colour"), None);
+    }
+
+    #[test]
+    fn flags_of_other_plugins_are_read_like_ours() {
+        let new = New {
+            name: "Shop-Tax",
+            kind: "whole",
+            default: Some("5"),
+            group: Some("nonmembers"),
+            help: "",
+            plugin: "shops",
+        };
+        assert!(Placeholder::find("flag_shop_tax").is_none());
+        let tax = Flag::add(&new).unwrap().0;
+        let key = WorldKey {
+            index: 0,
+            generation: 0,
+        };
+        let mut world = World::closed(key, "world");
+        world.is_open = true;
+        let area = BlockBox::new(BlockPos::new(0, 0, 0), BlockPos::new(9, 99, 9));
+        let mut town = Region::new(RegionId::parse("town").unwrap(), Shape::Box(area));
+        town.owners.add(Person::Player(ANNA)).unwrap();
+        assert!(town.flags.set(tax, Value::Whole(9)));
+        world.regions.insert(town).unwrap();
+        let read = |player, x| {
+            let asked = Asked {
+                at: At {
+                    world: &world,
+                    block: BlockPos::new(x, 64, 5),
+                },
+                player,
+                identity: &Nobody,
+                name_of: &|_| None,
+                passes: &|| false,
+                count: &|| 0,
+            };
+            Placeholder::find("flag_shop_tax").unwrap().read(&asked)
+        };
+        assert_eq!(
+            [read(BEN, 5), read(ANNA, 5), read(BEN, 20)],
+            ["9", "5", "5"]
+        );
     }
 }

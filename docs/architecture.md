@@ -858,10 +858,11 @@ From section 19 of the specification, for the reference machine. All are goals *
 | S5 1,000 blocks, regions and decisions only | 9 µs |
 | S5 on a server, the whole handler for ENTITY_EXPLODE (native, beta.38, load 78 on 32 cores, least of 12 and in brackets the median) | 1,900 blocks: 34 µs (42) with one region, 116 µs (151) with 20 around it, 0.66 ms (0.72) with 150, where each block is decided on its own; TNT with 225 blocks: 40, 51 and 77 µs. Each being hurt: 0.1 to 1.5 µs |
 | S8 a flag; a new region | 9 µs; about 30 µs |
+| 1,000 new regions as one change; 500 removed that have children (14.2) | 10 ms; 11 ms |
 | S6 one step onto the next block, asked for `entry` and compared: no region here; up to four | 0.15 µs; 0.48 µs |
 | S9 reading the file (17 MB, 32 MB/s) and building the state | 0.54 s |
 | S10 | 16 MB; 28 MB if each region has a text of its own |
-| S11 writing the file, without the disk | 31 ms in the background; below 1 MB more memory |
+| S11 writing the file, without the disk | 31 ms, by now 36 % fewer instructions, in the background; below 1 MB more memory |
 | S12 | none |
 | S14 from the catalog to the answer, without Soulshale's call: a player breaks; without the catalog: a piston pushes two blocks | 0.31 µs; 0.33 µs |
 | S15 catalog and shared part, with rules that permit everything | 0.009 µs |
@@ -1086,7 +1087,7 @@ None of them changes the structure.
 
 ## 14. The interface for other plugins (L7)
 
-*State: 2026-12-24, a plan. Nothing of it is built.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
+*State: 2026-12-24. SG1 and SG2 (14.6) are built, without a function other plugins could call; the rest is a plan.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
 
 ### 14.1 What plugins use of the original
 
@@ -1130,6 +1131,8 @@ API `soulguard`, version 1.0.
 | `remove` | `children`: `remove` or `keep` them without a parent |
 
 - **All or nothing:** the changes are made on a copy of the world's regions and swapped in as one state (3.1). A thousand regions are one swap and one file, not a thousand.
+- **One after the other, but parents count at the end.** A region can come after its children, and a circle that a later change undoes is none. Everything else is as if each change were made alone: whoever removes a region cannot change it afterwards.
+- **`replace`** leaves only the name and the children, which belong to the other regions.
 - **The same rules as for the commands,** except those about the player who types: names, bounds of section 20 of the specification, no circle of parents, readable flag values. Limits on how many regions a player may own are up to the caller.
 - **Saving** follows as for commands, once for many changes. There is no function to save.
 - **`soulguard:region` tells of these changes** like of all others, with a new key `by`: the id of the plugin.
@@ -1141,14 +1144,16 @@ API `soulguard`, version 1.0.
 
 An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` answers `flags`, each with `name`, `kind`, `default`, `group`, `help`. Kinds in the first version: `state`, `switch`, `whole`, `decimal`, `text`, `list`, `place`.
 
-- **They are flags like ours:** `/rg flag`, suggestions with the name of the plugin, `/rg info`, region groups, parents, `regions.yml`, `soulguard:region`, `%soulguard_flag_<flag>%`.
+- **They are flags like ours:** `/rg flag`, suggestions, `/rg info`, `/rg flags` with the name of the plugin and its help for whoever points at the flag, region groups, parents, `regions.yml`, `soulguard:region`, `%soulguard_flag_<flag>%`.
 - **SoulGuard itself does nothing with them.** The plugin asks with `flags.at` when it matters.
 - **At any time,** not only before the start as in the original. Values for flags that nobody knows stay in the file as text already (3.6). When the flag appears, the regions that have such values are read once more, as one new state.
 - **If the plugin goes,** the flag stays known until the next start, and the values stay in the file for ever.
-- **A name twice:** the same kind is shared, as in the original; another kind, or a name of ours, is refused with a line in the log.
-- **Bounds:** the bits have 256 places, about 145 are ours, so there is room for about 110. Beyond that a flag is refused with a line in the log. If that is ever too few, foreign flags get a list of their own, since no handler asks for them.
+- **A name twice:** the same kind is shared, as in the original, with the default, group and help of whoever came first; another kind, or a name of ours, is refused with a line in the log. Names of extra flags that are still to come count as ours, and so does one that differs only in `_` for `-`, which placeholders take for the same.
+- **Names:** up to 64 ASCII letters, digits, `-` and `_`, a letter first, not ending in `-group`, which means the group of another flag in a file.
+- **A value of the wrong kind** stays as text without effect and is named on the console, as for our flags. Setting the flag replaces it.
+- **Bounds:** the bits have 256 places, about 145 are ours, so there is room for 111. Beyond that a flag is refused with a line in the log. If that is ever too few, foreign flags get a list of their own, since no handler asks for them.
 
-**Cost:** handlers do not know foreign flags, and what a region says about ours stays the same bits. A question between native plugins takes about 1 µs **[A]**: 0.35 for the call, the rest for the fields and 0.1 to 0.3 for the decision. For each broken block or each kill that is nothing. A plugin that wants to know for each player in each tick listens to `soulguard:crossed` and keeps the answer.
+**Cost:** handlers do not know foreign flags, and what a region says about ours stays the same bits. A question between native plugins takes about 1 µs **[A]**: 0.35 for the call, the rest for the fields and 0.1 to 0.3 for the decision. With 100 foreign flags in each of 5,000 regions a decision takes as many instructions as without (450, 1,620 and 2,700 for no region, up to four, and a piston; differences below 4 %). For each broken block or each kill that is nothing. A plugin that wants to know for each player in each tick listens to `soulguard:crossed` and keeps the answer.
 
 ### 14.4 Events
 
@@ -1160,16 +1165,43 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | Part | Holds |
 |---|---|
 | `crates/soulguard-api` (new) | requests, answers, `Flag<T>`, `Region`, the four events, `SoulGuard::extend` |
-| `soulguard-core/src/set/changes.rs` | what of `regions.change` is not there yet: many changes as one, which one failed |
-| `soulguard-core/src/flag/foreign.rs` (new) | the names behind our own list: a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 110 of them |
+| `soulguard-core/src/set/batch.rs` | `RegionSet::apply`: many changes as one, which one failed |
+| `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
+| `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
 | `soulguard/src/foreign/` (new) | functions, extension, settings `[api]` |
+
+**What SG3 has to connect.**
+
+| Step | Rule |
+|---|---|
+| **The call** | One `Worlds::change` for the whole list, with `RegionSet::apply` inside: one swap, one file, one round of events. |
+| **Values** | `apply` takes a finished `Value`. SG3 turns the text into one as `/rg flag` does (`soulguard-commands/src/region/flag.rs`), with line breaks and places in other worlds, and refuses types of blocks, items and beings the server does not have (`known` there). That needs the server, so it comes before `Worlds::change`. |
+| **Errors** | `Worlds::change` answers with a `Message` for players. SG3 needs a way that keeps `Failed` and tells a missing world, a closed one and switched-off regions apart. `Failed::index` is the `index` of the refusal. |
+| **Refusals** | `Unfit::Region` holds a `Refused`: `Exists`, `Missing`, `TooMany`, `Global`, `Circle`, `HasChildren`. The others: `NoParent`, `Value` and `Group` with the flag, `People` for a list that is too long. |
+| **Parents** | They are settled at the end. A missing one is named with the change that wants it, a circle with the last change that is part of it. |
+| **`__global__`** | `set` makes it if it is not there. `make`, an area and a parent are refused. |
+| **`remove`** | `Children::Remove` or `Release`; without the field `Refuse`, so that a region with children stays. |
+| **Order in one change** | Flags before `groups`: removing a flag takes its group along. For people the whole list, then who goes, then who comes. |
+
+**What SG4 has to connect.**
+
+| Step | Rule |
+|---|---|
+| **When** | Plugins that are there already are asked before the first world is read. Otherwise the console warns of unknown flags at every start. |
+| **`Flag::add`** | Takes the fields of `describe` as text. `NotAdded` is the line for the log. Only flags that are new (`true`) go on to `read_again`; with none, nothing is read. |
+| **`read_again`** | For each open world, in the background, with `Files::disk` locked, so that no loading or saving comes in between. It looks at every region. `None`: nothing to do. Its problems go to the console. |
+| **Swapping** | Only if the regions are still the ones that were read (`is_same`), otherwise once more from the start. Then `events.changed` with the old and the new state. |
+| **Nothing to save** | If `in_file` was the old state, it becomes the new one; the same for `written`. Otherwise `/rg load` speaks of unsaved changes, and the file is written again at every start. |
+| **A plugin that goes** | Nothing: its flags stay until the next start. One that comes back gets the same flags, with `false`. |
+
+**To be measured again:** setting one flag among 50,000 regions (`change/flag` in `benches/decide.rs`). After SG1 and SG2 it took 9.6 and 11.5 µs in two runs under different load, against the 9 µs of 9.3. Whether it has become slower is open: compare with the state before on a quiet machine, or count instructions.
 
 ### 14.6 Work packages
 
 | Package | Holds | Needs |
 |---|---|---|
-| **SG1** Changes | many changes as one state, without a server | nothing, works on beta.38 |
-| **SG2** Foreign flags | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
+| **SG1** Changes, built | many changes as one state, without a server | nothing, works on beta.38 |
+| **SG2** Foreign flags, built | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
 | **SG3** Functions | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
 | **SG4** Extension | `describe`, arrival and loss of flags | SG2, SG3 |
 | **SG5** Events | 14.4 | the next beta only |

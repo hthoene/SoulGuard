@@ -10,7 +10,7 @@ use soulkit_protect::few::Few;
 
 use super::grid::{Entry, Grid};
 use super::names::Names;
-use crate::flag::{Flag, FlagSet, Flags};
+use crate::flag::{FlagSet, Flags};
 use crate::region::{Region, RegionId, Shape};
 
 /// Regions of one world.
@@ -411,17 +411,16 @@ impl RegionSet {
                 .filter_map(|(number, node)| node.entry(number)),
         );
         set.names = Names::of(set.iter().map(|(number, region)| (&region.id, number.0)));
-        let mut uses = vec![0; if set.count == 0 { 0 } else { Flag::COUNT }];
+        let mut uses = vec![0; if set.count == 0 { 0 } else { FlagSet::CAPACITY }];
+        let mut used = FlagSet::EMPTY;
         for (_, region) in set.iter() {
-            for flag in region.flags.all().iter() {
+            let flags = region.flags.all();
+            used = used.union(&flags);
+            for flag in flags.iter() {
                 uses[flag.number()] += 1;
             }
         }
-        set.used = Flag::all()
-            .zip(&uses)
-            .filter(|&(_, &count)| count > 0)
-            .map(|(flag, _)| flag)
-            .collect();
+        set.used = used;
         set.uses = uses.into();
         set
     }
@@ -449,6 +448,18 @@ impl RegionSet {
 
     /// Adds a region without a parent.
     pub fn insert(&mut self, region: Region) -> Result<RegionNo, Refused> {
+        let (number, entry) = self.insert_unplaced(region)?;
+        if let Some(entry) = entry {
+            self.grid.insert(entry);
+        }
+        Ok(number)
+    }
+
+    /// The same, but the grid does not know it before [`Self::place_since`].
+    pub(super) fn insert_unplaced(
+        &mut self,
+        region: Region,
+    ) -> Result<(RegionNo, Option<Entry>), Refused> {
         if is_misplaced(&region) {
             return Err(Refused::Global);
         }
@@ -481,11 +492,8 @@ impl RegionSet {
         if id.is_global() {
             self.global = Some(number);
         }
-        if let Some(entry) = entry {
-            self.grid.insert(entry);
-        }
         self.count_flags(&FlagSet::EMPTY, &flags);
-        Ok(number)
+        Ok((number, entry))
     }
 
     /// Changes a region. Its name stays whatever `change` does to it.
@@ -494,6 +502,24 @@ impl RegionSet {
         number: RegionNo,
         change: impl FnOnce(&mut Region),
     ) -> Result<(), Refused> {
+        let [old, new] = self.change_unplaced(number, change)?;
+        if old != new {
+            if let Some(entry) = old {
+                self.grid.remove(entry);
+            }
+            if let Some(entry) = new {
+                self.grid.insert(entry);
+            }
+        }
+        Ok(())
+    }
+
+    /// The same, but the grid does not know it before [`Self::place_since`].
+    pub(super) fn change_unplaced(
+        &mut self,
+        number: RegionNo,
+        change: impl FnOnce(&mut Region),
+    ) -> Result<[Option<Entry>; 2], Refused> {
         let node = self.node(number).ok_or(Refused::Missing)?;
         let mut new = node.clone();
         change(&mut new.region);
@@ -506,17 +532,31 @@ impl RegionSet {
         if let Some(slot) = self.slot(number) {
             *slot = Slot::Used(new);
         }
-        let [old, new] = entries;
-        if old != new {
-            if let Some(entry) = old {
-                self.grid.remove(entry);
+        self.count_flags(&flags[0], &flags[1]);
+        Ok(entries)
+    }
+
+    /// Tells the grid what is different since `old`, the state before some changes without it.
+    pub(super) fn place_since(&mut self, old: &Self) {
+        let (mut gone, mut come) = (Vec::new(), Vec::new());
+        for block in 0..self.blocks.len().max(old.blocks.len()) {
+            if let (Some(old), Some(now)) = (old.blocks.get(block), self.blocks.get(block))
+                && Arc::ptr_eq(old, now)
+            {
+                continue;
             }
-            if let Some(entry) = new {
-                self.grid.insert(entry);
+            for place in 0..BLOCK {
+                let number = RegionNo::at(block, place);
+                let [old, now] = [old, self].map(|set| set.node(number)?.entry(number));
+                if old != now {
+                    gone.extend(old);
+                    come.extend(now);
+                }
             }
         }
-        self.count_flags(&flags[0], &flags[1]);
-        Ok(())
+        if !gone.is_empty() || !come.is_empty() {
+            self.grid.replace(&gone, &come);
+        }
     }
 
     /// Gives a region a parent or takes it away.
@@ -552,41 +592,69 @@ impl RegionSet {
 
     /// Removes a region and says how many are gone.
     pub fn remove(&mut self, number: RegionNo, children: Children) -> Result<usize, Refused> {
+        let gone = self.remove_unplaced(number, children, Self::children)?;
+        for entry in gone.iter().filter_map(|gone| gone.1) {
+            self.grid.remove(entry);
+        }
+        Ok(gone.len())
+    }
+
+    /// The same, but the grid does not know it before [`Self::place_since`]. `find` finds the
+    /// children of a region. Answers who is gone.
+    pub(super) fn remove_unplaced(
+        &mut self,
+        number: RegionNo,
+        children: Children,
+        find: impl Fn(&Self, RegionNo) -> Vec<RegionNo>,
+    ) -> Result<Vec<(RegionNo, Option<Entry>)>, Refused> {
         let has_children = self.node(number).ok_or(Refused::Missing)?.children > 0;
         let mut gone = vec![number];
         if has_children {
             match children {
                 Children::Refuse => return Err(Refused::HasChildren),
                 Children::Release => {
-                    for child in self.children(number) {
+                    for child in find(self, number) {
                         self.set_parent(child, None)?;
                     }
                 }
                 Children::Remove => {
                     let mut next = 0;
                     while let Some(&parent) = gone.get(next) {
-                        gone.extend(self.children(parent));
+                        gone.extend(find(self, parent));
                         next += 1;
                     }
                 }
             }
         }
         // Children go before their parents.
+        let mut taken = Vec::with_capacity(gone.len());
         for &number in gone.iter().rev() {
             self.set_parent(number, None)?;
-            self.take(number);
+            taken.push((number, self.take(number)));
         }
-        Ok(gone.len())
+        Ok(taken)
     }
 
-    /// Removes a region without parent and children.
-    fn take(&mut self, number: RegionNo) {
+    /// As long as there is a region for the whole world, handlers are awake for it. One that says
+    /// nothing any more is as good as none.
+    pub fn forget_empty_global(&mut self) {
+        let global = self
+            .global
+            .and_then(|number| Some((number, self.get(number)?)));
+        if let Some((number, region)) = global
+            && *region == Region::new(region.id.clone(), Shape::Nowhere)
+        {
+            // Nothing can have it as its parent, so nothing refuses.
+            let _ = self.remove(number, Children::Refuse);
+        }
+    }
+
+    /// Removes a region without parent and children, and answers how it stands in the grid.
+    fn take(&mut self, number: RegionNo) -> Option<Entry> {
         let free = self.free;
-        let Some(slot) = self.slot(number) else {
-            return;
-        };
+        let slot = self.slot(number)?;
         let Slot::Used(node) = std::mem::replace(slot, Slot::Free(free)) else {
-            return;
+            return None;
         };
         self.free = Some(number);
         self.count -= 1;
@@ -594,10 +662,8 @@ impl RegionSet {
         if self.global == Some(number) {
             self.global = None;
         }
-        if let Some(entry) = node.entry(number) {
-            self.grid.remove(entry);
-        }
         self.count_flags(&node.region.flags.all(), &FlagSet::EMPTY);
+        node.entry(number)
     }
 
     fn slot(&mut self, number: RegionNo) -> Option<&mut Slot> {
@@ -617,7 +683,7 @@ impl RegionSet {
             return;
         }
         if self.uses.is_empty() {
-            self.uses = vec![0; Flag::COUNT].into();
+            self.uses = vec![0; FlagSet::CAPACITY].into();
         }
         let uses = Arc::make_mut(&mut self.uses);
         for flag in old
