@@ -7,7 +7,8 @@
 //! | `read` | regions from a text |
 //! | `write` | regions as a text |
 //! | `file` | [`RegionFile`]: the file of a world, its backups, edits from outside |
-//! | `names` | what worlds are called |
+//! | `names` | what the folders of worlds are called |
+//! | `former` | takes over folders worlds had before |
 //! | `known` | which flags begin to do something with this version |
 //!
 //! What this version does not know in a file, or cannot use, is kept as text and written back.
@@ -30,6 +31,7 @@
 //! ```
 
 mod file;
+mod former;
 mod known;
 mod names;
 mod read;
@@ -40,7 +42,8 @@ pub(crate) mod yaml;
 mod tests;
 
 pub use file::{BACKUPS, REGIONS, RegionFile, Saved, time_name};
+pub use former::{TakenOver, take_over};
 pub use known::begun;
-pub use names::{folder_name, world_name};
+pub use names::{folder_name, former_folder_name};
 pub use read::{Loaded, read};
 pub use write::{uuid, write};

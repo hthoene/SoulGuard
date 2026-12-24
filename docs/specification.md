@@ -67,7 +67,7 @@ Commands look like this:
 
 ### 2.3 Which world, which region
 
-- The three dimensions of the default world are called `world`, `world_nether` and `world_the_end`, as servers know them, because Soulshale gives all three the same folder name; other worlds are called by their folder **[A]**. `-w`, permissions, SoulGuard's own folders and the import use these names. If two worlds would get the same name, the second one uses its dimension key, and the console says so.
+- The three dimensions of the default world are called `world`, `world_nether` and `world_the_end`, as servers know them, because Soulshale gives all three the same folder name; other worlds are called by their folder, extra ones among the dimensions of the default world by the last part of their dimension key (`extra`) **[A]**. `-w`, permissions, SoulGuard's own folders and the import use these names. If two worlds would get the same name, the second one uses its dimension key, and the console says so.
 - World: `-w <world>` first, then the world chosen with SoulEdit's `//world`, then the sender's own world. The console without any of these gets an error that names `-w`.
 - Region left out (`info`, `select`): the region at the player's position. If there are several, the answer is a clickable list of those the player may use the command on [RN 7.0.18]; nothing is chosen for the player. Parents of a region found this way do not count as further hits [RN 7.0.6].
 - Region ids are not case-sensitive. An id that does not exist is an error with up to three similar ids.

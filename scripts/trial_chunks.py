@@ -20,8 +20,6 @@ REGIONS = f"""regions:
 FIELDS = f"regions:\n  field: {{{BOX.format(FIELD, FIELD + 15, 15)}, {DENY}}}\n"
 LIMIT = r"regions\.yml: .*this world may keep 1024 chunks: large \(1024\)"
 EXTRA = "minecraft:extra"
-# SoulGuard names such a world by its folder at the server, world/dimensions/minecraft/extra.
-EXTRA_FOLDER = "world_dimensions_minecraft_extra"
 
 
 class Trial:
@@ -44,7 +42,7 @@ class Trial:
         self.config = next(plugins.rglob("config.toml"))
         self.config.write_text("")
         install(plugins)
-        for world, text in (("world", REGIONS), (EXTRA_FOLDER, FIELDS)):
+        for world, text in (("world", REGIONS), ("extra", FIELDS)):
             self.file(world).parent.mkdir(parents=True, exist_ok=True)
             self.file(world).write_text(text)
         self.server = self.new_server(self.wasm, again=True, trial="-chunks")
