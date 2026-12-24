@@ -10,6 +10,7 @@ use soulkit_protect::{Action, BlockState, Subject};
 use soulkit_protect_server::{Kept, Protects, Refusal, Told};
 use soulkit_server::sdk::abi::blocks::destroy_flag;
 use soulkit_server::sdk::{self, Ctx, EntityMut, Location, Uuid, WorldHandle, abi, error, raw};
+use soulkit_server::trouble;
 
 use crate::identity::Own;
 use crate::messages;
@@ -79,6 +80,7 @@ impl Protects for SoulGuard {
         let tool = abi::item_stack::EMPTY;
         let how = destroy_flag::DROP_ITEMS | destroy_flag::EFFECTS;
         if let Err(error) = raw::blocks::destroy(ctx, refusal.world, at, tool, Uuid::NIL, how) {
+            trouble::note("breaking a hopper", &error);
             error!("a hopper does not break: {error}");
         }
     }

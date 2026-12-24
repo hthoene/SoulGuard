@@ -7,6 +7,7 @@ use soulguard_api::{FLAGS_VERSION, NewFlags};
 use soulguard_core::flag::{Flag, FlagSet, New};
 use soulkit_server::api::{Extensions, Gate, News};
 use soulkit_server::sdk::{Concurrent, Load, Result, error, info, warn};
+use soulkit_server::trouble;
 
 use crate::plugin::SoulGuard;
 use crate::worlds::Worlds;
@@ -44,6 +45,7 @@ pub(super) fn listen(
         let names: Vec<_> = new.iter().map(Flag::name).collect();
         info!("{plugin} adds flags: {}", names.join(", "));
         if let Err(problem) = worlds.learn(new) {
+            trouble::note("reading flags of other plugins", &problem);
             error!("the values of the flags of {plugin} are not read: {problem}");
         }
     });

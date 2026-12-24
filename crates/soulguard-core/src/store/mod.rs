@@ -42,7 +42,7 @@ pub(crate) mod yaml;
 #[cfg(test)]
 mod tests;
 
-pub use file::{BACKUPS, REGIONS, RegionFile, Saved, time_name};
+pub use file::{BACKUPS, REGIONS, RegionFile, Saved};
 pub use former::{TakenOver, take_over};
 pub use known::begun;
 pub use names::{folder_name, former_folder_name};

@@ -20,7 +20,7 @@ use soulkit_server::sdk::{
     Ctx, Key, Location, Owner, Player, Result, Sender, Uuid, Vec3, WorldHandle, debug, error, raw,
     run_console,
 };
-use soulkit_server::{by_target, worlds};
+use soulkit_server::{by_target, trouble, worlds};
 
 use crate::around;
 use crate::handler::halt::everything;
@@ -250,6 +250,7 @@ impl Movement {
             Ok(())
         });
         if let Err(error) = started {
+            trouble::note("teleporting a player", &error);
             error!("a player is not teleported by a region: {error}");
         }
     }
@@ -379,6 +380,7 @@ fn run_as(player: u128, lines: Vec<String>) {
         Ok(())
     });
     if let Err(error) = started {
+        trouble::note("running the commands of a region", &error);
         error!("a player does not run the commands of a region: {error}");
     }
 }
@@ -397,6 +399,7 @@ impl Playing {
             })
         });
         let again = again.transpose().unwrap_or_else(|error| {
+            trouble::note("repeating a sound", &error);
             error!("the sound {} is played only once: {error}", sound.name);
             None
         });

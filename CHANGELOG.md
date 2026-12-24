@@ -70,7 +70,7 @@ The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with 
 - `/god`, `/ungod`, `/heal` and `/slay` for oneself or for others: by the beginning of a name, `@name`, `*`, `#world` or `#near`; the answer names everybody who was reached. `/stack` (`/;`) puts equal items in the inventory together. Each also exists below `/soulguard`.
 - `/stopfire` keeps fire from spreading in a world until `/allowfire` or a restart.
 - `/soulguard reload` takes over settings, texts and regions while the server runs. With a mistake in a file all settings stay as they are, and file, line and reason are named.
-- `/soulguard why` explains for the block or being in the crosshairs what a player may do and which region, flag and priority decide it. `/soulguard flushstates` looks afresh what holds around players, `running` shows work in the background, `report` writes a file for whoever helps you, without names or addresses.
+- `/soulguard why` explains for the block or being in the crosshairs what a player may do and which region, flag and priority decide it. `/soulguard flushstates` looks afresh what holds around players, `running` shows work in the background, `report` writes a file for whoever helps you, with the last errors and without names or addresses.
 - The colours of messages are WorldGuard's; the section `colors` in `config.toml` changes them. Whoever points at something clickable reads what a click does.
 
 ### Changing over from WorldGuard

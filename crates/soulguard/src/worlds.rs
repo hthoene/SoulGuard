@@ -28,7 +28,7 @@ use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
 use soulkit_protect_server::Contract;
 use soulkit_server::sdk::{self, Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
-use soulkit_server::{Reply, Soon, Texts, Wait, worlds};
+use soulkit_server::{Reply, Soon, Texts, Wait, trouble, worlds};
 
 use crate::contract::Answering;
 use crate::contract::events::Events;
@@ -465,6 +465,7 @@ impl Worlds {
         }
         self.saving.finish();
         if let Err(failed) = self.shared.save_changed() {
+            trouble::note("saving regions", &"not written");
             error!("regions are not saved: {failed}");
         }
     }

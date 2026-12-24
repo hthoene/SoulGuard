@@ -7,15 +7,15 @@ use std::time::SystemTime;
 
 use soulguard_core::flag::Flag;
 use soulguard_core::settings::Settings;
-use soulguard_core::store::time_name;
 use soulguard_core::view::World;
 use soulkit::command::Outcome;
 use soulkit::command::caller::About;
-use soulkit::config::Section as _;
+use soulkit::files::time_name;
 use soulkit::message::Message;
+use soulkit::report::{AboutServer, begin, differences};
 
 use super::SOULGUARD;
-use crate::seen::{AboutServer, Seen};
+use crate::seen::Seen;
 use crate::{Command, look};
 
 pub const COMMAND: Command = Command::new(&["report"], "soulguard.report", |_, _| {
@@ -35,27 +35,20 @@ pub const COMMAND: Command = Command::new(&["report"], "soulguard.report", |_, _
 .text("admin.report");
 
 fn report(seen: &Seen, about: &About, server: &AboutServer) -> String {
-    let mut out = String::new();
+    let mut out = begin("soulguard", about, server);
     let view = &seen.view;
-    // Writing to a text cannot fail.
-    let _ = write!(
-        out,
-        "soulguard = {:?}\nbuild = {:?}\nserver = {:?}\nsystem = {:?}\nplayers = {}\n\n[plugins]\n",
-        about.version, about.format, about.server, server.system, server.players
-    );
-    for (id, version) in &server.plugins {
-        let _ = writeln!(out, "{id:?} = {version:?}");
-    }
     out.push_str("\n# What differs from the defaults.\n[settings]\n");
-    differences(&mut out, &Settings::default(), &view.settings);
+    differences(&mut out, &Settings::default(), &*view.settings);
     for (number, world) in view.worlds().enumerate() {
         about_world(&mut out, number, world);
-        differences(&mut out, &view.settings, &world.settings);
+        differences(&mut out, &*view.settings, &*world.settings);
     }
+    seen.server.troubles().write(&mut out);
     out
 }
 
 fn about_world(out: &mut String, number: usize, world: &World) {
+    // Writing to a text cannot fail.
     let _ = write!(
         out,
         "\n[world-{number}]\nis-open = {}\nis-fire-stopped = {}\nregions = {}\n",
@@ -74,44 +67,8 @@ fn about_world(out: &mut String, number: usize, world: &World) {
     let _ = writeln!(out, "\n# What differs from the server.\n[world-{number}.settings]");
 }
 
-/// The settings of `now` that are not as in `usual`.
-fn differences(out: &mut String, usual: &Settings, now: &Settings) {
-    for (usual, now) in usual.parts("").iter().zip(now.parts("")) {
-        for entry in now.entries {
-            let is_usual = usual
-                .entries
-                .iter()
-                .any(|usual| usual.name == entry.name && usual.value == entry.value);
-            if is_usual {
-                continue;
-            }
-            let dot = if now.path.is_empty() { "" } else { "." };
-            let value = if is_harmless(&entry.value) {
-                &*entry.value
-            } else {
-                "\"changed\""
-            };
-            let _ = writeln!(out, "{}{dot}{} = {value}", now.path, entry.name);
-        }
-    }
-}
-
-/// Whether a value can tell nothing about anybody: a switch, a number, or ids of the game.
-/// Everything else stays out, so that no new setting can betray something.
-fn is_harmless(value: &str) -> bool {
-    let is_id = |id: &str| {
-        let id = id.trim().strip_prefix("\"minecraft:");
-        id.and_then(|id| id.strip_suffix('"'))
-            .is_some_and(|id| id.chars().all(|c| c.is_ascii_lowercase() || "_/".contains(c)))
-    };
-    let list = value.strip_prefix('[').and_then(|list| list.strip_suffix(']'));
-    let mut ids = list.unwrap_or(value).split(',');
-    matches!(value, "true" | "false" | "[]") || value.parse::<f64>().is_ok() || ids.all(is_id)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::is_harmless;
     use crate::testing::{Town, lines};
 
     #[test]
@@ -137,21 +94,12 @@ mod tests {
             "pvp = 1",
             "regions.max-claim-volume = 77",
             "regions.wand = \"minecraft:bone\"",
+            "what = \"saving regions\"\nkind = \"PermissionDenied\"\ntimes = 1\n",
         ] {
             assert!(report.contains(part), "{part} is missing:\n{report}");
         }
         for name in ["Kim", "kim", "inn", "Hello", "friends", "example", "nether"] {
             assert!(!report.contains(name), "{name} stands in it:\n{report}");
-        }
-    }
-
-    #[test]
-    fn only_switches_numbers_and_ids_are_shown() {
-        for value in ["true", "-5", "0.5", "[]", "\"minecraft:stone\"", "[\"minecraft:a\", \"minecraft:b_c\"]"] {
-            assert!(is_harmless(value), "{value}");
-        }
-        for value in ["\"Kim\"", "[\"minecraft:a\", \"Kim\"]", "{ Kim = 5 }", "\"minecraft:a\", \"b", ""] {
-            assert!(!is_harmless(value), "{value}");
         }
     }
 }
