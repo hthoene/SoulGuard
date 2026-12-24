@@ -201,6 +201,9 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             }),
             Topic::StruckCreeper => any(|set| set.weather.disable_powered_creepers),
             Topic::Hang => names(|blocks| &blocks.hang),
+            Topic::Rope => names(|blocks| &blocks.rope),
+            Topic::Frameless => names(|blocks| &blocks.frameless),
+            Topic::Halt => view.is_halted,
             Topic::LavaSpread => names(|blocks| &blocks.below_lava),
             Topic::SnowFall => names(|blocks| &blocks.below_snow),
             Topic::Safety => view.has_gods || needs.flags.meets(&SAFETY) || any(is_anybody_safe),
@@ -240,6 +243,7 @@ mod tests {
     use soulguard_core::blacklist::{self, Blacklist, On};
     use soulguard_core::flag::Value;
     use soulguard_core::region::{Region, RegionId, Shape};
+    use soulguard_core::settings::Physics;
     use soulguard_core::view::{World, WorldKey};
     use soulkit_protect::catalog::{Life, Source};
     use soulkit_protect_server::handler::Topic as Shared;
@@ -248,7 +252,7 @@ mod tests {
 
     /// Two that any region wakes, two more that a closed world wakes, and others that only a flag
     /// wakes.
-    const SOME: [Need; 30] = [
+    const SOME: [Need; 33] = [
         Need::Shared(handler::Topic::Break),
         Need::Shared(handler::Topic::Place),
         Need::Shared(handler::Topic::PickUp),
@@ -279,6 +283,9 @@ mod tests {
         Need::Own(Topic::StruckBeing),
         Need::Own(Topic::StruckCreeper),
         Need::Own(Topic::Hang),
+        Need::Own(Topic::Rope),
+        Need::Own(Topic::Frameless),
+        Need::Own(Topic::Halt),
     ];
 
     fn wanted(view: &View) -> Vec<Need> {
@@ -436,6 +443,25 @@ mod tests {
         let blocks = Blocks::find(&settings, ["minecraft:gravel".to_owned()]).0;
         view.world_mut(key).unwrap().blocks = Arc::new(blocks);
         assert_eq!(wanted(&view), [Need::Own(Topic::Hang)]);
+
+        settings.physics = Physics {
+            vine_like_rope_ladders: true,
+            ..Physics::default()
+        };
+        let states = ["minecraft:ladder[facing=north]", "minecraft:nether_portal"];
+        let blocks = |settings: &Settings| {
+            let states = states.map(str::to_owned);
+            Arc::new(Blocks::find(settings, states).0)
+        };
+        view.world_mut(key).unwrap().blocks = blocks(&settings);
+        assert_eq!(wanted(&view), [Need::Own(Topic::Rope)]);
+        settings.physics.allow_portal_anywhere = true;
+        settings.physics.vine_like_rope_ladders = false;
+        view.world_mut(key).unwrap().blocks = blocks(&settings);
+        assert_eq!(wanted(&view), [Need::Own(Topic::Frameless)]);
+        view.world_mut(key).unwrap().blocks = Arc::default();
+        view.is_halted = true;
+        assert_eq!(wanted(&view), [Need::Own(Topic::Halt)]);
     }
 
     #[test]

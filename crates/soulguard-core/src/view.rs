@@ -33,6 +33,9 @@ pub struct View {
     pub settings: Arc<Settings>,
     /// Whether anybody has god mode.
     pub has_gods: bool,
+    /// Whether an admin has stopped everything with `/stoplag`, until they let it go on or the
+    /// server stops.
+    pub is_halted: bool,
 }
 
 /// A world with its regions and what is set for it.

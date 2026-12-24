@@ -6,6 +6,7 @@ mod blacklist;
 mod blocks;
 mod chat;
 mod experience;
+mod halt;
 mod health;
 mod life;
 mod mobs;
@@ -78,6 +79,12 @@ pub enum Topic {
     StruckCreeper,
     /// Sand and gravel that do not fall.
     Hang,
+    /// Ladders without a wall.
+    Rope,
+    /// Portals without a frame.
+    Frameless,
+    /// Everything `/stoplag` stops.
+    Halt,
     /// The blocks lava flows over.
     LavaSpread,
     /// The blocks snow settles on.
@@ -122,6 +129,7 @@ pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
     potions::register(handlers)?;
     trampling::register(handlers)?;
     weather::register(handlers)?;
+    halt::register(handlers)?;
     // The last, so that nobody hears of what is refused already.
     blacklist::register(handlers)
 }

@@ -386,8 +386,16 @@ impl Server for Town {
         std::mem::replace(&mut world.is_fire_stopped, is_stopped) != is_stopped
     }
 
+    fn halt(&self, is_halted: bool) {
+        self.state().view.is_halted = is_halted;
+    }
+
     fn announce(&self, line: Message) {
         self.state().announced.push(line);
+    }
+
+    fn announce_to(&self, _: &str, line: Message) {
+        self.announce(line);
     }
 
     fn whereabouts(&self) -> Vec<Whereabouts> {

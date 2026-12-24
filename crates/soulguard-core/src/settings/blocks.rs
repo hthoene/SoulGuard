@@ -15,6 +15,10 @@ pub struct BlockSet(Vec<u64>);
 pub struct Blocks {
     /// `physics.no-physics-sand` and `.no-physics-gravel`: they do not fall.
     pub hang: BlockSet,
+    /// `physics.vine-like-rope-ladders`: the ladder.
+    pub rope: BlockSet,
+    /// `physics.allow-portal-anywhere`: the nether portal.
+    pub frameless: BlockSet,
     /// `physics.disable-water-damage-blocks`.
     pub waterproof: BlockSet,
     /// `fire.disable-fire-spread-blocks`.
@@ -66,8 +70,17 @@ impl Blocks {
         if settings.physics.no_physics_gravel {
             hang.push("minecraft:gravel".to_owned());
         }
+        let only = |is_set: bool, name: &str| -> Vec<_> {
+            let name = is_set.then(|| name.to_owned());
+            name.into_iter().collect()
+        };
+        let physics = &settings.physics;
+        let rope = only(physics.vine_like_rope_ladders, "minecraft:ladder");
+        let frameless = only(physics.allow_portal_anywhere, "minecraft:nether_portal");
         let mut lists = [
             (&hang, &mut found.hang),
+            (&rope, &mut found.rope),
+            (&frameless, &mut found.frameless),
             (
                 &settings.physics.disable_water_damage_blocks,
                 &mut found.waterproof,
@@ -131,5 +144,16 @@ mod tests {
         );
         assert!(blocks.below_lava.is_empty() && !blocks.hang.is_empty());
         assert_eq!(unknown, ["minecraft:sand", "mod:lamp"]);
+        assert!(blocks.rope.is_empty() && blocks.frameless.is_empty());
+
+        let mut settings = Settings::default();
+        settings.physics.vine_like_rope_ladders = true;
+        settings.physics.allow_portal_anywhere = true;
+        let states = ["minecraft:nether_portal[axis=x]", "minecraft:ladder"];
+        let (blocks, _) = Blocks::find(&settings, states.map(str::to_owned));
+        assert_eq!(
+            (of(&blocks.frameless), of(&blocks.rope)),
+            (vec![0], vec![1])
+        );
     }
 }
