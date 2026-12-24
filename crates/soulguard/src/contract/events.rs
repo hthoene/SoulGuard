@@ -14,8 +14,8 @@ use soulkit_protect::{Subject, What};
 use soulkit_protect_server::Refusal;
 use soulkit_protect_server::movement::{Place, Step, Way};
 use soulkit_server::sdk::{
-    Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, World, WorldHandle, error, has_handlers,
-    scheduler,
+    Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, World, WorldHandle, error,
+    has_handlers, scheduler,
 };
 use soulkit_server::worlds;
 

@@ -227,7 +227,10 @@ impl Follows for Movement {
                     Ok(())
                 }
             })?;
-            Ok((is_told(view, from.as_ref(), &to), to.uses_any(&entering::ALL)))
+            Ok((
+                is_told(view, from.as_ref(), &to),
+                to.uses_any(&entering::ALL),
+            ))
         })?;
         if has_more {
             self.admits(ctx, player, step)?;

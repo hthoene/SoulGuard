@@ -222,11 +222,10 @@ fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
             plugin.worlds.unloaded(event.world());
             Ok(())
         })?;
-    load.on::<event::HandlersChanged>()
-        .handle(|plugin, _, _| {
-            plugin.worlds.count_listeners();
-            Ok(())
-        })?;
+    load.on::<event::HandlersChanged>().handle(|plugin, _, _| {
+        plugin.worlds.count_listeners();
+        Ok(())
+    })?;
     load.on::<event::PermissionsChanged>()
         .handle(|plugin, _, event| {
             let players = &plugin.known.kept().players;
