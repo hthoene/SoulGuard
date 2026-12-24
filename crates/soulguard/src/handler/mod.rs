@@ -5,12 +5,14 @@ pub mod access;
 mod blacklist;
 mod blocks;
 mod chat;
+mod dying;
 mod experience;
 pub mod gliding;
 pub mod halt;
 mod health;
 mod items;
 mod life;
+mod line;
 mod mobs;
 mod players;
 mod potions;
@@ -41,6 +43,8 @@ use crate::worlds::key;
 pub enum Topic {
     /// Chat messages.
     Chat,
+    /// What stands around them.
+    ChatLine,
     /// Commands of players.
     Command,
     /// Where players come back to life.
@@ -99,6 +103,8 @@ pub enum Topic {
     Safety,
     /// God mode on joining.
     Joining,
+    /// What whoever dies keeps.
+    Dying,
     /// Messages about deaths.
     Deaths,
     /// Lightning.
@@ -138,6 +144,8 @@ pub fn register(load: &mut Load<SoulGuard, Concurrent>, wake: &mut Wake<Need>) -
 /// All of them; [`register`] takes them in.
 pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
     chat::register(handlers)?;
+    line::register(handlers)?;
+    dying::register(handlers)?;
     respawn::register(handlers)?;
     gliding::register(handlers)?;
     health::register(handlers)?;

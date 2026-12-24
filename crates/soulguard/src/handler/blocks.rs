@@ -70,7 +70,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
 }
 
 /// Whether something holds a block where it is.
-pub(super) fn survives(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos, state: u32) -> bool {
+fn survives(ctx: &Ctx<'_>, world: WorldHandle, at: BlockPos, state: u32) -> bool {
     raw::blocks::can_survive(ctx, world, at, state).unwrap_or(true)
 }
 

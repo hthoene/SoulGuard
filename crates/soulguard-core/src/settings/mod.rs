@@ -25,6 +25,8 @@ use soulkit::message::Tone;
 use soulkit::palette::{Color, Palette, Style};
 use soulkit::settings;
 
+use crate::flag::Standing;
+
 pub use access::{HostKeys, Security};
 pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
@@ -206,8 +208,8 @@ settings! {
         /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
         /// yet: Soulshale does not tell when it does.
         jukeboxes: bool = false => Switch,
-        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border. Does
-        /// nothing yet: Soulshale does not tell where they come from.
+        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region
+        /// takes only what comes from a place that belongs to it.
         spreading: bool = false => Switch,
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch,
@@ -252,10 +254,14 @@ settings! {
         /// Whether nobody comes through a nether portal who would make a new one where they may not
         /// build.
         nether_portal_protection: bool = true => Switch,
-        /// Whether SoulGuard tells other plugins when players come into regions and leave them, with the
-        /// events soulguard:cross and soulguard:crossed. Following every player costs a little time, so
-        /// switch it on only if one of your plugins wants it.
-        region_events: bool = false => Switch,
+        /// Whether players change blocks with SoulEdit and other editing tools only inside regions:
+        /// "off" (also where no region is), "member" (only in regions they are a member or an owner
+        /// of) or "owner" (only in their own). What they do by hand stays as it is.
+        edits_only_inside_regions: Option<Standing> = None => Choice(&[
+            ("off", None),
+            ("member", Some(Standing::Member)),
+            ("owner", Some(Standing::Owner)),
+        ]),
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
         location_flags_only_inside_regions: bool = false => Switch,
@@ -278,6 +284,9 @@ settings! {
         /// nobody can claim.
         set_parent_on_claim: String = String::new() => Text,
         uuid_migration: UuidMigration,
+    }
+    gone {
+        "region-events" => "Players are followed for other plugins whenever one listens.",
     }
 }
 
@@ -416,7 +425,6 @@ pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
         (conduits, "gameplay.disable-conduit-effects"),
         (strict.copper_golems, "strict.copper-golems"),
         (strict.jukeboxes, "strict.jukeboxes"),
-        (strict.spreading, "strict.spreading"),
     ];
     waiting
         .into_iter()
@@ -535,6 +543,34 @@ mod tests {
         fs::write(&path, unusual).unwrap();
         assert!(!end_uuid_migration(&folder).unwrap());
         assert_eq!(fs::read_to_string(&path).unwrap(), unusual);
+    }
+
+    #[test]
+    fn a_setting_that_is_gone_is_only_noted() {
+        for value in ["true", "false"] {
+            let folder = folder(&format!("settings-gone-{value}"));
+            let text = Settings::default().text();
+            let line = format!("[regions]\nregion-events = {value}\nwand = \"minecraft:stick\"");
+            let old = text
+                .replace("wand = \"minecraft:leather\"\n", "")
+                .replace("[regions]", &line);
+            fs::write(folder.join(FILE), &old).unwrap();
+            let world = folder.join("worlds/world");
+            fs::create_dir_all(&world).unwrap();
+            fs::write(world.join(FILE), &line).unwrap();
+
+            let (server, at_start) = load(&folder);
+            let (again, at_reload) = load_again(&folder);
+            let (_, in_world) = load_world(&server, &world, "worlds/world");
+            assert_eq!((&server, &at_start), (&again, &at_reload));
+            assert_eq!(server.regions.wand, "minecraft:stick");
+            for problems in [at_start, in_world] {
+                assert_eq!(problems.len(), 1, "{problems:?}");
+                assert!(problems[0].is_notice() && problems[0].line.is_some());
+                assert_eq!(problems[0].key, "regions.region-events");
+            }
+            assert_eq!(fs::read_to_string(folder.join(FILE)).unwrap(), old);
+        }
     }
 
     #[test]

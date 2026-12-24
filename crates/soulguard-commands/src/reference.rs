@@ -93,6 +93,11 @@ const EXTRA: &[(&str, &str)] = &[
         "Asking with the region wand which regions are at a block.",
     ),
     ("soulguard.slay.other", "`/slay` for other players."),
+    (
+        "soulguard.worldedit.bypass",
+        "Changing blocks with SoulEdit and other editing tools where the flag `worldedit` is deny. \
+         `/rg bypass` switches it off and on as well.",
+    ),
 ];
 
 const ABOUT: &str = "\

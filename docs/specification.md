@@ -329,7 +329,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 
 | Case | What happens |
 |---|---|
-| **Piston** pushes or pulls | Whatever stands behind it: slime, honey, flying machines. Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. *What a sticky piston pulls over a border waits for Soulshale, section 22; `pistons deny` at the piston stops pulling already.* Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
+| **Piston** pushes or pulls | Whatever stands behind it: slime, honey, flying machines. Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. Pulling by a sticky piston is asked in the same way *(Soulshale up to beta.38 does not name the blocks then)*. Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
 | Piston from a parent region into its child | Permitted; the other direction is not, unless `nonplayer-protection-domains` joins them. |
 | **Water and lava** flow across a border | Only with `high-frequency-flags`. `water-flow`, `lava-flow` deny: not into a place with this value. With `protect-against-liquid-flow` too: the source place must be a member of the target place. Without both settings water flows everywhere, as in the original. |
 | Lava lights something | `lava-fire` at the place of the fire (`high-frequency-flags` needed). |
@@ -337,32 +337,32 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Water washes away a block | The settings `disable-water-damage-blocks`; otherwise as a flow into this place. |
 | **Bucket** from outside, aimed inside | The player is the subject, the place of the fluid counts. |
 | **Dispenser** at a border | The dispenser's place is the subject. Asked at the block in front: water, lava and powder snow buckets, fire, bone meal, shulker boxes, boats, minecarts, armour stands, spawn eggs, TNT, wind charges, buckets with beings, and any item whose data (`dispense_behavior`, since 26.4) makes a dispenser place, light, change or create something (Soulshale's dispensers do not know this data yet, so nothing of it happens); shears, saddles and armour ask at the being. Players are dressed without being asked, it takes nothing from anybody. Arrows and potions from it carry its place as the subject. |
-| **Hopper** pulls or pushes over a border | The hopper's place is the subject, the container's place is asked with `chest-access`. If refused, nothing moves and the hopper **breaks** (`break-hoppers-on-denied-move`, on by default), so that it does not keep trying; not while the world is closed (2.7). Droppers and crafters that put something into a container count the same, but stay whole. Between two hoppers nobody can tell which one acts; it is refused if neither may. `ignore-hopper-item-move-events` switches this check off. |
+| **Hopper** pulls or pushes over a border | The hopper's place is the subject, the container's place is asked with `chest-access`. If refused, nothing moves and the hopper **breaks** (`break-hoppers-on-denied-move`, on by default), so that it does not keep trying; not while the world is closed (2.7). Droppers and crafters that put something into a container count the same, but stay whole. Between two hoppers the one that moves the item is asked. `ignore-hopper-item-move-events` switches this check off. |
 | **Container over a border** (double chest) | Asked at both halves, whichever half the hopper touches [T]. |
 | **Copper golem** carries items | The original does not hold it up: a golem and a chest outside empty a copper chest inside [T]. `strict.copper-golems` closes that (12.14). |
 | **Jukebox** under a chest changes its disc with one from the chest (26.4) | Not held up **[A]**, also over a border. `strict.jukeboxes` closes that (12.14). |
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
 | Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14); an item that has fallen into the hopper lies at the hopper's own place. |
-| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) lights none as soon as one block stays, because Soulshale does not say where it would **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
+| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) is asked again for each fire with the same subject, and lights none if none of its blocks breaks **[A]**. *Soulshale up to beta.38 does not name these fires.* So a TNT cannon outside breaks nothing inside, one inside works [T]. |
 | **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it. Players: `pvp`, if a player caused it. |
 | **Falling blocks** of every kind: sand, gravel, anvils, concrete powder, dripstone, sulfur spikes, icicles, scaffolding, the dragon egg | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it [T]. A block thrown by TNT or slime, or falling through an end portal, is the same case. |
 | **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button; at a block the shot flies on. |
 | **Wind charge** that bursts outside | Doors, trapdoors, buttons and beings inside are asked at their own place, not where it bursts. |
 | Projectile without a known shooter | Its place of launch is the subject. |
 | **Fire** spreads | The burning block's place is the subject. `fire-spread` at the place that would burn (`high-frequency-flags` needed). |
-| **Trees and huge mushrooms** | Only the blocks a subject may not place are left out. The subject is the sapling's place or, with bone meal, the player. *Waits until Soulshale names the blocks of a growing tree; until then a tree that could cross a border does not grow, section 22.* |
+| **Trees and huge mushrooms** | Only the blocks a subject may not place are left out. The subject is the sapling's place or, with bone meal, the player. If the sapling itself may not go, nothing grows. |
 | **Sponge** beside a border | Soaks up the water beyond it, too, as in the original [T]. `strict.sponges` closes that (12.14). |
-| **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Until Soulshale names the blocks: if a block the subject may not place lies within seven blocks to a side or below and eight above, nothing grows. |
+| **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Both halves of a tall plant grow or none, and so does a plant that gets higher, such as kelp or a dripleaf. If nothing may grow, a player keeps the bone meal. For a dispenser the block in front of it is the subject, because Soulshale does not name the dispenser. |
 | Ice under a player or a cold sulfur cube (26.4) | `frosted-ice-form` at the place of the ice; the cube counts by its place. |
-| Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. `strict.spreading` closes that (12.14). |
+| Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. `strict.spreading` closes that (12.14), except for the fruit of melons and pumpkins, whose stem Soulshale does not name. |
 | **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out, and walking into it pushes it **[A]** (`strict.pushing-vehicles`, 12.14). A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
 | **Player in a vehicle** at a border with `entry deny` | The vehicle stops at the border and the player gets off at the last permitted place. |
 | **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
 | **Cobwebs of somebody who dies with the effect "weaving"** | `block-place`; a player is asked as themselves. Soulshale up to beta.38 does not report them. |
 | **Mob that comes from outside** and changes blocks | Counts as a member of the place where it now stands; with `use-entity-origin` as one of the place where it was created. So a creeper that walked in destroys blocks, but not while it hunts a stranger; if it hunts a member, it does [T]. |
 | **Nether portal** | With `nether-portal-protection` (on): if arriving would make a new portal where the traveller may not build, the journey is refused. |
-| **Lightning** | `lightning` at the place: deny means no bolt; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. *Soulshale does not name the thrower yet; until then `mob-spawning` and `deny-spawn` decide whether the new being appears, and the old one stays if not.* |
+| **Lightning** | `lightning` at the place: deny means no bolt; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. *Soulshale does not say which bolt changed a being; until then `mob-spawning` and `deny-spawn` decide whether the new being appears, and the old one stays if not.* |
 | Leash across a border | Leading an animal out needs `interact` at the animal's place when leashing it; walking out with it afterwards is permitted **[A]**. |
 | **Item thrown over a border** | `item-drop` at the thrower's place, `item-pickup` at the taker's. |
 | Command blocks, other plugins, `/setblock`, `/fill` | Not held up. SoulEdit and others that ask Soulshale's protection service get an answer (17.1). |
@@ -427,7 +427,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Flag | Value | Default | Whom | Importance | What it does |
 |---|---|---|---|---|---|
 | `creeper-explosion` | state | allow | T | common | Creepers. |
-| `enderdragon-block-damage` | state | allow | T | rare | Dragon breaking blocks. *Waits for an event of Soulshale for blocks the dragon breaks.* |
+| `enderdragon-block-damage` | state | allow | T | rare | Dragon breaking blocks. Needs a Soulshale newer than beta.38. |
 | `ghast-fireball` | state | allow | T | common | Ghast fireballs and wither skulls. Not the small fire of blazes [RN 5.7.1]. |
 | `wither-damage` | state | allow | T | rare | Explosion and block breaking of the wither itself. |
 | `breeze-charge-explosion` | state | allow | T | rare | Wind charge of a breeze. Only in the release notes [RN 7.0.11]. |
@@ -778,7 +778,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `block-fireball-explosions`, `block-fireball-block-damage` | false | Ghast fireballs. | common |
 | `block-windcharge-explosions` | false | Wind charges. Only in the release notes [RN 7.0.13]. | rare |
 | `block-other-explosions` | false | All other explosions. | common |
-| `block-enderdragon-block-damage` | false | Waits for an event for blocks the dragon breaks. | common |
+| `block-enderdragon-block-damage` | false | The dragon breaks no blocks. Needs a Soulshale newer than beta.38. | common |
 | `block-enderdragon-portal-creation` | false | Waits for an event for the End's exit portal. | rare |
 | `anti-wolf-dumbness` | false | Tame wolves are not hurt by lava, fire, suffocation, falling, cactus. | rare |
 | `allow-tamed-spawns` | true | Beings somebody has tamed are spared by the rules about appearing [RN 5.9]. **[A]** | rare |
@@ -800,7 +800,7 @@ Both teleports obey `entry deny`, unlike the original, which only warns that the
 
 `disable-creature-trampling` and `disable-player-trampling` in each of the three, false, common.
 
-Soulshale beta.38 asks nobody when turtle eggs are trampled; its next version does, and the settings work then without a change here. Nothing in the game tramples sniffer eggs; the settings are there for the import and for what may come.
+Soulshale up to beta.38 asks nobody when turtle eggs are trampled; newer versions do. Nothing in the game tramples sniffer eggs; the settings are there for the import and for what may come.
 
 ### 12.9 `weather`
 
@@ -835,8 +835,8 @@ All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-fo
 | `set-parent-on-claim` | empty | Section 10. Only in the release notes [RN 7.0.7]. | rare |
 | `cancel-chat-without-recipients` | true | Section 8.6. | rare |
 | `nether-portal-protection` | true | Section 6. | common |
+| `edits-only-inside-regions` | off | `member`, `owner`: SoulEdit and other editing tools change blocks only in regions the player belongs to or owns. Section 18. | rare |
 | `location-flags-only-inside-regions` | false | Section 7.7. | rare |
-| `region-events` **S** | false | Ours: tells other plugins when players enter or leave regions (17.3). Needed only until Soulshale can say whether anybody listens. | rare |
 | `titles-always-use-default-times` | true | Section 8.2. | rare |
 | `uuid-migration.perform-on-next-start` **S** | false | As `/rg migrateuuid`, once at the next start. | rare |
 | `uuid-migration.keep-names-that-lack-uuids` **S** | true | Section 9.5. | rare |
@@ -887,7 +887,7 @@ By default SoulGuard lets through what the original lets through, also where tha
 | `strict.copper-golems` | A copper golem counts like a hopper that stands where it was built: it neither takes from nor fills a container this place may not reach. *Waits for an event of Soulshale.* | common |
 | `strict.jukeboxes` | A jukebox counts like a hopper for the chest above it. *Waits for an event of Soulshale.* | rare |
 | `strict.hoppers-taking-items` | A hopper or hopper minecart takes up items lying around only where its place may open containers. | rare |
-| `strict.spreading` | Grass, mycelium, vines, mushrooms and sculk do not grow over a border. *Waits until Soulshale names the source.* | rare |
+| `strict.spreading` | Grass, mycelium, vines, mushrooms and sculk do not grow over a border: where they grow from counts like a stranger from there. Needs a Soulshale newer than beta.38. | rare |
 | `strict.pushing-vehicles` | Walking into a boat or minecart moves it only if one may ride it. | rare |
 | `strict.trading` | Trading with a villager is asked with `interact`. | rare |
 | `strict.lighting-creepers` | Lighting a creeper is asked like lighting a fire. | rare |
@@ -939,7 +939,7 @@ With `build-permission-nodes.enable`, everything needs a permission, independent
 
 - **A deed can be two** **[A]**: flint and steel needs `item.use.flint_and_steel` and `block.place.fire`, a bucket `item.use.lava_bucket` and `block.place.lava`, a boat `item.use.oak_boat` and `entity.place.oak_boat`.
 - **Not asked** **[A]**: explosions, picking up and dropping items, pushing boats and minecarts, and everything no player does.
-- **Answers are kept** per player and permission for `keep-answers-ms`, 3 seconds by default, because breaking blocks asks often. Soulshale beta.38 does not say when a plugin for permissions changes something. `/soulguard flushstates` and leaving forget them at once. At most 128 answers per player, 1 KB, and only for players who were asked anything.
+- **Answers are kept** per player and permission for `keep-answers-ms`, 3 seconds by default, because breaking blocks asks often. A change Soulshale tells about, `/soulguard flushstates` and leaving forget them at once. At most 128 answers per player, 1 KB, and only for players who were asked anything.
 - Switched off, no handler wakes for it.
 
 ## 15. Host keys and operator security
@@ -997,12 +997,12 @@ SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no know
 | `may` INTERACT | as `use` with `interact`. The question does not say what the block is, so contents are protected only by our own handling |
 | `may` DAMAGE | as an attack on this being; SoulGuard knows players, everything else counts as a peaceful being, because the question does not say more |
 | `may` ENTER | the flag `entry`; `exit` is not part of it, because the question does not say where the player comes from |
-| `may_area` (agreed, not there yet; the answer is ready) | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block; section 18 |
+| `may_area` | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block. It comes from editing tools, which may be allowed less than hands; section 18 |
 
 - With bypass, `pvp` excepted: allowed.
 - Where no region decides and the world is not protected, SoulGuard **abstains**, so that other protection plugins are asked. A region with `passthrough` decides nothing either.
 - Priority `High`. As "allowed" ends the question at the server, the highest priority stays free for plugins that only refuse.
-- Without any region SoulGuard is no provider, so whoever asks costs nothing.
+- Without any region SoulGuard is no provider, so whoever asks costs nothing. With `regions.edits-only-inside-regions` it is one all the same.
 - Without a player (a machine, a plugin): abstains outside regions, refuses inside, like an unknown subject.
 - Refuses everything in a closed world (2.7).
 - Every answer is possible from any thread and sees a consistent state of the regions.
@@ -1022,7 +1022,7 @@ Custom Soulshale events with short text in lines `key=value`:
 | `soulguard:crossed` | afterwards; not on joining and leaving the server |
 | `soulguard:pvp` | PvP refused, which a listener may permit after all, as in the original [D-E] |
 
-Entering and leaving is told only with `regions.region-events = true`. A plugin cannot find out yet whether anybody listens to its events, and following every player without a listener would cost time for nothing. Once Soulshale can say so, the setting goes away.
+Players are followed for these two events only while another plugin listens to one of them.
 
 ### 17.4 Service for plugins (later)
 
@@ -1038,7 +1038,11 @@ The first version already keeps flags in one list with one entry each, so that t
 - SoulEdit asks the protection contract for every edit, also for undo and redo; blocks outside the allowed area stay as they are. `souledit.bypass.regions` on its side skips the question; our bypass permission answers "allowed". Either is enough.
 - `block-break`, `block-place`, `build`, `passthrough`, membership and priority count for edits. Blacklist and build permissions do not (they would need a question per block and kind) **[A]**.
 - `may_area` is asked with a player, a box and the action. Where no region touches the box, SoulGuard answers at once for the whole box; otherwise it applies the regions in order of rank and fills the bits. Every shape and overlap can be expressed that way, so the agreed form is enough.
-- **`//wea`, `//wer`** (show the area one may edit; switch the restriction): commands of SoulEdit that SoulGuard answers, once `may_area` exists. FastAsyncWorldEdit can also limit players to regions they own or belong to, so that they may not edit the wilderness. As a setting `regions.edits-only-inside-regions = off | member | owner`, off by default: only `may_area` answers differ. *Later, with `may_area`.*
+- **Edits only inside regions:** FastAsyncWorldEdit can limit players to regions they own or belong to, so that they do not edit the wilderness. Here that is the setting `regions.edits-only-inside-regions` with `off`, `member` or `owner`, `off` by default, because WorldGuard with WorldEdit alone has no such limit. It can differ per world. A block may be changed if hands may change it **and** the player is a member (an owner always is one) or, with `owner`, an owner of at least one region there, also through a parent. `__global__` does not count, since it is no place. A region with `passthrough` counts, if the player belongs to it. Only `may_area` answers differ; what players do by hand stays as it is. Questions without a player are not limited.
+- **The flag `worldedit`** ([extra flags](extra-flags.md#26-the-world)) is asked last. It only takes away: `allow` permits nothing that `build` or the limit refuse.
+- **Who passes:** `soulguard.region.bypass.<world>` lifts all three (regions, limit, flag), `soulguard.worldedit.bypass` only the flag; `/rg bypass` switches both off. On SoulEdit's side `souledit.bypass.regions` skips the question. Either side is enough, so an operator who wants to feel the limit switches off both, with `/rg bypass` and `//wea`.
+- **`//wea`** (switch the limit off and on for oneself) and **`//wer`** (select the region one may edit) are commands of SoulEdit. `//wea` counts for the player until they leave, for every protection plugin. For `//wer` SoulEdit asks each plugin that answers the protection contract, the one that decides first before the others, for its placeholder `edit_region`; SoulGuard answers with the highest region at the player that they belong to as the setting wants it (`member` while it is off), as a box or polygon.
+- **Beside SoulPlots or another protection plugin** nobody comes first by name: the priorities of the contract count. Where SoulGuard refuses, nobody else can permit. With the limit SoulGuard refuses everywhere outside of its regions, so also on plots: whoever wants edits on plots sets it only for the worlds without them.
 
 **Without SoulEdit**
 
@@ -1078,21 +1082,20 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Changes take effect with the next action.** The original keeps answers for one or two seconds [D-S]. | We need no such store; it would only cost memory. |
 | **Works without SoulEdit**, with `-b` for the box. The original needs WorldEdit to start. | Two plugins of ours should not depend on each other; Soulshale treats a missing required plugin as a failure to load. |
 | **`/soulguard why` in place of `/wg debug test…`:** explains SoulGuard's own decision, does not play out an event and does not name other plugins. | Soulshale has no way to play out an event. The original's test can also really set off actions of other plugins, as its documentation warns. |
-| **Answers for build permissions are kept for a few seconds** (14), adjustable. | Speed; Soulshale does not say yet when a plugin for permissions changes something. |
+| **Answers for build permissions are kept for a few seconds** (14), adjustable. | Speed. A change is noticed at once if the plugin for permissions tells Soulshale. |
 | **No `/wg profile`, no upload of reports.** | The server has its own measuring tools; data of a server should not go to a public site. |
 | **Settings without meaning here** (12.12). | Soulshale. |
 | **`vine-like-rope-ladders` and `allow-portal-anywhere` work.** With the original they change nothing on Minecraft 26.3 (21, row 30). | They do what its documentation says; both are off by default. |
-| **While `/stoplag` holds, fences, walls and panes still join** and other blocks take the shape their neighbours give them. | Soulshale has no event for it. It changes nothing but looks. |
 | **While `/stoplag` holds, beings still come through portals.** | Refused on the way, a tame animal would be lost. |
 | **`strict`** (12.14): switches that close gaps the original leaves open, all off. | Addition; changes nothing until switched on. |
 | **`/ tp` with spaces counts as `/tp`** for `blocked-cmds` (8.6). | The original lets it through, which nobody can rely on. |
 | **Edits in bulk** (SoulEdit and others) are checked through the protection contract, with regions but without blacklist and build permissions. | Speed: a question per block and kind would undo the gain. |
+| **The limit to own regions is a setting of SoulGuard,** `regions.edits-only-inside-regions`, and off by default. FastAsyncWorldEdit has it on its own side, on by default and with one permission per protection plugin. | Only the protection plugin knows its regions, and one answer serves every editing tool. With plain WorldEdit and WorldGuard there is no limit. |
 | **Conflicts the original leaves open** (same priority, different texts) are decided in a fixed way (4.6). | The result does not depend on the order in memory. |
 | **Claims with a polygon** count exactly. The original warns that they are not fully supported. | Otherwise claims could overlap other people's regions. |
 | **`/soulguard` and `/rg bypass` cannot be blocked** by `blocked-cmds` for those who may use them. | Admins could lock themselves out with `allowed-cmds`. |
 | **Teleports against suffocation and the void obey `entry deny`.** | The original warns that they let players past barriers. |
 | **Hoppers do not break while a world is closed** (2.7). | Players would lose their machines because of a slow disk or a damaged file. |
-| **Entering and leaving is told to other plugins only with `regions.region-events`** (17.3). | Speed: a plugin cannot find out whether anybody listens. |
 | **Switches inside the value of `/rg flag` are text** (2.2). | A greeting may contain `-e` or `-w` without quotes. |
 | **Limits:** 255 characters per name, 4,096 entries per list, 1,024 people per region **[A]**, 100,000 regions per world. | Memory; adjustable. |
 
@@ -1170,22 +1173,18 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 |---|---|---|
 | Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
 | Service for plugins, flags of other plugins (17.4) | **later, planned in section 14 of the architecture** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
-| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **later, as soon as `may_area` is there** | Waits for Soulshale. |
+| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there, with the first Soulshale after beta.38** | Needs `may_area`. |
 | `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
-| `enderdragon-block-damage`, `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | Neither has an event today. The flag can be set already; the answer says that it does nothing yet. |
+| `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | It has none today. |
 | `gameplay.disable-conduit-effects` | **as soon as Soulshale names the cause** | It reports the effect of a conduit as that of a beacon. The setting is there and off by default. |
 | `chorus-fruit-teleport` | **later, as soon as Soulshale has the event** | Eating chorus fruit reports no teleport today. The flag can be set already; the answer says that it does nothing yet. |
-| `strict.copper-golems`, `strict.jukeboxes`, `strict.spreading` (12.14) | **later, as soon as Soulshale has the event or names the source** | Golems and jukeboxes move items without any event; plants name only where they grow to. All three are off by default, so nothing the original offers is missing. |
-| A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |
-| Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
+| `strict.copper-golems`, `strict.jukeboxes` (12.14) | **later, as soon as Soulshale has the event** | Golems and jukeboxes move items without any event. Both are off by default, so nothing the original offers is missing. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
 | MySQL for regions and blacklist log | **left out for good** | Section 20. |
 | `/wg profile`, `stopprofile`, upload of reports | **left out for good** | Section 20. |
 | Infinite stacks, traces of unknown causes, pretended players, `emit-block-use-at-feet`, `use-creature-spawn-event`, statistics | **left out for good** | Make no sense on Soulshale (12.12). |
-
-About the trees until Soulshale names their blocks: SoulGuard knows the sapling's kind and thus the largest box its tree can take. If this box touches a region the sapling's place is not a member of, the tree does not grow. That refuses some trees that would have fitted, but never lets one through. This is a stricter answer, not a workaround: it needs no knowledge about how Soulshale builds trees except the greatest size of each kind.
 
 ## 23. Licence
 
@@ -1261,6 +1260,7 @@ The original was tried on a test server; section 21 has the results.
 | `soulguard.god.override-regions` | stay invincible where `invincible` is deny |
 | `soulguard.auto-invincible` | section 8.4 |
 | `soulguard.override.potions`, `soulguard.override.lighter` | use what the settings forbid |
+| `soulguard.worldedit.bypass` | edit with tools where the flag `worldedit` is deny, section 18 |
 | `soulguard.build.…` | section 14, later |
 | *gone:* `chest-protection.override`, `override.infinite-stack`, `stack.illegitimate`, `report.pastebin`, `profile`, `region.migratedb`, `debug.event` | belong to things that do not exist here |
 

@@ -59,6 +59,7 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Frameless
             | Topic::Halt
             | Topic::Chat
+            | Topic::ChatLine
             | Topic::Command
             | Topic::Operator
             | Topic::Respawn
@@ -73,6 +74,8 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Breathe
             | Topic::Weather
             | Topic::Joining
+            // Whoever dies then drops what they have; refused, they would not die at all.
+            | Topic::Dying
             | Topic::Deaths
             | Topic::Board
             | Topic::Appear

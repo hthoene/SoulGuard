@@ -332,6 +332,21 @@ impl Worlds {
         });
     }
 
+    /// Belongs behind each change of who hears our events: follows players only while somebody
+    /// hears who comes into regions and leaves them.
+    pub fn count_listeners(&self) {
+        // Without a change nobody has to wake or rest.
+        let _ = self.shared.state.change(&self.shared.handlers, |view| {
+            let has_listeners = self.shared.events.has_listeners();
+            if view.has_listeners == has_listeners {
+                return Err(());
+            }
+            let mut next = view.clone();
+            next.has_listeners = has_listeners;
+            Ok((next, ()))
+        });
+    }
+
     /// Belongs behind each change of who has god mode: `has_gods` looks whether anybody has it.
     pub fn count_gods(&self, has_gods: impl Fn() -> bool) {
         // Without a change nobody has to wake or rest.
@@ -691,10 +706,11 @@ impl Shared {
             problems.extend(wrong);
             worlds.push((name, settings, blacklist, shown));
         }
-        if !problems.is_empty() {
+        if !problems.iter().all(Problem::is_notice) {
             renewed.problems = problems;
             return renewed;
         }
+        renewed.notes = problems;
         let notes = &mut renewed.notes;
         let blocks = Self::find_blocks(&server, settings::FILE, notes);
         let server = Read {

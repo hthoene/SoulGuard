@@ -498,7 +498,7 @@ class Doors(Ways):
         self.config = next(plugins.rglob("config.toml"))
         self.server.stop()
         install(plugins)
-        self.config.write_text(SETTINGS + "regions.region-events = true\n")
+        self.config.write_text(SETTINGS)
         world = self.config.parent / "worlds/world"
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(DOORS)
@@ -1293,7 +1293,10 @@ class Items(Trial):
         def launches(begin, end):
             self.stand(begin + 5.5)
             self.holds("trident[enchantments={riptide:3}]")
+            start = len(self.ben.heard)
             told = self.told("use main")[0]
+            if begin == OFF:
+                self.check("idle" in self.ben.heard[start:], "a refused trident does not stay drawn on the client")
             time.sleep(0.8)
             if begin != end:
                 self.stand(end + 5.5)

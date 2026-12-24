@@ -449,6 +449,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.slay.other` | operators | `/slay` for other players. |
 | `soulguard.stack` | operators | `/stack`, `/soulguard stack` |
 | `soulguard.version` | operators | `/soulguard version` |
+| `soulguard.worldedit.bypass` | operators | Changing blocks with SoulEdit and other editing tools where the flag `worldedit` is deny. `/rg bypass` switches it off and on as well. |
 
 ## Flags
 
@@ -485,7 +486,7 @@ regions.
 | `use-dripleaf` | `allow`, `deny` | members | Tilting big dripleaves. |
 | `wind-charge-burst` | `allow`, `deny` | members | The burst of a thrown wind charge. |
 | `creeper-explosion` | `allow`, `deny` | `allow` | Explosions of creepers. |
-| `enderdragon-block-damage` | `allow`, `deny` | `allow` | The dragon breaking blocks. **Does nothing yet:** Soulshale does not tell plugins about it. |
+| `enderdragon-block-damage` | `allow`, `deny` | `allow` | The dragon breaking blocks. |
 | `ghast-fireball` | `allow`, `deny` | `allow` | Fireballs of ghasts and wither skulls. |
 | `wither-damage` | `allow`, `deny` | `allow` | The explosion of the wither itself and the blocks it breaks. |
 | `breeze-charge-explosion` | `allow`, `deny` | `allow` | Wind charges of breezes. |
@@ -570,6 +571,8 @@ regions.
 | `chunk-unload` | `allow`, `deny` | `allow` | Whether the chunks of the region may be unloaded; deny keeps them loaded as long as the server runs. |
 | `item-durability` | `allow`, `deny` | `allow` | Wear of tools, weapons and armour. |
 | `lightning-damage` | `allow`, `deny` | `allow` | Damage to players by lightning. |
+| `keep-inventory` | `true`, `false` | none | True: whoever dies here keeps their items. False: they drop, whatever the game rule says. |
+| `keep-exp` | `true`, `false` | none | The same for experience. |
 | `godmode` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
 | `teleport-on-entry` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever enters is teleported. |
 | `teleport-on-exit` | `here`, `x,y,z` or `world,x,y,z` | none | Where whoever leaves is teleported. |
@@ -591,6 +594,8 @@ regions.
 | `walk-speed` | a number | none | How fast one walks inside; the game's own speed is 0.2. |
 | `fly-speed` | a number | none | How fast one flies inside; the game's own speed is 0.1. |
 | `glide` | `allow`, `deny`, `force` | none | Deny: elytra do not work. Force: whoever is in the air glides, without elytra too. |
+| `chat-prefix` | a text | none | Stands before the chat lines of whoever is inside, before their name. |
+| `chat-suffix` | a text | none | Stands behind them. |
 | `give-effects` | `<effect> [strength] [particles]`, several with commas between them; strength 0 is level I | none | Status effects one has while inside. |
 | `blocked-effects` | status effects, with commas | none | Status effects that do not work inside. |
 | `allow-block-place` | blocks and tags such as `#logs`, with commas | none | Blocks players may place although `build` or `block-place` say no. |
@@ -605,6 +610,7 @@ regions.
 | `permit-workbenches` | `ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER`, with commas | none | Workstations that do **not** open, in spite of its name. |
 | `inventory-craft` | `allow`, `deny` | `allow` | Crafting in the inventory. |
 | `chambered-enderpearl` | `allow`, `deny` | `allow` | Deny: ender pearls thrown before entering vanish on entering. |
+| `worldedit` | `allow`, `deny` | `allow` | Deny: SoulEdit and other editing tools change nothing here, for members either. |
 
 ## Settings
 
@@ -723,6 +729,7 @@ What mobs do in the whole world. In single regions flags do the same.
 | `block-wither-skull-block-damage` | `false` | Whether they explode without breaking blocks. |
 | `block-fireball-explosions` | `false` | Whether the fireballs of ghasts do not explode. |
 | `block-fireball-block-damage` | `false` | Whether they explode without breaking blocks. |
+| `block-enderdragon-block-damage` | `false` | Whether the ender dragon breaks no blocks where it flies. |
 | `block-windcharge-explosions` | `false` | Whether wind charges do not burst. |
 | `block-other-explosions` | `false` | Whether nothing else explodes either: beds, respawn anchors, end crystals and what other plugins let explode. |
 | `disable-enderman-griefing` | `false` | Whether endermen neither take blocks nor put them down. |
@@ -856,7 +863,7 @@ Permissions for everything players place, break, use and hurt, whether a region 
 |---|---|---|
 | `enable` | `false` | Whether players need them. Operators have all of them. |
 | `deny-message` | `""` | What somebody reads who lacks one. It can have colours such as &e, and %what%, %name% and %world%. "": SoulGuard's own text, which names the block, being or item. |
-| `keep-answers-ms` | `3000` | For how many thousandths of a second the answer for a player is kept. A change in a plugin for permissions counts after this at the latest. 0: it is asked for every time. |
+| `keep-answers-ms` | `3000` | For how many thousandths of a second the answer for a player is kept. A change in a plugin for permissions counts at once if the plugin tells of it, otherwise after this at the latest. 0: it is asked for every time. |
 
 ### `[regions]`
 
@@ -872,7 +879,7 @@ Permissions for everything players place, break, use and hurt, whether a region 
 | `invincibility-removes-mobs` | `false` | Whether a mob that attacks somebody who cannot be hurt because of the flag invincible disappears. |
 | `use-entity-origin` | `false` | Whether mobs belong to the regions of the place where they came into the world. Otherwise it is the place where they are, so one that walks into a region counts as a member. |
 | `nether-portal-protection` | `true` | Whether nobody comes through a nether portal who would make a new one where they may not build. |
-| `region-events` | `false` | Whether SoulGuard tells other plugins when players come into regions and leave them, with the events soulguard:cross and soulguard:crossed. Following every player costs a little time, so switch it on only if one of your plugins wants it. |
+| `edits-only-inside-regions` | `"off"` | Whether players change blocks with SoulEdit and other editing tools only inside regions: "off" (also where no region is), "member" (only in regions they are a member or an owner of) or "owner" (only in their own). What they do by hand stays as it is. |
 | `location-flags-only-inside-regions` | `false` | Whether the places of the flags spawn and teleport must lie in their region. Whoever has soulguard.region.locationoverride may set others all the same. |
 | `cancel-chat-without-recipients` | `true` | Whether a chat message that nobody is left to receive, because of the flag receive-chat, is not sent at all. Otherwise the console and other plugins still get it. |
 | `titles-always-use-default-times` | `true` | Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they keep the times another plugin has set last. |
@@ -903,7 +910,7 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `hoppers-taking-items` | `false` | Whether hoppers and hopper minecarts take up items lying around only where the place they stand at may open containers. |
 | `copper-golems` | `false` | Whether a copper golem carries items like a hopper that stands where the golem was built. Does nothing yet: Soulshale does not tell when a golem carries something. |
 | `jukeboxes` | `false` | Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing yet: Soulshale does not tell when it does. |
-| `spreading` | `false` | Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border. Does nothing yet: Soulshale does not tell where they come from. |
+| `spreading` | `false` | Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region takes only what comes from a place that belongs to it. |
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |
 | `pushing-vehicles` | `false` | Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride. |
 | `limit-added-owners` | `false` | Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number. |

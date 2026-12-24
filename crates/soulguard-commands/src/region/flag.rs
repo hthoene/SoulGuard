@@ -494,7 +494,7 @@ mod tests {
         assert_eq!(advice("__global__ pvp deny -g nonmembers"), 1);
         assert_eq!(advice("inn leaf-decay deny -g members"), 1);
         assert_eq!(advice("inn lava-flow deny"), 1);
-        assert_eq!(advice("inn enderdragon-block-damage deny"), 1);
+        assert_eq!(advice("inn chorus-fruit-teleport deny"), 1);
         assert_eq!(advice("inn chest-access deny"), 0);
         assert_eq!(advice("inn blocked-cmds tp,minecraft:msg,home a:b"), 1);
         town.settings(|settings| settings.regions.high_frequency_flags = true);

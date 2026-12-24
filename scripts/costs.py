@@ -31,7 +31,7 @@ def regions():
     """Four layers of stripes where the machines are, everything else far away and at random."""
     box = "type: cuboid, min: {{x: {}, y: {}, z: {}}}, max: {{x: {}, y: {}, z: {}}}".format
     lines = ["regions:\n"]
-    flags = "flags: {build: allow, water-flow: allow, tnt: allow, other-explosion: allow}"
+    flags = "flags: {build: allow, water-flow: allow, tnt: allow, other-explosion: allow, grass-growth: allow}"
     for layer in range(4):
         for number, x in enumerate(range(LOW - 1, HIGH, 3)):
             lines.append(f"  s{layer}-{number}: {{{box(x, -64, LOW, x + 2, 99, HIGH)}, priority: {layer}, {flags}}}\n")
@@ -112,6 +112,16 @@ class Fluids(Machines):
             self.sprint(40)
 
 
+class Spreading(Machines):
+    """Grass grows over dirt, across a border every three blocks."""
+
+    def work(self):
+        self.run(f"fill 64 {Y} 0 126 {Y} 31 dirt", *(f"fill {x} {Y} 0 {x} {Y} 31 grass_block" for x in range(64, 127, 3)),
+                 "gamerule random_tick_speed 600")
+        self.sprint(20)
+        self.run("gamerule random_tick_speed 0", f"fill 64 {Y} 0 126 {Y} 31 air")
+
+
 class Explosions(Machines):
     """Of about 1,000 blocks each."""
 
@@ -166,7 +176,7 @@ class Walkers(Machines):
             count -= word in line
 
 
-KINDS = {"hoppers": Hoppers, "pistons": Pistons, "fluids": Fluids, "explosions": Explosions, "walkers": Walkers}
+KINDS = {"hoppers": Hoppers, "pistons": Pistons, "fluids": Fluids, "spreading": Spreading, "explosions": Explosions, "walkers": Walkers}
 
 
 class Count:

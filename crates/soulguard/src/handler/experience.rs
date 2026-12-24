@@ -7,8 +7,8 @@ use soulkit::pos::BlockPos;
 use soulkit_server::sdk::abi::entities::xp_orb_reason;
 use soulkit_server::sdk::abi::events::spawn_reason;
 use soulkit_server::sdk::event::{
-    BlockBreak, EntityDrops, EntitySpawn, EntitySpawnEvent, Event as _, FurnaceExtract, PlayerFish,
-    action::ExpBottle,
+    BlockBreak, BlockExp, EntityDrops, EntitySpawn, EntitySpawnEvent, Event as _, FurnaceExtract,
+    PlayerFish, action::ExpBottle,
 };
 use soulkit_server::sdk::{Ctx, Result, Uuid, WorldHandle, abi};
 use soulkit_server::worlds;
@@ -33,6 +33,13 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
             && let Ok(at) = ctx.entity(event.player()).location()
             && is_none(plugin, at.world, block(event.pos()), event.player())
         {
+            event.set_experience(0);
+        }
+    })?;
+    // Grindstones, broken furnaces and results a number key takes.
+    handlers.add::<BlockExp>(Topic::Experience, |plugin, _, event| {
+        let at = block(event.pos());
+        if event.experience() > 0 && is_none(plugin, event.world(), at, event.player()) {
             event.set_experience(0);
         }
     })?;
@@ -62,10 +69,9 @@ fn orb(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
     };
     let who = orb.xp_orb_trigger().ok().flatten().unwrap_or(Uuid::NIL);
     let is_asked = match u32::try_from(reason).unwrap_or(xp_orb_reason::UNKNOWN) {
-        xp_orb_reason::BREED | xp_orb_reason::VILLAGER_TRADE | xp_orb_reason::GRINDSTONE => true,
-        // With a player BLOCK_BREAK or FURNACE_EXTRACT has asked, which names the furnace: its orb
-        // appears at the player.
-        xp_orb_reason::BLOCK_BREAK | xp_orb_reason::FURNACE => who.is_nil(),
+        xp_orb_reason::BREED | xp_orb_reason::VILLAGER_TRADE => true,
+        // With a player BLOCK_BREAK has asked.
+        xp_orb_reason::BLOCK_BREAK => who.is_nil(),
         _ => false,
     };
     if !is_asked {

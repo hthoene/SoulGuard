@@ -49,6 +49,7 @@ SoulGuard does not read `worldguard.*`. **Put `soulguard` in place of `worldguar
 | `worldguard.region.list`, `worldguard.region.list.own` | `soulguard.region.list`, `soulguard.region.list.own` |
 | `worldguard.region.flag.regions.<region>` with `worldguard.region.flag.flags.<flag>.<value>.<region>` | `soulguard.region.flag.regions.<region>` with `soulguard.region.flag.flags.<flag>.<value>.<region>` |
 | `worldguard.region.bypass.<world>` | `soulguard.region.bypass.<world>` |
+| `worldguardextraflagsplus.worldedit.bypass` | `soulguard.worldedit.bypass` |
 | `worldguard.region.teleportcenter.<region>`, `worldguard.region.locationoverride.<region>` | `soulguard.region.teleportcenter.<region>`, `soulguard.region.locationoverride.<region>` |
 | `worldguard.god`, `heal`, `slay`, each also with `.other`; `worldguard.stack` | `soulguard.god` and so on |
 | `worldguard.god.override-regions`, `worldguard.auto-invincible` | `soulguard.god.override-regions`, `soulguard.auto-invincible` |
@@ -80,7 +81,7 @@ They have the same sections and names, but stand in `config.toml` instead of `co
 | `blacklist.logging.file.open-files` | none: a file is open only while something is written into it |
 | `blacklist.logging.file.path` | the same name, but counted from `plugins/soulguard` on; by default `logs/%Y-%m-%d.log` |
 
-New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
+New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors` and `strict`: [reference](reference.md#settings).
 
 ## What is different
 
@@ -108,7 +109,6 @@ Everything else is meant to work as you know it. If something does not, please [
 | `on-acquire` refuses an item where it comes from, and takes away none a player has already | loss of data |
 | At most 255 characters in a name, 4,096 entries in a list, 1,024 people in a region and 100,000 regions in a world | memory |
 | `physics.vine-like-rope-ladders` and `physics.allow-portal-anywhere` work again. With WorldGuard 7.0.22 they change nothing on Minecraft 26.3 | look whether they are on in your old `config.yml`: the import takes them over |
-| While `/stoplag` holds, fences and walls still join | Soulshale has no event for it |
 | `strict`: switches for gaps WorldGuard leaves open, all off | [stricter protection](stricter.md) |
 
 The [specification](specification.md#20-differences-from-the-original) has all of it in detail.
@@ -118,5 +118,5 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 | What | State |
 |---|---|
 | `/locate` | waits for Soulshale: a compass for a single player |
-| Some flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode`, `chunk-unload`, all flags for commands, teleports and sounds, those for flying, speeds, gliding and effects (`fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects`), those for who may enter (`entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit`), the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), and those for items and crafting (`deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl`) are there, and `/soulguard import` reads `config-wgefp.yml` |
+| Some flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode`, `chunk-unload`, `worldedit`, all flags for commands, teleports and sounds, those for flying, speeds, gliding and effects (`fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects`), those for who may enter (`entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit`), the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), and those for items and crafting (`deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl`) are there, and `/soulguard import` reads `config-wgefp.yml` |
 | Some flags and settings that wait for Soulshale | [known gaps](stricter.md#known-gaps). You can set them already; the console and `/rg flag` say that they do nothing yet |

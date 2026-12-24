@@ -53,8 +53,12 @@ def dragon(t):
     def come(stage):
         stage.summon("ender_dragon", 3, 2, 0, "DragonPhase:0")
 
-    t.both("a dragon breaks blocks", ["unless block ~3 ~2 ~ glass"], ["fill ~1 ~1 ~-2 ~5 ~4 ~2 glass"], come, inside=True, wait=5,
-           why="(known gap: Soulshale has no event for the dragon's blocks)")
+    # It belongs to the place where it is.
+    glass = ["fill ~1 ~1 ~-2 ~5 ~4 ~2 glass"]
+    t.both("a dragon breaks blocks", ["unless block ~3 ~2 ~ glass"], glass, come, inside=True, wait=5)
+    t.flag(enderdragon_block_damage="deny")
+    t.both("a dragon, flag denies", ["unless block ~3 ~2 ~ glass"], glass, come, wait=5)
+    t.flag(enderdragon_block_damage=None)
 
 
 @case("lingering potion")

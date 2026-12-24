@@ -29,6 +29,7 @@ regions.use-entity-origin = true
 strict.double-chests = true
 strict.spawn-eggs-on-fluids = true
 strict.sponges = true
+strict.spreading = true
 strict.hoppers-taking-items = true
 strict.copper-golems = true
 strict.pushing-vehicles = true

@@ -23,6 +23,8 @@ pub struct Asked<'a> {
     pub identity: &'a dyn Identity,
     /// The name of a player by UUID, if it is known without waiting.
     pub name_of: &'a dyn Fn(u128) -> Option<String>,
+    /// The id of the world at the server.
+    pub world_id: &'a dyn Fn() -> Option<String>,
     /// Whether regions do not hold the player up here. Asked only where they would.
     pub passes: &'a dyn Fn() -> bool,
     /// How many regions of this world the player owns. [`Asked::count`] finds out.
@@ -42,6 +44,7 @@ const ALL: &[(&str, Read)] = &[
     ("can_build", |asked| {
         (asked.may_build() || (asked.passes)()).to_string()
     }),
+    ("edit_region", edit_region),
     ("region_count", |asked| (asked.count)().to_string()),
 ];
 
@@ -141,6 +144,19 @@ fn names(asked: &Asked<'_>) -> Vec<String> {
         .collect()
 }
 
+/// The highest region here that the player may change with editing tools because they belong to it,
+/// written as a selection. With this name `//wer` of SoulEdit asks every plugin that protects.
+fn edit_region(asked: &Asked<'_>) -> String {
+    let (world, acting) = (asked.world(), Acting::player(asked.player, asked.identity));
+    let (set, needs) = (&world.regions, world.tools_need());
+    let is_own = |region| acting.standing(set, region) >= needs.unwrap_or(Standing::Member);
+    let mut here = set.containing(asked.block()).into_iter();
+    let own = here.find(|&region| is_own(region));
+    let shape = own.and_then(|region| Some(&set.get(region)?.shape));
+    let selection = shape.and_then(|shape| shape.selection(&(asked.world_id)()?));
+    selection.map(|area| area.to_string()).unwrap_or_default()
+}
+
 /// The people of the highest region here.
 fn people(asked: &Asked<'_>, of: fn(&Region) -> &People) -> String {
     let set = &asked.world().regions;
@@ -234,6 +250,7 @@ mod tests {
                 player,
                 identity: &Nobody,
                 name_of: &|player| (player == ANNA).then(|| "Anna".to_owned()),
+                world_id: &|| Some("minecraft:overworld".to_owned()),
                 passes: &|| false,
                 count: &|| Asked::count(&world, player, &Nobody),
             };
@@ -252,6 +269,20 @@ mod tests {
             (BEN, 20, "can_build", "true"),
             (ANNA, 5, "region_count", "2"),
             (BEN, 5, "region_count", "0"),
+            (
+                ANNA,
+                5,
+                "edit_region",
+                "cuboid minecraft:overworld 5,0,0 7,99,9",
+            ),
+            (
+                ANNA,
+                1,
+                "edit_region",
+                "cuboid minecraft:overworld 0,0,0 9,99,9",
+            ),
+            (ANNA, 20, "edit_region", ""),
+            (BEN, 5, "edit_region", ""),
             (BEN, 5, "flag_greeting", "Hi"),
             (BEN, 1, "flag_greeting", ""),
             (BEN, 5, "flag_pvp", "deny"),
@@ -311,6 +342,7 @@ mod tests {
                 player,
                 identity: &Nobody,
                 name_of: &|_| None,
+                world_id: &|| None,
                 passes: &|| false,
                 count: &|| 0,
             };

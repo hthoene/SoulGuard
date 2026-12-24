@@ -42,11 +42,13 @@ This works from any thread. It asks whichever protection plugins there are, and 
 | `Damage` | as if the player hit this being at this place: `pvp` for a player who is online, `damage-animals` for everything else, because the question does not name its kind. The place of the attacker is not part of the question; ask for it as well if `pvp` is to count there |
 | `Enter` | the flag `entry`, and who may enter by permission, placeholder and number of players ([extra flags](extra-flags.md#29-who-may-enter)). A level of experience is not part of it, because the server tells it only where the player ticks; the step itself asks for it. The question does not say where the player comes from, so `exit` is not part of it |
 
+**For many blocks at once** ask `services::may_area` with a box and `AreaAction::Edit`, also when an edit is small. It is much faster, and only there SoulGuard applies what holds for editing tools and not for hands: the setting `regions.edits-only-inside-regions` and the flag `worldedit`. `may` knows neither.
+
 - **Without a player** (`None`) the question is about nobody known, who is a stranger in every region.
 - **With the bypass** of a player (`soulguard.region.bypass.<world>`) everything is allowed, except fighting where `pvp` is deny.
 - **Yes and no opinion.** In a region that permits it SoulGuard answers `Allow`, and the server asks nobody else. Where no region decides, it answers `Abstain`, and the next protection plugin is asked. SoulGuard has the priority `High`: a plugin that only ever refuses can stand above it with `Highest`.
 - **In a world whose regions cannot be read** everything is refused.
-- **Without any region** SoulGuard is not registered at all, so nobody has to ask.
+- **Without any region** SoulGuard is not registered at all, so nobody has to ask, unless `regions.edits-only-inside-regions` is set.
 
 ## Placeholders
 
@@ -59,6 +61,7 @@ This works from any thread. It asks whichever protection plugins there are, and 
 | `%soulguard_owners%`, `%soulguard_members%` | the people of the first region: names, UUIDs where the name is not known, `g:<permission group>` |
 | `%soulguard_can_build%` | `true` or `false`, the bypass included |
 | `%soulguard_flag_<flag>%` | what the flag comes to for the player here, its default included: `%soulguard_flag_pvp%`, `%soulguard_flag_greeting%`. `_` and `-` are the same in its name |
+| `%soulguard_edit_region%` | the first region here that the player belongs to, as a selection: `cuboid <world> x,y,z x,y,z` or `poly2d <world> min-y max-y x,z x,z …`. With `edits-only-inside-regions = "owner"` they have to own it. SoulEdit's `//wer` asks every protection plugin for `<plugin>_edit_region` |
 | `%soulguard_region_count%` | how many regions of this world the player owns |
 | `%soulguard_players_in_region_<region>%` | how many players are in the region with this name at this moment, in all worlds together; 0 if there is none. The same for every player |
 
@@ -84,7 +87,7 @@ load.on_custom("soulguard:crossed")?.handle(|_, _, event| {
 | `soulguard:crossed` | a player has come into a region or out of one | changes nothing |
 | `soulguard:pvp` | a region refuses that a player hurts another one | **permits** it |
 
-**`soulguard:cross` and `soulguard:crossed` exist only with `regions.region-events = true`** in `plugins/soulguard/config.toml`, or in that of one world. SoulGuard cannot find out whether anybody listens, and following every player for nobody would cost time. Tell the users of your plugin to switch it on.
+**SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` only while a plugin listens to one of them.** There is nothing to switch on.
 
 ### `soulguard:region`
 

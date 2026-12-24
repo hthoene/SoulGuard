@@ -11,6 +11,7 @@ use soulguard_core::settings::{self, Settings};
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::command::caller::OnlinePlayer;
 use soulkit::command::spec::all;
+use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit::testing::{English, Somebody, type_line};
@@ -373,13 +374,15 @@ impl Server for Town {
         let folder = state.folder.join("worlds/world");
         let (world, wrong) = settings::load_world(&server, &folder, "worlds/world");
         problems.extend(wrong);
-        if problems.is_empty() {
+        let mut notes = Vec::new();
+        if problems.iter().all(Problem::is_notice) {
             state.view.settings = Arc::new(server);
             state.view.world_mut(WORLD).unwrap().settings = Arc::new(world);
+            notes = std::mem::take(&mut problems);
         }
         Renewed {
             problems,
-            notes: Vec::new(),
+            notes,
             at_start,
         }
     }

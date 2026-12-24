@@ -394,7 +394,12 @@ impl Player {
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
-            Ok(From::PlayerChat(message)) => say(&format!("heard {}", message.content)),
+            Ok(From::PlayerChat(message)) => {
+                say(&format!("heard {}", message.content));
+                if let Some(line) = message.unsigned_content {
+                    say(&format!("line {}", line.to_json_string()));
+                }
+            }
             Ok(From::DisguisedChat(message)) => {
                 say(&format!("heard {}", message.message.plain()));
             }
@@ -419,6 +424,10 @@ impl Player {
                 if matches!(id, Ok(clientbound::SOUND)) && matches!(rest.varint(), Ok(0)) {
                     let sound = Identifier::decode(&mut rest).unwrap();
                     say(&format!("sound {sound}"));
+                }
+                // Nothing but the flags of a being: whether it uses what it holds.
+                if let (Ok(clientbound::SET_ENTITY_DATA), [.., 8, 0, flags, 0xFF]) = (&id, packet) {
+                    say(if flags & 1 == 0 { "idle" } else { "busy" });
                 }
                 let mut text = |kind: &str| {
                     let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();

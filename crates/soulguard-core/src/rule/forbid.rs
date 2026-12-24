@@ -127,7 +127,7 @@ const fn explosion(blast: Blast, settings: &Settings) -> Forbidden<'_> {
         ),
         Blast::Wither => (mobs.block_wither_explosions, mobs.block_wither_block_damage),
         Blast::Breeze | Blast::WindCharge => (mobs.block_windcharge_explosions, false),
-        Blast::Dragon => (false, false),
+        Blast::Dragon => (false, mobs.block_enderdragon_block_damage),
         Blast::Crystal | Blast::Other => (mobs.block_other_explosions, false),
     };
     Forbidden::explosion(is_none, is_harmless)

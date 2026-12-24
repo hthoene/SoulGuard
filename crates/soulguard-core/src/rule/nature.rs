@@ -21,12 +21,8 @@ only! {
     LIGHT_BY_LAVA = LAVA_FIRE;
     LIGHT_BY_LIGHTNING = LIGHTNING;
     GROW_CROP = CROP_GROWTH;
-    GROW_VINE = VINE_GROWTH;
+    GROW_KELP = VINE_GROWTH;
     GROW_ROCK = ROCK_GROWTH;
-    SPREAD_GRASS = GRASS_GROWTH;
-    SPREAD_MYCELIUM = MYCELIUM_SPREAD;
-    SPREAD_MUSHROOM = MUSHROOM_GROWTH;
-    SPREAD_SCULK = SCULK_GROWTH;
     SETTLE_SNOW = SNOW_FALL;
     MELT_SNOW = SNOW_MELT;
     FREEZE_WATER = ICE_FORM;
@@ -47,13 +43,36 @@ pub(super) static FREEZE_UNDERFOOT: Rule = Rule::new(&[
 
 const WATER: Question = Question::flags(&[flag::WATER_FLOW]);
 const LAVA: Question = Question::flags(&[flag::LAVA_FLOW]);
-/// Whether the place a fluid comes from belongs to the one it flows to.
+/// Whether the place a fluid or a plant comes from belongs to the one it goes to.
 const BELONGS: Question = Question::build(&[]);
 
 /// Water that flows, with and without `protect-against-liquid-flow`.
 pub(super) static FLOW_WATER: [Rule; 2] = [Rule::new(&[WATER]), Rule::new(&[WATER, BELONGS])];
 /// The same for lava.
 pub(super) static FLOW_LAVA: [Rule; 2] = [Rule::new(&[LAVA]), Rule::new(&[LAVA, BELONGS])];
+
+/// Plants that spread, with and without `strict.spreading`.
+macro_rules! spreading {
+    ($($name:ident = $flag:ident;)*) => {
+        $(pub(super) static $name: [Rule; 2] = {
+            const GROWS: Question = Question::flags(&[flag::$flag]);
+            [Rule::new(&[GROWS]), Rule::new(&[GROWS, BELONGS])]
+        };)*
+    };
+}
+
+spreading! {
+    GROW_VINE = VINE_GROWTH;
+    SPREAD_GRASS = GRASS_GROWTH;
+    SPREAD_MYCELIUM = MYCELIUM_SPREAD;
+    SPREAD_MUSHROOM = MUSHROOM_GROWTH;
+    SPREAD_SCULK = SCULK_GROWTH;
+}
+
+#[inline]
+pub(super) const fn spread(settings: &Settings, rules: &'static [Rule; 2]) -> &'static Rule {
+    &rules[settings.strict.spreading as usize]
+}
 
 /// These rules hold only with `high-frequency-flags`, because asking them costs time all the time.
 #[inline]

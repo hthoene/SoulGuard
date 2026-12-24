@@ -1,9 +1,6 @@
 """What the WASM build does while it starts again after a crash: `server.py crash <folder>`.
 
-The folder holds a layer for WebAssembly plugins that knows `cancel-on-crash`, which the release
-for the pinned server does not yet; the last commit of soulshale-wasm that runs on beta.38 is
-9a49eaf. Its own packer has to make the package, since others leave the list out:
-`scripts/bundle.py wasm <packer>` after package.sh, then SKIP_BUILD=1.
+The folder holds the layer for WebAssembly plugins, 0.1.4 or newer.
 """
 
 import re

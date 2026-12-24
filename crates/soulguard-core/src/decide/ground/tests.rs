@@ -619,6 +619,18 @@ fn machines() {
         ("a dispenser lights TNT next door", no(ben)),
         ("sand from in between lands at home", no(anna)),
         ("sand from nowhere lands at home", no(anna)),
+        (
+            "a tree that nobody fertilized grows to next door",
+            "all but 3".to_owned(),
+        ),
+        (
+            "bone meal lets grass grow over the edge",
+            "all but 2".to_owned(),
+        ),
+        (
+            "a dispenser lets grass grow over the edge",
+            "all but 0, 2".to_owned(),
+        ),
     ];
     let answers = answers(&Protection::new(&world, &Nobody), MACHINES);
     let answers: Vec<_> = answers
@@ -971,6 +983,24 @@ fn nature_asks_only_flags_and_a_player_is_no_exception() {
     let world = world(regions(&["town 0..15 *3 leaf-decay=deny:nonmembers"]));
     // Nobody is behind it, whoever the handler names.
     assert!(!may(&world, Action::DecayLeaves, player(KIM), 5));
+}
+
+#[test]
+fn plants_cross_a_border_unless_the_world_is_strict() {
+    let mut world = world(regions(&["town 0..15 *3"]));
+    let spreads = |world: &World, from, to| {
+        let mut case = Case::new(Action::SpreadGrass, What::Nothing).from(at(from));
+        let ground = Protection::new(world, &Nobody);
+        let who = || Subject::Place(at(from));
+        ask::all(&ground, &mut case, &[at(to)], who).is_ok()
+    };
+    let ways = [(16, 15), (15, 14), (15, 16), (17, 16)];
+    let all = |world: &World| ways.map(|(from, to)| spreads(world, from, to));
+    assert_eq!(all(&world), [true; 4]);
+    let mut settings = Settings::default();
+    settings.strict.spreading = true;
+    world.settings = Arc::new(settings);
+    assert_eq!(all(&world), [false, true, true, true]);
 }
 
 #[test]
@@ -1352,7 +1382,7 @@ fn flags_of_other_plugins_change_no_decision() {
         }
         let crowded = crowded(&world, &mut random);
         assert_eq!(all(&world), all(&crowded), "seed {seed}");
-        let needs = [&world, &crowded].map(World::needs);
+        let needs = [&world, &crowded].map(|world| world.needs(false));
         assert_eq!(needs[0].moves, needs[1].moves, "seed {seed}");
         for action in [BREAK, PLACE, PUSH, Action::Explode(Blast::Other)] {
             assert_eq!(world.asks(action), crowded.asks(action));

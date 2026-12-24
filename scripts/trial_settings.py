@@ -235,7 +235,7 @@ class Trial:
         server.say("setblock 10 -60 30 conduit[waterlogged=true]")
         ben.go(10.5, -59, 31.5)
         time.sleep(5)
-        # Soulshale beta.38 says that a beacon gives this effect, so the setting does nothing yet.
+        # Soulshale says that a beacon gives this effect, so the setting does nothing yet.
         self.report("   ", self.build, f"{no}a conduit has {'an' if has('conduit_power') else 'no'} effect")
         ben.go(10.5, Y, 10.5)
         server.say("fill 8 -60 28 12 -59 32 air")
@@ -291,11 +291,11 @@ class Trial:
         server.ask("setblock 10 -60 20 turtle_egg[eggs=4]", "Changed")
         ben.go(10.5, Y + 0.4375, 20.5)
         # Not every fall breaks one.
-        for _ in range(8):
+        for _ in range(20):
             ben.do("fall 3")
-        is_whole = self.is_so("if block 10 -60 20 turtle_egg[eggs=4]")
-        # Nobody is asked in beta.38.
-        self.report("   ", self.build, f"{no}turtle eggs {'stay whole' if is_whole else 'break'}")
+            if not (is_whole := self.is_so("if block 10 -60 20 turtle_egg[eggs=4]")):
+                break
+        self.check(is_whole == is_on, f"{no}turtle eggs break under feet")
         server.say("setblock 10 -60 20 air")
         server.ask("gamemode creative Ben", "game mode")
 

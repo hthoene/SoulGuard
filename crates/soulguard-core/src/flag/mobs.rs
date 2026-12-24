@@ -8,7 +8,7 @@ flags! {
     /// Explosions of creepers.
     CREEPER_EXPLOSION = About::allow("creeper-explosion");
     /// The dragon breaking blocks.
-    ENDERDRAGON_BLOCK_DAMAGE = About::allow("enderdragon-block-damage").note(Note::Waits);
+    ENDERDRAGON_BLOCK_DAMAGE = About::allow("enderdragon-block-damage");
     /// Fireballs of ghasts and wither skulls.
     GHAST_FIREBALL = About::allow("ghast-fireball");
     /// The explosion of the wither itself and the blocks it breaks.

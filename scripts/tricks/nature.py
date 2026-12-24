@@ -30,8 +30,7 @@ def frost(t):
         time.sleep(4)
 
     ice = ["fill ~1 ~-1 ~-1 ~4 ~-1 ~1 brittle_ice"]
-    t.both("standing on brittle ice", ["unless block ~2 ~-1 ~ brittle_ice[age=0]"], ice, stamp, inside=True,
-           why="(known gap: no event names who stands on it)")
+    t.both("standing on brittle ice", ["unless block ~2 ~-1 ~ brittle_ice[age=0]"], ice, stamp)
     t.mode(t.ben, "creative")
 
 

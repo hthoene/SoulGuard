@@ -4,11 +4,11 @@
 pub mod events;
 pub mod placeholders;
 
-use soulguard_core::decide::{Acting, Protection, Why};
+use soulguard_core::decide::{self, Acting, Protection, Why};
 use soulguard_core::rule::entering;
 use soulguard_core::rule::movement::{self, At, How};
 use soulkit::pos::BlockPos;
-use soulkit_protect_server::contract::{Answers, Contract, Yes};
+use soulkit_protect_server::contract::{Answers, Area, Contract, Edit, Parts, Yes};
 use soulkit_protect_server::movement::Place;
 use soulkit_protect_server::{Kept, Refusal};
 use soulkit_server::sdk::WorldHandle;
@@ -42,6 +42,25 @@ impl Answers for Answering {
 
     fn overrule(&self, player: u128, refusal: &Refusal<'_, Why>) -> bool {
         self.0.bypass.overrules(player, refusal)
+    }
+
+    /// Stricter than for hands with the setting `edits-only-inside-regions` and the flag
+    /// `worldedit`.
+    fn edit(&self, edit: &Edit, parts: Option<Parts<'_>>) -> Area {
+        let bypass = &self.0.bypass;
+        let overrules = edit
+            .player
+            .map(|player| bypass.overrules_tools(player, edit.world));
+        let passes = |why| overrules.as_ref().is_some_and(|overrules| overrules(why));
+        let asked = bypass.ground(edit.world, |ground| {
+            ground.area(&edit.case(), edit.within, &passes, parts)
+        });
+        match asked {
+            None | Some(decide::Area::Nothing) => Area::Open,
+            Some(decide::Area::Allowed) => Area::Allowed,
+            Some(decide::Area::Refused(_)) => Area::Refused,
+            Some(decide::Area::Mixed) => Area::Mixed,
+        }
     }
 
     /// `exit` does not count, because nobody says where the player comes from.

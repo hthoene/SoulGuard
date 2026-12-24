@@ -7,7 +7,7 @@ use soulkit::pos::BlockPos;
 use soulkit_protect::Few;
 
 use super::Acting;
-use crate::flag::{BUILD, Flag, FlagSet, List, PASSTHROUGH, State, Value};
+use crate::flag::{BUILD, Flag, FlagSet, List, PASSTHROUGH, Standing, State, Value};
 use crate::rule::{Otherwise, Question};
 use crate::set::{Entry, Node, RegionNo, RegionSet};
 use crate::view::World;
@@ -54,6 +54,8 @@ pub enum Why {
         /// The region that has it, maybe a parent of the one that was asked.
         region: RegionNo,
     },
+    /// The setting `edits-only-inside-regions` keeps editing tools out of here.
+    Outside,
     /// Only members may, and the subject is none.
     NotMember {
         /// The region it would have to be a member of.
@@ -137,13 +139,7 @@ impl<'a> Here<'a> {
 
     /// Whether the flag permits it, and why not. For flags whose default is allow.
     pub fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
-        if !self.ranked.used.has(flag) {
-            return Ok(());
-        }
-        match self.ranked.find_state(flag, acting) {
-            Some((State::Deny, holder)) => Err(holder.why(flag)),
-            _ => Ok(()),
-        }
+        self.ranked.permits(flag, acting)
     }
 
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
@@ -336,6 +332,24 @@ impl<'a> Ranked<'a> {
             }
         }
         None
+    }
+
+    /// Whether the flag permits it, and why not. For flags whose default is allow.
+    pub(super) fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
+        if !self.used.has(flag) {
+            return Ok(());
+        }
+        match self.find_state(flag, acting) {
+            Some((State::Deny, holder)) => Err(holder.why(flag)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether the subject is at least this in one of the regions here, that for the whole world
+    /// left out.
+    pub(super) fn belongs(&self, acting: &Acting<'_>, needs: Standing) -> bool {
+        let mut ranks = self.ranks.as_slice().iter();
+        ranks.any(|rank| acting.standing(self.set, rank.region) >= needs)
     }
 
     /// Whether a flag has a value anywhere.

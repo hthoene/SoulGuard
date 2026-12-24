@@ -181,12 +181,13 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::LightByLava => nature::frequent(settings, &nature::LIGHT_BY_LAVA),
         Action::LightByLightning => &nature::LIGHT_BY_LIGHTNING,
         Action::GrowCrop => &nature::GROW_CROP,
-        Action::GrowKelp | Action::GrowVine => &nature::GROW_VINE,
+        Action::GrowKelp => &nature::GROW_KELP,
+        Action::GrowVine => nature::spread(settings, &nature::GROW_VINE),
         Action::GrowRock => &nature::GROW_ROCK,
-        Action::SpreadGrass => &nature::SPREAD_GRASS,
-        Action::SpreadMycelium => &nature::SPREAD_MYCELIUM,
-        Action::SpreadMushroom => &nature::SPREAD_MUSHROOM,
-        Action::SpreadSculk => &nature::SPREAD_SCULK,
+        Action::SpreadGrass => nature::spread(settings, &nature::SPREAD_GRASS),
+        Action::SpreadMycelium => nature::spread(settings, &nature::SPREAD_MYCELIUM),
+        Action::SpreadMushroom => nature::spread(settings, &nature::SPREAD_MUSHROOM),
+        Action::SpreadSculk => nature::spread(settings, &nature::SPREAD_SCULK),
         Action::SettleSnow => &nature::SETTLE_SNOW,
         Action::MeltSnow => &nature::MELT_SNOW,
         Action::FreezeWater => &nature::FREEZE_WATER,
@@ -616,6 +617,20 @@ mod tests {
             let is_flow = matches!(action, Action::FlowWater | Action::FlowLava);
             let rule = of(action, &settings);
             assert!(!rule.is_free() && rule.asks_build == is_flow, "{action:?}");
+        }
+        let spreading = [
+            Action::GrowVine,
+            Action::SpreadGrass,
+            Action::SpreadMycelium,
+            Action::SpreadMushroom,
+            Action::SpreadSculk,
+        ];
+        for is_strict in [false, true] {
+            settings.strict.spreading = is_strict;
+            let asks_build = |&action: &Action| of(action, &settings).asks_build;
+            let asking = spreading.iter().filter(|action| asks_build(action));
+            assert_eq!(asking.count(), if is_strict { 5 } else { 0 });
+            assert!(!of(Action::GrowKelp, &settings).asks_build);
         }
         assert!(!of(Action::MoveItem, &settings).is_free());
         settings.event_handling.ignore_hopper_item_move_events = true;
