@@ -51,4 +51,4 @@ pub use players::*;
 pub use protection::*;
 pub use set::FlagSet;
 pub use table::{Flags, Unread};
-pub use value::{GameMode, Kind, MAX_ENTRIES, Place, State, Value, Weather, Wrong};
+pub use value::{GameMode, Kind, Level, MAX_ENTRIES, Place, State, Value, Weather, Wrong};

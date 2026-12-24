@@ -6,9 +6,10 @@ use soulkit::pos::BlockPos;
 
 use crate::decide::{Acting, Here, Identity, Protection};
 use crate::flag::{Default, Flag, Kind, Standing, State};
-use crate::region::{People, Region};
+use crate::region::{People, Region, RegionId};
+use crate::rule::entering::is_in;
 use crate::rule::movement::At;
-use crate::view::World;
+use crate::view::{View, World, WorldKey};
 
 /// Whose regions are asked for, and what only the server knows.
 #[derive(Clone, Copy)]
@@ -46,6 +47,33 @@ const ALL: &[(&str, Read)] = &[
 
 /// Before the name of a flag.
 const FLAG: &str = "flag_";
+
+/// Before the name of a region. This one is about no player.
+const PLAYERS: &str = "players_in_region_";
+
+/// How many players are in the region a placeholder names, over all worlds that have one of this
+/// name; `None` if it is another placeholder. `places` answers where the players are.
+pub fn players_in<P>(name: &str, view: &View, places: impl FnOnce() -> P) -> Option<usize>
+where
+    P: IntoIterator<Item = (WorldKey, BlockPos)>,
+{
+    let Ok(id) = RegionId::parse(name.strip_prefix(PLAYERS)?) else {
+        return Some(0);
+    };
+    let regions = view.worlds().filter_map(|world| {
+        let set = &world.regions;
+        Some((world.key, set, set.find(&id)?))
+    });
+    let regions: Vec<_> = regions.collect();
+    if regions.is_empty() {
+        return Some(0);
+    }
+    let is_inside = |&(key, block): &(WorldKey, BlockPos)| {
+        let mut regions = regions.iter();
+        regions.any(|&(world, set, region)| world == key && is_in(set, region, block))
+    };
+    Some(places().into_iter().filter(is_inside).count())
+}
 
 /// One of the placeholders.
 #[derive(Clone, Copy, Debug)]
@@ -237,6 +265,15 @@ mod tests {
                 "{what} {x}"
             );
         }
+        let mut view = View::default();
+        view.insert(world.clone());
+        let places = [0, 5, 7, 9, 10].map(|x| (key, BlockPos::new(x, 64, 5)));
+        let players = |name| players_in(name, &view, || places);
+        assert_eq!(players("players_in_region_Town"), Some(4));
+        assert_eq!(players("players_in_region_house"), Some(2));
+        assert_eq!(players("players_in_region_inn"), Some(0));
+        assert_eq!(players("players_in_region_%"), Some(0));
+        assert_eq!(players("region"), None);
         assert_eq!(read(BEN, 5, "flag_fly"), None);
         assert_eq!(read(BEN, 5, "colour"), None);
     }

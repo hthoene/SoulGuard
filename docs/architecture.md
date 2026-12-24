@@ -84,7 +84,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `set` | `RegionSet`: all regions of a world, the grid, the table of names, changes |
 | `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action; `Needs`: what they require from the other events |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
-| `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`) |
+| `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`, `passing`, `entering`) |
 | `blacklist` | `blacklist.txt`: reading and mending it, old names, the table from block, item and event to the sections, how often something is noted, names of log files |
 | `permits` | build permissions: which one an action needs, its name, the answers kept per player |
 | `settings` | the list of all settings and their values per world |
@@ -111,6 +111,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `worlds` | names of worlds, reading and saving their files |
 | `messages` | the texts of refusals, and the placeholders in texts of admins |
 | `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
+| `entering` | who may enter by level, permission and number of players, and where players are as far as a limit needs it |
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
 | `deeds` | what commands do to players, each where the player is |
 | `permits` | build permissions: the second rules the shared handlers ask, and the use of items |
@@ -964,7 +965,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a and L8b are done; L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b and L8e are done; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies

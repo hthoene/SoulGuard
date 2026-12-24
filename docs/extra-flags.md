@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a and L8b (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a, L8b and L8e (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, who may enter by level, permission and number of players, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
 
@@ -193,10 +193,11 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **Level and permission are asked like `entry`:** on coming in by any means, and inside at every step onto another block. Whoever drops below the level inside stays, but each step deeper in is refused **[T]**; the way out as with `entry` **[A]**. The answer of a placeholder counts for one second, so that walking does not ask it at every step.
 - **`player-count-limit`** is asked only on coming in, also by teleport **[T]**.
 - **Refused** as with `entry` (specification, 8.1), with a message that names what is wanted and what the player has. `entry-deny-message` replaces it. The messages come at most every 2 seconds.
-- **A placeholder nobody answers,** or whose answer is no whole number, refuses, and the console says so once.
-- **It counts** the players online whose place lies in the region where the flag is set, whoever they are: members, spectators and those with bypass included. Joining inside always works **[T]**.
+- **A placeholder nobody answers,** or whose answer is no whole number, refuses, and the console says so once. The value has room for one placeholder, whole and with nothing around it: `30 %player_level%`.
+- **It counts** the players online whose place lies in the region where the flag is set, whoever they are: members, spectators and those with bypass included. Joining inside always works **[T]**. Where a parent elsewhere or a template sets it, each region that takes it from there counts its own players.
+- **Two at once** do not get the last place: whoever is let in has it from that moment. If another plugin stops the step after all, the place is free again a tick later.
 - **Members** are held up, too **[T]**, unless a group is given: `-g nonmembers`. The add-on ignores the group at `player-count-limit` **[T]**.
-- **Placeholder** `%soulguard_players_in_region_<region>%`: players in the region at this moment, over all worlds that have one of this name; 0 if there is none.
+- **Placeholder** `%soulguard_players_in_region_<region>%`: players in the region at this moment, over all worlds that have one of this name; 0 if there is none. `__global__` counts everybody in worlds with such a region.
 
 ### 2.10 Seeing and pushing each other
 
@@ -387,7 +388,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8b** Commands, teleports, sounds (done) | `command-on-…` (2), `console-command-…` (4), `teleport-on-…` (2), `join-location`, `respawn-location`, `play-sounds` (11) | What is entered and left per region; lists of lines with quotes; places in other worlds; chains of teleports that end; commands repeat in the task that exists, sounds in ticks | L8a |
 | **L8c** Effects on players | `fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects` (6) | Applied and taken back, safe against crashes. *Shared: flight, speeds and effects in `effect` and its notes on disk; SoulPlots needs flight, too, and whoever comes first builds it.* | L8a |
 | **L8d** Dying and chat | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
-| **L8e** Who may enter | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
+| **L8e** Who may enter (done) | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
 | **L8f** Blocks and mobs by list | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
 | **L8g** Items | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |

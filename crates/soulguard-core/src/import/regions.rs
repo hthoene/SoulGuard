@@ -5,9 +5,13 @@ use std::sync::Arc;
 
 use soulkit::message::Message;
 
-use crate::flag::{Flag, Note, Place, Value};
+use crate::flag::{Flag, Level, Note, Place, Value};
 use crate::region::{Region, RegionId, Shape};
 use crate::set::{Refused, RegionNo, RegionSet};
+
+/// The beginning of the placeholder for the number of players in a region, at the add-on and here.
+const PLAYERS_THERE: &str = "%wgefp_players_in_region_";
+const PLAYERS_HERE: &str = "%soulguard_players_in_region_";
 
 /// The regions of a world after an import.
 #[derive(Clone, Debug)]
@@ -83,7 +87,7 @@ pub(super) fn merge(
     let nothing = Region::new(RegionId::global(), Shape::Nowhere);
     let old_regions = || old.iter().filter(|(_, region)| **region != nothing);
     for (number, region) in old_regions() {
-        if let Some(region) = with_worlds(region, world_of, &mut losses) {
+        if let Some(region) = with_names(region, world_of, &mut losses) {
             moved.insert(number, region);
         }
         let region = moved.get(&number).unwrap_or(region);
@@ -154,30 +158,42 @@ fn parent(regions: &RegionSet, number: RegionNo) -> Option<&RegionId> {
     Some(&parent.id)
 }
 
-/// The region with the names worlds have here in its places; `None` if they are the same.
-fn with_worlds(
+/// The region with the names worlds and placeholders have here in its values; `None` if they are
+/// the same.
+fn with_names(
     region: &Region,
     world_of: &dyn Fn(&str) -> Option<Arc<str>>,
     losses: &mut Losses,
 ) -> Option<Region> {
     let mut moved = None;
     for flag in region.flags.all().iter() {
-        let Some(Value::Place(place)) = region.flags.value(flag) else {
-            continue;
-        };
-        match world_of(&place.world) {
-            None => losses.add(region, flag.name(), "import.region.no-world"),
-            Some(world) if world == place.world => {}
-            Some(world) => {
-                let place = Place {
+        let value = match region.flags.value(flag) {
+            Some(Value::Place(place)) => match world_of(&place.world) {
+                None => {
+                    losses.add(region, flag.name(), "import.region.no-world");
+                    continue;
+                }
+                Some(world) if world == place.world => continue,
+                Some(world) => Value::Place(Arc::new(Place {
                     world,
                     ..Place::clone(place)
+                })),
+            },
+            Some(Value::Level(level)) => {
+                let of = level.of.as_deref();
+                let Some(name) = of.and_then(|of| of.strip_prefix(PLAYERS_THERE)) else {
+                    continue;
                 };
-                let moved = moved.get_or_insert_with(|| region.clone());
-                let is_set = moved.flags.set(flag, Value::Place(Arc::new(place)));
-                debug_assert!(is_set, "a place stays a place");
+                Value::Level(Arc::new(Level {
+                    of: Some(format!("{PLAYERS_HERE}{name}").into()),
+                    ..Level::clone(level)
+                }))
             }
-        }
+            _ => continue,
+        };
+        let moved = moved.get_or_insert_with(|| region.clone());
+        let is_set = moved.flags.set(flag, value);
+        debug_assert!(is_set, "a value keeps its kind");
     }
     moved
 }

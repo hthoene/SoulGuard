@@ -19,7 +19,14 @@ pub fn offered(kind: Kind) -> &'static [&'static str] {
         Kind::GameMode => &["survival", "creative", "adventure", "spectator"],
         Kind::Weather => &["clear", "rain"],
         Kind::Place => &["here"],
-        Kind::Whole | Kind::Decimal | Kind::Text | Kind::Time | Kind::List(_) => &[],
+        Kind::Whole
+        | Kind::Decimal
+        | Kind::Text
+        | Kind::Time
+        | Kind::Level
+        | Kind::Permission
+        | Kind::Count
+        | Kind::List(_) => &[],
     }
 }
 
@@ -53,6 +60,9 @@ fn expected(flag: Flag, kind: Kind) -> Message {
         Kind::Time => "region.value.time",
         Kind::Place if flag.is_extra() => "region.value.place-anywhere",
         Kind::Place => "region.value.place",
+        Kind::Level => "region.value.level",
+        Kind::Permission => "region.value.permission",
+        Kind::Count => "region.value.count",
         Kind::List(Entries::Lines) => "region.value.lines",
         Kind::List(Entries::Repeats { most }) => {
             return Message::new("region.value.repeats").arg(most);

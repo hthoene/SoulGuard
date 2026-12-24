@@ -1009,7 +1009,7 @@ SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no know
 
 ### 17.2 Placeholders
 
-`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones in this world), each for the player asked, at their place. Empty where there is nothing to say and for players who are offline. In the first version.
+`%soulguard_region%` (highest region here), `%soulguard_regions%` (all), `%soulguard_owners%`, `%soulguard_members%`, `%soulguard_can_build%`, `%soulguard_flag_<flag>%`, `%soulguard_region_count%` (own ones in this world), each for the player asked, at their place, and `%soulguard_players_in_region_<region>%`, the same for all ([extra flags](extra-flags.md#29-who-may-enter)). Empty where there is nothing to say and for players who are offline. In the first version.
 
 ### 17.3 Events
 

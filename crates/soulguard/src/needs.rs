@@ -342,6 +342,11 @@ mod tests {
         assert_eq!(wanted_with("teleport-on-exit", "1,2,3"), follows);
         assert_eq!(wanted_with("command-on-entry", "spawn"), follows);
         assert_eq!(wanted_with("play-sounds", "music.game -1"), follows);
+        for flag in ["entry-permission", "entry-min-level"] {
+            assert_eq!(wanted_with(flag, "5"), "Step Teleport Ride");
+        }
+        let all = "Step Teleport Ride Moved Arrive";
+        assert_eq!(wanted_with("player-count-limit", "5"), all);
         // Switched off by default.
         assert_eq!(wanted_with("console-command-repeat", "5 say a"), "");
     }

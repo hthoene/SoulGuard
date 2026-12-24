@@ -4,25 +4,29 @@
 use soulkit::pos::BlockPos;
 use soulkit_protect::effect::{Steps, Time, Wants};
 
-use super::passing;
+use super::{entering, passing};
 use crate::decide::{Acting, Here, Why};
 use crate::flag::{
     CHORUS_FRUIT_TELEPORT, ENDERPEARL, ENTRY, EXIT, EXIT_OVERRIDE, EXIT_VIA_TELEPORT, FAREWELL,
     FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY, FEED_MAX_HUNGER, FEED_MIN_HUNGER, Flag, FlagSet,
     GAME_MODE, GODMODE, GREETING, GREETING_TITLE, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH,
-    HEAL_MIN_HEALTH, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, State, TIME_LOCK, Value, WEATHER_LOCK,
+    HEAL_MIN_HEALTH, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, PLAYER_COUNT_LIMIT, State, TIME_LOCK,
+    Value, WEATHER_LOCK,
 };
 use crate::region::RegionId;
 use crate::set::RegionNo;
 use crate::view::World;
 
 /// The flags that can refuse a step.
-pub static REFUSES: FlagSet = FlagSet::of(&[ENTRY, EXIT]);
+pub static REFUSES: FlagSet = FlagSet::of(&[ENTRY, EXIT]).union(&entering::ALL);
 /// Those that only teleports ask besides.
 pub static REFUSES_TELEPORTS: FlagSet = FlagSet::of(&[ENDERPEARL, CHORUS_FRUIT_TELEPORT]);
 /// The flags whose value matters to whoever stands somewhere. All others change nothing about a
 /// player who comes or goes.
-pub static CHANGES: FlagSet = SAYS.union(&HOLDS).union(&passing::ALL);
+pub static CHANGES: FlagSet = SAYS
+    .union(&HOLDS)
+    .union(&passing::ALL)
+    .with(PLAYER_COUNT_LIMIT);
 
 const SAYS: FlagSet = FlagSet::of(&[
     GREETING,

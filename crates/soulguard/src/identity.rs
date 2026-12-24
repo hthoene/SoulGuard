@@ -11,6 +11,7 @@ use soulkit_protect_server::Kept;
 use soulkit_server::sdk::{Key, Result, Uuid, services};
 
 use crate::bypass::Chosen;
+use crate::entering::Numbers;
 use crate::passing::Passed;
 use crate::plugin::SoulGuard;
 
@@ -35,6 +36,8 @@ pub struct Own {
     owned: Mutex<Option<(Counted, usize)>>,
     /// Which build permissions they have.
     pub permits: Answers,
+    /// What placeholders say about them, for the flags that ask for a level.
+    pub numbers: Numbers,
     /// What extra flags do to them on the way and inside.
     pub passed: Passed,
     /// God mode, until they leave.
@@ -47,6 +50,7 @@ impl Own {
         *self.groups.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.owned.lock().unwrap_or_else(PoisonError::into_inner) = None;
         self.permits.forget();
+        self.numbers.forget();
     }
 
     /// Whether they have god mode.

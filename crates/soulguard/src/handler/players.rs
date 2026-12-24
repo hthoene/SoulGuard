@@ -10,6 +10,7 @@ use soulguard_core::view::World;
 use soulkit::pos::BlockPos;
 use soulkit_protect::Subject;
 use soulkit_protect_server::Protects as _;
+use soulkit_protect_server::movement::{self as way, Place, Step, Way};
 use soulkit_server::sdk::abi::blocks::heightmap;
 use soulkit_server::sdk::event::{
     CombustEvent, EntityCombust, EntityDamage, EntityDamageEvent, Event as _, PlayerDeath,
@@ -232,7 +233,16 @@ fn rescue(
     };
     let acting = Acting::new(Subject::Player(player), world, &plugin.known);
     let there = Here::new(world, worlds::block(to.pos));
-    if !there.allows(flag::ENTRY, &acting) {
+    let place_of = |at: &Location| Place {
+        world: at.world,
+        block: worlds::block(at.pos),
+    };
+    let step = Step {
+        from: Some(place_of(place)),
+        to: place_of(&to),
+        way: Way::Teleport(way::Cause::Plugin),
+    };
+    if !there.allows(flag::ENTRY, &acting) || plugin.movement.admits(ctx, player, &step).is_err() {
         return false;
     }
     let uuid = Uuid::from_u128(player);

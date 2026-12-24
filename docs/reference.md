@@ -580,6 +580,11 @@ regions.
 | `console-command-on-exit` | commands, with commas; one with a comma in it in double quotes | none | Commands the console runs when somebody leaves. |
 | `console-command-repeat` | `<seconds> <command>`, several with commas between them | none | Commands the console runs every so many seconds for whoever is inside. |
 | `console-command-timer` | `<seconds> <command>`, several with commas between them | none | The same, but the time starts afresh whenever somebody comes in. |
+| `entry-min-level` | `<number> XP`, or `<number> %placeholder%` | none | The level of experience one needs to enter, or the number a placeholder has to have. |
+| `entry-max-level` | `<number> XP`, or `<number> %placeholder%` | none | The highest level of experience with which one may enter, or the highest number of a placeholder. |
+| `entry-permission` | a permission | none | The permission one needs to enter. |
+| `entry-deny-permission` | a permission | none | The permission that keeps one out, unless `entry-permission` is set as well. |
+| `player-count-limit` | a whole number from 0 on | none | How many players may be inside before nobody else gets in; 0 for any number. |
 | `play-sounds` | `<sound> <ticks> [source] [volume] [pitch]`, several with commas between them; `-1` plays it once | none | Sounds for whoever is inside. |
 
 ## Settings

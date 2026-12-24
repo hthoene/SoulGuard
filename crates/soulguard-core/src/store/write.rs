@@ -3,7 +3,7 @@
 use std::fmt::{self, Display, Write as _};
 use std::io;
 
-use crate::flag::{Flag, Flags, Group, Unread, Value};
+use crate::flag::{Flag, Flags, Group, Kind, Unread, Value};
 use crate::region::{People, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -101,7 +101,12 @@ fn write_flags(out: &mut String, flags: &Flags) -> fmt::Result {
     writeln!(out, "        flags:")?;
     for flag in Flag::all() {
         if let Some(value) = flags.get(flag) {
-            writeln!(out, "            {flag}: {}", Written(&value))?;
+            // Others read this number only as a text.
+            if flag.kind() == Kind::Count {
+                writeln!(out, "            {flag}: '{value}'")?;
+            } else {
+                writeln!(out, "            {flag}: {}", Written(&value))?;
+            }
         }
         if let Some(group) = flags.own_group(flag) {
             writeln!(out, "            {flag}-group: {}", group_name(group))?;
@@ -204,6 +209,7 @@ impl Display for Written<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
             Value::Text(text) => write!(f, "{}", Scalar(text)),
+            Value::Level(level) => write!(f, "{}", Scalar(&level.to_string())),
             // With a point, so that it stays a decimal number for others.
             Value::Decimal(number) => write!(f, "{number:?}"),
             Value::Place(place) => {

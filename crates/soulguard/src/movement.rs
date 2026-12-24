@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use soulguard_core::decide::{Acting, Why};
 use soulguard_core::flag;
+use soulguard_core::rule::entering;
 use soulguard_core::rule::movement::{self, At, How, Said};
 use soulguard_core::settings::Settings;
 use soulguard_core::view::{View, World};
@@ -19,6 +20,7 @@ use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle, packets};
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::deeds;
+use crate::entering::Entering;
 use crate::messages::{self, Told as Texted};
 use crate::passing::Passing;
 use crate::plugin::SoulGuard;
@@ -37,10 +39,11 @@ pub struct Movement {
     pub walks: Walks,
     pub events: Events,
     pub passing: Passing,
+    pub entering: Entering,
 }
 
 /// A place as the core names it; `None` in a world nobody knows.
-fn at<'a>(view: &'a View, place: &Place) -> Option<At<'a>> {
+pub fn at<'a>(view: &'a View, place: &Place) -> Option<At<'a>> {
     let world = view.world(key(place.world))?;
     let block = place.block;
     Some(At { world, block })
@@ -178,9 +181,9 @@ impl Follows for Movement {
 
     #[inline]
     fn enter(&self, ctx: &Ctx<'_>, player: u128, step: &Step) -> std::result::Result<(), Why> {
-        let is_told = self.bypass.worlds.look(|view| {
+        let (is_told, has_more) = self.bypass.worlds.look(|view| {
             let Some(to) = at(view, &step.to) else {
-                return Ok(false);
+                return Ok((false, false));
             };
             let from = step.from.and_then(|from| at(view, &from));
             let how = match step.way {
@@ -188,7 +191,7 @@ impl Follows for Movement {
                 Way::Teleport(Cause::Pearl) => How::Pearl,
                 Way::Teleport(Cause::Fruit) => How::Fruit,
                 Way::Teleport(_) => How::Teleport,
-                Way::Respawn => return Ok(false),
+                Way::Respawn => return Ok((false, false)),
             };
             let acting = Acting::player(player, &self.bypass.known);
             movement::enter(from.as_ref(), &to, how, &acting).or_else(|refused| {
@@ -203,8 +206,11 @@ impl Follows for Movement {
                     Ok(())
                 }
             })?;
-            Ok(is_told(from.as_ref(), &to))
+            Ok((is_told(from.as_ref(), &to), to.uses_any(&entering::ALL)))
         })?;
+        if has_more {
+            self.admits(ctx, player, step)?;
+        }
         if is_told && self.events.is_kept_back(ctx, &self.view(), player, step) {
             return Err(Why::Plugin);
         }
@@ -223,16 +229,21 @@ impl Follows for Movement {
     }
 
     fn tell(&self, ctx: &Ctx<'_>, player: u128, step: &Step, why: Why) {
-        let Why::Flag { flag, .. } = why else {
+        let Why::Flag { flag, region } = why else {
             return;
         };
         let view = self.view();
         // Which place has said no also says why.
         let (own, place, ours) = match flag {
-            flag::ENTRY => (flag::ENTRY_DENY_MESSAGE, Some(step.to), "refused.entry"),
-            flag::EXIT => (flag::EXIT_DENY_MESSAGE, step.from, "refused.exit"),
-            flag::ENDERPEARL => (flag::DENY_MESSAGE, Some(step.to), "refused.pearl"),
-            _ => (flag::DENY_MESSAGE, Some(step.to), "refused.fruit"),
+            flag::ENTRY => (
+                flag::ENTRY_DENY_MESSAGE,
+                Some(step.to),
+                Some("refused.entry"),
+            ),
+            flag::EXIT => (flag::EXIT_DENY_MESSAGE, step.from, Some("refused.exit")),
+            flag::ENDERPEARL => (flag::DENY_MESSAGE, Some(step.to), Some("refused.pearl")),
+            _ if entering::ALL.has(flag) => (flag::ENTRY_DENY_MESSAGE, Some(step.to), None),
+            _ => (flag::DENY_MESSAGE, Some(step.to), Some("refused.fruit")),
         };
         let Some(at) = place.and_then(|place| at(&view, &place)) else {
             return;
@@ -244,7 +255,9 @@ impl Follows for Movement {
             player,
             world: &at.world.name,
         };
-        texted.refuse(&at, own, Message::new(ours), None);
+        let wanted = || self.wanted(ctx, player, &at, (flag, region));
+        let ours = ours.map_or_else(wanted, Message::new);
+        texted.refuse(&at, own, ours, None);
     }
 
     fn wants(&self, player: u128, place: Place) -> Wants {
@@ -258,6 +271,7 @@ impl Follows for Movement {
     }
 
     fn stays(&self, ctx: &Ctx<'_>, player: u128, at: Option<Place>) {
+        self.is_there(player, at.as_ref());
         if let Some(at) = at {
             self.take_god(player, &at);
         }

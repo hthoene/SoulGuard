@@ -31,6 +31,12 @@ pub enum Kind {
     Weather,
     /// A place with the direction one looks there.
     Place,
+    /// A level of experience, or what a placeholder stands for: `5 XP`, `30 %plugin_name%`.
+    Level,
+    /// A permission, one word.
+    Permission,
+    /// How many there may be, a whole number from 0 on.
+    Count,
     /// Several entries.
     List(Entries),
 }
@@ -42,11 +48,11 @@ pub enum Value {
     State(State),
     /// Of [`Kind::Switch`].
     Switch(bool),
-    /// Of [`Kind::Whole`].
+    /// Of [`Kind::Whole`] and [`Kind::Count`].
     Whole(i32),
     /// Of [`Kind::Decimal`]; always finite.
     Decimal(f64),
-    /// Of [`Kind::Text`] and [`Kind::Time`].
+    /// Of [`Kind::Text`], [`Kind::Time`] and [`Kind::Permission`].
     Text(Arc<str>),
     /// Of [`Kind::GameMode`].
     GameMode(GameMode),
@@ -54,6 +60,8 @@ pub enum Value {
     Weather(Weather),
     /// Of [`Kind::Place`].
     Place(Arc<Place>),
+    /// Of [`Kind::Level`].
+    Level(Arc<Level>),
     /// Of [`Kind::List`].
     List(Arc<[Arc<str>]>),
 }
@@ -78,6 +86,16 @@ pub struct Place {
     pub yaw: f32,
     /// How far down one looks, in degrees.
     pub pitch: f32,
+}
+
+/// A number players are compared with.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Level {
+    /// The number.
+    pub number: i64,
+    /// The placeholder, with its `%`, that says which number a player has; `None`: their level of
+    /// experience does.
+    pub of: Option<Arc<str>>,
 }
 
 /// Why a text is no value of a kind.
@@ -120,6 +138,32 @@ impl Place {
     }
 }
 
+impl Level {
+    /// Reads `<number> XP` or `<number> %placeholder%`. A number alone means `XP`.
+    fn parse(text: &str) -> Option<Self> {
+        let (number, of) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+        let (number, of) = (number.parse().ok()?, of.trim());
+        let name = of.strip_prefix('%').and_then(|of| of.strip_suffix('%'));
+        let is_name = |name: &str| !name.is_empty() && !name.contains(['%', '\n']);
+        match name {
+            Some(name) if is_name(name) => Some(Self {
+                number,
+                of: Some(of.into()),
+            }),
+            None if of.is_empty() || of.eq_ignore_ascii_case("xp") => {
+                Some(Self { number, of: None })
+            }
+            _ => None,
+        }
+    }
+}
+
+impl fmt::Display for Level {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {}", self.number, self.of.as_deref().unwrap_or("XP"))
+    }
+}
+
 impl Value {
     /// Reads what a player types or a file has as one text. A list separates its entries by
     /// commas; one of commands takes quotes and brackets into account. A place gets `world`,
@@ -150,6 +194,12 @@ impl Value {
                 () => None,
             },
             Kind::Place => Place::parse(word, world).map(|place| Self::Place(Arc::new(place))),
+            Kind::Level => Level::parse(word).map(|level| Self::Level(Arc::new(level))),
+            Kind::Permission => is_permission(word).then(|| Self::Text(word.into())),
+            Kind::Count => {
+                let count = word.parse().ok().filter(|count| *count >= 0);
+                count.map(Self::Whole)
+            }
             Kind::List(entries) => {
                 let texts = entries.split(text).map_err(|_| Wrong::Form(kind))?;
                 return Self::list(entries, texts);
@@ -185,12 +235,18 @@ impl Value {
         match self {
             Self::State(_) => kind == Kind::State,
             Self::Switch(_) => kind == Kind::Switch,
-            Self::Whole(_) => kind == Kind::Whole,
+            Self::Whole(count) => kind == Kind::Whole || kind == Kind::Count && *count >= 0,
             Self::Decimal(number) => kind == Kind::Decimal && number.is_finite(),
-            Self::Text(text) => kind == Kind::Text || kind == Kind::Time && is_time(text),
+            Self::Text(text) => match kind {
+                Kind::Text => true,
+                Kind::Time => is_time(text),
+                Kind::Permission => is_permission(text),
+                _ => false,
+            },
             Self::GameMode(_) => kind == Kind::GameMode,
             Self::Weather(_) => kind == Kind::Weather,
             Self::Place(_) => kind == Kind::Place,
+            Self::Level(_) => kind == Kind::Level,
             Self::List(_) => matches!(kind, Kind::List(_)),
         }
     }
@@ -208,6 +264,7 @@ impl fmt::Display for Value {
             Self::Text(text) => f.write_str(text),
             Self::GameMode(mode) => f.write_str(mode.name()),
             Self::Weather(weather) => f.write_str(weather.name()),
+            Self::Level(level) => write!(f, "{level}"),
             Self::Place(place) => {
                 let [x, y, z] = place.at;
                 write!(f, "{x},{y},{z},{},{}", place.yaw, place.pitch)
@@ -231,6 +288,10 @@ impl fmt::Display for Value {
 fn decimal(text: &str) -> Option<f64> {
     let number: f64 = text.trim().parse().ok()?;
     number.is_finite().then_some(number)
+}
+
+fn is_permission(text: &str) -> bool {
+    !text.is_empty() && !text.contains(|c: char| c.is_whitespace() || c.is_control())
 }
 
 fn is_time(text: &str) -> bool {
@@ -269,6 +330,18 @@ mod tests {
             (Kind::Time, "+", None),
             (Kind::GameMode, "CREATIVE", Some("creative")),
             (Kind::Weather, "downfall", Some("rain")),
+            (Kind::Level, "5", Some("5 XP")),
+            (Kind::Level, " 5  xp ", Some("5 XP")),
+            (Kind::Level, "30 %player_level%", Some("30 %player_level%")),
+            (Kind::Level, "5 %", None),
+            (Kind::Level, "5 %%", None),
+            (Kind::Level, "5 levels", None),
+            (Kind::Level, "XP", None),
+            (Kind::Permission, " vip.Area ", Some("vip.Area")),
+            (Kind::Permission, "vip area", None),
+            (Kind::Permission, " ", None),
+            (Kind::Count, "20", Some("20")),
+            (Kind::Count, "-1", None),
             (Kind::Place, "1,64.5,-3", Some("1,64.5,-3,0,0")),
             (Kind::Place, "1, 64, 3, 90, 10", Some("1,64,3,90,10")),
             (Kind::Place, "1,64,3,90", None),
