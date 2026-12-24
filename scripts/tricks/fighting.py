@@ -106,7 +106,9 @@ def bed(t):
     from tricks.frame import Stage
 
     stage = Stage(server, "nether", 100, 60, 100, "the_nether")
-    server.ask("execute in minecraft:the_nether run forceload add 76 84 118 116", "force loaded|No chunks")
+    # Also where the TNT of `flush` goes off.
+    server.ask("execute in minecraft:the_nether run forceload add 60 84 118 116", "force loaded|No chunks")
+    t.becomes(stage, [f"if loaded ~{x} ~ ~{z}" for x in (-40, 18) for z in (-16, 16)], 30)
     server.ask("rg define -w world_nether -b 100,0,88,115,127,112 bedroom", "bedroom is a region now")
     seen = {}
     for name in ("inside", "open"):
@@ -118,7 +120,11 @@ def bed(t):
         stage.hold(t.ben, "air")
         t.ben.do("click main 2 0 -1")
         flush(stage)
-        time.sleep(0.7)
+        if name == "open":
+            t.becomes(stage, HARMED, 10)
+        else:
+            t.becomes(stage, ["unless block ~-1 ~ ~ red_bed", "unless entity @e[type=tnt]"], 10)
+            time.sleep(0.7)
         seen[name] = [stage.is_so(condition) for condition in HARMED]
     is_right = not any(seen["inside"]) and all(seen["open"])
     t.note("a bed beside the border", any(seen["inside"]), all(seen["open"]), False, is_right, "" if is_right else str(seen))

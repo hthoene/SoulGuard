@@ -175,7 +175,7 @@ class Trial:
         start, heard = len(self.server.lines), len(player.heard)
         player.do(f"walk {0.25 if dx > 0 else -0.25} 0 {round(abs(dx) / 0.25)}")
         player.wait_for("walked", heard)
-        time.sleep(0.2)
+        player.settle()
         found = self.server.ask(f"data get entity {player.name} Pos", "entity data:")
         return start, float(found.split("[")[-1].split("d")[0])
 
