@@ -5,6 +5,11 @@ import time
 from tricks.frame import case
 
 STONE = "minecraft:stone"
+# One trade is enough for the next level.
+SELLER = (
+    "NoAI:1b,Silent:1b,VillagerData:{profession:'minecraft:farmer',level:1,type:'minecraft:plains'},"
+    "Offers:{Recipes:[{buy:{id:'minecraft:dirt',count:1},sell:{id:'minecraft:stone',count:1},maxUses:9,rewardExp:1b,xp:10}]}"
+)
 
 
 @case("items")
@@ -45,7 +50,39 @@ def experience(t):
     t.both("exp-drops: a dead cow", orbs, act=kill, items=True)
     bottle = lambda s: s.run("summon experience_bottle ~9.5 ~2 ~0.5")
     t.both("exp-drops: a bottle", orbs, act=bottle)
+    t.both("exp-drops: breeding cows", None, act=lambda s: breed(t, s))
+    t.both("exp-drops: trading", None, act=lambda s: trade(t, s)[0])
+    t.both("exp-drops: the villager learns all the same", None, act=lambda s: trade(t, s)[1], inside=True)
     t.flag(exp_drops=None)
+    t.both("without the flag: breeding cows", None, act=lambda s: breed(t, s), inside=True)
+    t.both("without the flag: trading", None, act=lambda s: trade(t, s)[0], inside=True)
+
+
+def breed(t, stage):
+    """Whether two cows and their calf leave experience."""
+    for z in (0, 1):
+        stage.summon("cow", 9, 0, z, "InLove:600,Silent:1b,Tags:[old]")
+    if not t.becomes(stage, ["if entity @e[type=cow,tag=!old,distance=..16]"], 20):
+        raise ValueError("no calf")
+    return stage.is_so("if entity @e[type=experience_orb,distance=..20]")
+
+
+def trade(t, stage):
+    """Whether Ben gets experience for a trade, and whether the villager reaches its second level."""
+    points = lambda: int(t.server.ask("data get entity Ben XpTotal", "entity data:").rsplit(" ", 1)[1])
+    id = stage.summon("villager", 1, 0, 0, SELLER)
+    stage.stand(t.ben, -1.5, 0.5)
+    t.server.say("clear Ben")
+    stage.hold(t.ben, "dirt")
+    before = points()
+    t.touch(t.ben, id)
+    # The first place of the hotbar, what is paid, and what is sold.
+    for click in ("pick 30", "pick 0", "take 2", "close"):
+        t.ben.do(click)
+    if not t.becomes(stage, ["if items entity Ben container.* stone"], 5):
+        raise ValueError("nothing is sold")
+    time.sleep(1.5)
+    return points() > before, stage.is_so("if entity @e[type=villager,distance=..9,nbt={VillagerData:{level:2}}]")
 
 
 @case("health and food")
