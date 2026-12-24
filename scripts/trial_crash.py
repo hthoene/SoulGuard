@@ -1,8 +1,9 @@
 """What the WASM build does while it starts again after a crash: `server.py crash <folder>`.
 
 The folder holds a layer for WebAssembly plugins that knows `cancel-on-crash`, which the release
-for the pinned server does not yet. Its own packer has to make the package, since others leave the
-list out: `scripts/bundle.py wasm <packer>` after package.sh, then SKIP_BUILD=1.
+for the pinned server does not yet; the last commit of soulshale-wasm that runs on beta.38 is
+9a49eaf. Its own packer has to make the package, since others leave the list out:
+`scripts/bundle.py wasm <packer>` after package.sh, then SKIP_BUILD=1.
 """
 
 import re
@@ -14,7 +15,7 @@ from project import ID
 
 Y = -60
 REGIONS = """regions:
-  home: {type: cuboid, min: {x: 40, y: -64, z: 0}, max: {x: 49, y: 99, z: 9}}
+  home: {type: cuboid, min: {x: 40, y: -64, z: 0}, max: {x: 49, y: 99, z: 9}, flags: {deny-item-drops: [STICK], disable-throw: [SNOWBALL]}}
 """
 # So little memory that a large file is too much for it.
 PERMISSIONS = f"""[grants]
@@ -80,11 +81,31 @@ class Trial:
         self.ben.do("click main 0 -1 1")
         return not self.is_so(f"block {x} {Y} {z + 1} air")
 
+    def lets_go(self, x, z):
+        """How many snowballs and sticks of 5 are left after throwing and dropping one, how many of them there are then."""
+        self.ben.go(x + 0.5, Y, z + 0.5)
+        self.ben.do("look 0 -90")
+        self.server.ask("gamemode survival Ben", "game mode|Set")
+        done = []
+        for item, line in (("snowball", "use main"), ("stick", "drop")):
+            self.server.ask(f"item replace entity Ben hotbar.0 with {item} 5", "Replaced")
+            self.ben.do(line)
+            there = "type=snowball" if item == "snowball" else "type=item,nbt={Item:{id:'minecraft:stick'}}"
+            flies = self.is_so(f"entity @e[{there}]")
+            left = re.search(r"Found (\d+)", self.server.ask(f"clear Ben {item} 0", r"Found \d+ matching|No items were found"))
+            done.append((int(left[1]) if left else 0, flies))
+            self.server.say(f"kill @e[{there}]")
+        self.server.ask("item replace entity Ben hotbar.0 with stone", "Replaced")
+        self.server.ask("gamemode creative Ben", "game mode|Set")
+        return done
+
     def protects(self, z, when):
         done, told = self.breaks(42, z)
         self.check(not done and len(told) == 1, f"{when}: Ben breaks nothing in the region: {told}")
         self.check(self.breaks(30, z)[0], f"{when}: he breaks blocks beside it")
         self.check(self.places(30, z), f"{when}: he places blocks beside it")
+        done = self.lets_go(42, z), self.lets_go(30, z)
+        self.check(done == ([(5, False)] * 2, [(4, True)] * 2), f"{when}: he throws and drops only beside it, and nothing is lost: {done}")
 
     def run(self):
         self.prepare()
@@ -116,6 +137,8 @@ class Trial:
         self.check(not self.breaks(42, 3)[0], f"{when}: Ben breaks nothing in the region")
         self.check(not self.places(42, 3), f"{when}: he places nothing in the region")
         self.check(not self.breaks(30, 3)[0], f"{when}: he breaks nothing beside it either")
+        done = self.lets_go(42, 3), self.lets_go(30, 3)
+        self.check(done == ([(5, False)] * 2,) * 2, f"{when}: he throws and drops nothing anywhere, and nothing is used up: {done}")
         self.server.ask("setblock 35 -50 3 sand", "Changed")
         self.server.ask("summon item 36 -60 3 {Item:{id:dirt}}", "Summoned")
         self.ben.go(30.5, Y, 8.5)
