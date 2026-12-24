@@ -21,6 +21,10 @@ pub enum Entries {
     },
     /// Sounds, each a [`Sound`].
     Sounds,
+    /// Status effects with their strength, each an [`Effect`].
+    Effects,
+    /// Names of status effects, with their namespace.
+    EffectNames,
 }
 
 /// An entry that is none of its kind.
@@ -58,6 +62,8 @@ impl Entries {
                 format!("{seconds} {line}").into()
             }
             Self::Sounds => Sound::parse(entry).ok_or(NoEntry)?.to_string().into(),
+            Self::Effects => Effect::parse(entry).ok_or(NoEntry)?.to_string().into(),
+            Self::EffectNames => format!("minecraft:{}", effect_name(entry).ok_or(NoEntry)?).into(),
         }))
     }
 }
@@ -232,6 +238,120 @@ impl fmt::Display for Sound {
     }
 }
 
+/// The status effects of the game.
+const EFFECTS: [&str; 41] = [
+    "absorption",
+    "bad_omen",
+    "blindness",
+    "breath_of_the_nautilus",
+    "conduit_power",
+    "darkness",
+    "dolphins_grace",
+    "fire_resistance",
+    "freezing",
+    "glowing",
+    "haste",
+    "health_boost",
+    "hero_of_the_village",
+    "hunger",
+    "infested",
+    "instant_damage",
+    "instant_health",
+    "invisibility",
+    "jump_boost",
+    "levitation",
+    "luck",
+    "mining_fatigue",
+    "nausea",
+    "night_vision",
+    "oozing",
+    "poison",
+    "raid_omen",
+    "regeneration",
+    "resistance",
+    "saturation",
+    "slow_falling",
+    "slowness",
+    "speed",
+    "strength",
+    "trial_omen",
+    "unluck",
+    "water_breathing",
+    "weakness",
+    "weaving",
+    "wind_charged",
+    "wither",
+];
+
+/// The names servers used before the game had its own.
+const OLD_EFFECTS: [(&str, &str); 9] = [
+    ("confusion", "nausea"),
+    ("damage_resistance", "resistance"),
+    ("fast_digging", "haste"),
+    ("harm", "instant_damage"),
+    ("heal", "instant_health"),
+    ("increase_damage", "strength"),
+    ("jump", "jump_boost"),
+    ("slow", "slowness"),
+    ("slow_digging", "mining_fatigue"),
+];
+
+/// The name of a status effect without its namespace, in any case and with spaces for underscores.
+fn effect_name(text: &str) -> Option<&'static str> {
+    let name = text.trim().to_lowercase();
+    let name = name.strip_prefix("minecraft:").unwrap_or(&name);
+    let name = name.split_whitespace().collect::<Vec<_>>().join("_");
+    let old = OLD_EFFECTS.iter().find(|(old, _)| *old == name);
+    let name = old.map_or(&*name, |(_, new)| *new);
+    EFFECTS.into_iter().find(|known| *known == name)
+}
+
+/// A status effect for a player: `<effect> [strength] [particles]`, also with colons between them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Effect {
+    /// Its name without the namespace.
+    pub name: &'static str,
+    /// Its strength; 0 is level I.
+    pub level: u8,
+    /// Whether its particles show.
+    pub has_particles: bool,
+}
+
+impl Effect {
+    /// Reads an entry of [`Entries::Effects`].
+    pub fn parse(entry: &str) -> Option<Self> {
+        let entry = entry.trim().to_lowercase();
+        let entry = entry.strip_prefix("minecraft:").unwrap_or(&entry);
+        let mut words: Vec<_> = entry
+            .split(|c: char| c == ':' || c.is_whitespace())
+            .filter(|word| !word.is_empty())
+            .collect();
+        let has_particles = words.pop_if(|word| matches!(*word, "true" | "false"));
+        let is_number = |word: &mut &str| word.starts_with(|c: char| c.is_ascii_digit());
+        let level = match words.pop_if(is_number) {
+            Some(level) => level.parse().ok()?,
+            // The particles come behind the strength.
+            None if has_particles.is_some() => return None,
+            None => 0,
+        };
+        Some(Self {
+            name: effect_name(&words.join(" "))?,
+            level,
+            has_particles: has_particles == Some("true"),
+        })
+    }
+}
+
+impl fmt::Display for Effect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "minecraft:{} {} {}",
+            self.name, self.level, self.has_particles
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Kind, Value};
@@ -293,6 +413,34 @@ mod tests {
         for wrong in ["say a", "0 say a", "61 say a", "5", "5 /", "-1 say a"] {
             assert_eq!(read(most, wrong), None, "{wrong}");
         }
+    }
+
+    #[test]
+    fn status_effects_are_read_in_all_their_forms() {
+        for (text, expected) in [
+            ("speed", Some("minecraft:speed 0 false")),
+            (
+                "minecraft:Strength 1 TRUE",
+                Some("minecraft:strength 1 true"),
+            ),
+            ("strength:1:false", Some("minecraft:strength 1 false")),
+            ("minecraft:jump:3", Some("minecraft:jump_boost 3 false")),
+            ("fast digging 255", Some("minecraft:haste 255 false")),
+            ("speed 256", None),
+            ("speed -1", None),
+            ("speed true", None),
+            ("speed 1 yes", None),
+            ("speeed", None),
+            ("mod:speed", None),
+            ("1 true", None),
+        ] {
+            let read = read(Entries::Effects, text);
+            assert_eq!(read.as_ref().map(|list| &*list[0]), expected, "{text}");
+        }
+        let names = read(Entries::EffectNames, "SLOW, minecraft:poison,night vision").unwrap();
+        let expected = ["slowness", "poison", "night_vision"];
+        assert_eq!(names, expected.map(|name| format!("minecraft:{name}")));
+        assert_eq!(read(Entries::EffectNames, "speed 1"), None);
     }
 
     #[test]

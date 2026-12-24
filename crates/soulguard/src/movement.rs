@@ -21,6 +21,7 @@ use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::deeds;
 use crate::entering::Entering;
+use crate::handler::gliding;
 use crate::messages::{self, Told as Texted};
 use crate::passing::Passing;
 use crate::plugin::SoulGuard;
@@ -159,6 +160,27 @@ impl Movement {
     }
 }
 
+impl Movement {
+    /// The flag `glide`: notes down what holds where the player is, and lets them glide or land.
+    fn keep_gliding(&self, ctx: &Ctx<'_>, player: u128, place: Option<&Place>) {
+        let known = &self.bypass.known;
+        let Some(online) = known.kept().players.get(player) else {
+            return;
+        };
+        let how = place.and_then(|place| {
+            self.bypass.worlds.look(|view| {
+                let at = at(view, place)?;
+                let is_held_up = || self.bypass.is_held_up(player, at.world);
+                movement::glide(&at, &Acting::player(player, known), is_held_up)
+            })
+        });
+        online.own.set_glides(how);
+        if let Some(how) = how {
+            gliding::glide(known.kept(), ctx, Uuid::from_u128(player), how);
+        }
+    }
+}
+
 impl Follows for Movement {
     type Plugin = SoulGuard;
 
@@ -275,6 +297,7 @@ impl Follows for Movement {
         if let Some(at) = at {
             self.take_god(player, &at);
         }
+        self.keep_gliding(ctx, player, at.as_ref());
         self.go_on(ctx, player, at.as_ref());
     }
 

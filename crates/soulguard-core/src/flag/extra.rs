@@ -60,6 +60,20 @@ flags! {
     PLAYER_COUNT_LIMIT = About::new("player-count-limit", Kind::Count, Default::Nothing);
     /// Sounds for whoever is inside.
     PLAY_SOUNDS = About::new("play-sounds", Kind::List(Entries::Sounds), Default::Nothing);
+    /// Allow: whoever is inside can fly. Deny: they cannot, whoever lets them otherwise.
+    FLY = About::new("fly", Kind::State, Default::Nothing);
+    /// How fast one walks inside; the game's own speed is 0.2.
+    WALK_SPEED = About::new("walk-speed", Kind::Decimal, Default::Nothing);
+    /// How fast one flies inside; the game's own speed is 0.1.
+    FLY_SPEED = About::new("fly-speed", Kind::Decimal, Default::Nothing);
+    /// Deny: elytra do not work. Force: whoever is in the air glides, without elytra too.
+    GLIDE = About::new("glide", Kind::Glide, Default::Nothing);
+    /// Status effects one has while inside.
+    GIVE_EFFECTS = About::new("give-effects", Kind::List(Entries::Effects), Default::Nothing);
+    /// Status effects that do not work inside.
+    BLOCKED_EFFECTS = About::new(
+        "blocked-effects", Kind::List(Entries::EffectNames), Default::Nothing,
+    );
 }
 
 const LINES: Kind = Kind::List(Entries::Lines);
@@ -80,7 +94,6 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
 const LATER: &[&str] = &[
     "allow-block-break",
     "allow-block-place",
-    "blocked-effects",
     "chambered-enderpearl",
     "chat-prefix",
     "chat-suffix",
@@ -92,16 +105,11 @@ const LATER: &[&str] = &[
     "disable-collision",
     "disable-completely",
     "disable-throw",
-    "fly",
-    "fly-speed",
-    "give-effects",
-    "glide",
     "hide-players",
     "inventory-craft",
     "keep-exp",
     "keep-inventory",
     "permit-workbenches",
-    "walk-speed",
     "worldedit",
 ];
 

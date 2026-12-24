@@ -19,6 +19,7 @@ pub fn offered(kind: Kind) -> &'static [&'static str] {
         Kind::GameMode => &["survival", "creative", "adventure", "spectator"],
         Kind::Weather => &["clear", "rain"],
         Kind::Place => &["here"],
+        Kind::Glide => &["allow", "deny", "force"],
         Kind::Whole
         | Kind::Decimal
         | Kind::Text
@@ -51,7 +52,7 @@ pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
 /// What a kind of values looks like.
 fn expected(flag: Flag, kind: Kind) -> Message {
     let key = match kind {
-        Kind::State | Kind::Switch | Kind::GameMode | Kind::Weather => {
+        Kind::State | Kind::Switch | Kind::GameMode | Kind::Weather | Kind::Glide => {
             return Message::new("common.kind.choice").arg(offered(kind).join(", "));
         }
         Kind::Whole => "region.value.whole",
@@ -68,6 +69,8 @@ fn expected(flag: Flag, kind: Kind) -> Message {
             return Message::new("region.value.repeats").arg(most);
         }
         Kind::List(Entries::Sounds) => "region.value.sounds",
+        Kind::List(Entries::Effects) => "region.value.effects",
+        Kind::List(Entries::EffectNames) => "region.value.effect-names",
         Kind::List(Entries::Names | Entries::Beings | Entries::Commands) => "region.value.list",
     };
     Message::new(key)

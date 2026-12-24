@@ -370,7 +370,7 @@ regions:
     type: cuboid
     min: {x: 0, y: 0, z: 0}
     max: {x: 9, y: 9, z: 9}
-    flags: {pvp: deny, fly: allow, teleport: {world: old, x: 1.0, y: 2.0, z: 3.0}}
+    flags: {pvp: deny, worth: 5, teleport: {world: old, x: 1.0, y: 2.0, z: 3.0}}
   inn: {type: cuboid, min: {x: 1, y: 1, z: 1}, max: {x: 2, y: 2, z: 2}, parent: town}
 ";
 
@@ -412,7 +412,7 @@ regions:
                 "world: regions taken over: 2.",
                 "config.toml: regions.high-frequency-flags = true",
                 "Not taken over, or without effect here (2):",
-                "world: fly: SoulGuard does not know this flag. It stays in the file. Regions (1): town",
+                "world: worth: SoulGuard does not know this flag. It stays in the file. Regions (1): town",
                 "WorldGuard/config.yml:3: summary-on-start: SoulGuard says one line on the console and sends no statistics.",
                 "The whole list is in import-report.txt.",
                 "Permissions begin with soulguard. now instead of worldguard., otherwise they have the same names.",
@@ -424,7 +424,7 @@ regions:
         );
         assert_eq!(town.show("inn"), "inn 1,1,1 2,2,2 parent town");
         assert!(config(&plugins).ends_with("high-frequency-flags = true\n"));
-        assert!(town.report().contains("fly"));
+        assert!(town.report().contains("worth"));
 
         // Again.
         let refused = lines("/soulguard import -w old=world", &town.console());

@@ -587,6 +587,12 @@ regions.
 | `entry-deny-permission` | a permission | none | The permission that keeps one out, unless `entry-permission` is set as well. |
 | `player-count-limit` | a whole number from 0 on | none | How many players may be inside before nobody else gets in; 0 for any number. |
 | `play-sounds` | `<sound> <ticks> [source] [volume] [pitch]`, several with commas between them; `-1` plays it once | none | Sounds for whoever is inside. |
+| `fly` | `allow`, `deny` | none | Allow: whoever is inside can fly. Deny: they cannot, whoever lets them otherwise. |
+| `walk-speed` | a number | none | How fast one walks inside; the game's own speed is 0.2. |
+| `fly-speed` | a number | none | How fast one flies inside; the game's own speed is 0.1. |
+| `glide` | `allow`, `deny`, `force` | none | Deny: elytra do not work. Force: whoever is in the air glides, without elytra too. |
+| `give-effects` | `<effect> [strength] [particles]`, several with commas between them; strength 0 is level I | none | Status effects one has while inside. |
+| `blocked-effects` | status effects, with commas | none | Status effects that do not work inside. |
 
 ## Settings
 

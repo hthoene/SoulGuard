@@ -10,7 +10,7 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit::testing::{Rng, folder};
 
 use super::*;
-use crate::flag::{self, Flag, GameMode, Group, Kind, Level, Place, State, Value, Weather};
+use crate::flag::{self, Flag, GameMode, Glide, Group, Kind, Level, Place, State, Value, Weather};
 use crate::region::{Person, Prism, Region, RegionId, Shape};
 use crate::set::RegionSet;
 
@@ -358,6 +358,7 @@ fn random_value(random: &mut Rng, kind: Kind) -> Option<Value> {
         Kind::Time => Value::Text("+500".into()),
         Kind::GameMode => Value::GameMode(*random.pick(&GameMode::ALL)?),
         Kind::Weather => Value::Weather(Weather::Rain),
+        Kind::Glide => Value::Glide(*random.pick(&Glide::ALL)?),
         Kind::Place => Value::Place(Arc::new(Place {
             world: text(random).into(),
             at: [decimal(random), 64.0, decimal(random)],
