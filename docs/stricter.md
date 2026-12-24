@@ -40,7 +40,8 @@ These are our own. All are off; each can be switched on for one world, and costs
 | `trading` | trading with villagers asks the flag `interact` |
 | `lighting-creepers` | lighting a creeper asks the flag `lighter` |
 | `limit-added-owners` | nobody is made owner of more regions than they could claim |
-| `copper-golems`, `jukeboxes`, `spreading` | **nothing yet:** they wait for Soulshale |
+| `spreading` | grass, mycelium, vines, mushrooms and sculk do not grow over a border |
+| `copper-golems`, `jukeboxes` | **nothing yet:** they wait for Soulshale |
 
 ## Soulshale's own switches
 
@@ -66,16 +67,12 @@ These are open today. Most wait for Soulshale to tell plugins about something; S
 |---|---|
 | **Riders of horses, camels, pigs, striders and happy ghasts are not followed.** They ride into a region with `entry` deny and out of one with `exit` deny; greetings, healing, game mode and the like begin when they get off | the flag `ride` deny on `__global__`, in a world where nobody needs to ride |
 | **The WASM build protects nothing after a crash** until `/wasm reload soulguard`, with WebAssembly layer 0.1.3 | the native build |
-| A sticky piston outside pulls blocks out of a region | the flag `pistons` deny where the piston stands; on the region it pulls from it does not help |
 | Eating chorus fruit is not reported before the teleport: the flag `chorus-fruit-teleport` does nothing. `entry` takes the player back a moment later | `entry` |
 | Copper golems outside empty copper chests inside | no copper chests near the border |
 | A jukebox outside below a chest inside changes its disc | no chest with discs right at the border |
-| Grass, mycelium, vines, mushrooms and sculk grow over a border | the flags for growth, such as `grass-growth` and `vine-growth`, deny |
 | The push of explosions, wind charges and maces moves players and animals inside, without harming them | none |
-| Brittle ice breaks under strangers | none |
-| The ender dragon breaks blocks: `enderdragon-block-damage` and `mobs.block-enderdragon-block-damage` do nothing | no regions where the dragon flies |
 | `gameplay.disable-conduit-effects` does nothing | none |
-| Turtle eggs are trampled in spite of regions, flags and settings, with Soulshale 0.1.0-beta.38; the next version tells plugins about it | a newer Soulshale, as soon as there is one |
+| A melon or pumpkin grows over the border from a stem beside it, also with `strict.spreading` | the flag `crop-growth` deny |
 
 **Plugins that change blocks directly,** such as many tree cutters, drills and vein miners, are not seen by any protection plugin, unless they ask first. What their authors can do: [for other plugins](for-developers.md#what-regions-protect-by-themselves).
 

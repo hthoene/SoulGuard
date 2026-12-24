@@ -81,7 +81,7 @@ They have the same sections and names, but stand in `config.toml` instead of `co
 | `blacklist.logging.file.open-files` | none: a file is open only while something is written into it |
 | `blacklist.logging.file.path` | the same name, but counted from `plugins/soulguard` on; by default `logs/%Y-%m-%d.log` |
 
-New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
+New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors` and `strict`: [reference](reference.md#settings).
 
 ## What is different
 
@@ -109,7 +109,6 @@ Everything else is meant to work as you know it. If something does not, please [
 | `on-acquire` refuses an item where it comes from, and takes away none a player has already | loss of data |
 | At most 255 characters in a name, 4,096 entries in a list, 1,024 people in a region and 100,000 regions in a world | memory |
 | `physics.vine-like-rope-ladders` and `physics.allow-portal-anywhere` work again. With WorldGuard 7.0.22 they change nothing on Minecraft 26.3 | look whether they are on in your old `config.yml`: the import takes them over |
-| While `/stoplag` holds, fences and walls still join | Soulshale has no event for it |
 | `strict`: switches for gaps WorldGuard leaves open, all off | [stricter protection](stricter.md) |
 
 The [specification](specification.md#20-differences-from-the-original) has all of it in detail.

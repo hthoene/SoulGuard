@@ -52,9 +52,9 @@ How players got into protected places, broke, took or doubled what lies there, o
 
 | # | Trick | Seen | Answer |
 |---|---|---|---|
-| 25 | Push blocks in or pull them out with a piston | [T 2543], 2017; [R 28], 2017 | Stopped, §6. What a sticky piston outside pulls out waits: Soulshale names no blocks when a piston pulls (§22) |
+| 25 | Push blocks in or pull them out with a piston | [T 2543], 2017; [R 28], 2017 | Stopped, §6, pushing and pulling |
 | 26 | Slime and honey blocks drag blocks sideways; flying machines | [WG 1215], 2015; [T 2417], 2016 | Stopped, §6: every moved block is asked |
-| 27 | Sticky piston pulls although `pistons` is deny | [WG 1423], 2017 | Stopped, §6: asked at the piston. Pulling blocks with `pistons deny` over to a piston outside waits as 25 |
+| 27 | Sticky piston pulls although `pistons` is deny | [WG 1423], 2017 | Stopped, §6: asked at the piston and at each block |
 | 28 | Headless pistons and the moving block remove blocks that cannot be broken | [WG 677], 2013; [R 1449], 2026; [PaperMC] | Server: `exploits.headless-pistons`, `break-unbreakable-blocks`, off in Soulshale's default profile. A click on a moving block is asked like any other |
 | 29 | Shoot sand, gravel, anvils or concrete powder in with TNT or slime | [GP 664], 2019; [GP 981], 2020; [T 6312], 2022; [T] | Stopped, §6 |
 | 30 | Dripstone, sulfur spikes, icicles, scaffolding dropped in from above or from a neighbour | [Wiki 26.2], [Wiki 26.4] | Stopped, §6 |
@@ -124,8 +124,8 @@ How players got into protected places, broke, took or doubled what lies there, o
 |---|---|---|---|
 | 70 | Bone meal on grass or moss at the border | [WG 1232], 2015; [GP 1658], 1.17.1; [T] | Stopped, §6 |
 | 71 | Trees and huge mushrooms grow over the border and replace blocks | [PS 1480], 2016 | Stopped, §6 |
-| 72 | Frost walker, a cold sulfur cube, brittle ice (26.4) | [WG 1306], 2016; [Wiki 26.4] | Flag `frosted-ice-form`; breaking the ice as trampling, §5, §6: waits, no event names who stands on it |
-| 73 | Grass, mycelium, vines, sculk grow over the border | §7.4 | Flags of §7.4; border: waits, `strict.spreading` |
+| 72 | Frost walker, a cold sulfur cube, brittle ice (26.4) | [WG 1306], 2016; [Wiki 26.4] | Flag `frosted-ice-form`; breaking the ice as trampling, §5, §6 |
+| 73 | Grass, mycelium, vines, sculk grow over the border | §7.4 | Flags of §7.4; border: `strict.spreading` |
 
 ### Getting in
 
@@ -185,7 +185,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 13 | 20 | Creeper hunts S inside, S dies of it | none |
 | 14 | 29, 47 | Sand, anvil and dragon egg fall in from outside | not placed; one item each |
 | 15 | 30, 31 | Dripstone, sulfur spike and icicle from outside above; sand through an end portal | not placed |
-| 16 | 25, 26 | Piston and sticky piston outside, plain and with slime and honey, towards and away from the border | no movement; pulling out waits (25) |
+| 16 | 25, 26 | Piston and sticky piston outside, plain and with slime and honey, towards and away from the border | no movement |
 | 17 | 27 | Sticky piston inside a region with `pistons deny` pulls | no movement |
 | 18 | 32, 35, 39 | Hopper outside under an inner chest, under the outer half of a double chest over the border; crafter and dropper outside facing an inner chest | nothing moves; the hopper breaks |
 | 19 | 33 | Hopper minecart under an inner chest, rolled in and placed by M | gets nothing |
@@ -225,7 +225,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 
 **`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
 
-Not testable yet, because Soulshale does not tell: 36, 38 and the border in 73. What it expects to go wrong, marked "known gap" in its output: the pushes of wind and mace (28, 29), wooden buttons hit by an arrow (27, until Soulshale after beta.38), the pull of a sticky piston (16), riding in on a living mount (33), brittle ice under a player (49), the blocks of the ender dragon. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
+Not testable yet, because Soulshale does not tell: 36 and 38. What it expects to go wrong, marked "known gap" in its output: the pushes of wind and mace (28, 29), riding in on a living mount (33). Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
 
 [BB 2756]: https://github.com/BentoBoxWorld/BentoBox/issues/2756
 [BB 2798]: https://github.com/BentoBoxWorld/BentoBox/issues/2798

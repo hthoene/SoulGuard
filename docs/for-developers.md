@@ -87,7 +87,7 @@ load.on_custom("soulguard:crossed")?.handle(|_, _, event| {
 | `soulguard:crossed` | a player has come into a region or out of one | changes nothing |
 | `soulguard:pvp` | a region refuses that a player hurts another one | **permits** it |
 
-**`soulguard:cross` and `soulguard:crossed` exist only with `regions.region-events = true`** in `plugins/soulguard/config.toml`, or in that of one world. SoulGuard cannot find out whether anybody listens, and following every player for nobody would cost time. Tell the users of your plugin to switch it on.
+**SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` only while a plugin listens to one of them.** There is nothing to switch on.
 
 ### `soulguard:region`
 

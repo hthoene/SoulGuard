@@ -27,6 +27,7 @@ Basis: the [behaviour specification](specification.md) ("the specification") wit
 11. Blacklist and build permissions
 12. Open assumptions
 13. Risks
+14. The interface for other plugins (L7)
 
 ---
 
@@ -375,16 +376,16 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN for riders, LECTERN_TAKE, PLAYER_ITEM_FRAME_CHANGE, GAMEPLAY_ACTION for hanging things and placed beings | a protecting region | G7 | the client uses the item in its hand on its own after a refused click |
 | Spawn eggs on fluids | ENTITY_SPAWN | a protecting region with `strict.spawn-eggs-on-fluids` | G7 | names no player: the one whose click with an egg came just before on the same thread |
 | Copying a block | PLAYER_PICK_BLOCK | never in SoulGuard, nobody can forbid it | G7 | |
-| Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | names nothing when a sticky piston pulls; then only the piston's own place is asked |
+| Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | what a sticky piston pulls is asked like what is pushed |
 | Hoppers, droppers and crafters at containers | INVENTORY_MOVE_ITEM, CRAFTER_CRAFT | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; between two hoppers the event does not say which one acts, so it is refused only if neither may; refused, it comes again every tick unless the hopper breaks |
 | Hoppers taking up items | INVENTORY_PICKUP_ITEM | a protecting region with `strict.hoppers-taking-items` | G8 | an item that has fallen into the hopper lies at the hopper's own place |
 | Sponges | SPONGE_ABSORB | a protecting region with `strict.sponges` | G8 | |
 | Dispensers, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, ENTITY_CHANGE_BLOCK | a protecting region; for blocks that shall not fall `no-physics-gravel`, `no-physics-sand` | G8 | what a dispenser does to the block in front of it is asked at BLOCK_DISPENSE, what it does to a being at the other two; a refused landing needs the item dropped by the handler |
 | Fluids | BLOCK_FLUID_FLOW | `high-frequency-flags` with a flag or `protect-against-liquid-flow`; `disable-water-damage-blocks`, `lava-spread-blocks` | G8 | |
-| Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | no source; one spread comes as BLOCK_IGNITE and BLOCK_SPREAD, only the first is asked |
+| Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | the source is named to the policy; one spread comes as BLOCK_IGNITE and BLOCK_SPREAD, only the first is asked |
 | Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE; ENTITY_BLOCK_FORM for snow golems and ice underfoot | its flag or its setting in `dynamics`; `snow-fall-blocks`; ice underfoot a protecting region | G8 | no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there; sculk comes as BLOCK_SPREAD, SCULK_BLOOM before it is not needed |
 | Trees, bone meal | GROWTH_BLOCKS | a protecting region | L4 | names all blocks before the first one changes; each is asked and left out if refused. First the box around them, so a tree far from regions costs little. A dispenser is not named, its front block counts as the subject. STRUCTURE_GROW is not needed |
-| Explosions | ENTITY_EXPLODE | a protecting region, an explosion flag or setting | G9 | comes before the damage and before the blocks break, so the shared part remembers the last 64 explosions with whoever is behind them, for the damage that follows; a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny`; no event for the dragon |
+| Explosions | ENTITY_EXPLODE | a protecting region, an explosion flag or setting | G9 | comes before the damage and before the blocks break, so the shared part remembers the last 64 explosions with whoever is behind them, for the damage that follows; a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny`; fires of an explosion come one by one as BLOCK_IGNITE afterwards and are asked with what is remembered; the dragon comes as an explosion without a radius and is not remembered |
 | Fighting | ENTITY_DAMAGE, VEHICLE_DAMAGE, ENTITY_COMBUST, PLAYER_FISH, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, GAMEPLAY_ACTION for frames and lingering potions | a protecting region, a flag about fighting, `disable-mob-damage` | G9 | attacker asked at the victim's place and at their own |
 | Shooting at blocks | PROJECTILE_HIT, GAMEPLAY_ACTION for arrows on plates | a protecting region | G9 | TNT is asked for here and not at TNT_PRIME, which does not name an arrow without a shooter |
 | What does not hurt players **(own)** | ENTITY_DAMAGE, ENTITY_COMBUST, PLAYER_DEATH, PLAYER_JOIN | `invincible`, `godmode`, `fall-damage`, `lightning-damage`, a setting of `player-damage`, `anti-wolf-dumbness`, `auto-invincible` | G9 | |
@@ -451,7 +452,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 1. **An event names one block.** The other half of a door, bed, tall plant or chest is never named with it; the shared part finds it. When the other half breaks along, that comes as BLOCK_DESTROY, which names nobody.
 2. **A dispenser is asked once,** at BLOCK_DISPENSE with the block in front of it. It comes before every effect, and refusing it keeps the item in each case tried. Later events for the same shot are incomplete, and refusing them loses items.
 3. **Right clicks on blocks are decided at PLAYER_INTERACT.** For doors, levers, pots, stripping, waxing and most others nothing follows. Using an item without a block (`USE_ITEM`) names no place: buckets, boats and lily pads are decided at PLAYER_BUCKET, ENTITY_PLACE and BLOCK_PLACE.
-4. **Nature names only the target.** Fluids, pistons and falling blocks have a source; fire, grass, vines and sculk have none. SoulGuard's flags need only the target; SoulPlots needs the source, so its rule for these is open until Soulshale names it.
+4. **Nature names its source.** Fluids, pistons, falling blocks, fire, grass, vines and sculk come with the place they start from; what grows by BLOCK_GROW does not, so a melon or pumpkin beside its stem has none. SoulGuard's flags need only the target, `strict.spreading` and SoulPlots the source.
 5. **Shooter, attacker and igniter are fields of the event** and cost nothing, except at an explosion of TNT: there the igniter stands only in the being's NBT (3 to 7 µs), as does the owner of what was shot and of a tame animal. `behind.rs` reads it, and only where a region has a say.
 6. **One handler per kind of event.** As soon as one handler of a kind is awake, Soulshale also calls the resting ones of this kind.
 
@@ -474,7 +475,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 
 | Event | What, on what | By whom | From where | At which places | Note |
 |---|---|---|---|---|---|
-| BLOCK_PISTON | direction, lists of moved and broken blocks | the piston | old places | old places; new ones by the direction | **A sticky piston that pulls gives an empty list although it pulls.** Of a door only one half is among the broken ones. |
+| BLOCK_PISTON | direction, lists of moved and broken blocks | the piston | old places | old places; new ones by the direction | Up to beta.38 the list is empty when a sticky piston pulls. Of a door only one half is among the broken ones. |
 | INVENTORY_MOVE_ITEM | one item | `minecart` for a hopper minecart, otherwise not named | centre of the source, or place of the minecart or boat | centre of the target | Of a double chest always the half `type=right`, also for copper. Between two hoppers nothing says which one acts. Refused: nothing moves, and the event **comes again every tick**; the handler may destroy the hopper in the same call, its contents drop. |
 | INVENTORY_PICKUP_ITEM | item lying about | as above | the item | the hopper | |
 | BLOCK_PRE_DISPENSE → BLOCK_DISPENSE | item, state with direction | the dispenser | dispenser | block in front | For fluids, fire, shulker boxes, honeycomb, shears at a hive and glowstone at an anchor nothing else follows. |
@@ -491,13 +492,13 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 | BLOCK_FLUID_FLOW | old and new state, each step | the fluid | source block | target | also washing away blocks and new sources; drying up is FLUID_LEVEL_CHANGE |
 | BLOCK_FORM | stone, cobblestone, obsidian, concrete, snow, ice, **copper that weathers** | nobody | not named | the block; of a copper door the lower half | waxing and scraping by a player: only PLAYER_INTERACT |
 | BLOCK_IGNITE → BLOCK_PLACE | fire by flint and steel | player | | fire | one action, two events; a fire charge only the first, with cause `FIREBALL`; candle and campfire likewise |
-| BLOCK_IGNITE | cause `LAVA` | nobody | not named | fire | |
-| BLOCK_IGNITE → BLOCK_SPREAD | cause `SPREAD` | nobody | not named | new fire | two events for one spread |
-| BLOCK_BURN | the block burnt | nobody | not named | the block | TNT: TNT_PRIME with cause `FIRE` follows |
+| BLOCK_IGNITE | cause `LAVA` | nobody | the lava (after beta.38) | fire | |
+| BLOCK_IGNITE → BLOCK_SPREAD | cause `SPREAD` | nobody | the burning block (after beta.38) | new fire | two events for one spread |
+| BLOCK_BURN | the block burnt | nobody | the fire (after beta.38) | the block | TNT: TNT_PRIME with cause `FIRE` follows |
 | BLOCK_GROW | wheat, cane, cactus, pumpkin | nobody | not named | new or changed block | |
-| BLOCK_SPREAD | grass, mycelium, vines, bamboo, chorus, amethyst, sculk (SCULK_BLOOM at the catalyst first) | nobody | not named | target | |
+| BLOCK_SPREAD | grass, mycelium, vines, bamboo, chorus, amethyst, sculk (SCULK_BLOOM at the catalyst first) | nobody | the block it spreads from (after beta.38) | target | |
 | BLOCK_FADE, MOISTURE_CHANGE, LEAVES_DECAY | ice, snow, fire, grass, farmland, leaves | nobody | | the block | |
-| ENTITY_BLOCK_FORM | snow by a snow golem | the being's id, but asking about it fails during the event | | the block | |
+| ENTITY_BLOCK_FORM | snow by a snow golem | the being, readable during the event after beta.38 | | the block | |
 | SPONGE_ABSORB | list of blocks | nobody | sponge | list | |
 
 **Fighting, explosions, beings**
@@ -661,21 +662,18 @@ plugins/soulguard/
 | `may_area` with `protection_area_register` | there, in the first Soulshale after beta.38. `Protection::area` in the core gives one answer for a box, or the parts that differ; `Answers::edit` of the shared `contract` hands it over. |
 | The dispenser whose bone meal grows something | GROWTH_BLOCKS names only the block in front; that one is the subject |
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
-| The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
-| The world a falling block comes from, in WASM | the interface of the WASM layer has no `uid` of a world (checked up to `279b85d`), so there a block that came through a portal counts by the coordinates of its start |
 | Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
 | Experience of breeding and trading | no event; `exp-drops` and `disable-xp-orb-drops` do not cover it |
-| State of a block in events | `NONE` in `dev` since `f53722592`; right in beta.37 |
-| Which hopper acts; the container if it is a minecart; quiet after a refusal; the cost of the item | missing in INVENTORY_MOVE_ITEM |
+| Which hopper acts | INVENTORY_MOVE_ITEM says it since events 1.72 (`pushed`), and crafters come through the same event. Used as soon as the WASM layer knows it; until then an item between two hoppers is refused only if neither may move it |
+| Quiet after a refusal; the cost of the item | missing in INVENTORY_MOVE_ITEM |
 | Snowballs, eggs and charges from dispensers | neither ENTITY_SPAWN nor PROJECTILE_LAUNCH nor `ORIGIN`; their hits have an unknown subject |
-| Source of spreading fire and plants | not named; needed by SoulPlots |
 | Falling block refused to land | disappears without an item; the handler drops it |
 | Who lit a TNT that explodes, also through other TNT | only in the TNT's NBT, not at all in a chain |
-| Blocks the ender dragon breaks; the End's exit portal | no event (L6) |
+| The End's exit portal | no event (L6) |
 | Beings pushed by an explosion, by wind or by a mace | no event, also when the damage is refused; the push reaches into regions |
-| Where an explosion lights fires | no BLOCK_IGNITE; the handler takes all of its fire away if one block stays |
-| Who threw the trident that called a bolt | neither in LIGHTNING_STRIKE nor in ENTITY_TRANSFORM |
+| Who threw the trident that called a bolt | the bolt can be read during LIGHTNING_STRIKE since events 1.70, but ENTITY_TRANSFORM does not name it |
+| Where a melon or pumpkin grows from | BLOCK_GROW has no source, so `strict.spreading` does not hold for the fruit beside a stem |
 | Who lit the TNT in a sulfur cube | not known; its subject is unknown |
 | `may` telling containers, doors, animals, monsters and players apart | missing; it carries a position or a UUID. Our own handlers are not affected |
 | A copper golem moving items between chests; a jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.copper-golems` and `strict.jukeboxes` wait for it |
@@ -683,7 +681,6 @@ plugins/soulguard/
 | Placing a cushion | neither ENTITY_PLACE nor HANGING_PLACE; decided at PLAYER_INTERACT with the cushion in the hand |
 | Hitting a cushion | no HANGING_BREAK, only ENTITY_DAMAGE, which the handlers of fighting ask |
 | Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names nobody; the subject is unknown, so protected water stays, also for members |
-| Who cracks brittle ice | no event while it cracks, and BLOCK_FADE without the player when it breaks |
 | Who lit the TNT inside a sulfur cube | no TNT_PRIME, and ENTITY_EXPLODE names the cube only; the subject is unknown |
 | The compass of one player; playing out an event | missing; small or rare |
 | Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
@@ -691,12 +688,12 @@ plugins/soulguard/
 
 What waits is handled as the specification says: flags without an event can be set and the answer says that they do nothing yet.
 
-**Three more things were missing.** N1 is there by now; none blocks the first version.
+**Three more things were missing.** N1 and N2 are there by now; none blocks the first version.
 
 | | Today | Use case | Proposal |
 |---|---|---|---|
-| **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since `f2a4c5704`** (events 1.66). As soon as SoulKit names an SDK that has it, we use it; until then `regions.region-events` (off by default) switches our movement events on. |
-| **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. Until then build permissions keep their answers only for some seconds. |
+| **N1** Does anybody listen? | A plugin can fire its own events, but not find out whether a handler exists. `fired_kinds` names only the server's kinds. | "Player enters a region" needs work for every moved player. Without a listener SoulGuard should not follow anybody. | `events.has_handlers(kind) -> Bool`, and an own event kind `HANDLERS_CHANGED` or a callback when that changes. **There since events 1.66, and used:** `events::is_heard`; HANDLERS_CHANGED has the worlds counted anew. |
+| **N2** Changed permissions of a provider | `PERMISSIONS_CHANGED` fires for `commands.grant` and `revoke`, not when a permission plugin changes its own data. | Whoever keeps answers (build permissions, asked on every block) does not learn that they are old. | `commands.permissions_changed(player)`, called by providers, fires the event. **There, and used:** it forgets the answers at once. |
 | **N3** Address of a login on WASM | `handshake_host` is empty for WASM plugins, but `hostname` of PLAYER_LOGIN has the address on both. | Host keys compare exactly this address. | **Nothing is missing:** host keys use `hostname`; tried on beta.38, native and WASM. |
 
 **Perhaps later:** resting per world and not only per kind. A call costs 70 ns (9.2), which speaks against it, except for hoppers; G16 measures.
@@ -711,7 +708,7 @@ What waits is handled as the specification says: flags without an event can be s
 | World of `//world` | placeholder `souledit_world` | id of the world or empty |
 | Set the selection | our own event `souledit:select` with the player and the same text; SoulEdit's handler sets it and marks the event as cancelled, which here means "done" | runs at once, on the same thread |
 
-Making and reading a text costs some µs, once per typed command. If nobody answers, SoulEdit is missing and the command names `-b`. A table of functions stays the plan for patterns, masks and brushes after SoulEdit 1.0, where speed matters.
+Making and reading a text costs some µs, once per typed command. If nobody answers, SoulEdit is missing and the command names `-b`. Everything beyond the selection is planned as functions that plugins call through the server (SoulEdit's plan, section 13).
 
 SoulEdit is asked when a command needs it, so neither has to be loaded first and nothing else ties the two together.
 
@@ -728,7 +725,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 - **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. For `may_area` the contract asks `Answers::edit`, which here is `Protection::area` (3.4).
 - **Placeholders:** a list like the flags (`outside::placeholder` in the core); answers come from the `View` and the player table, from any thread, without waiting.
 - **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described for authors of plugins in [for-developers.md](for-developers.md).
-- **Table of functions for native plugins** (L7) comes later. Prepared for it: flags have numbers only in memory and names in files, and there are 256 places, about 150 of them free for flags of others.
+- **Functions and flags of other plugins** (L7) come later, for native, WASM and Java plugins alike: section 14. Prepared for it: flags have numbers only in memory and names in files, and about 110 of 256 places are free.
 
 ### 7.4 Native and WASM
 
@@ -843,7 +840,7 @@ Done on 2026-12-23 with a throwaway plugin that wrote down every event, on `v0.1
 
 So calling a handler is cheap, building an event need not be: the item of a hopper's event travels as text and is read again for each event. That part is reported to Soulshale. Fluids and pistons were measured in G8 (9.3), for the whole program, because fluids do not run on the thread that was measured here.
 
-**The build `dev-20261223-1200` cannot be used for SoulGuard:** nearly every event with a block, PLAYER_INTERACT and BLOCK_PLACE among them, gives `NONE` as state (4.4 was read from beta.37 there). Until Soulshale has corrected that, SoulGuard is tested on releases (`v0.1.0-beta.38` now) and on no `dev` build.
+**Builds of `dev`:** `dev-20261223-1200` gives `NONE` as the state of nearly every block in events and cannot be used; `dev-20261224-0000` is right again.
 
 ### 9.3 Targets
 
@@ -941,7 +938,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand, `strict` for double chests, spawn eggs, trading and creepers | M1, G2 | O4 |
-| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading (the last three wait for Soulshale) | M1, G2 | O6, O11, O15 |
+| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading (golems and jukeboxes wait for Soulshale) | M1, G2 | O6, O11, O15 |
 | **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage`, and `strict.pushing-vehicles` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
@@ -970,8 +967,8 @@ Each of these packages has two halves that land together: the shared handlers wi
 |---|---|
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | the first Soulshale after beta.38, for `may_area` |
 | **L5** Riders of living mounts | movement events in Soulshale |
-| **L6** Dragon and exit portal | events in Soulshale |
-| **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
+| **L6** The End's exit portal | an event in Soulshale; the dragon's blocks are done |
+| **L7** Functions and flags for other plugins: plan in section 14, packages SG1 to SG5 | the next beta of Soulshale, and SoulKit's part |
 | **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8d and L8i for the first Soulshale after beta.38; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
@@ -1031,7 +1028,7 @@ The blacklist (L1) and build permissions (L2) are there. The first version was p
 | **Blacklist** | `core::blacklist`: reads the format, builds a table from block, item and event to the entries. An item without an entry costs one search in a sorted list. `handler::blacklist` has one topic for each event, `journal` does what is slow | INVENTORY_CLICK, EQUIPMENT_CHANGE, BLOCK_DISPENSE; the log written in the background |
 | **Build permissions** | `core::permits`: which permission an action needs, as a deed, a class and a number of 31 bits; its name is made only when no answer is kept. Answers per player in 128 places of 8 bytes, without a lock, for some seconds. `permits` in the plugin: a second set of rules for the shared handlers (`Holds` in SoulKit) and the use of items | nothing; see below |
 
-**Kept answers** are read and forgotten in one place, `core::permits::Answers`. As soon as Soulshale reports changes of a permission plugin too (N2; `PERMISSIONS_CHANGED` with an empty node means that any may have changed, for one player or for all), that event forgets them and they can live longer. A node is not made in advance: the names of all blocks, beings and items with all deeds would take far more memory than the answers, and making one costs less than asking the server for it. Measured on a busy machine (load 85 to 130 on 16 cores): an answer that is kept costs about 0.1 µs, asking the server 1 to 2 µs; on WASM about 0.2 µs and 1.5 to 3 µs.
+**Kept answers** are read and forgotten in one place, `core::permits::Answers`. PERMISSIONS_CHANGED forgets them, for one player or, with an empty node, for all (N2); the time limit stays for plugins for permissions that do not tell. A node is not made in advance: the names of all blocks, beings and items with all deeds would take far more memory than the answers, and making one costs less than asking the server for it. Measured on a busy machine (load 85 to 130 on 16 cores): an answer that is kept costs about 0.1 µs, asking the server 1 to 2 µs; on WASM about 0.2 µs and 1.5 to 3 µs.
 
 **Work packages:**
 
@@ -1080,3 +1077,103 @@ None of them changes the structure.
 | Four developers wait for the types of G3 | idle time | types land first and alone |
 | Similarity to the original | legal trouble | only public documentation and observed behaviour; own texts; `scripts/lint.py` looks for traces |
 | Admins trust the WASM build like the native one | no protection after a crash until a reload; with the next layer 10 seconds in which only `cancel-on-crash` holds | `cancel-on-crash`, a clear sentence in the documentation, `plugins.required` |
+
+---
+
+## 14. The interface for other plugins (L7)
+
+*State: 2026-12-24, a plan. Nothing of it is built.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
+
+### 14.1 What plugins use of the original
+
+From WorldGuard's public [documentation for programmers](https://worldguard.enginehub.org/en/latest/developer/) and pages of plugins that use it, such as [mcMMO](https://wiki.mcmmo.org/plugin-integration/worldguard). How often each is used is our estimate **[A]**.
+
+| Use | How often | With SoulGuard |
+|---|---|---|
+| May this player build here? Bypass included, which has to be asked apart in the original | very | there: `services::may`, `may_area` |
+| A flag of their own: no experience here, no shops, no duels | very | extension (14.3), `flags.at` |
+| Which regions are at this place? | very | `regions.at` |
+| The value of one of our flags for a player | often | `flags.at` |
+| Players who enter and leave a region | often | there: `soulguard:cross`, `soulguard:crossed` |
+| Make, change, remove regions, people in them: renting, claims, arenas | often | `regions.change` |
+| Data of a region, all regions of a world: maps, shops | often | `region.get`, `regions.list` |
+| Regions that touch an area | sometimes | `regions.list` with `area` |
+| Permit a fight that a region refuses | sometimes | there: `soulguard:pvp` |
+| Something done again and again for players in a region with a flag | sometimes | `soulguard:crossed` and the plugin's own task |
+| Kinds of flags made by the plugin itself | rare | a flag of the kind `text`, which the plugin reads |
+
+### 14.2 Functions
+
+API `soulguard`, version 1.0.
+
+| Function | Request | Answer |
+|---|---|---|
+| `regions.at` (open) | `world`, `at`, or `places`: up to 1,000 | names, highest priority first; for `places` a list of them |
+| **`flags.at`** (open) | `flags`: names; `world`, `at` or `places`; `player` | the value of each flag as text, `null` where it has none |
+| `region.get` | `world`, `name` | everything the event `soulguard:region` has, as fields |
+| `regions.list` | `world`; `area`, `owner`, `member`; `after`, `count`, `only`: which fields | a page of regions |
+| **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index`: which change |
+| `player.bypass` | `player`, `world` | `true` or `false` |
+
+**`flags.at`** decides exactly as a handler does: priority, parents, region groups, the default. Without `player` the question is about a stranger. The bypass is not part of it, as in the original; `player.bypass` answers that.
+
+**`regions.change`**, each change with `name` and `do`:
+
+| `do` | Fields |
+|---|---|
+| `make` | `area`, or none for a template; `if-exists`: `refuse` (the default), `keep`, `replace`; and everything of `set` |
+| `set` | only what is to change: `area`, `priority`, `parent`, `flags` (text, or `null` to remove one), `groups`, `owners`, `members` as a whole, or `add-owners`, `remove-members` … for single ones |
+| `remove` | `children`: `remove` or `keep` them without a parent |
+
+- **All or nothing:** the changes are made on a copy of the world's regions and swapped in as one state (3.1). A thousand regions are one swap and one file, not a thousand.
+- **The same rules as for the commands,** except those about the player who types: names, bounds of section 20 of the specification, no circle of parents, readable flag values. Limits on how many regions a player may own are up to the caller.
+- **Saving** follows as for commands, once for many changes. There is no function to save.
+- **`soulguard:region` tells of these changes** like of all others, with a new key `by`: the id of the plugin.
+- **A world whose file has a mistake** answers `closed`. The original has a special set of regions for this case, which plugins forget.
+
+**Later, each as an addition:** the reason of a decision (`/soulguard why`), the settings of a world, reading regions near a player for maps while they walk.
+
+### 14.3 Flags of other plugins
+
+An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` answers `flags`, each with `name`, `kind`, `default`, `group`, `help`. Kinds in the first version: `state`, `switch`, `whole`, `decimal`, `text`, `list`, `place`.
+
+- **They are flags like ours:** `/rg flag`, suggestions with the name of the plugin, `/rg info`, region groups, parents, `regions.yml`, `soulguard:region`, `%soulguard_flag_<flag>%`.
+- **SoulGuard itself does nothing with them.** The plugin asks with `flags.at` when it matters.
+- **At any time,** not only before the start as in the original. Values for flags that nobody knows stay in the file as text already (3.6). When the flag appears, the regions that have such values are read once more, as one new state.
+- **If the plugin goes,** the flag stays known until the next start, and the values stay in the file for ever.
+- **A name twice:** the same kind is shared, as in the original; another kind, or a name of ours, is refused with a line in the log.
+- **Bounds:** the bits have 256 places, about 145 are ours, so there is room for about 110. Beyond that a flag is refused with a line in the log. If that is ever too few, foreign flags get a list of their own, since no handler asks for them.
+
+**Cost:** handlers do not know foreign flags, and what a region says about ours stays the same bits. A question between native plugins takes about 1 µs **[A]**: 0.35 for the call, the rest for the fields and 0.1 to 0.3 for the decision. For each broken block or each kill that is nothing. A plugin that wants to know for each player in each tick listens to `soulguard:crossed` and keeps the answer.
+
+### 14.4 Events
+
+- **`soulguard:cross` and `soulguard:crossed` follow whoever listens** (`has_handlers`, `HandlersChanged`). Done; the setting `region-events` is gone, since nothing is left for it to decide: without a listener nobody is followed, and with one the listener wants it.
+- **Published with `events.publish`,** so that a listener can ask for genuine ones only.
+
+### 14.5 The way through the code
+
+| Part | Holds |
+|---|---|
+| `crates/soulguard-api` (new) | requests, answers, `Flag<T>`, `Region`, the four events, `SoulGuard::extend` |
+| `soulguard-core/src/set/changes.rs` | what of `regions.change` is not there yet: many changes as one, which one failed |
+| `soulguard-core/src/flag/foreign.rs` (new) | the names behind our own list: a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 110 of them |
+| `soulguard/src/foreign/` (new) | functions, extension, settings `[api]` |
+
+### 14.6 Work packages
+
+| Package | Holds | Needs |
+|---|---|---|
+| **SG1** Changes | many changes as one state, without a server | nothing, works on beta.38 |
+| **SG2** Foreign flags | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
+| **SG3** Functions | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
+| **SG4** Extension | `describe`, arrival and loss of flags | SG2, SG3 |
+| **SG5** Events | 14.4 | the next beta only |
+
+**Test cases**
+
+- **SG1:** the 500th of 1,000 changes is refused and nothing has changed; a region and its child in one call, in either order; a circle of parents over three changes; `replace` keeps nothing of the old region; removing with children; two callers and a command at the same moment; one write of the file for 1,000 changes.
+- **SG2:** a value in the file before the flag is known, afterwards, and after a restart without the plugin; a value of the wrong kind stays as text; region groups and parents; the 257th flag; every decision of ours is the same with 100 foreign flags as without, in the table of situations; the benchmarks of 9.3 unchanged.
+- **SG3:** `flags.at` agrees with `/soulguard why` for all situations of the table; 1,000 places in one call; a closed world; pages while regions are removed; polygons with 4,096 corners; a WASM caller with and without the grant.
+- **SG4:** the plugin before and after SoulGuard; each reloaded; two plugins with one name; SoulGuard as WASM.
+- **SG5:** the first listener comes, the last one goes: the handlers of movement wake and rest; `false` stays silent.
