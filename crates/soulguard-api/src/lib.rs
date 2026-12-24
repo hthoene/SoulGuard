@@ -1,4 +1,4 @@
-//! Asks `SoulGuard` for regions and flags from another plugin, and changes regions.
+//! Asks `SoulGuard` for regions and flags from another plugin, changes regions, and adds flags.
 //!
 //! ```no_run
 //! use soulguard_api::sdk::{BlockPos, prelude::*};
@@ -46,6 +46,7 @@
 //! |---|---|
 //! | [`regions_at`], [`REGIONS_AT`] | which regions are at a block, or at each of many |
 //! | [`flag_at`], [`FLAGS_AT`] | what flags come to there, for a player or a stranger |
+//! | [`Flag`], [`add_flags`] | flags of your own, which admins set like all others |
 //! | [`region()`], [`regions`], [`List`] | regions with everything they have |
 //! | [`change()`], [`Change`] | making, changing and removing regions, many as one |
 //! | [`BYPASS`] | whether a player passes regions |
@@ -72,6 +73,7 @@
 
 mod change;
 mod events;
+mod flag;
 mod here;
 mod region;
 
@@ -79,6 +81,7 @@ use soulkit_api::Api;
 
 pub use change::{Act, CHANGE, Change, Changed, Changes, Children, IfExists, MOST_CHANGES, change};
 pub use events::{CROSS, CROSSED, Crossing, Fight, PVP, REGION, RegionChanged, Way, What};
+pub use flag::{FLAGS_VERSION, Flag, FlagValue, Kind, NewFlag, NewFlags, Place, State, add_flags};
 pub use here::{
     At, BYPASS, Bypass, FLAGS_AT, Flags, MOST_PLACES, Names, Passing, REGIONS_AT, Values, Worth,
     flag_at, regions_at,
@@ -95,6 +98,7 @@ pub static SOULGUARD: Api = Api::new("soulguard", VERSION);
 #[cfg(test)]
 mod tests {
     use soulkit::testing::Reference;
+    use soulkit_api::extension::describe;
     use soulkit_api::sdk::calls::Data;
     use soulkit_api::sdk::data;
     use soulkit_api::testing::Interface as _;
@@ -130,6 +134,23 @@ between plugins describes it.
   the open ones as well. Even then it sets no flags that run commands, unless \
   the setting `api.commands-from-sandbox` allows it.";
 
+    const ADDING: &str = "\
+A plugin adds flags by offering a small interface itself: `<its id>:soulguard`, version 1.0, with the one \
+function below. SoulGuard finds it, whichever of the two starts first and whichever is loaded anew, and \
+asks once each time. In Rust `add_flags` does that.
+
+- **They are flags like all others:** `/rg flag` with suggestions, `/rg info`, `/rg flags`, permissions, \
+  region groups, parents, `regions.yml`, `soulguard:region` and `%soulguard_flag_<flag>%`.
+- **SoulGuard does nothing with them.** Ask with `flags.at` when it matters.
+- **What is wrong with a flag** is a line on the console, and the others count all the same: a name that \
+  is none, is one of SoulGuard's own or belongs to another plugin with another kind; a kind there is \
+  not; a default that does not fit.
+- **Two plugins with the same flag** share it if the kind is the same. Default, group and help are those \
+  of whoever came first.
+- **The function is open,** so no grant is needed. Only if both plugins are WASM builds and yours has \
+  the grant `plugins.call.soulguard`, SoulGuard needs one in return: \
+  `/wasm grant soulguard plugins.call.<plugin>`, and then `/soulguard reload`.";
+
     const EVENTS: &str = "\
 SoulGuard tells `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` as lines \
 of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.";
@@ -145,6 +166,8 @@ of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describe
         page.function(&GET);
         page.function(&LIST);
         page.function(&CHANGE);
+        page.section("Flags of your own", ADDING);
+        page.function(&describe::<NewFlags>());
         page.section("Events", EVENTS);
         page.check(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/api.md"));
     }

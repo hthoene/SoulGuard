@@ -187,6 +187,43 @@ Answer:
 |---|---|---|---|
 | `changed` | a whole number | not allowed | How many regions are new, different or gone. With 0 everything was so already. |
 
+## Flags of your own
+
+A plugin adds flags by offering a small interface itself: `<its id>:soulguard`, version 1.0, with the one function below. SoulGuard finds it, whichever of the two starts first and whichever is loaded anew, and asks once each time. In Rust `add_flags` does that.
+
+- **They are flags like all others:** `/rg flag` with suggestions, `/rg info`, `/rg flags`, permissions, region groups, parents, `regions.yml`, `soulguard:region` and `%soulguard_flag_<flag>%`.
+- **SoulGuard does nothing with them.** Ask with `flags.at` when it matters.
+- **What is wrong with a flag** is a line on the console, and the others count all the same: a name that is none, is one of SoulGuard's own or belongs to another plugin with another kind; a kind there is not; a default that does not fit.
+- **Two plugins with the same flag** share it if the kind is the same. Default, group and help are those of whoever came first.
+- **The function is open,** so no grant is needed. Only if both plugins are WASM builds and yours has the grant `plugins.call.soulguard`, SoulGuard needs one in return: `/wasm grant soulguard plugins.call.<plugin>`, and then `/soulguard reload`.
+
+### `describe`
+
+What the plugin adds. Open: every plugin may call it.
+
+Request: no fields.
+
+Answer:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `flags` | a list, each fields | not allowed | The flags, at most 256. All plugins together can add about 110. |
+| `flags[].name` | a text | not allowed | Its name: 1 to 64 ASCII letters, digits, `-` and `_`, a letter first, and not ending in `-group`. Begin it with the name of your plugin. |
+| `flags[].kind` | a word | not allowed | What values it has. |
+| `flags[].default` | a text |  | What holds where no region says anything, as players type it. Lists and places have none. |
+| `flags[].group` | a text |  | For whom a value holds if the region does not say it: `all`, `members`, `owners`, `nonmembers` or `nonowners`. Missing: `all`. |
+| `flags[].help` | a text | `""` | What it is about, in one sentence for admins, at most 256 letters. |
+
+Words of `flags[].kind`; later versions may have more:
+
+- `state`: `allow` or `deny`. Where several regions of the same priority say something, `deny` wins.
+- `switch`: `true` or `false`.
+- `whole`: A whole number.
+- `decimal`: A number, `0.5`.
+- `text`: Any text.
+- `list`: Any words with commas between them. All regions that count are taken together.
+- `place`: A place in the world of the region: `x,y,z` or `x,y,z,yaw,pitch`.
+
 ## Events
 
 SoulGuard tells `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` as lines of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.

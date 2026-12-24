@@ -98,6 +98,7 @@ impl ConcurrentPlugin for SoulGuard {
             worlds: worlds.clone(),
             known: known.clone(),
             bypass: bypass.clone(),
+            flags: foreign::register(load, &worlds)?,
         };
         let permits = Permits::new(worlds.clone(), known.clone(), gate);
         let explains = permits.clone();
@@ -176,7 +177,6 @@ impl ConcurrentPlugin for SoulGuard {
         worlds.answer_with(contract::contract(movement.clone()));
         placeholders::register(bypass.clone())?;
         let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
-        foreign::register(load, &worlds)?;
         listen(load)?;
         Ok(Self {
             kit,
@@ -192,9 +192,11 @@ impl ConcurrentPlugin for SoulGuard {
         })
     }
 
-    fn enable(&self, _: &Ctx<'_>) -> Result<()> {
+    fn enable(&self, ctx: &Ctx<'_>) -> Result<()> {
         self.known.kept().enable()?;
         self.known.read_types()?;
+        // Before the regions are read, which can have values of these flags.
+        self.around.flags.look(ctx);
         self.worlds.enable()?;
         self.worlds.count_listeners();
         let settings = self.worlds.settings();

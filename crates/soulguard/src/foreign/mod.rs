@@ -1,8 +1,9 @@
-//! What other plugins can do with `SoulGuard`: the functions that `soulguard-api` describes. Nothing
-//! runs until one of them is called.
+//! What other plugins can do with `SoulGuard`: the functions that `soulguard-api` describes, which
+//! rest until one of them is called, and flags of their own.
 
 mod ask;
 mod change;
+mod flags;
 mod list;
 #[cfg(test)]
 mod tests;
@@ -15,7 +16,7 @@ use soulguard_core::settings::Settings;
 use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 use soulkit_api::{Fault, Reason, Refused};
-use soulkit_server::api::{Gate, offer};
+use soulkit_server::api::{Extensions, Gate, offer};
 use soulkit_server::sdk::Concurrent;
 use soulkit_server::sdk::calls::PluginKind;
 use soulkit_server::sdk::prelude::*;
@@ -25,11 +26,15 @@ use crate::plugin::SoulGuard;
 use crate::worlds::{Unchanged, Worlds, key};
 use change::{Reader, Stopped};
 
-/// Offers the functions. Belongs into `load`.
-pub fn register(load: &mut Load<SoulGuard, Concurrent>, worlds: &Worlds) -> Result<()> {
-    let worlds = worlds.clone();
+/// Offers the functions and listens for plugins that add flags, which are the answer. Belongs into
+/// `load`.
+pub fn register(
+    load: &mut Load<SoulGuard, Concurrent>,
+    worlds: &Worlds,
+) -> Result<Extensions<api::NewFlags>> {
+    let asked = worlds.clone();
     let gate = Gate::new(
-        move || worlds.settings(),
+        move || asked.settings(),
         |settings: &Settings| &settings.api,
     );
     offer(load, "soulguard", api::VERSION, &gate)
@@ -55,7 +60,7 @@ pub fn register(load: &mut Load<SoulGuard, Concurrent>, worlds: &Worlds) -> Resu
             change(plugin, (call.caller(), is_sandboxed), asked)
         })
         .register()?;
-    Ok(())
+    flags::listen(load, worlds, &gate)
 }
 
 /// The regions of a world at one moment.

@@ -88,7 +88,7 @@ scripts/interface.py          # both builds with a plugin that uses the function
 - [Conventions](docs/CONVENTIONS.md): the rules for code, texts and changes
 - [Architecture](docs/architecture.md): crates, how a decision is made, how something new is added
 - [Specification](docs/specification.md): what every command, flag and setting does
-- [For other plugins](docs/for-developers.md): asking regions, changing them, placeholders, events, and which edits of plugins regions cannot stop; [every function](docs/api.md)
+- [For other plugins](docs/for-developers.md): asking regions, changing them, flags of their own, placeholders, events, and which edits of plugins regions cannot stop; [every function](docs/api.md)
 - [Known tricks](docs/known-tricks.md): how players got around protection, and what SoulGuard does about it
 
 | Crate | Holds |
