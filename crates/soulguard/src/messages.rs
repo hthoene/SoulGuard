@@ -113,9 +113,9 @@ pub fn about(
     }
 }
 
-/// Our own texts begin with a word in red, and the rest is grey.
+/// Our own texts begin with a word that stands out, and the rest is grey.
 pub fn ours(text: Message) -> Message {
-    let head = Message::new("refused.head").tone(Tone::Error);
+    let head = Message::new("refused.head").tone(Tone::Alert);
     Message::join([head, Message::text(" "), text.tone(Tone::Quiet)])
 }
 

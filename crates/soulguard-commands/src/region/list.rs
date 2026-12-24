@@ -10,7 +10,7 @@ use soulkit::arguments;
 use soulkit::command::kind::{PAGE, Word};
 use soulkit::command::page::page_turned;
 use soulkit::command::{Caller, Optional, Sender, Setting, Switch};
-use soulkit::message::{Click, Message};
+use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
 use super::kind::{Somebody, Typed, World};
@@ -150,7 +150,7 @@ impl Wanted {
         let turn = |page| access::typed(caller, world, &format!("list {page}{}", self.flags));
         let lines = page_turned(title, &ids, self.page, turn, |id| {
             let info = access::typed(caller, world, &format!("info {id}"));
-            look::name(*id).click(Click::Run(info))
+            look::shows(look::name(*id), id, info)
         })?;
         Ok(lines.into())
     }

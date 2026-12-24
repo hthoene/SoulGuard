@@ -18,10 +18,10 @@ soulguard-commands = { path = "crates/soulguard-commands" }
 soulkit-protect = { path = "crates/soulkit-protect" }
 soulkit-protect-server = { path = "crates/soulkit-protect-server" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.9" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.1.14" }
 # Reads the profiles of players.
 serde_json = "1.0.157"
 # Swaps a whole state while others read it, without a lock.
@@ -68,6 +68,15 @@ codegen-units = 1
 # The server catches a panic in a callback; aborting would take it down.
 panic = "unwind"
 strip = "debuginfo"
+
+# The packages of scripts/check.sh, never for a release: a fat LTO takes several times as long.
+[profile.checks]
+inherits = "release"
+lto = "thin"
+
+# The packages wait for it at the end.
+[profile.checks.package.soulguard]
+codegen-units = 16
 
 # For trying a package out: after an edit it is ready in a fraction of the time.
 [profile.trial]

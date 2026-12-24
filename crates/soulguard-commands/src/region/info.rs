@@ -112,7 +112,7 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
         let parents = parents.map(|(_, parent)| {
             let id = parent.id.as_str();
             let info = access::typed(caller, on.world, &format!("info {id}"));
-            look::parent(id).click(Click::Run(info))
+            look::shows(look::parent(id), id, info)
         });
         let parents = look::list(parents, "region.nobody");
         lines.push(line("region.info.parents", parents));
@@ -164,11 +164,11 @@ fn flags(caller: &dyn Caller<SoulGuard>, on: &On<'_>) -> Message {
         let number = on.number?;
         let told = Told::find(regions, number, flag)?;
         let words = format!("flag {} {flag}", on.id());
-        let click = Click::Suggest(format!("{} ", access::typed(caller, on.world, &words)));
+        let command = access::typed(caller, on.world, &words);
         let line = Message::new("region.flags.line")
             .arg(look::name(flag.name()))
             .arg(told.shown(regions, number));
-        Some(line.click(click))
+        Some(look::sets(line, flag.name(), &command))
     };
     let unread = on.region.flags.unread().iter().map(|unread| {
         Message::new("region.flags.line")

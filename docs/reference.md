@@ -795,12 +795,13 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 
 ### `[colors]`
 
-Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it.
+Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it. With " bold" behind it the text is bold, such as "red bold".
 
 | Setting | Default | What it does |
 |---|---|---|
 | `result` | `"light_purple"` | What a command has done or found. |
 | `error` | `"red"` | What went wrong, warnings, and "none" and "nobody" in /rg info. |
+| `refusal` | `"red bold"` | The word in front of a refusal. |
 | `hint` | `"gray"` | Hints and explanations. |
 | `heading` | `"white"` | Titles of lists. |
 | `heading-line` | `"yellow"` | The lines on both sides of a title and of the page number. "none" leaves them out. |
