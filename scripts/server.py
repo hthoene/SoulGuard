@@ -45,6 +45,7 @@ import trial_commands
 import trial_crash
 import trial_neighbour
 import trial_settings
+import trial_worlds
 import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
@@ -329,7 +330,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_worlds)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -865,6 +866,10 @@ def test_commands(wasm):
 
 def test_neighbour(wasm):
     trial_neighbour.Trial(wasm, Server, Player, report).run()
+
+
+def test_worlds(wasm):
+    trial_worlds.Trial(wasm, Server, Player, report).run()
 
 
 def try_import(server, wasm, config, ask, check):
