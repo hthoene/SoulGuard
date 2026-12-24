@@ -44,7 +44,13 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Safety
             | Topic::Lightning
             | Topic::Transform
-            | Topic::Slimes => true,
+            | Topic::Slimes
+            | Topic::DropListed
+            | Topic::PickUpListed
+            | Topic::Throw
+            | Topic::OpenBench
+            | Topic::PlaceBench
+            | Topic::CraftInHand => true,
             // What is worn already cannot be refused.
             Topic::Blacklist(on) => !matches!(on, On::Equip),
             // Admins need commands to repair things, and nothing else here protects something.
@@ -69,7 +75,9 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Joining
             | Topic::Deaths
             | Topic::Board
-            | Topic::Appear => false,
+            | Topic::Appear
+            // Totems would save nobody. Clicks and hits are refused for others.
+            | Topic::UseDisabled => false,
         },
     }
 }

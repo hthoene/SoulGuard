@@ -11,7 +11,8 @@ use super::*;
 use crate::decide::{Nobody, Why};
 use crate::flag::{self, Entries, Flag, Group, Standing, State, Value};
 use crate::region::{Person, Region, RegionId, Shape};
-use crate::rule::Otherwise;
+use crate::rule::movement::At;
+use crate::rule::{Otherwise, items};
 use crate::set::{RegionNo, RegionSet};
 use crate::settings::{Blocks, Order, Settings, Soaked};
 use crate::types::{
@@ -782,6 +783,27 @@ fn armour_stands_are_peaceful_beings_and_frames_are_none() {
         places("armor_stand"),
         Err(Why::Flag { flag, .. }) if flag == flag::DENY_MOBSPAWN
     ));
+}
+
+#[test]
+fn a_list_of_items_holds_for_members_and_only_where_it_counts() {
+    let world = world(regions(&[
+        "town 0..15 +3 deny-item-drops=stick,mace deny-item-pickup=egg:nonmembers",
+        "shop 5..9 p5 deny-item-drops=egg",
+    ]));
+    let is_listed = |flag, item: &str, who, place| {
+        let at = At {
+            world: &world,
+            block: at(place),
+        };
+        let has = |types: &types::Types| types.has_item(being(item));
+        items::is_listed(&at, flag, &Acting::player(who, &Types), &Types, has)
+    };
+    let drops = |item, place| is_listed(flag::DENY_ITEM_DROPS, item, KIM, place);
+    assert!(drops("stick", 1) && drops("mace", 1) && !drops("egg", 1));
+    assert!(!drops("stick", 6) && drops("egg", 6) && !drops("stick", 50));
+    let takes = |who| is_listed(flag::DENY_ITEM_PICKUP, "egg", who, 1);
+    assert!(takes(ANNA) && !takes(3));
 }
 
 #[test]

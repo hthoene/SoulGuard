@@ -598,6 +598,13 @@ regions.
 | `allow-block-break` | blocks and tags such as `#logs`, with commas | none | Blocks players may break although `build` or `block-break` say no. |
 | `deny-block-break` | blocks and tags such as `#logs`, with commas | none | Blocks nobody may break, members included. |
 | `deny-mobspawn` | types of beings, `ALL`, `ALL_HOSTILE`, `ALL_NEUTRAL` or `ALL_PEACEFUL`, with commas | none | Beings that do not appear. |
+| `deny-item-drops` | items and tags such as `#swords`, with commas | none | Items that cannot be dropped. |
+| `deny-item-pickup` | items and tags such as `#swords`, with commas | none | Items that cannot be picked up. |
+| `disable-completely` | `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` for all spears or a single one such as `IRON_SPEAR`, with commas | none | Items that do nothing: no use, no hit, no throw, no saving from death. |
+| `disable-throw` | `EGG`, `SNOWBALL`, `ENDER_PEARL`, `EXPERIENCE_BOTTLE`, with commas | none | Items that cannot be thrown. |
+| `permit-workbenches` | `ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER`, with commas | none | Workstations that do **not** open, in spite of its name. |
+| `inventory-craft` | `allow`, `deny` | `allow` | Crafting in the inventory. |
+| `chambered-enderpearl` | `allow`, `deny` | `allow` | Deny: ender pearls thrown before entering vanish on entering. |
 
 ## Settings
 
@@ -913,6 +920,8 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 | `allow-block-place-needs-membership` | `false` | Whether allow-block-place helps only owners and members of the region. |
 | `allow-block-break-needs-membership` | `false` | Whether allow-block-break helps only owners and members of the region. |
 | `waterlogged-check` | `"both"` | Which name these four flags look for where a block stands in water or takes it in from a bucket: "host" (the block), "liquid" (water) or "both" (one of them is enough). |
+| `permit-workbenches-also-placing` | `false` | Whether the workstations permit-workbenches forbids cannot be placed there either. |
+| `permit-all-includes-enderchest` | `false` | Whether ALL in permit-workbenches means ender chests as well. |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
 | `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |

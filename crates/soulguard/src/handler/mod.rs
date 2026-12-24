@@ -7,8 +7,9 @@ mod blocks;
 mod chat;
 mod experience;
 pub mod gliding;
-mod halt;
+pub mod halt;
 mod health;
+mod items;
 mod life;
 mod mobs;
 mod players;
@@ -108,6 +109,20 @@ pub enum Topic {
     Board,
     /// Slimes above the ground.
     Slimes,
+    /// Dropping items a list names.
+    DropListed,
+    /// Picking them up.
+    PickUpListed,
+    /// Using items that do nothing, hitting with them, and totems.
+    UseDisabled,
+    /// Throwing.
+    Throw,
+    /// The menus of workstations.
+    OpenBench,
+    /// Placing workstations.
+    PlaceBench,
+    /// Crafting in the inventory.
+    CraftInHand,
     /// What a blacklist is about.
     Blacklist(On),
 }
@@ -136,6 +151,7 @@ pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
     trampling::register(handlers)?;
     weather::register(handlers)?;
     halt::register(handlers)?;
+    items::register(handlers)?;
     // The last, so that nobody hears of what is refused already.
     blacklist::register(handlers)
 }

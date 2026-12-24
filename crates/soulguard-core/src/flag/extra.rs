@@ -84,12 +84,31 @@ flags! {
     DENY_BLOCK_BREAK = About::new("deny-block-break", BLOCKS, Default::Nothing);
     /// Beings that do not appear.
     DENY_MOBSPAWN = About::new("deny-mobspawn", Kind::List(Entries::Mobs), Default::Nothing).nature();
+    /// Items that cannot be dropped.
+    DENY_ITEM_DROPS = About::new("deny-item-drops", ITEMS, Default::Nothing);
+    /// Items that cannot be picked up.
+    DENY_ITEM_PICKUP = About::new("deny-item-pickup", ITEMS, Default::Nothing);
+    /// Items that do nothing: no use, no hit, no throw, no saving from death.
+    DISABLE_COMPLETELY = About::new(
+        "disable-completely", Kind::List(Entries::Disabled), Default::Nothing,
+    );
+    /// Items that cannot be thrown.
+    DISABLE_THROW = About::new("disable-throw", Kind::List(Entries::Thrown), Default::Nothing);
+    /// Workstations that do **not** open, in spite of its name.
+    PERMIT_WORKBENCHES = About::new(
+        "permit-workbenches", Kind::List(Entries::Benches), Default::Nothing,
+    );
+    /// Crafting in the inventory.
+    INVENTORY_CRAFT = About::allow("inventory-craft");
+    /// Deny: ender pearls thrown before entering vanish on entering.
+    CHAMBERED_ENDERPEARL = About::allow("chambered-enderpearl");
 }
 
 const LINES: Kind = Kind::List(Entries::Lines);
 const BLOCKS: Kind = Kind::List(Entries::Blocks);
+const ITEMS: Kind = Kind::List(Entries::Items);
 
-/// Those whose lists name types of blocks or beings.
+/// Those whose lists name types of blocks, items or beings.
 pub const OF_TYPES: FlagSet = FlagSet::of(&[
     super::DENY_SPAWN,
     ALLOW_BLOCK_PLACE,
@@ -97,6 +116,11 @@ pub const OF_TYPES: FlagSet = FlagSet::of(&[
     ALLOW_BLOCK_BREAK,
     DENY_BLOCK_BREAK,
     DENY_MOBSPAWN,
+    DENY_ITEM_DROPS,
+    DENY_ITEM_PICKUP,
+    DISABLE_COMPLETELY,
+    DISABLE_THROW,
+    PERMIT_WORKBENCHES,
 ]);
 
 /// Those that run commands. Whoever sets them can make operators or the console do something, so
@@ -113,23 +137,26 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
 /// Those this version does not have yet. Settings take them already. Whoever adds one above takes
 /// it out here.
 const LATER: &[&str] = &[
-    "chambered-enderpearl",
     "chat-prefix",
     "chat-suffix",
-    "deny-item-drops",
-    "deny-item-pickup",
     "disable-collision",
-    "disable-completely",
-    "disable-throw",
     "hide-players",
-    "inventory-craft",
     "keep-exp",
     "keep-inventory",
-    "permit-workbenches",
     "worldedit",
 ];
 
+/// Names a flag had before, the old one first. Files with them are written back with the new one.
+const RENAMED: &[(&str, Flag)] = &[("permit-completely", DISABLE_COMPLETELY)];
+
 impl Flag {
+    /// The flag that had this name before.
+    pub fn renamed(name: &str) -> Option<Self> {
+        let mut renamed = RENAMED.iter();
+        let found = renamed.find(|(old, _)| old.eq_ignore_ascii_case(name));
+        found.map(|(_, flag)| *flag)
+    }
+
     /// Whether it is one of the extra flags.
     pub const fn is_extra(self) -> bool {
         let number = self.number();

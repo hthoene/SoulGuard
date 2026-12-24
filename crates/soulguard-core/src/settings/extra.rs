@@ -34,6 +34,10 @@ settings! {
             ("liquid", Soaked::Liquid),
             ("both", Soaked::Both),
         ]),
+        /// Whether the workstations permit-workbenches forbids cannot be placed there either.
+        permit_workbenches_also_placing: bool = false => Switch,
+        /// Whether ALL in permit-workbenches means ender chests as well.
+        permit_all_includes_enderchest: bool = false => Switch,
         /// Whether nobody and nothing goes through nether portals either where nether-portals is deny.
         /// Otherwise that only stops new ones.
         nether_portals_also_using: bool = false => Switch,

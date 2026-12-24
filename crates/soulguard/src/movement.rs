@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use soulguard_core::decide::{Acting, Why};
 use soulguard_core::flag;
-use soulguard_core::rule::entering;
 use soulguard_core::rule::movement::{self, At, How, Said};
+use soulguard_core::rule::{entering, passing};
 use soulguard_core::settings::Settings;
 use soulguard_core::view::{View, World};
 use soulkit::message::Message;
@@ -327,6 +327,12 @@ impl Follows for Movement {
         let said = movement::said(from.as_ref(), &to, &acting);
         if said != Said::default() {
             self.greet(ctx, player, (from.as_ref(), &to), &said);
+        }
+        self.stop_use(ctx, player, &to);
+        if let Some(from) = &from
+            && passing::takes_pearls(from, &to, &acting)
+        {
+            self.take_pearls(ctx, player, &to);
         }
         self.pass(&view, player, (from.as_ref(), &to), step.way);
     }

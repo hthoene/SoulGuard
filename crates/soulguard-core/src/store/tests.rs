@@ -187,6 +187,21 @@ fn what_is_permitted_to_an_unknown_group_is_permitted_to_nobody() {
 }
 
 #[test]
+fn a_flag_with_its_old_name_is_written_with_the_new_one() {
+    let file = "regions: {a: {type: global, flags: {permit-completely: [mace, SPEAR], \
+        permit-completely-group: MEMBERS, disable-throw: [STICK]}}}";
+    let text = text(&loaded(file).regions);
+    for line in [
+        "disable-completely: [MACE, SPEAR]",
+        "disable-completely-group: MEMBERS",
+        "disable-throw: [STICK]",
+    ] {
+        assert!(text.contains(line), "{line}\n{text}");
+    }
+    assert!(!text.to_lowercase().contains("permit"), "{text}");
+}
+
+#[test]
 fn a_wrong_parent_is_kept_until_another_one_is_set() {
     let text_of = |parent: &str| {
         let one = |id, parent| format!("  {id}: {{type: global, parent: {parent}}}\n");

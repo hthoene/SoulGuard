@@ -19,7 +19,7 @@ mod extra;
 mod fighting;
 mod forbid;
 pub mod halt;
-mod items;
+pub mod items;
 mod machines;
 mod mobs;
 pub mod movement;

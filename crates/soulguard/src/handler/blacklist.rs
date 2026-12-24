@@ -30,10 +30,10 @@ use crate::messages::{self, Told};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
-const MAIN_HAND: &str = "weapon.mainhand";
+pub(super) const MAIN_HAND: &str = "weapon.mainhand";
 /// The menu of a player's own inventory. Its first slot is what they craft, the next four are what
 /// they craft it from.
-const OWN_MENU: &str = "minecraft:inventory";
+pub(super) const OWN_MENU: &str = "minecraft:inventory";
 /// A menu with one more slot behind the player's own ones, which only shows something.
 const CRAFTER: &str = "minecraft:crafter_3x3";
 const CRAFTER_SLOTS: i32 = 9;
@@ -233,7 +233,7 @@ const fn block(at: sdk::BlockPos) -> BlockPos {
 }
 
 /// The type of an item; `None` for nothing.
-fn kind(item: ItemRef<'_>) -> Option<Thing> {
+pub(super) fn kind(item: ItemRef<'_>) -> Option<Thing> {
     if item.is_empty() {
         return None;
     }

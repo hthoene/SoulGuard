@@ -4,6 +4,7 @@ use soulguard_commands::may_any;
 use soulguard_core::flag::{DENY_MESSAGE, RECEIVE_CHAT, SEND_CHAT};
 use soulguard_core::rule::chat::{self, Own};
 use soulguard_core::rule::movement::At;
+use soulguard_core::settings::Settings;
 use soulkit::message::Message;
 use soulkit_server::sdk::event::{Event as _, PlayerChat, PlayerCommand, PlayerTextEvent};
 use soulkit_server::sdk::{Ctx, Location, Player, Result, Uuid};
@@ -90,12 +91,27 @@ fn is_deaf(plugin: &SoulGuard, to: Uuid) -> bool {
 impl SoulGuard {
     /// Whether regions hold up this player here. If so, they are told that they may not do this.
     fn stops(&self, ctx: &Ctx<'_>, at: &Location, player: u128, what: &'static str) -> bool {
+        self.holds_up(ctx, at, player, what, |_| true)
+    }
+
+    /// The same, but they are told only if `is_told` says so.
+    pub(super) fn holds_up(
+        &self,
+        ctx: &Ctx<'_>,
+        at: &Location,
+        player: u128,
+        what: &'static str,
+        is_told: impl FnOnce(&Settings) -> bool,
+    ) -> bool {
         let view = self.worlds.view();
         let Some(world) = view.world(key(at.world)) else {
             return false;
         };
         if !self.bypass.is_held_up(player, world) {
             return false;
+        }
+        if !is_told(&world.settings) {
+            return true;
         }
         let what = Message::new(what);
         let told = Told {

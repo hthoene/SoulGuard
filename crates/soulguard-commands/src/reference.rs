@@ -169,6 +169,16 @@ fn value(flag: Flag) -> &'static str {
             "types of beings, `ALL`, `ALL_HOSTILE`, `ALL_NEUTRAL` or `ALL_PEACEFUL`, with commas"
         }
         Kind::List(Entries::Blocks) => "blocks and tags such as `#logs`, with commas",
+        Kind::List(Entries::Items) => "items and tags such as `#swords`, with commas",
+        Kind::List(Entries::Disabled) => {
+            "`MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` for all spears or a single one such as `IRON_SPEAR`, with commas"
+        }
+        Kind::List(Entries::Thrown) => {
+            "`EGG`, `SNOWBALL`, `ENDER_PEARL`, `EXPERIENCE_BOTTLE`, with commas"
+        }
+        Kind::List(Entries::Benches) => {
+            "`ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER`, with commas"
+        }
         Kind::List(Entries::Commands) => "commands, with commas",
         Kind::List(Entries::Lines) => {
             "commands, with commas; one with a comma in it in double quotes"
