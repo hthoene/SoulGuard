@@ -11,11 +11,10 @@ use soulkit_server::Reply;
 use soulkit_server::sdk::abi::entities::EntityInfo;
 use soulkit_server::sdk::abi::events::spawn_reason;
 use soulkit_server::sdk::event::{
-    BlockDestroy, BlockFluidFlow, BlockPhysics, EntitiesLoad, EntitySpawn, Event as _,
+    BlockFluidFlow, BlockPhysics, EntitiesLoad, EntitySpawn, Event as _,
 };
 use soulkit_server::sdk::{Ctx, Key, Owner, Result, Uuid, Vec3, WorldHandle, raw, scheduler, warn};
 
-use super::blocks::survives;
 use super::{Handlers, Topic};
 use crate::around::Around;
 use crate::identity::Known;
@@ -30,12 +29,6 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     })?;
     handlers.add::<BlockFluidFlow>(Topic::Halt, |plugin, _, event| {
         if plugin.is_halted() {
-            event.cancel();
-        }
-    })?;
-    // A torch whose wall is gone stays, as nothing else reacts either.
-    handlers.add::<BlockDestroy>(Topic::Halt, |plugin, ctx, event| {
-        if plugin.is_halted() && !survives(ctx, event.world(), event.pos(), event.old_state()) {
             event.cancel();
         }
     })?;

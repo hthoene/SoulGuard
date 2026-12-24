@@ -402,7 +402,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
 | Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting; ITEM_DAMAGE also `item-durability` | G11 | conduits are reported as beacons; no event for trampled turtle eggs in beta.38 |
 | Ladders and portals **(own)** | BLOCK_DESTROY; BLOCK_BREAK for ladders | `vine-like-rope-ladders`, `allow-portal-anywhere` | L9 | not BLOCK_PHYSICS, which comes far more often. The game asks a ladder only when its wall changes, so those below a ladder that goes are looked at once afterwards, from top to bottom; one gone without either event is missed |
-| `/stoplag` **(own)** | BLOCK_PHYSICS, BLOCK_FLUID_FLOW, BLOCK_DESTROY, ENTITY_SPAWN, ENTITIES_LOAD | as long as it holds | L9 | BLOCK_PHYSICS says nothing of blocks that take another shape, such as fences |
+| `/stoplag` **(own)** | BLOCK_PHYSICS, BLOCK_FLUID_FLOW, ENTITY_SPAWN, ENTITIES_LOAD | as long as it holds | L9 | up to beta.38 BLOCK_PHYSICS says nothing of blocks that change their own shape, such as fences and torches |
 | Operator security | PLAYER_JOIN, PLAYER_COMMAND | its setting | G11 | |
 | Always awake | PLAYER_JOIN, PLAYER_LEAVE, PLAYER_LOGIN (only with host keys), WORLD_INIT, WORLD_LOAD, WORLD_UNLOAD | rare events | G6 | |
 
