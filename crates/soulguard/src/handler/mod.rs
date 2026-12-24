@@ -2,6 +2,7 @@
 //! out. Those it shares with other plugins are in `soulkit-protect-server`.
 
 pub mod access;
+mod blacklist;
 mod blocks;
 mod chat;
 mod experience;
@@ -16,6 +17,7 @@ pub mod weather;
 
 pub use players::Causes;
 
+use soulguard_core::blacklist::On;
 use soulguard_core::decide::Acting;
 use soulguard_core::flag::Flag;
 use soulguard_core::rule::movement::At;
@@ -93,6 +95,8 @@ pub enum Topic {
     Board,
     /// Slimes above the ground.
     Slimes,
+    /// What a blacklist is about.
+    Blacklist(On),
 }
 
 /// Subscribes to all of them. They rest until something needs them. One that rests is called all the
@@ -116,7 +120,9 @@ pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
     life::register(handlers)?;
     potions::register(handlers)?;
     trampling::register(handlers)?;
-    weather::register(handlers)
+    weather::register(handlers)?;
+    // The last, so that nobody hears of what is refused already.
+    blacklist::register(handlers)
 }
 
 /// Where the topics register their handlers.

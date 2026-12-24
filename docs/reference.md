@@ -298,7 +298,7 @@ Shows version, build and server.
 
 ### `/soulguard reload`
 
-Reads settings, texts and regions again.
+Reads settings, blacklists, texts and regions again.
 
 - Permission: `soulguard.reload`
 
@@ -343,7 +343,7 @@ The earlier names of /soulguard why.
 
 ### `/soulguard import [folder] [-w <worlds>] [-n] [-f]`
 
-Takes over regions, flags and settings from the folder of WorldGuard, which stays as it is.
+Takes over regions, flags, settings and blacklists from the folder of WorldGuard, which stays as it is.
 
 - `folder` – a text; put it in quotes if it contains spaces
 - `-w` – Which old world is which one here, such as -w old=world (old=new, several with commas; old= leaves a world out)
@@ -373,7 +373,7 @@ permissions.
 | `soulguard.heal` | operators | `/heal`, `/soulguard heal` |
 | `soulguard.heal.other` | operators | `/heal` for other players. |
 | `soulguard.import` | operators | `/soulguard import` |
-| `soulguard.notify` | operators | Hearing who enters and leaves regions with `notify-enter` and `notify-leave`. |
+| `soulguard.notify` | operators | Hearing who enters and leaves regions with `notify-enter` and `notify-leave`, and what blacklists note with `notify`. |
 | `soulguard.override.lighter` | operators | Lighting fires in spite of `ignition.block-lighter`. |
 | `soulguard.override.potions` | operators | The potions of `gameplay.block-potions`. |
 | `soulguard.region.addmember` | operators | `/region addmember` |
@@ -742,6 +742,29 @@ What does not happen by itself in the whole world. In single regions flags do th
 | `disable-coral-block-fade` | `false` | Whether coral survives without water. |
 | `disable-copper-block-fade` | `false` | Whether copper does not weather. |
 | `snow-fall-blocks` | `[]` | If a block is named here, snow settles only on the ones named here. |
+
+### `[blacklist]`
+
+The file blacklist.txt in worlds/\<world> names blocks and items nobody may use there, or whose use is noted. Without the file nothing here does anything.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `use-as-whitelist` | `false` | Whether the file is a whitelist: whatever has no action "allow" there is refused. |
+| `repeat-after-ms` | `3000` | After how many thousandths of a second the actions log and notify name the same deed of a player again at the earliest. What happens in between is counted. 0: every time. |
+
+### `[blacklist.logging.console]`
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enable` | `true` | Whether to the console. |
+
+### `[blacklist.logging.file]`
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enable` | `false` | Whether to files. |
+| `path` | `"logs/%Y-%m-%d.log"` | Which file, from this folder on. %Y is the year, %m the month, %d the day, %W the week, %H the hour, %h the same up to 12, %i the minute, %s the second, %u the player and %% the sign %. |
+| `max-size-mb` | `100` | How large a file can get, in MB. A full one is kept as \<file>.old in place of an earlier one. 0: any size. |
 
 ### `[regions]`
 

@@ -60,11 +60,15 @@ const OTHERS: &[(&str, &str, &str)] = &[
         "false",
         "import.why.addresses",
     ),
-    ("blacklist.use-as-whitelist", "false", "import.why.later"),
     (
         "blacklist.logging.database.enable",
         "false",
         "import.why.database",
+    ),
+    (
+        "blacklist.logging.file.open-files",
+        "10",
+        "import.why.inner",
     ),
     ("build-permission-nodes.enable", "false", "import.why.later"),
     (
@@ -77,9 +81,15 @@ const OTHERS: &[(&str, &str, &str)] = &[
     ("chest-protection.enable", "false", "import.why.removed"),
 ];
 
-/// Settings that say nothing without one of [`OTHERS`] or a blacklist.
+/// Settings whose default is another one there. It stands for ours.
+const DEFAULTS: &[(&str, &str)] = &[(
+    "blacklist.logging.file.path",
+    "worldguard/logs/%Y-%m-%d.log",
+)];
+
+/// Settings that say nothing without one of [`OTHERS`].
 const DEPENDENT: &[&str] = &[
-    "blacklist.logging",
+    "blacklist.logging.database",
     "build-permission-nodes.deny-message",
     "chest-protection",
     "regions.sql",
@@ -204,6 +214,9 @@ impl Options {
             let ours = renamed
                 .filter(|_| !known.contains_key(&key))
                 .map_or(&*key, |(_, new)| new);
+            if DEFAULTS.contains(&(ours, &shown(&entry.value))) {
+                continue;
+            }
             if let Some(default) = known.get(ours) {
                 let mut problem = |what| lost.push(self.problem(&key, entry.line, what));
                 let next = taken(&settings, ours, default, &entry.value, &mut problem);

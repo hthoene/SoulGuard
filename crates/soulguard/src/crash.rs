@@ -3,6 +3,7 @@
 //! of these events that a handler which is awake would have been asked about. The list follows from
 //! all handlers, and the test here fails when it lacks one.
 
+use soulguard_core::blacklist::On;
 use soulkit_protect_server::handlers::Listed;
 use soulkit_protect_server::{Handlers, handler as shared};
 use soulkit_server::sdk::event::{EventKind, GameplayAction};
@@ -43,6 +44,8 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Lightning
             | Topic::Transform
             | Topic::Slimes => true,
+            // What is worn already cannot be refused.
+            Topic::Blacklist(on) => !matches!(on, On::Equip),
             // Admins need commands to repair things, and nothing here changes the world.
             Topic::Chat
             | Topic::Command

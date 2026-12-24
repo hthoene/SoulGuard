@@ -23,7 +23,7 @@ use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
 /// Whoever may see who enters and leaves regions that say so.
-const NOTIFY: &str = "soulguard.notify";
+pub const NOTIFY: &str = "soulguard.notify";
 /// Ticks a title appears, stays and disappears, as the game shows its own.
 const TITLE: (i32, i32, i32) = (10, 70, 20);
 

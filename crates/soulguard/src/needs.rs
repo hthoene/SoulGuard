@@ -15,7 +15,7 @@ use soulkit_protect_server::{Contract, Wake, handler, movement};
 use soulkit_server::by_target;
 
 use crate::contract::Answering;
-use crate::grants::Grants;
+use crate::grants::{Cause, Grants};
 use crate::handler::Topic;
 use crate::movement::Movement;
 
@@ -119,8 +119,10 @@ impl Follow<View> for Handlers {
         if let Some(movement) = self.movement.get() {
             movement::look(movement, needs.moves.follows);
             if by_target(false, true) {
-                let is_needed = |topic| wants(now, &needs, Need::Own(topic));
-                self.grants.tell(&movement.texts, is_needed);
+                self.grants.tell(&movement.texts, |cause| match cause {
+                    Cause::Topic(topic) => wants(now, &needs, Need::Own(topic)),
+                    Cause::Blacklist(deed) => now.blacklists_do(deed),
+                });
             }
         }
     }
@@ -193,6 +195,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Transform => view.asks(Action::Appear(Origin::Nature)),
             Topic::Board => any(|set| set.mobs.block_vehicle_entry),
             Topic::Slimes => any(|set| set.mobs.block_above_ground_slimes),
+            Topic::Blacklist(on) => view.blacklists_ask(on),
         },
     }
 }
@@ -219,9 +222,11 @@ fn is_anybody_safe(settings: &Settings) -> bool {
 mod tests {
     use std::sync::Arc;
 
+    use soulguard_core::blacklist::{self, Blacklist, On};
     use soulguard_core::flag::Value;
     use soulguard_core::region::{Region, RegionId, Shape};
     use soulguard_core::view::{World, WorldKey};
+    use soulkit_protect::catalog::{Life, Source};
     use soulkit_protect_server::handler::Topic as Shared;
 
     use super::*;
@@ -349,6 +354,50 @@ mod tests {
             awake(|set| set.security.deop_everyone_on_join = true),
             "Deop"
         );
+    }
+
+    #[test]
+    fn a_blacklist_wakes_only_what_it_is_about() {
+        struct Stone;
+        impl Source for Stone {
+            fn states(&self) -> impl Iterator<Item = String> {
+                ["minecraft:stone".to_owned()].into_iter()
+            }
+            fn names(&self, _: &str) -> Vec<String> {
+                Vec::new()
+            }
+            fn tag(&self, _: &str, _: &str) -> Option<Vec<String>> {
+                None
+            }
+            fn key(&self, _: &str) -> Option<u32> {
+                None
+            }
+            fn life(&self, _: &str) -> Life {
+                Life::Nothing
+            }
+        }
+        let awake = |text: &str, is_whitelist: bool| {
+            let key = WorldKey {
+                index: 0,
+                generation: 0,
+            };
+            let mut world = World::closed(key, "world");
+            world.is_open = true;
+            let (sections, _) = blacklist::parse(text);
+            let list = Blacklist::new(sections, is_whitelist, &Stone, "").0;
+            world.blacklist = Some(Arc::new(list));
+            let mut view = View::default();
+            view.insert(world);
+            let needs = view.needs();
+            let topics = On::ALL.into_iter().filter(|&on| {
+                let need = Need::Own(Topic::Blacklist(on));
+                wants(&view, &needs, need)
+            });
+            topics.collect::<Vec<_>>()
+        };
+        let text = "[stone]\non-break=deny\non-use=\non-drop=log\n[moon]\non-place=deny";
+        assert_eq!(awake(text, false), [On::Break, On::Drop]);
+        assert_eq!(awake(text, true), On::ALL);
     }
 
     #[test]

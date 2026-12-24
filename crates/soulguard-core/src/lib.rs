@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod blacklist;
 pub mod decide;
 pub mod flag;
 pub mod import;

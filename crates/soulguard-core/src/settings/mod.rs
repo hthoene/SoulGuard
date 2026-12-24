@@ -5,6 +5,7 @@
 //! exists only for the whole server is named in [`ONLY_SERVER`] as well.
 
 mod access;
+mod blacklist;
 mod blocks;
 mod life;
 mod mobs;
@@ -23,6 +24,7 @@ use soulkit::palette::{Color, Palette, Style};
 use soulkit::settings;
 
 pub use access::{HostKeys, Security};
+pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
 pub use life::{Gameplay, PlayerDefaults, Trampling};
 pub use mobs::Mobs;
@@ -111,6 +113,7 @@ settings! {
         sniffer_egg: Trampling,
         weather: Weather,
         dynamics: Dynamics,
+        blacklist: Blacklisted,
         regions: Regions,
         strict: Strict,
         colors: Colors,

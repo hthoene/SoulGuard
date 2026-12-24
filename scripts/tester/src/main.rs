@@ -11,6 +11,7 @@
 //!   3 south, 4 west, 5 east
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
+//! - `take <slot>`: a shift click in the menu that was opened last
 //! - `sneak on|off`
 //! - `drop`: throws one of what the hand holds
 //! - `smash <blocks> <id>`: a left click on a being while falling from so far above
@@ -48,6 +49,8 @@ struct Player {
     look: [f32; 2],
     sequence: i32,
     sneaks: bool,
+    /// The number of the menu that was opened last.
+    menu: i32,
     walk: Walk,
 }
 
@@ -164,6 +167,15 @@ impl Player {
             }),
             ["hit", id] => self.client.send(&to::Attack {
                 entity_id: number(id),
+            }),
+            ["take", slot] => self.client.send(&to::ContainerClick {
+                container_id: self.menu,
+                state_id: 0,
+                slot: number(slot),
+                button: 0,
+                input: to::ContainerInput::QuickMove,
+                changed: Vec::new(),
+                carried: to::HashedStack { item: None },
             }),
             ["sneak", how] => {
                 self.sneaks = how == "on";
@@ -332,6 +344,9 @@ impl Player {
             _ => {
                 let mut rest = Reader::new(packet);
                 let id = rest.varint();
+                if let Ok(clientbound::OPEN_SCREEN) = id {
+                    self.menu = rest.varint().unwrap();
+                }
                 let mut text = |kind: &str| {
                     let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();
                     say(&format!("{kind} {}", text.plain()));
@@ -364,6 +379,7 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
         look: [0.0; 2],
         sequence: 0,
         sneaks: false,
+        menu: 0,
         walk: Walk {
             step: [0.0; 2],
             left: 0,

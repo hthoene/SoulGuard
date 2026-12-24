@@ -20,6 +20,7 @@ use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
 use crate::handler::Causes;
 use crate::identity::Known;
+use crate::journal::Journal;
 use crate::movement::Movement;
 use crate::needs::Handlers;
 use crate::wand;
@@ -46,6 +47,8 @@ pub struct SoulGuard {
     pub(crate) events: Events,
     /// The server as commands see it.
     pub(crate) around: Around,
+    /// Writes down what blacklists note.
+    pub(crate) journal: Journal,
 }
 
 impl ConcurrentPlugin for SoulGuard {
@@ -156,6 +159,7 @@ impl ConcurrentPlugin for SoulGuard {
         worlds.follow_with(movement.clone());
         worlds.answer_with(contract::contract(bypass.clone()));
         placeholders::register(bypass.clone())?;
+        let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
         load.on::<event::WorldLoad>()
             .priority(Priority::LOWEST)
             .handle(|plugin, _, event| plugin.worlds.loaded(event.world()))?;
@@ -190,6 +194,7 @@ impl ConcurrentPlugin for SoulGuard {
             movement,
             events,
             around,
+            journal,
         })
     }
 
@@ -207,6 +212,7 @@ impl ConcurrentPlugin for SoulGuard {
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         movement::disable(&self.movement, ctx);
         self.worlds.disable();
+        self.journal.finish();
         Ok(())
     }
 }

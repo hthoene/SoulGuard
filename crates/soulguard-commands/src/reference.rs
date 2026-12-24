@@ -41,7 +41,8 @@ const EXTRA: &[(&str, &str)] = &[
     ("soulguard.heal.other", "`/heal` for other players."),
     (
         "soulguard.notify",
-        "Hearing who enters and leaves regions with `notify-enter` and `notify-leave`.",
+        "Hearing who enters and leaves regions with `notify-enter` and `notify-leave`, and what \
+         blacklists note with `notify`.",
     ),
     (
         "soulguard.override.lighter",

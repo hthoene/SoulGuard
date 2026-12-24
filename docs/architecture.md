@@ -85,6 +85,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `view` | `View`: the state of all worlds with regions and settings; `asks`: whether anything in it has a say in an action; `Needs`: what they require from the other events |
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`) |
+| `blacklist` | `blacklist.txt`: reading and mending it, old names, the table from block, item and event to the sections, how often something is noted, names of log files |
 | `settings` | the list of all settings and their values per world |
 | `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
 | `store` | reading and writing `regions.yml`, backups, conflicts |
@@ -111,6 +112,8 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `movement` | regions as the ones who are asked for steps (`Follows`, 5.2): `entry` and `exit`, greetings, farewells, titles, notices |
 | `contract` | SoulGuard as the one who answers other plugins (`Answers`); `placeholders` and `events` hand what `outside` of the core makes to the server |
 | `deeds` | what commands do to players, each where the player is |
+| `journal` | what blacklists note, worked off in the background: console, files, staff, kicking and banning |
+| `source` | names, tags and numbers of the server, for blacklists |
 | `why` | `/soulguard why`: what is in the crosshairs, the questions about it, the answers of the core |
 | `around` | the server as commands see it: players, groups, the spawn, asking SoulEdit |
 | `names` | names to UUIDs and back, also of players who are offline |
@@ -1117,7 +1120,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 
 | Package | Waits for |
 |---|---|
-| **L1** Blacklist, **L2** build permissions | section 11; right after M3 |
+| **L2** Build permissions | section 11; right after M3 |
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` | `may_area` in Soulshale |
 | **L4** Trees and bone meal block by block | the list of blocks in Soulshale |
 | **L5** Riders of living mounts | movement events in Soulshale |
@@ -1172,14 +1175,14 @@ With fewer developers the order within a step is A, B, C, D from left to right; 
 
 ## 11. Blacklist and build permissions
 
-Both are built right after the first release. The first version is prepared for them, so nothing has to be rebuilt:
+The blacklist (L1) is there; build permissions (L2) are next. The first version was prepared for both, so nothing had to be rebuilt:
 
 | | Fits in | What it adds |
 |---|---|---|
 | **What an action is about** | already part of every question to a rule: block state, item or kind of being, because `interaction-whitelist` and the messages need it | nothing |
 | **Order** | after the regions' answer, in the same function that refuses and tells: one refusal is enough | one step that is skipped when both are switched off |
 | **Waking** | "blacklist not empty" and "build permissions on" are two more reasons to wake | one line per handler concerned |
-| **Blacklist** | `core::kinds::blacklist`: reads the format, builds a table from block, item and event to the entries. An item without an entry costs one look into a table | INVENTORY_CLICK, EQUIPMENT_CHANGE, BLOCK_DISPENSE; the log written in the background |
+| **Blacklist** | `core::blacklist`: reads the format, builds a table from block, item and event to the entries. An item without an entry costs one search in a sorted list. `handler::blacklist` has one topic for each event, `journal` does what is slow | INVENTORY_CLICK, EQUIPMENT_CHANGE, BLOCK_DISPENSE; the log written in the background |
 | **Build permissions** | `core::kinds::nodes`: names of nodes, made once per kind and action; answers kept per player and number | needs to know when permissions change (N2) |
 
 **Work packages:**

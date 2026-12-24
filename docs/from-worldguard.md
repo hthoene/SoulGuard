@@ -1,11 +1,11 @@
 # Changing over from WorldGuard
 
-SoulGuard takes over regions, flags and settings from WorldGuard's folder. The commands, flags and settings have the names you know; permissions begin with `soulguard` instead of `worldguard`.
+SoulGuard takes over regions, flags, settings and blacklists from WorldGuard's folder. The commands, flags and settings have the names you know; permissions begin with `soulguard` instead of `worldguard`.
 
 **Stay with WorldGuard for now if** you
 
 - have Java plugins that need it, such as ProtectionStones or AreaShop: **they do not find WorldGuard with SoulGuard**, because it is not a Java plugin and does not imitate one. WorldGuard itself goes on running on Soulshale's layer for Java plugins,
-- depend on the blacklist, on build permissions for each kind of block, on `/locate` or `/stoplag`: [not there yet](#not-there-yet).
+- depend on build permissions for each kind of block, on `/locate` or `/stoplag`: [not there yet](#not-there-yet).
 
 ## Step by step
 
@@ -29,7 +29,8 @@ SoulGuard takes over regions, flags and settings from WorldGuard's folder. The c
 
 | What | Why |
 |---|---|
-| The blacklist | not there yet. **What it forbids is allowed until then** |
+| A blacklist for a world that has one here | the one here stays |
+| Lines of a blacklist SoulGuard does not understand | they are commented out with `#` and named; otherwise the whole file would not count |
 | Regions in MySQL | see step 2 |
 | A region with the same name as one here | the one here stays |
 | Settings you have changed in SoulGuard already | yours stay |
@@ -74,9 +75,11 @@ They have the same sections and names, but stand in `config.toml` instead of `co
 | `protection.remove-infinite-stacks` | none: there are no such stacks |
 | `regions.sql.*`, `blacklist.logging.database.*` | none: SoulGuard writes into no database |
 | `simulation.sponge.*`, `chest-protection.*` | none: WorldGuard is about to remove both |
-| `blacklist.*`, `build-permission-nodes.*`, `physics.vine-like-rope-ladders`, `physics.allow-portal-anywhere` | not there yet |
+| `blacklist.logging.file.open-files` | none: a file is open only while something is written into it |
+| `blacklist.logging.file.path` | the same name, but counted from `plugins/soulguard` on; by default `logs/%Y-%m-%d.log` |
+| `build-permission-nodes.*`, `physics.vine-like-rope-ladders`, `physics.allow-portal-anywhere` | not there yet |
 
-New here are `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
+New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
 
 ## What is different
 
@@ -99,6 +102,8 @@ Everything else is meant to work as you know it. If something does not, please [
 | `-e` or `-w` inside the value of `/rg flag` is text | a greeting may contain it |
 | Claims with a polygon count exactly | otherwise they could overlap other people's regions |
 | Where regions with the same priority have different texts, always the same one wins | the order in memory should not decide |
+| The blacklist notes the same deed of a player once in 3 seconds and counts the others | a full log and chat; `blacklist.repeat-after-ms` |
+| `on-acquire` refuses an item where it comes from, and takes away none a player has already | loss of data |
 | At most 255 characters in a name, 4,096 entries in a list, 1,024 people in a region and 100,000 regions in a world | memory |
 | `strict`: switches for gaps WorldGuard leaves open, all off | [stricter protection](stricter.md) |
 
@@ -108,8 +113,7 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 
 | What | State |
 |---|---|
-| Blacklist | planned right after the first version |
-| Build permissions, `worldguard.build.…` | the same |
+| Build permissions, `worldguard.build.…` | planned next |
 | `/locate` | waits for Soulshale: a compass for a single player |
 | `/stoplag` | planned later. `/stopfire` is there |
 | Flags of the add-on Extra Flags | planned with a design of our own; they stay in the file |
