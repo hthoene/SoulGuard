@@ -17,6 +17,7 @@
 //! - `fall <blocks>`: from so far above to the feet
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
+//! - `pick <slot>`: a left click on a slot of the open menu
 //! - `say <text>`, `respawn`
 
 use std::io::{BufRead as _, ErrorKind};
@@ -49,6 +50,8 @@ struct Player {
     sequence: i32,
     sneaks: bool,
     walk: Walk,
+    /// The number of the menu the server opened last.
+    menu: i32,
 }
 
 /// The steps a player still has to take.
@@ -231,6 +234,15 @@ impl Player {
                 })?;
                 self.client.send(&to::ClientTickEnd)
             }
+            ["pick", slot] => self.client.send(&to::ContainerClick {
+                container_id: self.menu,
+                state_id: 0,
+                slot: number(slot),
+                button: 0,
+                input: to::ContainerInput::Pickup,
+                changed: Vec::new(),
+                carried: to::HashedStack { item: None },
+            }),
             ["say", ..] => self.client.send(&to::Chat {
                 message: line["say ".len()..].into(),
                 timestamp: 0,
@@ -332,6 +344,9 @@ impl Player {
             _ => {
                 let mut rest = Reader::new(packet);
                 let id = rest.varint();
+                if matches!(id, Ok(clientbound::OPEN_SCREEN)) {
+                    self.menu = rest.varint().unwrap();
+                }
                 let mut text = |kind: &str| {
                     let text = Component::decode_limited(&mut rest, 1 << 21).unwrap();
                     say(&format!("{kind} {}", text.plain()));
@@ -369,6 +384,7 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
             left: 0,
             next: Instant::now(),
         },
+        menu: 0,
     }
 }
 
