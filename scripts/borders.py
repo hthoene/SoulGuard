@@ -135,6 +135,12 @@ def hoppers(case, z):
     case.expect("a hopper takes up items in the open", (390, -41, z, diamond, True))
 
 
+def is_bare(z, side, up):
+    """Whether nothing stands in the region at its edge around this row: as in the air above."""
+    low, high = f"410 {Y} {z - side}", f"413 {Y + up} {z + side}"
+    return f"blocks {low} {high} 410 {Y + 30} {z - side} all"
+
+
 def dispensers(case, z):
     def dispenser(x, y, z, facing, item, count=1):
         case.block(x, y, z, f"dispenser[facing={facing}]{{Items:[{{Slot:0b,id:'minecraft:{item}',count:{count}}}]}}")
@@ -151,12 +157,13 @@ def dispensers(case, z):
     held = "dispenser{Items:[{id:'minecraft:tnt'}]}"
     case.expect("a dispenser lights no TNT in a region", (409, Y, z, held, True))
     z += 3
-    # Bone meal could reach seven blocks.
-    for x, name in ((404, "near"), (390, "far")):
+    # Bone meal reaches seven blocks.
+    for x in (408, 390):
         dispenser(x, GROUND, z, "east", "bone_meal", 4)
         case.power(x, Y, z)
     held = "dispenser{{Items:[{{id:'minecraft:bone_meal',count:{}}}]}}"
-    case.expect("bone meal from a dispenser stays off the grass near a region", (404, GROUND, z, held.format(4), True))
+    case.expect("bone meal from a dispenser makes grass beside a region", (408, GROUND, z, held.format(3), True))
+    case.expect_that("it makes none in the region", is_bare(z, 1, 1))
     case.expect("bone meal from a dispenser makes grass in the open", (390, GROUND, z, held.format(3), True))
     z += 3
     for x in (409, 390):
@@ -254,11 +261,11 @@ def nature(case, z):
         case.expect(f"ice does{no} melt {where}", (x + 1, Y, z + 17, "ice", is_still))
         case.expect(f"snow does{no} melt {where}", (x + 1, Y, z + 14, "snow", is_still))
         case.expect(f"grass does{no} spread {where}", (x + 1, GROUND, z + 20, "dirt", is_still))
-    # An oak could reach eight blocks. This sapling needs no luck twice.
-    for x, is_near in ((403, True), (386, False)):
+    # Leaves reach two blocks at least. This sapling needs no luck twice.
+    for x, where in ((409, "beside a region"), (386, "in the open"), (448, "in a region")):
         case.block(x, Y, z + 26, "oak_sapling[stage=1]")
-        name = "a tree that could reach a region does not grow" if is_near else "a tree grows in the open"
-        case.expect(name, (x, Y, z + 26, "oak_sapling", is_near))
+        case.expect(f"a tree grows {where}", (x, Y, z + 26, "oak_log", True))
+    case.expect_that("the one beside a region grows only outside", is_bare(z + 26, 3, 12))
     case.at_last(f"setblock 390 {Y} {z + 30} brain_coral_block")
     case.expect("coral stays without water, a setting says", (390, Y, z + 30, "brain_coral_block", True))
 

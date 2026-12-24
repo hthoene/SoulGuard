@@ -619,6 +619,18 @@ fn machines() {
         ("a dispenser lights TNT next door", no(ben)),
         ("sand from in between lands at home", no(anna)),
         ("sand from nowhere lands at home", no(anna)),
+        (
+            "a tree that nobody fertilized grows to next door",
+            "all but 3".to_owned(),
+        ),
+        (
+            "bone meal lets grass grow over the edge",
+            "all but 2".to_owned(),
+        ),
+        (
+            "a dispenser lets grass grow over the edge",
+            "all but 0, 2".to_owned(),
+        ),
     ];
     let answers = answers(&Protection::new(&world, &Nobody), MACHINES);
     let answers: Vec<_> = answers

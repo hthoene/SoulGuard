@@ -383,7 +383,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Fluids | BLOCK_FLUID_FLOW | `high-frequency-flags` with a flag or `protect-against-liquid-flow`; `disable-water-damage-blocks`, `lava-spread-blocks` | G8 | |
 | Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | no source; one spread comes as BLOCK_IGNITE and BLOCK_SPREAD, only the first is asked |
 | Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE; ENTITY_BLOCK_FORM for snow golems and ice underfoot | its flag or its setting in `dynamics`; `snow-fall-blocks`; ice underfoot a protecting region | G8 | no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there; sculk comes as BLOCK_SPREAD, SCULK_BLOOM before it is not needed |
-| Trees | STRUCTURE_GROW | a protecting region | G8 | names only the sapling; asked is the largest box its tree can take, from the catalog |
+| Trees, bone meal | GROWTH_BLOCKS | a protecting region | L4 | names all blocks before the first one changes; each is asked and left out if refused. First the box around them, so a tree far from regions costs little. A dispenser is not named, its front block counts as the subject. STRUCTURE_GROW is not needed |
 | Explosions | ENTITY_EXPLODE | a protecting region, an explosion flag or setting | G9 | comes before the damage and before the blocks break, so the shared part remembers the last 64 explosions with whoever is behind them, for the damage that follows; a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny`; no event for the dragon |
 | Fighting | ENTITY_DAMAGE, VEHICLE_DAMAGE, ENTITY_COMBUST, PLAYER_FISH, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, GAMEPLAY_ACTION for frames and lingering potions | a protecting region, a flag about fighting, `disable-mob-damage` | G9 | attacker asked at the victim's place and at their own |
 | Shooting at blocks | PROJECTILE_HIT, GAMEPLAY_ACTION for arrows on plates | a protecting region | G9 | TNT is asked for here and not at TNT_PRIME, which does not name an arrow without a shooter |
@@ -424,7 +424,7 @@ Which block is a door, a container or a crafting table is data, not code: the sh
 | Table | Says | Example |
 |---|---|---|
 | **blocks**, by state | what a right click, a click with a certain item, a left click and a step are; which tools make another block of it; where the other half of a door, bed, tall plant or double chest is, so BLOCK_BREAK and BLOCK_PLACE, which name one half, ask for both; for chests the other half is a question of its own (`JoinChest`, `SplitChest`), because it stays | a lectern with a book is `Operate`, one without a book and a book in the hand `PutBook` |
-| **nature**, by state | what it is when a block appears, vanishes or flows; whether something falls through it; how far the tree of a sapling reaches, alone and as one of four, and bone meal on this ground (`Reach`) | ice that appears is `FreezeWater`, ice that vanishes `MeltIce` |
+| **nature**, by state | what it is when a block appears, vanishes or flows; whether something falls through it | ice that appears is `FreezeWater`, ice that vanishes `MeltIce` |
 | **machines**, by state | dispenser, dropper, hopper, crafter, and which block is in front of it | a hopper facing east |
 | **dispensed**, by item | what a dispenser does with it to the block in front of it; nothing for what it only drops or shoots | a water bucket is `Place`, an empty one `Break` |
 | **hands** (`Held`), by item | what the item does to blocks and beings | flint and steel is a `Lighter`, a hoe on dirt is `Rework` |
@@ -465,7 +465,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 | PLAYER_BUCKET | fill or empty, item | player | block clicked | block of the fluid | |
 | INVENTORY_OPEN | kind of menu | player | | half clicked; none for minecarts, boats and villagers | For those PLAYER_INTERACT_ENTITY comes first. |
 | PLAYER_SPAWN_CHANGE → PLAYER_BED_ENTER | bed | player | | the head, also after a click on the foot | |
-| BLOCK_FERTILIZE → STRUCTURE_GROW | bone meal; the sapling | player, or nobody for a dispenser and by itself | | one block | |
+| BLOCK_FERTILIZE → STRUCTURE_GROW → GROWTH_BLOCKS | bone meal; the sapling; all blocks with their new states | player, or nobody for a dispenser and by itself | | the first two: one block | Refused: a player keeps the bone meal, a dispenser uses it up. With single blocks left out it is used up. |
 | NOTE_PLAY, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE, LECTERN_INSERT, CAMPFIRE_START, SIGN_CHANGE | after PLAYER_INTERACT | player | | the block | CAULDRON_LEVEL_CHANGE also for rain, with nobody |
 | ENTITY_PLACE → VEHICLE_CREATE → ENTITY_SPAWN | boat, minecart, armour stand, crystal | player in the first two | block clicked with its side; for a boat the block or water below it | place of the being | Item frame and lead on a fence: HANGING_PLACE. A spawn egg names no player after PLAYER_INTERACT, aimed at a fluid not even a place. Cushion: neither, only PLAYER_INTERACT and ENTITY_SPAWN. |
 | ENTITY_CHANGE_BLOCK by a player | trampled farmland | player | | the block | `dev` also for waxing, scraping, stripping, tilling, paths, composter: after PLAYER_INTERACT, so a second question that can be skipped |
@@ -659,7 +659,7 @@ plugins/soulguard/
 |---|---|
 | Resting handlers, contracts, groups, placeholders, own events, origin of beings | there |
 | `may_area` with `protection_area_register` | agreed with Soulshale; we write it. The answer is ready since G12 (`Protection::area` in the core: one answer for a box, or the parts that differ); it is connected as soon as SoulKit names an SDK that has the call. |
-| All blocks of a growing tree and of bone meal, to take single ones out | missing; STRUCTURE_GROW and BLOCK_FERTILIZE name one block (L4) |
+| The dispenser whose bone meal grows something | GROWTH_BLOCKS names only the block in front; that one is the subject |
 | Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
 | The blocks a sticky piston pulls | list is empty; pulling over a border cannot be refused until it is filled |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
@@ -689,7 +689,7 @@ plugins/soulguard/
 | Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
 | Resting handlers and asking for listeners in the SDK | there (`Subscription::set_armed`, `has_handlers`) |
 
-What waits is handled as the specification says: a tree that could cross a border does not grow; flags without an event can be set and the answer says that they do nothing yet.
+What waits is handled as the specification says: flags without an event can be set and the answer says that they do nothing yet.
 
 **Three more things were missing.** N1 is there by now; none blocks the first version.
 
@@ -968,7 +968,6 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Waits for |
 |---|---|
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` | `may_area` in Soulshale |
-| **L4** Trees and bone meal block by block | the list of blocks in Soulshale |
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
@@ -1056,7 +1055,6 @@ L1 and L2 do not depend on each other and can run side by side.
 | 300 to 400 bytes per region | S10 | confirmed in G3 where sets of flags repeat; 560 if each region has a text of its own |
 | Refusing in the events behaves as the documentation says, without loss of items | all handlers | G2: yes, except for a falling block that lands, and except for armour stands and arrows of dispensers unless refused at BLOCK_DISPENSE |
 | `arc-swap` and `saphyr-parser` build for `wasm32-wasip2` | WASM | confirmed in G1: both also ran in the WASM build on a server |
-| No tree grows beyond the box the catalog gives its sapling, and bone meal on the ground reaches seven blocks to each side, eight up and seven down | trees and bone meal at borders | our own estimate from known sizes, on the generous side; needless as soon as Soulshale names the blocks |
 | `Priority::LOW` fits together with other plugins | 4.1 | not tried in G2; users |
 | Names `world_nether` and `world_the_end` for the default world | import, permissions | confirmed in G15: the folders of a real WorldGuard 7.0.22 on Paper 26.3 have these names |
 | Reading in `enable` is allowed to take a second | 6.2 | confirmed in G4: no limit for native, 10 seconds for the WASM build |

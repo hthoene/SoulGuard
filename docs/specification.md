@@ -351,9 +351,9 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Wind charge** that bursts outside | Doors, trapdoors, buttons and beings inside are asked at their own place, not where it bursts. |
 | Projectile without a known shooter | Its place of launch is the subject. |
 | **Fire** spreads | The burning block's place is the subject. `fire-spread` at the place that would burn (`high-frequency-flags` needed). |
-| **Trees and huge mushrooms** | Only the blocks a subject may not place are left out. The subject is the sapling's place or, with bone meal, the player. *Waits until Soulshale names the blocks of a growing tree; until then a tree that could cross a border does not grow, section 22.* |
+| **Trees and huge mushrooms** | Only the blocks a subject may not place are left out. The subject is the sapling's place or, with bone meal, the player. If the sapling itself may not go, nothing grows. |
 | **Sponge** beside a border | Soaks up the water beyond it, too, as in the original [T]. `strict.sponges` closes that (12.14). |
-| **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Until Soulshale names the blocks: if a block the subject may not place lies within seven blocks to a side or below and eight above, nothing grows. |
+| **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Both halves of a tall plant grow or none, and so does a plant that gets higher, such as kelp or a dripleaf. If nothing may grow, a player keeps the bone meal. For a dispenser the block in front of it is the subject, because Soulshale does not name the dispenser. |
 | Ice under a player or a cold sulfur cube (26.4) | `frosted-ice-form` at the place of the ice; the cube counts by its place. |
 | Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. `strict.spreading` closes that (12.14). |
 | **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out, and walking into it pushes it **[A]** (`strict.pushing-vehicles`, 12.14). A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
@@ -1177,15 +1177,12 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | `chorus-fruit-teleport` | **later, as soon as Soulshale has the event** | Eating chorus fruit reports no teleport today. The flag can be set already; the answer says that it does nothing yet. |
 | `strict.copper-golems`, `strict.jukeboxes`, `strict.spreading` (12.14) | **later, as soon as Soulshale has the event or names the source** | Golems and jukeboxes move items without any event; plants name only where they grow to. All three are off by default, so nothing the original offers is missing. |
 | A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |
-| Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
 | MySQL for regions and blacklist log | **left out for good** | Section 20. |
 | `/wg profile`, `stopprofile`, upload of reports | **left out for good** | Section 20. |
 | Infinite stacks, traces of unknown causes, pretended players, `emit-block-use-at-feet`, `use-creature-spawn-event`, statistics | **left out for good** | Make no sense on Soulshale (12.12). |
-
-About the trees until Soulshale names their blocks: SoulGuard knows the sapling's kind and thus the largest box its tree can take. If this box touches a region the sapling's place is not a member of, the tree does not grow. That refuses some trees that would have fitted, but never lets one through. This is a stricter answer, not a workaround: it needs no knowledge about how Soulshale builds trees except the greatest size of each kind.
 
 ## 23. Licence
 

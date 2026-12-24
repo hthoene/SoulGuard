@@ -77,8 +77,6 @@ These are open today. Most wait for Soulshale to tell plugins about something; S
 | `gameplay.disable-conduit-effects` does nothing | none |
 | Turtle eggs are trampled in spite of regions, flags and settings, with Soulshale 0.1.0-beta.38; the next version tells plugins about it | a newer Soulshale, as soon as there is one |
 
-Two answers are stricter than they should be until Soulshale says more: a tree, and bone meal on the ground, do not grow at all where they **could** reach over a border.
-
 **Plugins that change blocks directly,** such as many tree cutters, drills and vein miners, are not seen by any protection plugin, unless they ask first. What their authors can do: [for other plugins](for-developers.md#what-regions-protect-by-themselves).
 
 All tricks we know of, with what SoulGuard does about each: [known tricks](known-tricks.md).

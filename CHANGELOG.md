@@ -18,6 +18,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Four more extra flags** for dying and chat: `keep-inventory` and `keep-exp` decide apart what a dead player keeps, whatever the game rule says, and `chat-prefix` and `chat-suffix` stand around the lines players write inside, with colours and placeholders. A chat plugin's own line wins.
 - Needs a newer Soulshale than 0.1.0-beta.38.
 - A right click on a protected block refuses only the block, no longer what the hand holds, so other plugins and food go on working.
+- Trees, huge mushrooms and bone meal at a border grow as far as they may, instead of not at all. If nothing may grow, a player keeps the bone meal.
 - Refused drops (`item-drop`, `deny-item-drops`, the blacklist's `on-drop`) fall if the inventory has no room for them. Newer versions of Soulshale delete them otherwise, also what is left over when a menu closes.
 - `/rg flag` refuses lists of blocks, items and beings with a name the server does not know, for `deny-spawn` as well, and the console names such names in `regions.yml`. Old names of beings such as `PIG_ZOMBIE` count.
 - `/soulguard why` for placing asks about the block in the player's hand.
