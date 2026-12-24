@@ -1,11 +1,14 @@
-//! Experience from beings, blocks, furnaces, fishing and bottles. Orbs that lie there already are
-//! left alone.
+//! Experience from beings, blocks, furnaces, fishing, bottles, breeding and trading. Orbs that lie
+//! there already are left alone.
 
 use soulguard_core::decide::Acting;
 use soulguard_core::flag::EXP_DROPS;
 use soulkit::pos::BlockPos;
+use soulkit_server::sdk::abi::entities::xp_orb_reason;
+use soulkit_server::sdk::abi::events::spawn_reason;
 use soulkit_server::sdk::event::{
-    BlockBreak, EntityDrops, FurnaceExtract, PlayerFish, action::ExpBottle,
+    BlockBreak, EntityDrops, EntitySpawn, EntitySpawnEvent, Event as _, FurnaceExtract, PlayerFish,
+    action::ExpBottle,
 };
 use soulkit_server::sdk::{Ctx, Result, Uuid, WorldHandle, abi};
 use soulkit_server::worlds;
@@ -42,7 +45,31 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
         if event.value() > 0 && is_none_from(plugin, ctx, event.entity(), Uuid::NIL) {
             event.set_value(0);
         }
-    })
+    })?;
+    handlers.add::<EntitySpawn>(Topic::Experience, breed_or_trade)
+}
+
+/// Refuses the orb itself: without the experience of `PLAYER_TRADE` a villager would never reach
+/// the next level.
+fn breed_or_trade(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut EntitySpawnEvent<'_>) {
+    if event.reason() != spawn_reason::DEFAULT {
+        return;
+    }
+    let orb = ctx.entity(event.entity());
+    // Fails for all that is no orb.
+    let Ok(reason) = orb.xp_orb_reason() else {
+        return;
+    };
+    if reason != i64::from(xp_orb_reason::BREED)
+        && reason != i64::from(xp_orb_reason::VILLAGER_TRADE)
+    {
+        return;
+    }
+    let who = orb.xp_orb_trigger().ok().flatten().unwrap_or(Uuid::NIL);
+    let at = event.at();
+    if is_none(plugin, at.world, worlds::block(at.pos), who) {
+        event.cancel();
+    }
 }
 
 const fn block(at: abi::BlockPos) -> BlockPos {

@@ -11,6 +11,7 @@ from project import ID, TARGET
 SETTINGS = """op-permissions = false
 regions.disable-bypass-by-default = true
 protection.item-durability = false
+protection.disable-xp-orb-drops = true
 security.deop-everyone-on-join = true
 security.block-in-game-op-command = true
 gameplay.block-potions = ["speed", "instant_damage", "no_such_effect"]
@@ -80,6 +81,7 @@ class Trial:
         self.without_regions(nether)
         self.access()
         self.life(True)
+        self.breeding(True)
         self.weather(True)
         self.server.stop()
         self.check((nether / "regions.yml").read_text() == HOME, "a file of regions that are off stays as it is")
@@ -88,6 +90,7 @@ class Trial:
         self.start()
         self.bypass()
         self.life(False)
+        self.breeding(False)
         self.weather(False)
         self.server.stop()
         if self.failed:
@@ -290,6 +293,16 @@ class Trial:
         self.report("   ", self.build, f"{no}turtle eggs {'stay whole' if is_whole else 'break'}")
         server.say("setblock 10 -60 20 air")
         server.ask("gamemode creative Ben", "game mode")
+
+    def breeding(self, is_on):
+        self.server.say("kill @e[type=!player]")
+        for x in (20, 21):
+            self.server.say(f"summon cow {x}.5 -60 40.5 {{InLove:600,Tags:[old]}}")
+        is_born = self.comes("if entity @e[type=cow,tag=!old]", 20)
+        has_orb = self.is_so("if entity @e[type=experience_orb]")
+        no = "" if is_on else "without settings: "
+        self.check(is_born and has_orb != is_on, f"{no}breeding gives no experience: {is_born}, {has_orb}")
+        self.server.say("kill @e[type=!player]")
 
     def weather(self, is_on):
         server, no = self.server, "" if is_on else "without settings: "
