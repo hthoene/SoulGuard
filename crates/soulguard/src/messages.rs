@@ -217,6 +217,8 @@ const fn what(action: Action) -> &'static str {
         | Action::MobBreaks(_)
         | Action::MobPlaces(_)
         | Action::MobChanges(_)
+        | Action::LeaveCobwebs
+        | Action::Fish
         | Action::DestroyThing(_)
         | Action::RollVehicle
         | Action::PushVehicle => "refused.what.other",

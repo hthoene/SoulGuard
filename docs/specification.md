@@ -359,6 +359,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out, and walking into it pushes it **[A]** (`strict.pushing-vehicles`, 12.14). A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
 | **Player in a vehicle** at a border with `entry deny` | The vehicle stops at the border and the player gets off at the last permitted place. |
 | **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
+| **Cobwebs of somebody who dies with the effect "weaving"** | `block-place`; a player is asked as themselves. Soulshale up to beta.38 does not report them. |
 | **Mob that comes from outside** and changes blocks | Counts as a member of the place where it now stands; with `use-entity-origin` as one of the place where it was created. So a creeper that walked in destroys blocks, but not while it hunts a stranger; if it hunts a member, it does [T]. |
 | **Nether portal** | With `nether-portal-protection` (on): if arriving would make a new portal where the traveller may not build, the journey is refused. |
 | **Lightning** | `lightning` at the place: deny means no bolt; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. *Soulshale does not name the thrower yet; until then `mob-spawning` and `deny-spawn` decide whether the new being appears, and the old one stays if not.* |
@@ -1148,7 +1149,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | A sticky piston pulling a block over a border | **later, as soon as Soulshale has the list** | The event names no block when a piston pulls. Pushing is refused from the start. |
 | Trees and bone meal over borders, block by block | **first version refuses a tree that could cross; exact as soon as Soulshale has the list** | Soulshale names only the sapling and the block clicked today. |
 | `vine-like-rope-ladders`, `allow-portal-anywhere` | **later** | Rare, and both work against the game's own rules on every change of a neighbour, so they are costly. |
-| Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **later, with a specification of its own** | Not part of the original, but widely used: about 50 flags. Our own design. |
+| Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **later; specified in [extra flags](extra-flags.md)** | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
 | MySQL for regions and blacklist log | **left out for good** | Section 20. |
@@ -1170,7 +1171,7 @@ About the trees until Soulshale names their blocks: SoulGuard knows the sapling'
 2. **Blacklist and build permissions** are not part of the first version; the blacklist followed right after it, build permissions are next. (sections 12.2, 13, 14, 22)
 3. **Regions in MySQL** are imported only from the file, after WorldGuard's own command has written it. (sections 16.3, 20)
 4. **Chest protection by signs** is left out. (sections 12.12, 22)
-5. **Popular extra flags** of the add-on follow after the first version, with a specification of their own. (section 22)
+5. **Popular extra flags** of the add-on follow after the first version, as [extra flags](extra-flags.md) says. (section 22)
 6. **Java plugins that need WorldGuard** (ProtectionStones, AreaShop …) do not find it with SoulGuard, and the page says so clearly. Such servers can go on running WorldGuard on Soulshale's layer for Java plugins. An imitation of WorldGuard's interface would be a project of its own.
 
 The original was tried on a test server; section 21 has the results.

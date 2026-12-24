@@ -76,7 +76,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
     match action {
         Action::Break => &blocks::BREAK,
         Action::MakePortal if !settings.regions.nether_portal_protection => &FREE,
-        Action::Place | Action::MakePortal => &blocks::PLACE,
+        Action::Place | Action::MakePortal | Action::LeaveCobwebs => &blocks::PLACE,
         Action::Operate | Action::PressPlate | Action::CrossTripwire | Action::SetOffSensor => {
             &using::OPERATE
         }
@@ -138,6 +138,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::PushVehicle if settings.strict.pushing_vehicles => &beings::MOUNT,
         Action::UseWorkstation
         | Action::CopyBlock
+        | Action::Fish
         | Action::JoinChest
         | Action::SplitChest
         | Action::SpawnInFluid
@@ -488,6 +489,7 @@ mod tests {
                 "wither-damage + block-break",
             ),
             (Action::MobChanges(Mob::Other), "block-place + block-break"),
+            (Action::LeaveCobwebs, "block-place"),
             (
                 Action::DestroyThing(Thing::Frame),
                 "entity-item-frame-destroy + ",
@@ -533,6 +535,7 @@ mod tests {
             assert_eq!(written(action), flags, "{action:?}");
         }
         for action in [
+            Action::Fish,
             Action::HurtMonster,
             Action::RollVehicle,
             Action::MakePortal,
