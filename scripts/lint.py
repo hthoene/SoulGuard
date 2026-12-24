@@ -27,13 +27,15 @@ PROTECTION = "crates/soulkit-protect"
 ONE_PLUGINS = re.compile(r"region|plot", re.IGNORECASE)
 # In every crate that protects places `Handlers::add` takes the handlers in, so that they can rest
 # and a plugin can list what stays refused after a crash. The events here may be subscribed to
-# beside it: they refuse nothing, or only where players go, which a crash has to leave alone.
+# beside it: they refuse nothing, or only where players go, which a crash has to leave alone, or
+# clicks in a menu of the plugin's own.
 HANDLERS = "soulkit-protect-server"
 SUBSCRIBES = re.compile(r"\.on::<(?:\w+::)*(\w+)>")
 BESIDE = """
-    E PlayerBedEnter PlayerChangeWorld PlayerInteract PlayerJoin PlayerLeave PlayerMove
-    PlayerRespawn PlayerTeleport PlayersMoved ResourcesReloaded VehicleEnter VehicleMove WorldLoad
-    WorldUnload
+    E BorderCenterChange BorderSizeChange BorderSizeFinish InventoryClick InventoryClose
+    InventoryDrag PlayerBedEnter PlayerChangeWorld PlayerGameModeChange PlayerInteract PlayerJoin
+    PlayerLeave PlayerMove PlayerRespawn PlayerRespawnLocation PlayerTeleport PlayersMoved
+    ResourcesReloaded VehicleEnter VehicleMove WorldLoad WorldUnload
 """.split()
 # The same in every repository. SoulKit has the originals.
 SHARED = [
