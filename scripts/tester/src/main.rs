@@ -12,6 +12,7 @@
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
 //! - `take <slot>`: a shift click in the menu that was opened last
+//! - `swap <slot> <0-8>`: a number key over a slot of the open menu
 //! - `sneak on|off`
 //! - `drop`: throws one of what the hand holds
 //! - `release`: stops using the item, which throws a trident
@@ -183,6 +184,15 @@ impl Player {
                 slot: number(slot),
                 button: 0,
                 input: to::ContainerInput::QuickMove,
+                changed: Vec::new(),
+                carried: to::HashedStack { item: None },
+            }),
+            ["swap", slot, key] => self.client.send(&to::ContainerClick {
+                container_id: self.menu,
+                state_id: 0,
+                slot: number(slot),
+                button: number(key),
+                input: to::ContainerInput::Swap,
                 changed: Vec::new(),
                 carried: to::HashedStack { item: None },
             }),

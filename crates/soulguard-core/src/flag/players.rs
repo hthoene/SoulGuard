@@ -9,7 +9,8 @@ flags! {
     ITEM_PICKUP = About::allow("item-pickup");
     /// Dropping items.
     ITEM_DROP = About::allow("item-drop");
-    /// Experience from anything.
+    /// Experience from anything. With `deny` a grindstone still takes the enchantment, without
+    /// experience for it.
     EXP_DROPS = About::allow("exp-drops");
     /// What is said when something is refused.
     DENY_MESSAGE = About::new("deny-message", Kind::Text, Default::OurText);
