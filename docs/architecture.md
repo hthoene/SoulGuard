@@ -59,6 +59,8 @@ flowchart TD
     kitserver["soulkit-server (rlib)<br/>registration, texts, background work, SDK"]
     kit["soulkit (rlib)<br/>positions, command frame, configuration, messages"]
     sdk["soulshale-plugin (SDK)"]
+    api["soulguard-api (rlib)<br/>functions and events for other plugins"]
+    plugin --> api
     plugin --> commands --> core --> prot --> kit
     plugin --> psrv --> prot
     psrv --> kitserver --> kit
@@ -71,6 +73,7 @@ flowchart TD
 | `soulguard-core` | Everything about regions that can be decided without a server: regions, index, flags, decision, which flags permit which action, settings, file formats, import | know Soulshale, clocks or threads; `unsafe` (`forbid`) |
 | `soulguard-commands` | The commands of the specification's sections 9 to 11, who may use them on which region, suggestions, answers | know Soulshale; `unsafe` (`forbid`) |
 | `soulguard` | Ties the shared protection to the regions, handles the events only SoulGuard needs, loads and saves at the right time, runs the commands' results | hold a rule that could be tested without a server |
+| `soulguard-api` | The functions and events for other plugins as types, with a version of its own (section 14). Other plugins depend on it | depend on another crate of SoulGuard, or hold logic; `unsafe` (`forbid`) |
 | `soulkit-protect` | What counts as which action, who is behind it, the interface to a plugin's rules (2.4 to 2.6); in SoulKit | know Soulshale, regions, flags or plots; `unsafe` (`forbid`) |
 | `soulkit-protect-server` | Subscribes to the events both plugins need, turns them into questions and the answers into refusals, keeps players; in SoulKit | know regions, flags or plots; depend on a crate of SoulGuard; `unsafe` (`forbid`) |
 
@@ -1082,7 +1085,7 @@ None of them changes the structure.
 
 ## 14. The interface for other plugins (L7)
 
-*State: 2026-12-24. SG1 and SG2 (14.6) are built, without a function other plugins could call; the rest is a plan.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
+*State: 2026-12-24. SG1 to SG3 (14.6) are built; SG4 and SG5 are a plan. Where SG3 differs from what was planned, 14.7 says so.* Names, versions, encoding, refusals, extensions, crates and settings are the same for all plugins of this project: [SoulKit, section 13](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#13-interfaces-for-other-plugins). Here is what SoulGuard offers with them.
 
 ### 14.1 What plugins use of the original
 
@@ -1148,7 +1151,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 - **A value of the wrong kind** stays as text without effect and is named on the console, as for our flags. Setting the flag replaces it.
 - **Bounds:** the bits have 256 places, about 145 are ours, so there is room for 111. Beyond that a flag is refused with a line in the log. If that is ever too few, foreign flags get a list of their own, since no handler asks for them.
 
-**Cost:** handlers do not know foreign flags, and what a region says about ours stays the same bits. A question between native plugins takes about 1 µs **[A]**: 0.35 for the call, the rest for the fields and 0.1 to 0.3 for the decision. With 100 foreign flags in each of 5,000 regions a decision takes as many instructions as without (450, 1,620 and 2,700 for no region, up to four, and a piston; differences below 4 %). For each broken block or each kill that is nothing. A plugin that wants to know for each player in each tick listens to `soulguard:crossed` and keeps the answer.
+**Cost:** handlers do not know foreign flags, and what a region says about ours stays the same bits. A question between native plugins takes about 3 µs, 4 to 7 µs with a WASM build (`rent cost`, release builds, 900 regions, on a busy machine): 0.4 for the call, 0.1 to 0.3 for the decision, the rest for writing and reading the fields. With 100 foreign flags in each of 5,000 regions a decision takes as many instructions as without (450, 1,620 and 2,700 for no region, up to four, and a piston; differences below 4 %). For each broken block or each kill that is nothing. A plugin that wants to know for each player in each tick listens to `soulguard:crossed` and keeps the answer.
 
 ### 14.4 Events
 
@@ -1159,11 +1162,14 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 
 | Part | Holds |
 |---|---|
-| `crates/soulguard-api` (new) | requests, answers, `Flag<T>`, `Region`, the four events, `SoulGuard::extend` |
+| `crates/soulguard-api` | requests, answers, `Region`, the four events. `Flag<T>` and adding flags come with SG4 |
 | `soulguard-core/src/set/batch.rs` | `RegionSet::apply`: many changes as one, which one failed |
 | `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
 | `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
-| `soulguard/src/foreign/` (new) | functions, extension, settings `[api]` |
+| `soulguard/src/foreign/` | the functions: `ask.rs` places, `list.rs` regions, `change.rs` changes from text to `RegionChange` and back to a refusal; without a server but for `mod.rs`. The extension comes with SG4 |
+| `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…` |
+| `soulguard-core/src/set/page.rs` | the next regions behind a name, for the parts of a list |
+| `scripts/interface.py` | tries the functions with `examples/rent`, native and WASM, on real servers |
 
 **What SG3 has to connect.**
 
@@ -1197,7 +1203,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 |---|---|---|
 | **SG1** Changes, built | many changes as one state, without a server | nothing, works on beta.38 |
 | **SG2** Foreign flags, built | the table, reading values again, commands, suggestions, placeholder | nothing, works on beta.38 |
-| **SG3** Functions | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
+| **SG3** Functions, built | the crate, 14.2, the key `by`, the example `examples/rent` | AP3 of SoulKit, SG1 |
 | **SG4** Extension | `describe`, arrival and loss of flags | SG2, SG3 |
 | **SG5** Events | 14.4 | the next beta only |
 
@@ -1208,3 +1214,17 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 - **SG3:** `flags.at` agrees with `/soulguard why` for all situations of the table; 1,000 places in one call; a closed world; pages while regions are removed; polygons with 4,096 corners; a WASM caller with and without the grant.
 - **SG4:** the plugin before and after SoulGuard; each reloaded; two plugins with one name; SoulGuard as WASM.
 - **SG5:** the first listener comes, the last one goes: the handlers of movement wake and rest; `false` stays silent.
+
+### 14.7 What is different from the plan
+
+| Difference | Reason |
+|---|---|
+| In a world without regions by the settings (`regions.enable = false`) questions are answered as without regions; only changes are refused, with `off` | nothing is protected there, so that is the truth, and callers need no case of their own |
+| A WASM plugin sets no flags that run commands, unless `api.commands-from-sandbox = true` | the consent to change regions would otherwise be one to use the console |
+| `area: null` in `set` makes a region a template | `make` without an area does the same |
+| Fields that mean nothing for a `do`, such as `priority` with `remove`, are a mistake of the caller | passing over them would hide it |
+| If nothing is different after a call, nothing is swapped or saved, no event comes, and `changed` is 0 | plugins that make sure of their regions at each start would write all files |
+| An answer about many places that would be larger than 512 KiB is refused with `limit`, the number of places that fit | Soulshale lets no larger ones through than 1 MiB |
+| The placeholder `%soulguard_flag_…%` asks flags of nature, such as `leaf-decay`, for nobody, as the handlers do | it shares the code with `flags.at` |
+
+**Counted for one check** among 5,000 regions, in instructions before and after SG3: 436 and 437 outside of regions, 1,616 and 1,615 for a player who breaks a block inside, 2,694 and 2,694 for a piston, 1,281 and 1,281 for a step. No handler calls anything of the interface.

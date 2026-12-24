@@ -50,8 +50,9 @@ impl Events {
         })
     }
 
-    /// Tells what is different in the regions of a world, a moment later.
-    pub fn changed(self, world: WorldKey, old: &RegionSet, new: &RegionSet) {
+    /// Tells what is different in the regions of a world, a moment later: `by` this plugin, if it was
+    /// one.
+    pub fn changed(self, world: WorldKey, old: &RegionSet, new: &RegionSet, by: Option<&str>) {
         let Some(id) = id(handle(world)) else {
             return;
         };
@@ -59,10 +60,10 @@ impl Events {
             Some(changes) => {
                 let texts = changes.into_iter();
                 texts
-                    .filter_map(|change| one_region(&id, change, (old, new)))
+                    .filter_map(|change| one_region(&id, change, (old, new), by))
                     .collect()
             }
-            None => vec![all_regions(&id)],
+            None => vec![all_regions(&id, by)],
         };
         self.tell(texts);
     }
@@ -70,7 +71,7 @@ impl Events {
     /// Tells that all regions of a world were read.
     pub fn read(self, world: WorldKey) {
         if let Some(id) = id(handle(world)) {
-            self.tell(vec![all_regions(&id)]);
+            self.tell(vec![all_regions(&id, None)]);
         }
     }
 

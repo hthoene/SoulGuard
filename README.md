@@ -82,12 +82,13 @@ scripts/server.py run         # a test server with the plugin; add --wasm for th
 scripts/quick-check.sh        # before every push; needs cargo-deny (cargo install --locked cargo-deny)
 scripts/check.sh              # everything, with both packages
 scripts/server.py test        # both builds on a real server
+scripts/interface.py          # both builds with a plugin that uses the functions
 ```
 
 - [Conventions](docs/CONVENTIONS.md): the rules for code, texts and changes
 - [Architecture](docs/architecture.md): crates, how a decision is made, how something new is added
 - [Specification](docs/specification.md): what every command, flag and setting does
-- [For other plugins](docs/for-developers.md): asking regions, placeholders, events, and which edits of plugins regions cannot stop
+- [For other plugins](docs/for-developers.md): asking regions, changing them, placeholders, events, and which edits of plugins regions cannot stop; [every function](docs/api.md)
 - [Known tricks](docs/known-tricks.md): how players got around protection, and what SoulGuard does about it
 
 | Crate | Holds |
@@ -95,8 +96,10 @@ scripts/server.py test        # both builds on a real server
 | `soulguard-core` | regions, rules, settings, files; knows no server |
 | `soulguard-commands` | the commands; knows no server |
 | `soulguard` | the plugin |
+| `soulguard-api` | what other plugins use: the functions and events as types |
+| `examples/rent` | a plugin that does so |
 
-A new command is one file in `crates/soulguard-commands/src/<area>/`, its name in the `area!` list of that folder, and its texts in `lang/<area>/en_us.json`. Registration, permission, help and packaging follow from that. A new flag is one line in `crates/soulguard-core/src/flag/`, a new setting an entry in `crates/soulguard-core/src/settings/`. `UPDATE_REFERENCE=1 cargo test --package=soulguard-commands reference` writes `docs/reference.md` again; the check fails while it is out of date.
+A new command is one file in `crates/soulguard-commands/src/<area>/`, its name in the `area!` list of that folder, and its texts in `lang/<area>/en_us.json`. Registration, permission, help and packaging follow from that. A new flag is one line in `crates/soulguard-core/src/flag/`, a new setting an entry in `crates/soulguard-core/src/settings/`. `UPDATE_REFERENCE=1 cargo test --package=soulguard-commands reference` writes `docs/reference.md` again, with `--package=soulguard-api` `docs/api.md`; the check fails while one is out of date.
 
 ## Licence
 

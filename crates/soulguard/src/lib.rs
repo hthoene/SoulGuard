@@ -9,6 +9,7 @@ mod contract;
 mod crash;
 mod deeds;
 mod entering;
+mod foreign;
 mod grants;
 mod handler;
 mod identity;

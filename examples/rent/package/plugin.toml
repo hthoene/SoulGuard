@@ -1,0 +1,8 @@
+# The package description of the native build. `scripts/package.sh` fills in the version.
+id = "rent"
+name = "Rent"
+version = "@version@"
+api = "1.0"
+library = "rent"
+description = "Lets the rooms of a hotel, each a region of SoulGuard. The example of its interface."
+website = "https://github.com/hthoene/SoulGuard"

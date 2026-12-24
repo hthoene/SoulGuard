@@ -1,9 +1,10 @@
 # SoulGuard for other plugins
 
-What a plugin on a Soulshale server can use of SoulGuard. Everything here goes through the server, so it needs no dependency, works with the native and the WASM build of either plugin, and does nothing if SoulGuard is not there. The names are those of the Rust SDK `soulshale-plugin`.
+What a plugin on a Soulshale server can use of SoulGuard. Everything here goes through the server, so it works with the native and the WASM build of either plugin and does nothing if SoulGuard is not there. No dependency is needed; for the functions there is a small crate that saves work in Rust. The names are those of the Rust SDK `soulshale-plugin`.
 
 - [What regions protect by themselves](#what-regions-protect-by-themselves)
 - [Asking whether something may be](#asking-whether-something-may-be)
+- [Regions and flags: the functions](#regions-and-flags-the-functions)
 - [Placeholders](#placeholders)
 - [Events](#events)
 - [The WASM build](#the-wasm-build)
@@ -49,6 +50,57 @@ This works from any thread. It asks whichever protection plugins there are, and 
 - **Yes and no opinion.** In a region that permits it SoulGuard answers `Allow`, and the server asks nobody else. Where no region decides, it answers `Abstain`, and the next protection plugin is asked. SoulGuard has the priority `High`: a plugin that only ever refuses can stand above it with `Highest`.
 - **In a world whose regions cannot be read** everything is refused.
 - **Without any region** SoulGuard is not registered at all, so nobody has to ask, unless `regions.edits-only-inside-regions` is set.
+
+## Regions and flags: the functions
+
+SoulGuard offers the interface `soulguard` with six functions. [Its reference](api.md) lists every field.
+
+| Function | For | Consent of the operator, for a WASM plugin |
+|---|---|---|
+| `regions.at` | which regions are at a block, or at each of up to 1,000 | not needed |
+| `flags.at` | what flags come to there, for a player or a stranger, defaults included | not needed |
+| `player.bypass` | whether regions hold a player up | needed |
+| `region.get`, `regions.list` | regions with everything they have; all of a world, those of a player, those in an area | needed |
+| `regions.change` | make, change and remove regions, up to 1,000 changes that all count or none | needed |
+
+**In Rust** take the crate `soulguard-api`, which has them as types:
+
+```toml
+soulguard-api = { git = "https://github.com/hthoene/SoulGuard" }
+```
+
+```rust
+use soulguard_api::{Change, change, flag_at};
+
+// The room belongs to somebody: one call, whatever else happens to the region meanwhile.
+let room = Change::set("room-12").add_member(player).flag("chest-access", "allow");
+change(ctx, "minecraft:overworld", vec![room])?;
+
+let fights = flag_at(ctx, "pvp", "minecraft:overworld", at, Some(player))?;
+```
+
+`examples/rent` in this repository is a whole plugin that lets the rooms of a hotel. **In another language** call the functions as [Soulshale's guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins.md) says, with the fields of the reference.
+
+- **Whether a player may build, use, hit or enter** is no question for `flags.at`: `services::may` above knows members, bypass, blacklist and build permissions as well, and asks the other protection plugins too.
+- **Ask when it matters, not in each tick.** `flags.at` takes about 3 µs between native plugins and 4 to 7 µs with a WASM build. Whoever wants to know for each step listens to `soulguard:crossed` and keeps the answer. Many places go into one call with `places`.
+- **Change only what you mean.** `set` with `add-members` leaves everything else as it is, also what an admin has changed a moment ago. Reading a region and writing all of it back does not.
+- **The rules are those of the commands,** except for those about the player who types: how many regions somebody may own, how large a claim may be and `location-flags-only-inside-regions` are up to your plugin.
+- **Saving happens by itself** some seconds later, once for many changes. If nothing is different after a call, nothing is saved and no event comes.
+
+**When a call has no answer**
+
+| What comes | Why | What to do |
+|---|---|---|
+| a refusal: the fields `refused`, `text` and more | the matter does not allow it; [the words](api.md) | nothing has changed; tell whoever asked |
+| `NotFound`, `Disabled` | SoulGuard is not there | go on without it |
+| `InvalidArgument` | a mistake in the request; the text names the field | correct the plugin |
+| `Denied` | the operator has not consented | `/wasm grant <plugin> plugins.call.soulguard` |
+| `WrongPhase` | a WASM plugin has called in its own `enable`, where Soulshale does not let it call others yet | call in the first tick, or when it is needed |
+| `Busy` | SoulGuard's WASM build is in a call already, for example while it tells your plugin of `soulguard:cross`: a sandbox lets nobody in twice | call a tick later. The native build answers |
+
+**Changing regions in a handler of SoulGuard's own events** answers `Busy` with every build, because SoulGuard is still telling you. Use `call_later`, with which it happens a moment later: `SOULGUARD.call_later(Owner::Global, &CHANGE, Changes { world, changes }, |_, done| …)`. Questions are answered there at once by the native build.
+
+**What the operator says** stands in the section `[api]` of `config.toml`: `enabled = false` switches the functions off, `denied-plugins` shuts plugins out (both answer `off`), `log-changes` writes each change into the log. A WASM plugin gives regions no flags that run commands, unless `commands-from-sandbox = true`: it could type anything on the console that way.
 
 ## Placeholders
 
@@ -104,8 +156,9 @@ It comes a moment after the change, on the server's global thread.
 | `owners`, `members` | UUIDs, `n:<name>`, `g:<permission group>`, with commas between them |
 | `flag.<flag>` | value of a flag, for each one that is set |
 | `group.<flag>` | whom this flag is for, if that is not the default |
+| `by` | id of the plugin that has changed it with `regions.change`; missing for commands and files |
 
-For `removed` the values are the last ones. With `all` there is only `world`: regions were read from the file, or more than a hundred have changed at once.
+For `removed` the values are the last ones. With `all` there are only `world` and `by`: regions were read from the file, or more than a hundred have changed at once.
 
 ### `soulguard:cross` and `soulguard:crossed`
 

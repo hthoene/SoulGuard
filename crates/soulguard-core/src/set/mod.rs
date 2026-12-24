@@ -6,6 +6,7 @@
 //! | `batch` | many changes as one: all of them, or none |
 //! | `changes` | what is different between two states |
 //! | `grid` | finding the regions at a place |
+//! | `page` | the next regions in the alphabet |
 //! | `names` | finding a region by its name |
 //!
 //! A set is changed by changing a copy. A copy costs next to nothing, and a change copies only
@@ -29,6 +30,7 @@ mod batch;
 mod changes;
 mod grid;
 mod names;
+mod page;
 mod regions;
 
 pub use batch::{Act, Failed, IfExists, RegionChange, Unfit, Wanted, WantedPeople};

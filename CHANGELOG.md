@@ -40,6 +40,10 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Regions that have one of these flags in their file already obey it from now on; the console names them once. `/soulguard import` also takes over the settings of the add-on, `config-wgefp.yml`, and names what has no place here yet.
 - **`/stoplag`** (`/halt-activity`) for an emergency: after a confirmation it removes beings that are not tame, lying items and lit TNT from all worlds, and until `/stoplag -c` or a restart fluids and redstone stand still and no beings appear. `-i` shows whether it holds, `-s` tells nobody else. Permission: `soulguard.halt-activity`.
 - `physics.vine-like-rope-ladders = true` lets ladders hang on the topmost one that has a wall, `physics.allow-portal-anywhere = true` lets portal blocks stay without a frame. `/soulguard import` takes both over.
+- **Functions for other plugins:** they ask which regions are at a place and what flags come to, read and list regions, and make, change and remove them, up to 1,000 changes in one call that all count or none. [How it works](docs/for-developers.md#regions-and-flags-the-functions), [every function](docs/api.md); in Rust the crate `soulguard-api` has them as types, and `examples/rent` is a whole plugin.
+- The first `/rg flag` with a list of blocks, items or beings could stop the WASM build on a busy machine, because it read all blocks of the server first. They are read at the start now, in the background.
+- `soulguard:region` names in `by` the plugin that has changed a region.
+- **New settings `[api]`:** switch these functions off, shut plugins out, write their changes into the log. Plugins in the sandbox set flags that run commands only with `api.commands-from-sandbox = true`.
 - The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
 
 ## 0.1.0 (2026-12-24)

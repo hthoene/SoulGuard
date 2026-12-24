@@ -895,6 +895,18 @@ By default SoulGuard lets through what the original lets through, also where tha
 
 A setting that waits can be set already; the console says at the start that it does nothing yet.
 
+### 12.15 `api` **S**
+
+Ours: what other plugins may do with the functions of 17.4.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `api.enabled` | true | false: every call is refused with `off`. Protection, placeholders and events stay. |
+| `api.denied-plugins` | empty | Ids of plugins that are refused. |
+| `api.log-changes` | false | A line in the log for each call of `regions.change`. |
+| `api.max-open-orders` | 64 | Common to all our plugins; SoulGuard has no orders, so it limits nothing yet. |
+| `api.commands-from-sandbox` | false | Whether WASM plugins may set flags that run commands, such as `console-command-on-entry`. Whoever may change regions could otherwise reach the console, which their sandbox forbids them. |
+
 ## 13. Blacklist
 
 `worlds/<world>/blacklist.txt` in the format of the original, so that existing files keep working [B]:
@@ -1024,9 +1036,11 @@ Custom Soulshale events with short text in lines `key=value`:
 
 Players are followed for these two events only while another plugin listens to one of them.
 
-### 17.4 Service for plugins (later)
+### 17.4 Functions for plugins
 
-Functions that native, WASM and Java plugins call through the server: regions at a point, regions that touch a box, all regions of a world; one region with all data; one or several flags for a player or a place; bypass; make, change, remove regions; add a flag with name, type, default, default group. Flags can be added at any time, not only before the start as in the original [D-F]. Two plugins with the same flag: same type is shared, another type is refused. The plan is section 14 of the architecture.
+Functions that native, WASM and Java plugins call through the server: regions at a point, regions that touch a box, all regions of a world; one region with all data; one or several flags for a player or a place; bypass; make, change, remove regions. [api.md](api.md) lists them, and [for-developers.md](for-developers.md#regions-and-flags-the-functions) says how they are used.
+
+**Later:** add a flag with name, type, default, default group. Flags can be added at any time, not only before the start as in the original [D-F]. Two plugins with the same flag: same type is shared, another type is refused. The plan is section 14 of the architecture.
 
 The first version already keeps flags in one list with one entry each, so that this comes without a rebuild.
 
@@ -1172,7 +1186,8 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | What | When | Why |
 |---|---|---|
 | Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
-| Service for plugins, flags of other plugins (17.4) | **later, planned in section 14 of the architecture** | Nobody uses it yet, and an interface once published can hardly be changed. Events and placeholders come at once. |
+| Functions for plugins (17.4) | **there** | As planned in section 14 of the architecture. |
+| Flags of other plugins (17.4) | **later, planned in section 14 of the architecture** | Commands, files and `flags.at` know them already; how a plugin adds one is missing. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there, with the first Soulshale after beta.38** | Needs `may_area`. |
 | `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
 | `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | It has none today. |

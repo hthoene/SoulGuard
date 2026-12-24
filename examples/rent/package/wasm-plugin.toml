@@ -1,0 +1,6 @@
+# The manifest of the WASM build. `scripts/package.sh` fills in the version.
+id = "rent"
+name = "Rent"
+version = "@version@"
+description = "Lets the rooms of a hotel, each a region of SoulGuard. The example of its interface."
+website = "https://github.com/hthoene/SoulGuard"

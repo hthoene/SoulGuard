@@ -35,14 +35,23 @@ impl Lines {
         let _ = writeln!(self.0, "{key}={value}");
         self
     }
+
+    /// Names the plugin that is behind it.
+    fn by(self, plugin: Option<&str>) -> Self {
+        match plugin {
+            Some(plugin) => self.with("by", plugin),
+            None => self,
+        }
+    }
 }
 
-/// A region of a world, whose id at the server is `world`, has changed. `None` if it is not
-/// where the change says.
+/// A region of a world, whose id at the server is `world`, has changed, by the plugin with this
+/// id if it was one. `None` if it is not where the change says.
 pub fn one_region(
     world: &str,
     change: Change,
     (old, new): (&RegionSet, &RegionSet),
+    by: Option<&str>,
 ) -> Option<String> {
     let (what, set, number) = match change {
         Change::Made(number) => ("made", new, number),
@@ -71,13 +80,13 @@ pub fn one_region(
             }
         }
     }
-    Some(lines.0)
+    Some(lines.by(by).0)
 }
 
 /// Everything about the regions of a world can be different: they were read, or many of them
 /// have changed at once.
-pub fn all_regions(world: &str) -> String {
-    Lines::of("change", "all").with("world", world).0
+pub fn all_regions(world: &str, by: Option<&str>) -> String {
+    Lines::of("change", "all").with("world", world).by(by).0
 }
 
 /// A player comes from one place to another, each with its world's id at the server; `None` if
@@ -172,7 +181,7 @@ mod tests {
         let mut new = old.clone();
         let house = new.insert(house).unwrap();
         new.set_parent(house, Some(town)).unwrap();
-        let told = one_region(OVERWORLD, Change::Made(house), (&old, &new)).unwrap();
+        let told = one_region(OVERWORLD, Change::Made(house), (&old, &new), None).unwrap();
         assert_eq!(
             told,
             "change=made\nworld=minecraft:overworld\nregion=house\n\
@@ -181,11 +190,18 @@ mod tests {
              flag.greeting=Hi,\\nC:\\\\\n"
         );
         assert_eq!(
-            one_region(OVERWORLD, Change::Removed(house), (&old, &new)),
+            one_region(OVERWORLD, Change::Removed(house), (&old, &new), None),
             None
         );
-        let gone = one_region(OVERWORLD, Change::Removed(house), (&new, &old)).unwrap();
+        let gone = one_region(
+            OVERWORLD,
+            Change::Removed(house),
+            (&new, &old),
+            Some("rent"),
+        );
+        let gone = gone.unwrap();
         assert!(gone.starts_with("change=removed\n") && gone.contains("\nregion=house\n"));
+        assert!(gone.ends_with("\nby=rent\n"));
     }
 
     #[test]

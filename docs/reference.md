@@ -933,6 +933,18 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 | `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 
+### `[api]`
+
+Only here, not for single worlds. What other plugins may do through the functions SoulGuard offers them. There are no orders so far, so max-open-orders limits nothing yet.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enabled` | `true` | Whether other plugins may use the functions of this one, and add things to it. Without them it still answers whether something is allowed, fills in placeholders and tells its events. |
+| `denied-plugins` | `[]` | The ids of plugins that may not, each in quotes. |
+| `max-open-orders` | `64` | How many orders of one plugin may wait or run at a time. An order is what takes longer than a moment. |
+| `log-changes` | `false` | Whether each change another plugin makes is a line in the log. |
+| `commands-from-sandbox` | `false` | Whether plugins in the sandbox (WASM) may give regions the flags that run commands, such as console-command-on-entry. Allowed to change regions, they could type anything on the console that way. |
+
 ### `[colors]`
 
 Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it. With " bold" behind it the text is bold, such as "red bold".

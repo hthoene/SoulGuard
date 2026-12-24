@@ -137,6 +137,11 @@ impl<'a> Here<'a> {
             .map_or(default, |state| state == State::Allow)
     }
 
+    /// Whether the subject may build here, by section 4.4 of the specification.
+    pub fn may_build(&self, acting: &Acting<'_>) -> bool {
+        self.ranked.may_build(acting, &mut silent).is_ok()
+    }
+
     /// Whether the flag permits it, and why not. For flags whose default is allow.
     pub fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
         self.ranked.permits(flag, acting)

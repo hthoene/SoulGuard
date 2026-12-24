@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,14 +13,17 @@ publish = false
 [workspace.dependencies]
 soulguard-core = { path = "crates/soulguard-core" }
 soulguard-commands = { path = "crates/soulguard-commands" }
+soulguard-api = { path = "crates/soulguard-api" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "632d1d9072be2fb2c039f9318741649c571ef749", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "632d1d9072be2fb2c039f9318741649c571ef749" }
+# What plugins send each other.
+soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "632d1d9072be2fb2c039f9318741649c571ef749" }
 # Protecting places, shared with SoulPlots.
-soulkit-protect = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
-soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
+soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "632d1d9072be2fb2c039f9318741649c571ef749" }
+soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "632d1d9072be2fb2c039f9318741649c571ef749" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", tag = "v0.5.0" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "632d1d9072be2fb2c039f9318741649c571ef749" }
 # The local time in log files.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Reads the profiles of players.
