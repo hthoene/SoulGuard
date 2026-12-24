@@ -173,7 +173,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **A name the server does not know** is refused when it is typed, and all of them are named. In a file it stays, does nothing, and the console names it at loading. Both also hold for the lists of beings, `deny-spawn` included.
 - **Whom:** players only. A piston moves a block that `deny-block-…` names **[T]**. Water, mobs and explosions go by the flags they always went by, too **[A]**. Editing tools do not count either: their question names no block (specification, section 20).
 - **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well. If a block opens the menu, its region counts, otherwise that of the player. Menus other plugins open are theirs.
-- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it.
+- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide is not worn, but with beta.38 it still launches its owner in water and rain (section 7).
 - **Nothing is lost or doubled:** dropping, picking up, throwing and crafting are refused before the game moves an item. Two drops cannot be held back by any plugin: what has no room any more, such as an item at the cursor above a full inventory, falls to the ground; and so does what somebody has on them when they die.
 - **`deny-item-pickup`** says nothing, because it would do so in every tick for whoever stands on the item.
 - `permit-completely`, an old name of `disable-completely`, is read and written back under the new one. Version 4.4.7 does not know it and leaves it in the file unread **[T]**.
@@ -360,8 +360,9 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
 | **X5 Adding to a chat line** | A plugin replaces the whole line or nothing. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
+| **X6 Riptide** | After a refused use beta.38 sends the inventory again, but not that the item is not in use. So the client goes on drawing the trident and launches the player by itself. | `disable-completely` | Read in the code, since a bot launches nobody. The build after beta.38 tells the client (`377c1aaa0`); then nothing is left to do here. |
 
-None of them blocks a package. Two things come with a newer Soulshale than beta.38: keeping items and experience apart (events 1.50), and the question for whole areas (services 1.2).
+None of them blocks a package. Three things come with a newer Soulshale than beta.38: X6, keeping items and experience apart (events 1.50), and the question for whole areas (services 1.2).
 
 ## 8. What was observed
 
