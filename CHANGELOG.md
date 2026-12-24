@@ -6,7 +6,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with the commands, flags and settings WorldGuard's users know. [Installation and first steps](README.md), [reference](docs/reference.md), [changing over from WorldGuard](docs/from-worldguard.md), [stricter protection and known gaps](docs/stricter.md).
 
-- **Take the native build, `soulguard.soul`.** After a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`, as long as the WebAssembly layer is 0.1.3.
+- **Take the native build, `soulguard.soul`.** After a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`. On a later Soulshale with WebAssembly layer 0.1.4 it starts again by itself, but protects nothing until then. On beta.38, layer 0.1.4 does not load SoulGuard at all.
 - **Not there yet:** the blacklist, build permissions, `/locate` and `/stoplag`. Java plugins that need WorldGuard do not find it with SoulGuard.
 
 ### Regions and commands
@@ -68,4 +68,4 @@ The first version: region protection for Soulshale 0.1.0-beta.38 or newer, with 
 - Other plugins get SoulGuard's answer when they ask Soulshale whether a player may build, use, hurt or enter somewhere. So SoulEdit's edits, brushes and undo leave out what lies in regions of others. The WASM build needs the grant `services.provide` for it.
 - Placeholders `%soulguard_region%`, `regions`, `owners`, `members`, `can_build`, `region_count` and `flag_<flag>`.
 - Events for other plugins: changed regions, refused fights, which they can permit, and with `regions.region-events = true` players who come into regions and leave them. `docs/for-developers.md` describes all of this.
-- The WASM build names on the console each grant that a flag or setting in use needs. With a layer for WebAssembly plugins that knows `cancel-on-crash`, breaking, placing, clicking and fighting stay refused for everybody until the plugin runs again after a crash.
+- The WASM build names on the console each grant that a flag or setting in use needs.

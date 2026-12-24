@@ -25,7 +25,7 @@ SoulGuard needs Soulshale 0.1.0-beta.38 or newer. Download **one** of the two bu
 
 Soulshale's builds for 32-bit systems cannot run it.
 
-> **Take the native build.** Both decide the same, but **after a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`.** That holds for WebAssembly layer 0.1.3, the newest one and the one of Soulshale 0.1.0-beta.38. With a later layer that knows `cancel-on-crash`, breaking, placing, clicking and fighting stay refused until the plugin runs again. The WASM build is also slower.
+> **Take the native build.** Both decide the same, but **after a crash the WASM build protects nothing until somebody types `/wasm reload soulguard`.** That holds for WebAssembly layer 0.1.3, the one Soulshale 0.1.0-beta.38 installs. Do not put layer 0.1.4 on beta.38: it does not load SoulGuard there, so nothing is protected at all. On a later Soulshale with layer 0.1.4 this build starts again by itself, the first time 10 seconds after a crash, and protects nothing until then. The WASM build is also slower.
 
 Some of the WASM build works only with a grant, given with `/wasm grant soulguard <grant>`. The console names each one that is needed:
 

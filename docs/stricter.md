@@ -65,7 +65,7 @@ These are open today. Most wait for Soulshale to tell plugins about something; S
 | Gap | What helps until then |
 |---|---|
 | **Riders of horses, camels, pigs, striders and happy ghasts are not followed.** They ride into a region with `entry` deny and out of one with `exit` deny; greetings, healing, game mode and the like begin when they get off | the flag `ride` deny on `__global__`, in a world where nobody needs to ride |
-| **The WASM build protects nothing after a crash** until `/wasm reload soulguard`, with WebAssembly layer 0.1.3 | the native build |
+| **The WASM build protects nothing after a crash** until `/wasm reload soulguard`; with WebAssembly layer 0.1.4 on a later Soulshale until it starts again by itself, the first time after 10 seconds | the native build |
 | A sticky piston outside pulls blocks out of a region | the flag `pistons` deny where the piston stands; on the region it pulls from it does not help |
 | Eating chorus fruit is not reported before the teleport: the flag `chorus-fruit-teleport` does nothing. `entry` takes the player back a moment later | `entry` |
 | Copper golems outside empty copper chests inside | no copper chests near the border |
