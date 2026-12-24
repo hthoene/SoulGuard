@@ -194,6 +194,7 @@ impl ConcurrentPlugin for SoulGuard {
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
         self.known.kept().enable()?;
         self.worlds.enable()?;
+        self.worlds.count_listeners();
         let settings = self.worlds.settings();
         if settings.regions.uuid_migration.perform_on_next_start {
             self.migrate_uuids()?;
@@ -209,7 +210,7 @@ impl ConcurrentPlugin for SoulGuard {
     }
 }
 
-/// Hears of worlds and players that come and go.
+/// Hears of worlds, players and listeners that come and go, and of new permissions.
 fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
     load.on::<event::WorldLoad>()
         .priority(Priority::LOWEST)
@@ -219,6 +220,19 @@ fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
         .ignore_cancelled()
         .handle(|plugin, _, event| {
             plugin.worlds.unloaded(event.world());
+            Ok(())
+        })?;
+    load.on::<event::HandlersChanged>()
+        .handle(|plugin, _, _| {
+            plugin.worlds.count_listeners();
+            Ok(())
+        })?;
+    load.on::<event::PermissionsChanged>()
+        .handle(|plugin, _, event| {
+            let players = &plugin.known.kept().players;
+            if let Some(online) = players.get(event.player().to_u128()) {
+                online.own.forget();
+            }
             Ok(())
         })?;
     load.on::<event::PlayerLeave>()

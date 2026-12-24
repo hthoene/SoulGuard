@@ -36,6 +36,8 @@ pub struct View {
     /// Whether an admin has stopped everything with `/stoplag`, until they let it go on or the
     /// server stops.
     pub is_halted: bool,
+    /// Whether another plugin hears who comes into regions and leaves them.
+    pub has_listeners: bool,
 }
 
 /// A world with its regions and what is set for it.
@@ -133,8 +135,8 @@ impl World {
         regions.edits_only_inside_regions.filter(|_| regions.enable)
     }
 
-    /// What this world needs besides.
-    pub fn needs(&self) -> Needs {
+    /// What this world needs besides. `has_listeners`: whether other plugins hear who comes and goes.
+    pub fn needs(&self, has_listeners: bool) -> Needs {
         // A template alone lies nowhere.
         let flags = if self.regions.protects() {
             self.used()
@@ -143,7 +145,7 @@ impl World {
         };
         let is_heard = self.settings.use_player_move_event;
         let any = |of: &FlagSet| is_heard && flags.meets(of);
-        let is_told = is_heard && self.settings.regions.region_events && self.regions.protects();
+        let is_told = is_heard && has_listeners && self.regions.protects();
         let refuses_steps = is_told || any(&movement::REFUSES);
         Needs {
             flags,
@@ -228,7 +230,7 @@ impl View {
 
     /// What all worlds together need besides.
     pub fn needs(&self) -> Needs {
-        let worlds = self.worlds().map(World::needs);
+        let worlds = self.worlds().map(|world| world.needs(self.has_listeners));
         worlds.fold(Needs::default(), |all, one| Needs {
             flags: all.flags.union(&one.flags),
             moves: Moves {
@@ -316,10 +318,7 @@ mod tests {
     fn players_are_followed_for_others_only_where_there_are_regions() {
         let mut world = World::closed(KEY, "world");
         world.is_open = true;
-        let mut settings = Settings::default();
-        settings.regions.region_events = true;
-        world.settings = Arc::new(settings);
-        assert_eq!(world.needs().moves, Moves::default());
+        assert_eq!(world.needs(true).moves, Moves::default());
         let global = Region::new(RegionId::global(), Shape::Nowhere);
         world.regions.insert(global).unwrap();
         let all = Moves {
@@ -327,8 +326,7 @@ mod tests {
             refuses_teleports: true,
             follows: true,
         };
-        assert_eq!(world.needs().moves, all);
-        world.settings = Arc::default();
-        assert_eq!(world.needs().moves, Moves::default());
+        assert_eq!(world.needs(true).moves, all);
+        assert_eq!(world.needs(false).moves, Moves::default());
     }
 }

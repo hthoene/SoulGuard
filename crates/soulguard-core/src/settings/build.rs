@@ -13,7 +13,8 @@ settings! {
         /// %world%. "": SoulGuard's own text, which names the block, being or item.
         deny_message: String = String::new() => Text,
         /// For how many thousandths of a second the answer for a player is kept. A change in a plugin for
-        /// permissions counts after this at the latest. 0: it is asked for every time.
+        /// permissions counts at once if the plugin tells of it, otherwise after this at the latest.
+        /// 0: it is asked for every time.
         keep_answers_ms: u32 = 3000 => Whole(0, 60_000),
     }
 }

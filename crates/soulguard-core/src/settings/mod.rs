@@ -207,8 +207,8 @@ settings! {
         /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
         /// yet: Soulshale does not tell when it does.
         jukeboxes: bool = false => Switch,
-        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border. Does
-        /// nothing yet: Soulshale does not tell where they come from.
+        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region
+        /// takes only what comes from a place that belongs to it.
         spreading: bool = false => Switch,
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch,
@@ -253,10 +253,6 @@ settings! {
         /// Whether nobody comes through a nether portal who would make a new one where they may not
         /// build.
         nether_portal_protection: bool = true => Switch,
-        /// Whether SoulGuard tells other plugins when players come into regions and leave them, with the
-        /// events soulguard:cross and soulguard:crossed. Following every player costs a little time, so
-        /// switch it on only if one of your plugins wants it.
-        region_events: bool = false => Switch,
         /// Whether players change blocks with SoulEdit and other editing tools only inside regions:
         /// "off" (also where no region is), "member" (only in regions they are a member or an owner
         /// of) or "owner" (only in their own). What they do by hand stays as it is.
@@ -425,7 +421,6 @@ pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
         (conduits, "gameplay.disable-conduit-effects"),
         (strict.copper_golems, "strict.copper-golems"),
         (strict.jukeboxes, "strict.jukeboxes"),
-        (strict.spreading, "strict.spreading"),
     ];
     waiting
         .into_iter()

@@ -1,7 +1,7 @@
 //! SoulGuard's own events, which any plugin can hear by name.
 //!
 //! Changes of regions and refused hits are rare and always told. Players are followed for others
-//! only with `regions.region-events`, because nobody can find out here whether anybody listens.
+//! only while somebody listens.
 
 use soulguard_core::decide::Why;
 use soulguard_core::outside::{
@@ -14,7 +14,8 @@ use soulkit_protect::{Subject, What};
 use soulkit_protect_server::Refusal;
 use soulkit_protect_server::movement::{Place, Step, Way};
 use soulkit_server::sdk::{
-    Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, World, WorldHandle, error, scheduler,
+    Concurrent, ConcurrentPlugin, Ctx, Load, Owner, Result, World, WorldHandle, error, has_handlers,
+    scheduler,
 };
 use soulkit_server::worlds;
 
@@ -88,8 +89,16 @@ impl Events {
         }
     }
 
+    /// Whether another plugin hears who comes into regions and leaves them.
+    pub fn has_listeners(self) -> bool {
+        is_heard(self.cross) || is_heard(self.crossed)
+    }
+
     /// Whether another plugin keeps the player from a step that leads into a region or out of one.
     pub fn is_kept_back(self, ctx: &Ctx<'_>, view: &View, player: u128, step: &Step) -> bool {
+        if !is_heard(self.cross) {
+            return false;
+        }
         let text = step_text(view, player, step);
         // If it cannot be asked, there is nobody who refuses.
         text.is_some_and(|text| ctx.fire(self.cross, text.as_bytes()).unwrap_or(false))
@@ -97,7 +106,8 @@ impl Events {
 
     /// Tells that the player has taken such a step.
     pub fn crossed(self, ctx: &Ctx<'_>, view: &View, player: u128, step: &Step) {
-        if let Some(text) = step_text(view, player, step)
+        if is_heard(self.crossed)
+            && let Some(text) = step_text(view, player, step)
             && let Err(error) = ctx.fire(self.crossed, text.as_bytes())
         {
             error!("other plugins do not hear who enters and leaves regions: {error}");
@@ -123,6 +133,11 @@ impl Events {
         let text = pvp((attacker, victim.id), &id, *at, (&world.regions, region));
         ctx.fire(self.pvp, text.as_bytes()).unwrap_or(false)
     }
+}
+
+/// Whether another plugin has a handler for one of our events.
+fn is_heard(kind: u32) -> bool {
+    has_handlers(kind).unwrap_or(false)
 }
 
 /// `None` if the step leads into no region and out of none.

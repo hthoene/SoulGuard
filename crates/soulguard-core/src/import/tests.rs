@@ -301,7 +301,7 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         ),
         &cuboid(
             "inn",
-            ", parent: Town, flags: {worth: 5, pvp: perhaps, enderdragon-block-damage: deny}",
+            ", parent: Town, flags: {worth: 5, pvp: perhaps, chorus-fruit-teleport: deny}",
         ),
         &cuboid(
             "mill",
@@ -358,8 +358,8 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         [
             "build import.region.flag-value odd",
             "build-group import.region.flag-value odd",
+            "chorus-fruit-teleport import.region.waits inn",
             "command-on-exit import.region.cut-command odd",
-            "enderdragon-block-damage import.region.waits inn",
             "owners import.region.names Town",
             "parent import.region.no-parent mill",
             "priority import.region.below-parent inn",

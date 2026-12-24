@@ -638,10 +638,10 @@ mod tests {
         let godmode = |world: &World| safety(&at(world, 5).here(), &Acting::player(BEN, &Nobody));
         world.settings = settings(&["frostwalker"]);
         assert_eq!(godmode(&world), Some(State::Deny));
-        assert!(world.used().has(GODMODE) && world.needs().moves.follows);
+        assert!(world.used().has(GODMODE) && world.needs(false).moves.follows);
         world.settings = settings(&["godmode"]);
         assert_eq!(godmode(&world), None);
-        assert!(!world.used().has(GODMODE) && !world.needs().moves.follows);
+        assert!(!world.used().has(GODMODE) && !world.needs(false).moves.follows);
         assert!(world.used().has(PVP));
     }
 }

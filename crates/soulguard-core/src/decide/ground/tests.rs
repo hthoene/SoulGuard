@@ -986,6 +986,24 @@ fn nature_asks_only_flags_and_a_player_is_no_exception() {
 }
 
 #[test]
+fn plants_cross_a_border_unless_the_world_is_strict() {
+    let mut world = world(regions(&["town 0..15 *3"]));
+    let spreads = |world: &World, from, to| {
+        let mut case = Case::new(Action::SpreadGrass, What::Nothing).from(at(from));
+        let ground = Protection::new(world, &Nobody);
+        let who = || Subject::Place(at(from));
+        ask::all(&ground, &mut case, &[at(to)], who).is_ok()
+    };
+    let ways = [(16, 15), (15, 14), (15, 16), (17, 16)];
+    let all = |world: &World| ways.map(|(from, to)| spreads(world, from, to));
+    assert_eq!(all(&world), [true; 4]);
+    let mut settings = Settings::default();
+    settings.strict.spreading = true;
+    world.settings = Arc::new(settings);
+    assert_eq!(all(&world), [false, true, true, true]);
+}
+
+#[test]
 fn a_setting_forbids_everybody_and_everywhere() {
     let torch = BlockState(7);
     let mut world = world(regions(&["town 0..15 *3"]));

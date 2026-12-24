@@ -52,9 +52,8 @@ pub fn at<'a>(view: &'a View, place: &Place) -> Option<At<'a>> {
 
 /// Whether other plugins are to hear of this step: they want to, and the regions are not the same.
 #[inline]
-fn is_told(from: Option<&At<'_>>, to: &At<'_>) -> bool {
-    let wants = |at: &At<'_>| at.world.settings.regions.region_events;
-    (wants(to) || from.is_some_and(wants))
+fn is_told(view: &View, from: Option<&At<'_>>, to: &At<'_>) -> bool {
+    view.has_listeners
         && from.is_none_or(|from| {
             from.world.key != to.world.key || !to.world.regions.is_alike(from.block, to.block)
         })
@@ -228,7 +227,7 @@ impl Follows for Movement {
                     Ok(())
                 }
             })?;
-            Ok((is_told(from.as_ref(), &to), to.uses_any(&entering::ALL)))
+            Ok((is_told(view, from.as_ref(), &to), to.uses_any(&entering::ALL)))
         })?;
         if has_more {
             self.admits(ctx, player, step)?;
@@ -320,7 +319,7 @@ impl Follows for Movement {
             return;
         };
         let from = step.from.and_then(|from| at(&view, &from));
-        if is_told(from.as_ref(), &to) {
+        if is_told(&view, from.as_ref(), &to) {
             self.events.crossed(ctx, &view, player, step);
         }
         let acting = Acting::player(player, &self.bypass.known);
