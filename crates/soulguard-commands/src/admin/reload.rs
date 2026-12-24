@@ -57,6 +57,20 @@ mod tests {
             ["Settings and texts are up to date.", "world is loaded. Regions: 0."]
         );
         assert!(block_tnt());
+
+        // The plugin has written this line itself once.
+        for value in ["true", "false"] {
+            let gone = format!("regions.region-events = {value}");
+            fs::write(own.join("config.toml"), format!("{gone}\nignition.block-tnt = true")).unwrap();
+            fs::write(world.join("config.toml"), gone).unwrap();
+            let told = reload();
+            assert_eq!(told[0], "Settings and texts are up to date.");
+            let noted = "config.toml:1: regions.region-events: This is no longer a setting, and the \
+                 line does nothing. Players are followed for other plugins whenever one listens.";
+            assert_eq!(told[1..3], [noted.to_owned(), format!("worlds/world/{noted}")]);
+            assert!(block_tnt());
+        }
+        fs::write(world.join("config.toml"), "").unwrap();
         assert!(!lines("/soulguard running", &town.console())[0].contains("reload"));
 
         fs::write(own.join("config.toml"), "commands.familiar-names = false").unwrap();

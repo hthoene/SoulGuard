@@ -1148,7 +1148,7 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 
 ### 14.4 Events
 
-- **`soulguard:cross` and `soulguard:crossed` follow whoever listens** (`has_handlers`, `HandlersChanged`). Done; the setting `region-events` is gone, since nothing is left for it to decide: without a listener nobody is followed, and with one the listener wants it.
+- **`soulguard:cross` and `soulguard:crossed` follow whoever listens** (`has_handlers`, `HandlersChanged`). Done; the setting `region-events` is gone (a file that still has it gets a note and is read as before), since nothing is left for it to decide: without a listener nobody is followed, and with one the listener wants it.
 - **Published with `events.publish`,** so that a listener can ask for genuine ones only.
 
 ### 14.5 The way through the code

@@ -706,10 +706,11 @@ impl Shared {
             problems.extend(wrong);
             worlds.push((name, settings, blacklist, shown));
         }
-        if !problems.is_empty() {
+        if !problems.iter().all(Problem::is_notice) {
             renewed.problems = problems;
             return renewed;
         }
+        renewed.notes = problems;
         let notes = &mut renewed.notes;
         let blocks = Self::find_blocks(&server, settings::FILE, notes);
         let server = Read {

@@ -21,7 +21,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **`strict.spreading = true`** keeps grass, mycelium, vines, mushrooms and sculk from growing over a border.
 - The flag `enderdragon-block-damage` and the setting `mobs.block-enderdragon-block-damage` keep the ender dragon from breaking blocks.
 - Fences, walls and panes no longer join while `/stoplag` holds.
-- **`regions.region-events` is gone:** SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` by itself while a plugin listens. Take the line out of `config.toml`.
+- **`regions.region-events` is gone:** SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` by itself while a plugin listens. The line in `config.toml` may stay: it does nothing, and the console notes that at the start and on `/soulguard reload`.
 - A right click on a protected block refuses only the block, no longer what the hand holds, so other plugins and food go on working.
 - Trees, huge mushrooms and bone meal at a border grow as far as they may, instead of not at all. If nothing may grow, a player keeps the bone meal.
 - Refused drops (`item-drop`, `deny-item-drops`, the blacklist's `on-drop`) fall if the inventory has no room for them. Newer versions of Soulshale delete them otherwise, also what is left over when a menu closes.

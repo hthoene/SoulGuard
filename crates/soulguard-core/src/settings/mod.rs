@@ -284,6 +284,9 @@ settings! {
         set_parent_on_claim: String = String::new() => Text,
         uuid_migration: UuidMigration,
     }
+    gone {
+        "region-events" => "Players are followed for other plugins whenever one listens.",
+    }
 }
 
 /// The group of those in no other one.
@@ -539,6 +542,34 @@ mod tests {
         fs::write(&path, unusual).unwrap();
         assert!(!end_uuid_migration(&folder).unwrap());
         assert_eq!(fs::read_to_string(&path).unwrap(), unusual);
+    }
+
+    #[test]
+    fn a_setting_that_is_gone_is_only_noted() {
+        for value in ["true", "false"] {
+            let folder = folder(&format!("settings-gone-{value}"));
+            let text = Settings::default().text();
+            let line = format!("[regions]\nregion-events = {value}\nwand = \"minecraft:stick\"");
+            let old = text
+                .replace("wand = \"minecraft:leather\"\n", "")
+                .replace("[regions]", &line);
+            fs::write(folder.join(FILE), &old).unwrap();
+            let world = folder.join("worlds/world");
+            fs::create_dir_all(&world).unwrap();
+            fs::write(world.join(FILE), &line).unwrap();
+
+            let (server, at_start) = load(&folder);
+            let (again, at_reload) = load_again(&folder);
+            let (_, in_world) = load_world(&server, &world, "worlds/world");
+            assert_eq!((&server, &at_start), (&again, &at_reload));
+            assert_eq!(server.regions.wand, "minecraft:stick");
+            for problems in [at_start, in_world] {
+                assert_eq!(problems.len(), 1, "{problems:?}");
+                assert!(problems[0].is_notice() && problems[0].line.is_some());
+                assert_eq!(problems[0].key, "regions.region-events");
+            }
+            assert_eq!(fs::read_to_string(folder.join(FILE)).unwrap(), old);
+        }
     }
 
     #[test]
