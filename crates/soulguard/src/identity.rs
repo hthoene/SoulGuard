@@ -10,7 +10,7 @@ use soulguard_core::permits::Answers;
 use soulguard_core::types::{Index, Types};
 use soulguard_core::view::WorldKey;
 use soulkit_protect_server::Kept;
-use soulkit_server::sdk::{Key, Result, Uuid, services};
+use soulkit_server::sdk::{Key, Result, Uuid, scheduler, services};
 
 use crate::bypass::Chosen;
 use crate::entering::Numbers;
@@ -24,7 +24,7 @@ pub struct Known(Arc<Shared>);
 
 struct Shared {
     kept: Kept<SoulGuard>,
-    /// The types of blocks and beings, once a list of a flag names some.
+    /// The types of blocks and beings that lists of flags can name.
     types: OnceLock<Arc<Index>>,
     /// Counts the changes of groups, so that older ones do not count any more.
     changes: AtomicU64,
@@ -108,6 +108,24 @@ impl Known {
         &self.0.kept
     }
 
+    /// Reads the types of blocks and beings in the background. Whoever sets the first flag with a list
+    /// of them would otherwise wait for all blocks of the server, longer than a sandbox lets one call
+    /// take on a busy machine.
+    pub fn read_types(&self) -> Result<()> {
+        let known = self.clone();
+        scheduler::run_async(move || {
+            known.types();
+        })?;
+        Ok(())
+    }
+
+    fn types(&self) -> &Arc<Index> {
+        self.0.types.get_or_init(|| {
+            let catalog = Arc::clone(&self.kept().catalog());
+            Arc::new(Index::new(&Server, |being| catalog.harm(being)))
+        })
+    }
+
     /// How many regions a player owns in one state of a world. `count` looks at every region, so
     /// for a player online this happens at most once per change.
     pub fn owned(
@@ -185,11 +203,7 @@ impl Identity for Known {
     }
 
     fn find_types(&self, of: Entries, names: &[Arc<str>]) -> Option<Arc<Types>> {
-        let index = self.0.types.get_or_init(|| {
-            let catalog = Arc::clone(&self.kept().catalog());
-            Arc::new(Index::new(&Server, |being| catalog.harm(being)))
-        });
-        Some(Arc::new(Types::find(index, of, names, &Server)))
+        Some(Arc::new(Types::find(self.types(), of, names, &Server)))
     }
 }
 

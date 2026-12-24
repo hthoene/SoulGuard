@@ -9,7 +9,8 @@ use soulkit_protect::{Being, Blast, BlockState, Mob, Origin, Subject, Thing, Wha
 
 use super::*;
 use crate::decide::{Nobody, Why};
-use crate::flag::{self, Entries, Flag, Group, Standing, State, Value};
+use crate::flag::{self, Default, Entries, Flag, Group, Standing, State, Value};
+use crate::outside::Worth;
 use crate::region::{Person, Region, RegionId, Shape};
 use crate::rule::movement::At;
 use crate::rule::{Otherwise, items};
@@ -1330,6 +1331,69 @@ fn random_regions_are_decided_as_the_specification_says() {
             assert_eq!(explained, is_open && expected[0], "{hint}");
         }
     }
+}
+
+/// What other plugins are told of a flag is what decides, as `/soulguard why` names it.
+#[test]
+fn what_flags_come_to_is_what_the_explanation_says() {
+    let tables = [BLOCKS, USING, MACHINES, NATURE, FIGHTING].concat();
+    let mut told = 0;
+    for seed in 0..200 {
+        let mut random = Rng::new(seed);
+        let mut world = random_world(&mut random);
+        let numbers: Vec<_> = world.regions.iter().map(|(number, _)| number).collect();
+        for number in numbers {
+            let change = |region: &mut Region| {
+                let states = Flag::ours().filter(|flag| flag.kind() == flag::Kind::State);
+                for flag in states {
+                    if random.below(5) == 0 {
+                        let state = *random.pick(&[State::Allow, State::Deny]).unwrap();
+                        assert!(region.flags.set(flag, Value::State(state)));
+                        let group = random.pick(&Group::ALL).copied();
+                        let _ = region
+                            .flags
+                            .set_group(flag, group.filter(|_| state == State::Deny));
+                    }
+                }
+            };
+            world.regions.change(number, change).unwrap();
+        }
+        let ground = Protection::new(&world, &Nobody);
+        for situation in &tables {
+            let player = match situation.case.subject {
+                Subject::Player(player) => Some(player),
+                Subject::Unknown => None,
+                Subject::Place(_) => continue,
+            };
+            // What is said of the place an action comes from belongs to that place.
+            let mut case = situation.case;
+            case.from = None;
+            for &block in situation.places {
+                let place = At {
+                    world: &world,
+                    block,
+                };
+                let worth = Worth::new(&place, player, &Nobody);
+                for step in ground.explain(&case, block).0 {
+                    let (flag, expected) = match step {
+                        Step::Flag { flag, state, .. } => (flag, Some(state)),
+                        Step::Unset(flag) => match flag.default() {
+                            Default::State(state) => (flag, Some(state)),
+                            Default::Build if worth.may_build() => (flag, Some(State::Allow)),
+                            Default::Build => (flag, Some(State::Deny)),
+                            _ => (flag, None),
+                        },
+                        _ => continue,
+                    };
+                    let name = situation.name;
+                    let expected = expected.map(Value::State);
+                    assert_eq!(worth.of(flag), expected, "seed {seed}, {name}, {step:?}");
+                    told += 1;
+                }
+            }
+        }
+    }
+    assert!(told > 10_000, "{told}");
 }
 
 /// The same world, but each region has values and groups for a hundred flags of other plugins.

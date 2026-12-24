@@ -2,13 +2,10 @@
 
 use std::sync::Arc;
 
-use soulguard_core::flag::{
-    self, Entries, Flag, Group, Kind, List, Note, OF_TYPES, Place, State, Value,
-};
+use soulguard_core::flag::{self, Entries, Flag, Group, Kind, List, Note, Place, State, Value};
 use soulguard_core::kept::{self, Kept};
 use soulguard_core::region::{Region, RegionId};
 use soulguard_core::set::RegionSet;
-use soulguard_core::types::Types;
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
 use soulkit::command::{Failure, Optional, Required, Setting, Switch};
@@ -18,7 +15,7 @@ use soulkit::pos::BlockPos;
 use super::REGION;
 use super::kind::{CLEAR, FlagValue, Known, OneFlag, Whom, World};
 use crate::access::{self, On};
-use crate::seen::{find_or_global, refused};
+use crate::seen::{Seen, find_or_global, refused};
 use crate::{Call, Command, SoulGuard, look, value};
 
 /// All flags of a region.
@@ -158,17 +155,9 @@ fn wanted(
     let value = if flag.kind() == Kind::Place && text.trim().eq_ignore_ascii_case("here") {
         here(call, on.world, flag.is_extra())?
     } else {
-        let (world, place) = match elsewhere(flag, text) {
-            Some((name, place)) => {
-                let world = call.own().view.find(name);
-                let unknown = || access::at(call, name, Message::new("common.unknown-world"));
-                (world.ok_or_else(unknown)?, place)
-            }
-            None => (on.world, text),
-        };
-        let value = value::read(flag, place, &world.name);
-        let value = value.and_then(|value| known(call, flag, value));
-        value.map_err(|what| access::at(call, text, what))?
+        let Seen { view, server, .. } = call.own();
+        let value = value::given(flag, text, &on.world.name, (view, &**server));
+        value.map_err(|(part, what)| access::at(call, part, what))?
     };
     // The extra flags usually lead somewhere else.
     if let Value::Place(place) = &value
@@ -184,36 +173,10 @@ fn wanted(
     Ok(Some(value))
 }
 
-/// The value, unless it is a list with types this server does not have.
-fn known(call: &Call<'_>, flag: Flag, value: Value) -> Result<Value, Message> {
-    if let (Kind::List(of), Value::List(list)) = (flag.kind(), &value)
-        && OF_TYPES.has(flag)
-    {
-        let types = list.types(|names| call.own().server.find_types(of, names));
-        let unknown = types.map_or(&[][..], Types::unknown);
-        if !unknown.is_empty() {
-            return Err(Message::new("region.flag.unknown-types").arg(unknown.join(", ")));
-        }
-    }
-    Ok(value)
-}
-
 /// Said if somebody wants an empty value where there is none.
 fn no_empty(flag: Flag) -> Failure {
     let what = Message::new("region.flag.not-empty");
     what.arg(look::said(flag.name())).into()
-}
-
-/// The world in front of a place, and the place: only an extra flag can lead to another world.
-fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
-    if flag.kind() != Kind::Place || !flag.is_extra() {
-        return None;
-    }
-    let (world, place) = text.split_once(',')?;
-    let world = world.trim();
-    // One that is called like a number is only known by the rest being a whole place.
-    let is_world = world.parse::<f64>().is_err() || place.split(',').count() == 5;
-    is_world.then_some((world, place))
 }
 
 #[allow(

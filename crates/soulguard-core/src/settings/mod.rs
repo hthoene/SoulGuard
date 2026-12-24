@@ -5,6 +5,7 @@
 //! exists only for the whole server is named in [`ONLY_SERVER`] as well.
 
 mod access;
+mod api;
 mod blacklist;
 mod blocks;
 mod build;
@@ -28,6 +29,7 @@ use soulkit::settings;
 use crate::flag::Standing;
 
 pub use access::{HostKeys, Security};
+pub use api::Api;
 pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
 pub use build::BuildPermissionNodes;
@@ -64,6 +66,11 @@ pub const ONLY_SERVER: &[&str] = &[
     "extra-flags.nether-portals-also-using",
     "extra-flags.max-kept-chunks",
     "extra-flags.godmode-returns",
+    "api.enabled",
+    "api.denied-plugins",
+    "api.max-open-orders",
+    "api.log-changes",
+    "api.commands-from-sandbox",
     "colors.result",
     "colors.error",
     "colors.hint",
@@ -132,6 +139,7 @@ settings! {
         regions: Regions,
         strict: Strict,
         extra_flags: ExtraFlags,
+        api: Api,
         colors: Colors,
     }
 }

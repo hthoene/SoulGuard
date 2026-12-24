@@ -32,7 +32,7 @@ use crate::passing::Passing;
 use crate::permits::{self, Gate, Permits};
 use crate::wand;
 use crate::worlds::Worlds;
-use crate::{deeds, nodes, why};
+use crate::{deeds, foreign, nodes, why};
 
 /// Below the plugin's folder: the earlier game modes of players a region has given another one.
 const PLAYERS: &str = "players";
@@ -176,6 +176,7 @@ impl ConcurrentPlugin for SoulGuard {
         worlds.answer_with(contract::contract(movement.clone()));
         placeholders::register(bypass.clone())?;
         let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
+        foreign::register(load, &worlds)?;
         listen(load)?;
         Ok(Self {
             kit,
@@ -193,6 +194,7 @@ impl ConcurrentPlugin for SoulGuard {
 
     fn enable(&self, _: &Ctx<'_>) -> Result<()> {
         self.known.kept().enable()?;
+        self.known.read_types()?;
         self.worlds.enable()?;
         self.worlds.count_listeners();
         let settings = self.worlds.settings();

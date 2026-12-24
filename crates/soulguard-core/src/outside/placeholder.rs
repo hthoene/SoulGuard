@@ -4,8 +4,9 @@
 
 use soulkit::pos::BlockPos;
 
-use crate::decide::{Acting, Here, Identity, Protection};
-use crate::flag::{Default, Flag, Kind, Standing, State};
+use super::Worth;
+use crate::decide::{Acting, Identity};
+use crate::flag::{Flag, Standing, Value};
 use crate::region::{People, Region, RegionId};
 use crate::rule::entering::is_in;
 use crate::rule::movement::At;
@@ -42,7 +43,7 @@ const ALL: &[(&str, Read)] = &[
     ("owners", |asked| people(asked, |region| &region.owners)),
     ("members", |asked| people(asked, |region| &region.members)),
     ("can_build", |asked| {
-        (asked.may_build() || (asked.passes)()).to_string()
+        (asked.worth().may_build() || (asked.passes)()).to_string()
     }),
     ("edit_region", edit_region),
     ("region_count", |asked| (asked.count)().to_string()),
@@ -119,10 +120,6 @@ impl<'a> Asked<'a> {
             .count()
     }
 
-    fn here(&self) -> Here<'a> {
-        self.at.here()
-    }
-
     fn world(&self) -> &'a World {
         self.at.world
     }
@@ -131,8 +128,8 @@ impl<'a> Asked<'a> {
         self.at.block
     }
 
-    fn may_build(&self) -> bool {
-        Protection::new(self.world(), self.identity).may_build(self.player, self.block())
+    fn worth(&self) -> Worth<'a> {
+        Worth::new(&self.at, Some(self.player), self.identity)
     }
 }
 
@@ -174,32 +171,10 @@ fn people(asked: &Asked<'_>, of: fn(&Region) -> &People) -> String {
 
 /// What a flag comes to for the player here, its default included.
 fn flag_value(asked: &Asked<'_>, flag: Flag) -> String {
-    let (here, acting) = (asked.here(), Acting::player(asked.player, asked.identity));
-    let shown = match flag.kind() {
-        Kind::State => here
-            .state(flag, &acting)
-            .map(|state| state.name().to_owned()),
-        Kind::List(_) => {
-            let mut entries: Vec<String> = Vec::new();
-            here.list(flag, &acting, |entry| {
-                if !entries.iter().any(|known| **known == **entry) {
-                    entries.push(entry.to_string());
-                }
-            })
-            .then(|| entries.join(", "))
-        }
-        _ => here.value(flag, &acting).map(ToString::to_string),
-    };
-    shown.unwrap_or_else(|| match flag.default() {
-        Default::Build if asked.may_build() => State::Allow.name().to_owned(),
-        Default::Build => State::Deny.name().to_owned(),
-        Default::State(state) => state.name().to_owned(),
-        Default::Switch(on) => on.to_string(),
-        Default::Whole(number) => number.to_string(),
-        Default::Decimal(number) => number.to_string(),
-        Default::Text(text) => text.to_owned(),
-        Default::OurText | Default::Nothing => String::new(),
-    })
+    match asked.worth().of(flag) {
+        Some(Value::List(list)) => list.join(", "),
+        value => value.map_or_else(String::new, |value| value.to_string()),
+    }
 }
 
 #[cfg(test)]
@@ -208,7 +183,7 @@ mod tests {
 
     use super::*;
     use crate::decide::Nobody;
-    use crate::flag::{New, Value};
+    use crate::flag::New;
     use crate::region::{Person, RegionId, Shape};
     use crate::view::WorldKey;
 

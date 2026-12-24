@@ -1,10 +1,11 @@
 //! Values of flags as players type and see them.
 
-use soulguard_core::flag::{Default, Entries, Flag, Group, Kind, Value, Wrong};
+use soulguard_core::decide::Identity;
+use soulguard_core::flag::{Default, Entries, Flag, Group, Kind, OF_TYPES, Value, Wrong};
 use soulguard_core::region::Region;
 use soulguard_core::set::{RegionNo, RegionSet};
-use soulguard_core::types::{BENCH_WORDS, CATEGORIES, DISABLED, THROWN};
-use soulguard_core::view::World;
+use soulguard_core::types::{BENCH_WORDS, CATEGORIES, DISABLED, THROWN, Types};
+use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 
 use crate::look;
@@ -54,6 +55,47 @@ pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
     })
 }
 
+/// Reads what a flag of a region in `world` is given, a place in another world and lists of types
+/// included, which the server has to know. An error names the part of the text it is about.
+pub fn given<'t>(
+    flag: Flag,
+    text: &'t str,
+    world: &str,
+    (view, identity): (&View, &dyn Identity),
+) -> Result<Value, (&'t str, Message)> {
+    let (world, place) = match elsewhere(flag, text) {
+        Some((name, place)) => {
+            let unknown = || (name, Message::new("common.unknown-world"));
+            (&*view.find(name).ok_or_else(unknown)?.name, place)
+        }
+        None => (world, text),
+    };
+    let value = read(flag, place, world).map_err(|what| (text, what))?;
+    if let (Kind::List(of), Value::List(list)) = (flag.kind(), &value)
+        && OF_TYPES.has(flag)
+    {
+        let types = list.types(|names| identity.find_types(of, names));
+        let unknown = types.map_or(&[][..], Types::unknown);
+        if !unknown.is_empty() {
+            let what = Message::new("region.flag.unknown-types").arg(unknown.join(", "));
+            return Err((text, what));
+        }
+    }
+    Ok(value)
+}
+
+/// The world in front of a place, and the place: only an extra flag can lead to another world.
+fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
+    if flag.kind() != Kind::Place || !flag.is_extra() {
+        return None;
+    }
+    let (world, place) = text.split_once(',')?;
+    let world = world.trim();
+    // One that is called like a number is only known by the rest being a whole place.
+    let is_world = world.parse::<f64>().is_err() || place.split(',').count() == 5;
+    is_world.then_some((world, place))
+}
+
 /// What a kind of values looks like.
 fn expected(flag: Flag, kind: Kind) -> Message {
     let key = match kind {
@@ -89,14 +131,20 @@ fn expected(flag: Flag, kind: Kind) -> Message {
     Message::new(key)
 }
 
-/// A value in one line, that of a region in `world`. A place in another one begins with its name.
-pub fn shown(value: &Value, world: &str) -> Message {
-    let text = match value {
+/// A value as [`given`] reads it, that of a region in `world`. A place in another one begins with its
+/// name.
+pub fn text(value: &Value, world: &str) -> String {
+    match value {
         Value::Place(place) if !place.world.eq_ignore_ascii_case(world) => {
             format!("{},{value}", place.world)
         }
-        _ => value.to_string().replace('\n', "\\n"),
-    };
+        _ => value.to_string(),
+    }
+}
+
+/// The same in one line for players.
+pub fn shown(value: &Value, world: &str) -> Message {
+    let text = text(value, world).replace('\n', "\\n");
     if text.is_empty() {
         return look::hint(Message::new("region.value.empty"));
     }
@@ -121,6 +169,7 @@ pub fn default(flag: Flag) -> Message {
 }
 
 /// What a region says about a flag, by itself or through a parent.
+#[derive(Debug)]
 pub struct Told {
     /// The value; `None` if only the group is set.
     pub value: Option<Value>,

@@ -169,9 +169,10 @@ def free_port():
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
-    def __init__(self, wasm, console=False, again=False, trial="", under=()):
+    def __init__(self, wasm, console=False, again=False, trial="", under=(), also=()):
         """With `again` everything stays as the server before it left it. Servers side by side
-        are a `trial` each. `under` is a program that runs the server, with its arguments."""
+        are a `trial` each. `under` is a program that runs the server, with its arguments. `also` are
+        more plugins, each with the folder it belongs into."""
         self.wasm = wasm
         self.under = under
         kind = ("wasm" if wasm else "native") + trial
@@ -190,9 +191,13 @@ class Server:
         plugins.mkdir(parents=True)
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
         self.port = 25565 if console else free_port()
-        if wasm:
+        if wasm or any(folder == "plugins/wasm" for folder, _ in also):
             if layer := os.environ.get("LAYER"):
-                shutil.copytree(layer, plugins, dirs_exist_ok=True)
+                shutil.copytree(layer, self.folder / "plugins/wasm", dirs_exist_ok=True)
+        for folder, package in also:
+            (self.folder / folder).mkdir(parents=True, exist_ok=True)
+            shutil.copy(package, self.folder / folder)
+        if wasm:
             # Without them nobody asks the plugin about commands, other plugins get no answers, and
             # regions run no commands.
             grants = ["commands.watch", "services.provide", "commands.run", "commands.console"]

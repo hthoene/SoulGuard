@@ -1,0 +1,167 @@
+//! What other plugins can do with `SoulGuard`: the functions that `soulguard-api` describes. Nothing
+//! runs until one of them is called.
+
+mod ask;
+mod change;
+mod list;
+#[cfg(test)]
+mod tests;
+
+use std::sync::Arc;
+
+use soulguard_api as api;
+use soulguard_core::set::MAX_REGIONS;
+use soulguard_core::settings::Settings;
+use soulguard_core::view::{View, World};
+use soulkit::message::Message;
+use soulkit_api::{Fault, Reason, Refused};
+use soulkit_server::api::{Gate, offer};
+use soulkit_server::sdk::Concurrent;
+use soulkit_server::sdk::calls::PluginKind;
+use soulkit_server::sdk::prelude::*;
+use soulkit_server::worlds;
+
+use crate::plugin::SoulGuard;
+use crate::worlds::{Unchanged, Worlds, key};
+use change::{Reader, Stopped};
+
+/// Offers the functions. Belongs into `load`.
+pub fn register(load: &mut Load<SoulGuard, Concurrent>, worlds: &Worlds) -> Result<()> {
+    let worlds = worlds.clone();
+    let gate = Gate::new(
+        move || worlds.settings(),
+        |settings: &Settings| &settings.api,
+    );
+    offer(load, "soulguard", api::VERSION, &gate)
+        .function(&api::REGIONS_AT, |plugin, _, _, asked| {
+            let seen = Seen::of(&plugin.worlds, &asked.world)?;
+            ask::regions_at(seen.world()?, &asked)
+        })
+        .function(&api::FLAGS_AT, |plugin, _, _, asked| {
+            let seen = Seen::of(&plugin.worlds, &asked.world)?;
+            ask::flags_at(seen.world()?, &plugin.known, &asked)
+        })
+        .function(&api::BYPASS, |plugin, _, _, asked| bypass(plugin, &asked))
+        .function(&api::GET, |plugin, _, _, which| {
+            let seen = Seen::of(&plugin.worlds, &which.world)?;
+            list::one(seen.world()?, &which)
+        })
+        .function(&api::LIST, |plugin, _, _, list| {
+            let seen = Seen::of(&plugin.worlds, &list.world)?;
+            list::some(seen.world()?, &plugin.known, &list)
+        })
+        .function(&api::CHANGE, |plugin, _, call, asked| {
+            let is_sandboxed = call.caller_kind() == PluginKind::Sandboxed;
+            change(plugin, (call.caller(), is_sandboxed), asked)
+        })
+        .register()?;
+    Ok(())
+}
+
+/// The regions of a world at one moment.
+struct Seen {
+    view: Arc<View>,
+    id: String,
+    key: soulguard_core::view::WorldKey,
+}
+
+impl Seen {
+    /// Of the world with this id.
+    fn of(all: &Worlds, id: &str) -> Result<Self, Refused> {
+        let world = worlds::find(id).ok_or_else(|| not_loaded(id))?;
+        Ok(Self {
+            view: all.view(),
+            id: id.to_owned(),
+            key: key(world.0),
+        })
+    }
+
+    /// The world, if its regions are known.
+    fn world(&self) -> Result<&World, Refused> {
+        let world = self.view.world(self.key);
+        let world = world.ok_or_else(|| not_loaded(&self.id))?;
+        if world.is_open {
+            Ok(world)
+        } else {
+            Err(closed(&world.name))
+        }
+    }
+}
+
+fn not_loaded(id: &str) -> Refused {
+    Refused::new(Reason::NotLoaded, format!("the world {id} is not loaded"))
+}
+
+fn closed(name: &str) -> Refused {
+    let text = format!("the regions of the world {name} are not read yet, or their file is broken");
+    Refused::new(Reason::Closed, text)
+}
+
+fn off(name: &str) -> Refused {
+    let text = format!("the settings want no regions in the world {name}");
+    Refused::new(Reason::Off, text)
+}
+
+/// More than `most` of something.
+fn limit(most: usize, text: String) -> Refused {
+    let most = u32::try_from(most).unwrap_or(u32::MAX);
+    Refused::new(Reason::Limit, text).with("limit", most)
+}
+
+fn bypass(plugin: &SoulGuard, asked: &api::Passing) -> Result<api::Bypass, Fault> {
+    let seen = Seen::of(&plugin.worlds, &asked.world)?;
+    let world = seen.view.world(seen.key);
+    let world = world.ok_or_else(|| not_loaded(&asked.world))?;
+    let player = asked.player.to_u128();
+    if plugin.known.kept().players.get(player).is_none() {
+        let text = "the player is not in the game";
+        return Err(Refused::new(Reason::Offline, text).into());
+    }
+    let is_held_up = plugin.bypass.is_held_up(player, world);
+    Ok(api::Bypass::new(!is_held_up))
+}
+
+/// `by`: the calling plugin, and whether it is in the sandbox.
+fn change(
+    plugin: &SoulGuard,
+    by: (&str, bool),
+    asked: api::Changes,
+) -> Result<api::Changed, Fault> {
+    let (by, is_sandboxed) = by;
+    let SoulGuard {
+        worlds, known, kit, ..
+    } = plugin;
+    let seen = Seen::of(worlds, &asked.world)?;
+    let say = |message: &Message| kit.texts().plain(message);
+    let reader = Reader {
+        view: &seen.view,
+        world: seen.world()?,
+        id: &asked.world,
+        identity: known,
+        runs_commands: !is_sandboxed || worlds.settings().api.commands_from_sandbox,
+        say: &say,
+    };
+    let changes = reader.read(asked.changes)?;
+    let mut changed = 0;
+    let done = worlds.change_by(Some(by), seen.key, |regions| {
+        changed = change::make(regions, &changes)?;
+        Ok(())
+    });
+    match done {
+        Ok(()) | Err(Unchanged::Refused(Stopped::Same)) => Ok(api::Changed::new(changed)),
+        Err(Unchanged::Refused(Stopped::Failed(failed))) => {
+            Err(change::refused(failed, &changes).into())
+        }
+        Err(Unchanged::Gone) => Err(not_loaded(&asked.world).into()),
+        Err(Unchanged::Off(name)) => Err(off(&name).into()),
+        Err(Unchanged::Closed(name)) => Err(closed(&name).into()),
+    }
+}
+
+/// The world has as many regions as it can have.
+fn full() -> Refused {
+    limit(
+        MAX_REGIONS,
+        format!("a world has at most {MAX_REGIONS} regions"),
+    )
+}

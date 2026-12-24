@@ -174,6 +174,19 @@ enum Kept {
     Gone,
 }
 
+/// Why the regions of a world were not changed.
+#[derive(Debug)]
+pub enum Unchanged<E> {
+    /// The world is gone.
+    Gone,
+    /// The settings want no regions in the world with this name.
+    Off(Arc<str>),
+    /// Its regions are not read yet, or cannot be.
+    Closed(Arc<str>),
+    /// The change itself is not possible.
+    Refused(E),
+}
+
 /// The world as the core names it.
 pub const fn key(world: WorldHandle) -> WorldKey {
     WorldKey {
@@ -444,26 +457,38 @@ impl Worlds {
     /// Changes the regions of a world in one step, which counts at once and is saved soon. An
     /// error changes nothing.
     pub fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
-        let gone = || Message::new("region.no-world").tone(Tone::Error);
+        self.change_by(None, world, edit).map_err(|why| match why {
+            Unchanged::Gone => Message::new("region.no-world").tone(Tone::Error),
+            Unchanged::Off(name) => off(&name),
+            Unchanged::Closed(name) => Message::new("region.closed").arg(&*name).tone(Tone::Error),
+            Unchanged::Refused(what) => what,
+        })
+    }
+
+    /// The same for the plugin with this id, or for nobody else.
+    pub fn change_by<E>(
+        &self,
+        plugin: Option<&str>,
+        world: WorldKey,
+        edit: impl FnOnce(&mut RegionSet) -> std::result::Result<(), E>,
+    ) -> std::result::Result<(), Unchanged<E>> {
         let (old, new) = self.shared.edit_at(
             |_| Some(world),
-            gone,
+            || Unchanged::Gone,
             |world| {
                 if !world.settings.regions.enable {
-                    Err(off(&world.name))
+                    Err(Unchanged::Off(Arc::clone(&world.name)))
                 } else if world.is_open {
                     let old = world.regions.clone();
-                    edit(&mut world.regions)?;
+                    edit(&mut world.regions).map_err(Unchanged::Refused)?;
                     Ok((old, world.regions.clone()))
                 } else {
-                    Err(Message::new("region.closed")
-                        .arg(&*world.name)
-                        .tone(Tone::Error))
+                    Err(Unchanged::Closed(Arc::clone(&world.name)))
                 }
             },
         )?;
         self.saving.ask();
-        self.shared.events.changed(world, &old, &new);
+        self.shared.events.changed(world, &old, &new, plugin);
         Ok(())
     }
 

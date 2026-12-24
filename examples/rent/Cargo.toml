@@ -1,0 +1,20 @@
+[package]
+name = "rent"
+description = "The example of SoulGuard: a plugin that lets rooms of a hotel, each a region."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+soulguard-api.workspace = true
+soulkit = { workspace = true, features = ["commands"] }
+soulkit-server.workspace = true
+
+[lints]
+workspace = true

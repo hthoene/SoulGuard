@@ -48,12 +48,8 @@ impl<'a> Protection<'a> {
     /// Whether the player has the right to build at a place, whatever the flags about single
     /// actions say.
     pub fn may_build(&self, player: u128, place: BlockPos) -> bool {
-        const BUILDS: &[Question] = &[Question::build(&[])];
         let acting = Acting::player(player, self.identity);
-        self.world.is_open && {
-            let here = Here::new(self.world, place);
-            here.ranked().decide(BUILDS, &acting, &mut silent).is_ok()
-        }
+        self.world.is_open && Here::new(self.world, place).may_build(&acting)
     }
 
     /// Every step on the way to the answer for one place, and the answer. Where the action comes

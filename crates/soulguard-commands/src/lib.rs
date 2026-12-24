@@ -18,7 +18,7 @@ pub mod seen;
 mod similar;
 #[cfg(test)]
 mod testing;
-mod value;
+pub mod value;
 
 use std::sync::Arc;
 

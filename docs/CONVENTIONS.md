@@ -180,7 +180,7 @@ similar_names = "allow"
 
 # Part 2: SoulGuard
 
-- **Crates:** `soulguard-core`, `soulguard-commands`, `soulguard`. The protection shared with SoulPlots, `soulkit-protect` and `soulkit-protect-server`, comes from SoulKit. Who may depend on what is in section 1 of the architecture plan.
+- **Crates:** `soulguard-core`, `soulguard-commands`, `soulguard`, and `soulguard-api` for other plugins, with a version of its own. The protection shared with SoulPlots, `soulkit-protect` and `soulkit-protect-server`, comes from SoulKit. Who may depend on what is in section 1 of the architecture plan.
 - **The shared protection knows no plugin.** A change there is a new version of SoulKit; what only regions need belongs here.
 - **A new `Action` is decided in each plugin** by a `match` without an arm for the rest.
 - **Each topic has one table of situations** in `soulkit_protect::testing`, which also runs with SoulGuard's rules here.
@@ -191,5 +191,5 @@ similar_names = "allow"
 - **Hot paths**, whose changes state numbers before and after: the search and the decision of the core, SoulGuard's handlers; also a new version of SoulKit, which has the positions and the shared protection.
 - **Commands** return an `Outcome` and never call the server.
 - **The specification** (`docs/specification.md`) decides on behaviour. Whoever deviates changes it in the same commit.
-- **Checks of our own:** `scripts/server.py test` tries both builds on a real server.
+- **Checks of our own:** `scripts/server.py test` tries both builds on a real server, `scripts/interface.py` the functions for other plugins between native and WASM builds.
 - **Releases:** `scripts/release.sh` builds the packages for all systems, licences, checksums and notes into `dist/release/`; `--publish` makes the GitHub release of the version in `Cargo.toml`, whose section `CHANGELOG.md` must have. It and `scripts/release.py` are the same in all repositories, and SoulKit has the originals.

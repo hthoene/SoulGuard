@@ -14,9 +14,11 @@ crate-type = ["cdylib"]
 [dependencies]
 chrono.workspace = true
 serde_json.workspace = true
+soulguard-api.workspace = true
 soulguard-commands.workspace = true
 soulguard-core.workspace = true
 soulkit = { workspace = true, features = ["commands", "config"] }
+soulkit-api.workspace = true
 soulkit-protect.workspace = true
 soulkit-protect-server.workspace = true
 soulkit-server.workspace = true

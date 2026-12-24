@@ -151,7 +151,7 @@ impl Flags {
     }
 
     /// The flags that have a value or a group of their own.
-    pub(crate) fn told(&self) -> FlagSet {
+    pub fn told(&self) -> FlagSet {
         let groups = self.0.iter().flat_map(|table| &table.groups);
         self.all().union(&groups.map(|entry| entry.0).collect())
     }

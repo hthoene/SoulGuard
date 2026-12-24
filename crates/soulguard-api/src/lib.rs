@@ -1,0 +1,181 @@
+//! Asks `SoulGuard` for regions and flags from another plugin, and changes regions.
+//!
+//! ```no_run
+//! use soulguard_api::sdk::{BlockPos, prelude::*};
+//! use soulguard_api::{CROSSED, Change, Fault, SOULGUARD, Shape, change, flag_at};
+//!
+//! struct Shops;
+//!
+//! impl Plugin for Shops {
+//!     fn load(load: &mut Load<Self>) -> Result<Self> {
+//!         // Works without SoulGuard as well: then nobody crosses anything.
+//!         CROSSED.listen(load, |_, _, step| {
+//!             for region in &step.entered {
+//!                 soulguard_api::sdk::info!("somebody has come into {region}");
+//!             }
+//!             Ok(())
+//!         })?;
+//!         Ok(Self)
+//!     }
+//! }
+//!
+//! /// Lets a shop to a player: a region of their own inside the mall.
+//! fn let_shop(ctx: &Ctx<'_>, player: Uuid) -> Result<(), Fault> {
+//!     let world = "minecraft:overworld";
+//!     let area = Shape::Cuboid {
+//!         world: world.to_owned(),
+//!         corners: [BlockPos { x: 0, y: 60, z: 0 }, BlockPos { x: 9, y: 80, z: 9 }],
+//!     };
+//!     let shop = Change::make("shop-1").area(area).parent("mall").priority(1);
+//!     change(ctx, world, vec![shop.add_member(player).flag("chest-access", "allow")])?;
+//!     Ok(())
+//! }
+//!
+//! /// Whether players may fight here. Without SoulGuard they may.
+//! fn is_arena(ctx: &Ctx<'_>, player: Uuid, at: BlockPos) -> Result<bool, Fault> {
+//!     match flag_at(ctx, "pvp", "minecraft:overworld", at, Some(player)) {
+//!         Ok(value) => Ok(value.as_deref() != Some("deny")),
+//!         Err(Fault::Missing(_)) => Ok(true),
+//!         Err(fault) => Err(fault),
+//!     }
+//! }
+//! # fn main() {}
+//! ```
+//!
+//! | | |
+//! |---|---|
+//! | [`regions_at`], [`REGIONS_AT`] | which regions are at a block, or at each of many |
+//! | [`flag_at`], [`FLAGS_AT`] | what flags come to there, for a player or a stranger |
+//! | [`region()`], [`regions`], [`List`] | regions with everything they have |
+//! | [`change()`], [`Change`] | making, changing and removing regions, many as one |
+//! | [`BYPASS`] | whether a player passes regions |
+//! | [`REGION`], [`CROSS`], [`CROSSED`], [`PVP`] | events |
+//! | [`SOULGUARD`] | calls the functions, and says whether `SoulGuard` is there |
+//!
+//! **Whether a player may build, use, hit or enter** asks [`sdk::services::may`], for whole boxes
+//! `may_area`: whichever protection plugins there are answer it, and the bypass is part of it.
+//!
+//! **When a call goes wrong,** the [`Fault`] says how: [`Missing`](Fault::Missing) without `SoulGuard`,
+//! [`Refused`](Fault::Refused) with the reason if the matter does not allow it, and
+//! [`Failed`](Fault::Failed) for a mistake in the call. Nothing has changed in any of these cases,
+//! unless the error [is unclear](Fault::is_unclear): then make the same changes again, with
+//! [`IfExists::Replace`] instead of `Refuse`.
+//!
+//! **A WASM plugin** needs the consent of the operator for everything but [`REGIONS_AT`] and
+//! [`FLAGS_AT`]: `/wasm grant <plugin> plugins.call.soulguard`. If `SoulGuard` itself is the WASM build,
+//! for those two as well.
+//!
+//! The crate has no logic: `SoulGuard` uses the same descriptions. `docs/api.md` in its repository is
+//! made from them, for authors who use another language.
+
+#![forbid(unsafe_code)]
+
+mod change;
+mod events;
+mod here;
+mod region;
+
+use soulkit_api::Api;
+
+pub use change::{Act, CHANGE, Change, Changed, Changes, Children, IfExists, MOST_CHANGES, change};
+pub use events::{CROSS, CROSSED, Crossing, Fight, PVP, REGION, RegionChanged, Way, What};
+pub use here::{
+    At, BYPASS, Bypass, FLAGS_AT, Flags, MOST_PLACES, Names, Passing, REGIONS_AT, Values, Worth,
+    flag_at, regions_at,
+};
+pub use region::{GET, LIST, List, Part, Person, Region, Which, region, regions};
+pub use soulkit_api::{Fault, Page, Reason, Refused, Shape, sdk, world_id};
+
+/// The version of the interface, not that of the plugin.
+pub const VERSION: (u32, u32) = (1, 0);
+
+/// The functions of `SoulGuard`.
+pub static SOULGUARD: Api = Api::new("soulguard", VERSION);
+
+#[cfg(test)]
+mod tests {
+    use soulkit::testing::Reference;
+    use soulkit_api::sdk::calls::Data;
+    use soulkit_api::sdk::data;
+    use soulkit_api::testing::Interface as _;
+    use soulkit_api::{Unknown, Value};
+
+    use super::*;
+
+    const ABOUT: &str = "\
+What other plugins can do with SoulGuard, for authors in any language. Plugins in Rust use the crate \
+`soulguard-api`, whose documentation has an example; `examples/rent` is a whole plugin. What works \
+without these functions, such as asking whether a player may build, is in \
+[SoulGuard for other plugins](for-developers.md).
+
+Version 1.0. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls \
+between plugins describes it.
+
+- **Everything answers at once,** from any thread, and what was changed is seen by the next call.
+- **A refusal** is an answer with the fields `refused` (a word), `text` (one sentence for a log) and \
+  sometimes more. Nothing has changed then. `not-loaded`: the world is not loaded. `closed`: the file \
+  with its regions is not read yet or has a mistake, and everything is refused there. `not-found`: \
+  there is no such region or flag, as `what` says. `limit`: more than `limit` allows. `off`: the \
+  operator does not want it, or there are no regions in this world to change. `offline`: the player is \
+  not in the game. For changes also `exists`: the name is taken; `unreadable`: `field` names the text \
+  that cannot be read; `global`: that is not possible with `__global__`; `circle`: a region would be \
+  its own parent; `has-children`: say in `children` what happens to them.
+- **Unknown fields and wrong values** are mistakes in the calling plugin: the call fails, and its text \
+  names the field.
+- **In a world where the settings switch regions off,** questions are answered as without any region.
+- **An answer has at most about 512 KiB.** Beyond that `regions.at` and `flags.at` refuse with `limit`, \
+  the number of places that fit; `regions.list` has parts anyway.
+- **A WASM plugin** needs the consent of the operator for the restricted functions: \
+  `/wasm grant <plugin> plugins.call.soulguard`. If SoulGuard itself is the WASM build, it needs it for \
+  the open ones as well. Even then it sets no flags that run commands, unless \
+  the setting `api.commands-from-sandbox` allows it.";
+
+    const EVENTS: &str = "\
+SoulGuard tells `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` as lines \
+of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.";
+
+    #[test]
+    fn the_reference_is_up_to_date() {
+        let mut page = Reference::plain("The interface of SoulGuard", ABOUT);
+        page.section("Questions about a place", "");
+        page.function(&REGIONS_AT);
+        page.function(&FLAGS_AT);
+        page.function(&BYPASS);
+        page.section("Regions", "");
+        page.function(&GET);
+        page.function(&LIST);
+        page.function(&CHANGE);
+        page.section("Events", EVENTS);
+        page.check(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/api.md"));
+    }
+
+    #[test]
+    fn a_change_says_only_what_is_to_change() {
+        let sent = |change: Change| change.into_data();
+        assert_eq!(
+            sent(Change::set("inn").no_parent().no_flag("pvp").priority(0)),
+            data!({ "name": "inn", "do": "set", "priority": 0, "parent": (), "flags": data!({ "pvp": () }) })
+        );
+        assert_eq!(
+            sent(Change::remove("inn").children(Children::Keep)),
+            data!({ "name": "inn", "do": "remove", "children": "keep" })
+        );
+        let read = |data: Data| Change::read(&data, Unknown::Refused);
+        let template = read(data!({ "name": "inn", "do": "set", "area": () })).unwrap();
+        assert!(matches!(template.area, Some(None)) && template.parent.is_none());
+        let wrong = data!({ "name": "inn", "do": "set", "add-owners": data!(["Kim"]) });
+        let wrong = read(wrong).unwrap_err();
+        assert_eq!(wrong.field(), "add-owners[0]");
+    }
+
+    #[test]
+    fn people_are_written_as_they_are_read() {
+        let uuid = "069a79f4-44e9-4726-a5be-fca90e38aaf5";
+        for text in [uuid, "n:kim", "g:vip"] {
+            let person = Person::read(&data!(text), Unknown::Refused).unwrap();
+            assert_eq!(person.to_string(), text);
+        }
+        let person = Person::read(&data!("team:red"), Unknown::Skipped);
+        assert_eq!(person, Ok(Person::Other("team:red".to_owned())));
+    }
+}
