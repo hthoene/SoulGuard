@@ -71,11 +71,6 @@ WITNESSES = [
 HARMED = ["unless block ~ ~ ~-1 glass", gone("item_frame"), gone("cow"), gone("oak_boat"), gone("armor_stand")]
 
 
-def flush(stage):
-    """Soulshale hurts and breaks nothing after an explosion somebody has clicked, until the next one."""
-    stage.run("summon tnt ~-40 ~30 ~ {fuse:1}")
-
-
 @case(12)
 def beds_anchors_crystals(t):
     def anchor(stage):
@@ -83,7 +78,6 @@ def beds_anchors_crystals(t):
         stage.stand(t.ben, -3.5, 0.5, -90, 30)
         stage.hold(t.ben, "air")
         t.ben.do("click main 3 0 0")
-        flush(stage)
 
     def crystal(stage):
         id = stage.summon("end_crystal", -1, 0, 0)
@@ -99,6 +93,22 @@ def beds_anchors_crystals(t):
         t.both(f"{name} beside the border", HARMED, WITNESSES, act, wait=4, items=True)
 
 
+@case("fire of an explosion")
+def explosion_fire(t):
+    """It lights fires in front of the border, and none behind it."""
+    def burns(stage, low, high):
+        places = ((x, y, z) for x in range(low, high) for y in range(-3, 1) for z in range(-4, 5))
+        return any(stage.is_so("if block ~{} ~{} ~{} fire".format(*place)) for place in places)
+
+    for stage in t.stages:
+        stage.clear()
+        stage.run("fill ~-6 ~-3 ~-4 ~5 ~-1 ~4 netherrack")
+        stage.summon("fireball", -2, 1.5, 0, "ExplosionPower:3b,Motion:[0d,-1d,0d]")
+    time.sleep(1)
+    outside, inside, is_open = burns(t.home, -6, 0), burns(t.home, 0, 6), burns(t.open, 0, 6)
+    t.note("a fireball lights fires", inside, is_open, False, outside and is_open and not inside, "" if outside else "none outside either")
+
+
 @case("bed in the Nether")
 def bed(t):
     """In the Nether, where the region is there first and then not."""
@@ -106,9 +116,8 @@ def bed(t):
     from tricks.frame import Stage
 
     stage = Stage(server, "nether", 100, 60, 100, "the_nether")
-    # Also where the TNT of `flush` goes off.
     server.ask("execute in minecraft:the_nether run forceload add 60 84 118 116", "force loaded|No chunks")
-    t.becomes(stage, [f"if loaded ~{x} ~ ~{z}" for x in (-40, 18) for z in (-16, 16)], 30)
+    t.becomes(stage, [f"if loaded ~{x} ~ ~{z}" for x in (-20, 18) for z in (-16, 16)], 30)
     server.ask("rg define -w world_nether -b 100,0,88,115,127,112 bedroom", "bedroom is a region now")
     seen = {}
     for name in ("inside", "open"):
@@ -119,11 +128,10 @@ def bed(t):
         stage.stand(t.ben, -3.5, 1.5, -90, 30)
         stage.hold(t.ben, "air")
         t.ben.do("click main 2 0 -1")
-        flush(stage)
         if name == "open":
             t.becomes(stage, HARMED, 10)
         else:
-            t.becomes(stage, ["unless block ~-1 ~ ~ red_bed", "unless entity @e[type=tnt]"], 10)
+            t.becomes(stage, ["unless block ~-1 ~ ~ red_bed"], 10)
             time.sleep(0.7)
         seen[name] = [stage.is_so(condition) for condition in HARMED]
     is_right = not any(seen["inside"]) and all(seen["open"])
@@ -244,8 +252,7 @@ def arrows(t):
     # The arrow keeps a wooden button down for as long as it sticks there.
     wall = "setblock ~3 ~ ~ stone"
     button = [wall, "setblock ~2 ~ ~ oak_button[face=wall,facing=west]"]
-    t.both("an arrow at a button", ["if block ~2 ~ ~ oak_button[powered=true]"], button, lambda s: shoot(s), inside=True,
-           why="(known gap: Soulshale has the event only after beta.38)")
+    t.both("an arrow at a button", ["if block ~2 ~ ~ oak_button[powered=true]"], button, lambda s: shoot(s))
     t.both("an arrow at a target", ["unless block ~2 ~ ~ target[power=0]"], ["setblock ~2 ~ ~ target"], lambda s: shoot(s))
     frame = [wall, "summon item_frame ~2 ~ ~ {Facing:4b}"]
     t.both("an arrow at a frame", [gone("item_frame")], frame, lambda s: shoot(s))

@@ -46,9 +46,6 @@ class Trial:
         server.stop()
         plugins = server.folder / "plugins"
         config = next(plugins.rglob("config.toml"))
-        settings = config.read_text()
-        self.check("\nregion-events = false\n" in settings, "players are not followed for others by default")
-        config.write_text(settings.replace("\nregion-events = false\n", "\nregion-events = true\n"))
         self.config = config
         self.file = config.parent / "worlds/world/regions.yml"
         self.file.parent.mkdir(parents=True, exist_ok=True)

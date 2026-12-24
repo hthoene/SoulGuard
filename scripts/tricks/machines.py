@@ -71,8 +71,7 @@ def pistons(t):
         stage.run("setblock ~-3 ~ ~ air")
 
     # Pushing the head into the border's last outer block needs nobody's leave.
-    t.both("a sticky piston pulls out", ["unless block ~ ~ ~ gold_block"], pull, retract, inside=True,
-           why="(known gap: Soulshale names no blocks when a piston pulls)")
+    t.both("a sticky piston pulls out", ["unless block ~ ~ ~ gold_block"], pull, retract)
 
 
 @case(17)

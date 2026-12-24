@@ -498,7 +498,7 @@ class Doors(Ways):
         self.config = next(plugins.rglob("config.toml"))
         self.server.stop()
         install(plugins)
-        self.config.write_text(SETTINGS + "regions.region-events = true\n")
+        self.config.write_text(SETTINGS)
         world = self.config.parent / "worlds/world"
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(DOORS)

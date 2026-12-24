@@ -16,6 +16,7 @@ physics.no-physics-gravel = true
 physics.disable-water-damage-blocks = ["torch"]
 dynamics.disable-coral-block-fade = true
 strict.sponges = true
+strict.spreading = true
 strict.hoppers-taking-items = true
 strict.copper-golems = true
 """
@@ -266,6 +267,11 @@ def nature(case, z):
         case.block(x, Y, z + 26, "oak_sapling[stage=1]")
         case.expect(f"a tree grows {where}", (x, Y, z + 26, "oak_log", True))
     case.expect_that("the one beside a region grows only outside", is_bare(z + 26, 3, 12))
+    # Grass comes only from the west, for the region from outside.
+    for x, is_kept, where in ((410, True, "does not spread into a region"), (390, False, "spreads in the open")):
+        case.commands.append(f"fill {x} {GROUND} {z + 46} {x + 1} {GROUND} {z + 48} stone")
+        case.block(x, GROUND, z + 47, "dirt")
+        case.expect(f"grass {where}", (x, GROUND, z + 47, "dirt", is_kept))
     case.at_last(f"setblock 390 {Y} {z + 30} brain_coral_block")
     case.expect("coral stays without water, a setting says", (390, Y, z + 30, "brain_coral_block", True))
 
