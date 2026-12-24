@@ -189,6 +189,12 @@ impl View {
         lists.any(|list| list.asks(on))
     }
 
+    /// Whether players need build permissions in one of the worlds.
+    pub fn needs_permits(&self) -> bool {
+        let mut settings = self.worlds().map(|world| &world.settings);
+        settings.any(|settings| settings.build_permission_nodes.enable)
+    }
+
     /// Whether one of the blacklists does this.
     pub fn blacklists_do(&self, deed: Deed) -> bool {
         let mut lists = self.worlds().filter_map(|world| world.blacklist.as_ref());

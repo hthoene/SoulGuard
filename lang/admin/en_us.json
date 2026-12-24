@@ -65,6 +65,7 @@
   "soulguard.admin.why.flag-t": "Takes the crosshairs of the player named",
   "soulguard.admin.why.help": "Explains whether a player may break, use or hurt what is in the crosshairs, and which region decides that.",
   "soulguard.admin.why.hurt": "Hurt",
+  "soulguard.admin.why.lacks": "But %s lacks the permission %s, so it is refused.",
   "soulguard.admin.why.line": "%s: %s",
   "soulguard.admin.why.member": "A member of %s.",
   "soulguard.admin.why.needs-eyes": "Only players have crosshairs. -t takes those of the player named.",

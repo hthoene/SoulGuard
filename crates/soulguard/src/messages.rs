@@ -7,13 +7,15 @@ use soulguard_core::settings::Show;
 use soulguard_core::view::World;
 use soulguard_core::{say, store};
 use soulkit::message::{Message, Tone};
+use soulkit::pos::BlockPos;
 use soulkit_protect::{Action, Shot};
 use soulkit_protect_server::Refusal;
 use soulkit_server::Texts;
-use soulkit_server::sdk::{Ctx, Player, Uuid};
+use soulkit_server::sdk::{Ctx, Player, Uuid, Vec3, WorldHandle};
 
 use crate::identity::Known;
 use crate::plugin::SoulGuard;
+use crate::worlds::{Worlds, key};
 
 /// Whom a text is for, and what it can name.
 #[derive(Clone, Copy)]
@@ -62,6 +64,20 @@ impl Told<'_> {
             Show::Chat | Show::Nowhere => to.send(text),
         };
     }
+}
+
+/// A little smoke where something was refused, for the player alone, if the world wants it.
+pub fn smoke(worlds: &Worlds, world: WorldHandle, player: u128, at: BlockPos) {
+    let is_wanted = |world: &World| world.settings.use_particle_effects;
+    if worlds.with(key(world), is_wanted) != Some(true) {
+        return;
+    }
+    let vec = |[x, y, z]: [f64; 3]| Vec3 { x, y, z };
+    let at = vec([at.x, at.y, at.z].map(|block| f64::from(block) + 0.5));
+    let spread = vec([0.4; 3]);
+    let to = Player::new(Uuid::from_u128(player));
+    // Whoever leaves in this moment sees nothing.
+    let _ = to.particles("minecraft:smoke", at, spread, 0.0, 12);
 }
 
 /// The text for a refusal; `None` if an admin wants silence there.

@@ -18,6 +18,7 @@ use crate::contract::Answering;
 use crate::grants::{Cause, Grants};
 use crate::handler::Topic;
 use crate::movement::Movement;
+use crate::permits::{For, Gate};
 
 /// What a handler is for: those shared with other plugins and our own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,16 +61,19 @@ pub struct Handlers {
     /// Counts the states so far.
     changes: AtomicU64,
     grants: Grants,
+    /// Those for build permissions, which are awake together.
+    permits: (Wake<For>, Gate),
 }
 
 impl Handlers {
-    pub fn new(wake: Wake<Need>) -> Self {
+    pub fn new(wake: Wake<Need>, permits: (Wake<For>, Gate)) -> Self {
         Self {
             wake,
             movement: OnceLock::new(),
             contract: OnceLock::new(),
             changes: AtomicU64::new(0),
             grants: Grants::default(),
+            permits,
         }
     }
 
@@ -100,6 +104,11 @@ impl Follow<View> for Handlers {
     fn before(&self, next: &View) {
         let needs = next.needs();
         self.wake.wake(|need| wants(next, &needs, need));
+        if next.needs_permits() {
+            let (wake, gate) = &self.permits;
+            gate.open();
+            wake.wake(|_| true);
+        }
         if is_protected(next)
             && let Some(contract) = self.contract.get()
         {
@@ -116,6 +125,11 @@ impl Follow<View> for Handlers {
         }
         let needs = now.needs();
         self.wake.rest(|need| wants(now, &needs, need));
+        if !now.needs_permits() {
+            let (wake, gate) = &self.permits;
+            gate.close();
+            wake.rest(|_| false);
+        }
         if let Some(movement) = self.movement.get() {
             movement::look(movement, needs.moves.follows);
             if by_target(false, true) {

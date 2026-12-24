@@ -232,6 +232,11 @@ impl Worlds {
         self.shared.texts.get_or_init(|| Arc::clone(texts));
     }
 
+    /// What texts are made with; `None` before [`Self::tell`].
+    pub fn texts(&self) -> Option<&Texts> {
+        self.shared.texts.get().map(|texts| &**texts)
+    }
+
     /// Tells somebody something.
     pub fn send(&self, to: Sender, lines: Vec<Message>) {
         if let Some(texts) = self.shared.texts.get() {

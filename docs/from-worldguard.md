@@ -5,7 +5,7 @@ SoulGuard takes over regions, flags, settings and blacklists from WorldGuard's f
 **Stay with WorldGuard for now if** you
 
 - have Java plugins that need it, such as ProtectionStones or AreaShop: **they do not find WorldGuard with SoulGuard**, because it is not a Java plugin and does not imitate one. WorldGuard itself goes on running on Soulshale's layer for Java plugins,
-- depend on build permissions for each kind of block, on `/locate` or `/stoplag`: [not there yet](#not-there-yet).
+- depend on `/locate` or `/stoplag`: [not there yet](#not-there-yet).
 
 ## Step by step
 
@@ -56,7 +56,8 @@ SoulGuard does not read `worldguard.*`. **Put `soulguard` in place of `worldguar
 | `worldguard.override.potions`, `worldguard.override.lighter` | `soulguard.override.potions`, `soulguard.override.lighter` |
 | `worldguard.debug.event` | `soulguard.debug`, for `/soulguard why` |
 | none | `soulguard.import` |
-| `worldguard.build.…`, `worldguard.locate`, `worldguard.halt-activity` | not there yet |
+| `worldguard.build.block.…`, `worldguard.build.entity.…`, `worldguard.build.item.use.…` | `soulguard.build.block.…` and so on, in both orders: [list](reference.md#build-permissions) |
+| `worldguard.locate`, `worldguard.halt-activity` | not there yet |
 | `worldguard.chest-protection.override`, `override.infinite-stack`, `stack.illegitimate`, `report.pastebin`, `profile`, `region.migratedb` | none: what they were for does not exist here |
 
 The groups `wg-invincible` and `wg-amphibious` keep their names. All permissions with what they allow: [reference](reference.md#permissions).
@@ -77,9 +78,9 @@ They have the same sections and names, but stand in `config.toml` instead of `co
 | `simulation.sponge.*`, `chest-protection.*` | none: WorldGuard is about to remove both |
 | `blacklist.logging.file.open-files` | none: a file is open only while something is written into it |
 | `blacklist.logging.file.path` | the same name, but counted from `plugins/soulguard` on; by default `logs/%Y-%m-%d.log` |
-| `build-permission-nodes.*`, `physics.vine-like-rope-ladders`, `physics.allow-portal-anywhere` | not there yet |
+| `physics.vine-like-rope-ladders`, `physics.allow-portal-anywhere` | not there yet |
 
-New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
+New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors`, `strict` and `regions.region-events`: [reference](reference.md#settings).
 
 ## What is different
 
@@ -103,6 +104,7 @@ Everything else is meant to work as you know it. If something does not, please [
 | Claims with a polygon count exactly | otherwise they could overlap other people's regions |
 | Where regions with the same priority have different texts, always the same one wins | the order in memory should not decide |
 | The blacklist notes the same deed of a player once in 3 seconds and counts the others | a full log and chat; `blacklist.repeat-after-ms` |
+| With build permissions on, a change in your plugin for permissions counts after 3 seconds at the latest, at once after `/soulguard flushstates` | speed: breaking blocks asks often. `build-permission-nodes.keep-answers-ms` |
 | `on-acquire` refuses an item where it comes from, and takes away none a player has already | loss of data |
 | At most 255 characters in a name, 4,096 entries in a list, 1,024 people in a region and 100,000 regions in a world | memory |
 | `strict`: switches for gaps WorldGuard leaves open, all off | [stricter protection](stricter.md) |
@@ -113,7 +115,6 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 
 | What | State |
 |---|---|
-| Build permissions, `worldguard.build.…` | planned next |
 | `/locate` | waits for Soulshale: a compass for a single player |
 | `/stoplag` | planned later. `/stopfire` is there |
 | Flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then |

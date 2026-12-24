@@ -70,6 +70,8 @@ pub struct Found {
     pub asked: Asked,
     /// What was decided; `None` if it does nothing anybody asks for.
     pub decided: Option<Decided>,
+    /// The build permission the player lacks for it.
+    pub lacks: Option<String>,
 }
 
 /// A decision with the way to it.
@@ -144,10 +146,20 @@ pub fn explain(world: &World, player: &str, sight: &Sight, found: &[Found]) -> V
         .arg(&*world.name)
         .arg(player);
     let mut lines = vec![look::heading(title)];
-    for Found { asked, decided } in found {
+    for Found {
+        asked,
+        decided,
+        lacks,
+    } in found
+    {
+        let lack = lacks.as_ref().map(|node| {
+            let line = Message::new("admin.why.lacks").arg(player).arg(look::said(&**node));
+            look::warning(Message::join([Message::text("  "), line]))
+        });
         let label = look::label(asked.name());
         let Some(decided) = decided else {
             lines.push(Message::new("admin.why.line").arg(label).arg(Message::new("admin.why.nothing-to-ask")));
+            lines.extend(lack);
             continue;
         };
         let mut reasons: Vec<_> = decided
@@ -175,6 +187,7 @@ pub fn explain(world: &World, player: &str, sight: &Sight, found: &[Found]) -> V
             let line = Message::new("admin.why.excepted").arg(player);
             lines.push(look::hint(Message::join([Message::text("  "), line])));
         }
+        lines.extend(lack);
     }
     lines
 }
@@ -280,7 +293,7 @@ mod tests {
                 let (steps, answer) = Protection::new(world, &town).explain(&case, at);
                 let what = "minecraft:stone".to_owned();
                 let decided = Some(Decided { steps, answer, is_excepted });
-                let found = [Found { asked: Asked::Break, decided }];
+                let found = [Found { asked: Asked::Break, decided, lacks: None }];
                 let lines = explain(world, "Ben", &Sight { what, at }, &found);
                 lines.iter().map(|line| english().text(line)).collect::<Vec<_>>()
             })

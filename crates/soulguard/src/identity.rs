@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use soulguard_core::decide::Identity;
+use soulguard_core::permits::Answers;
 use soulguard_core::view::WorldKey;
 use soulkit_protect_server::Kept;
 use soulkit_server::sdk::{Key, Result, Uuid, services};
@@ -31,6 +32,8 @@ pub struct Own {
     pub bypass: Chosen,
     /// How many regions they own, and in which state of which world that was counted.
     owned: Mutex<Option<(Counted, usize)>>,
+    /// Which build permissions they have.
+    pub permits: Answers,
     /// God mode, until they leave.
     is_god: AtomicBool,
 }
@@ -40,6 +43,7 @@ impl Own {
     pub fn forget(&self) {
         *self.groups.lock().unwrap_or_else(PoisonError::into_inner) = None;
         *self.owned.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        self.permits.forget();
     }
 
     /// Whether they have god mode.

@@ -140,7 +140,6 @@ op-permissions: true
             "WorldGuard/config.yml:10 summary-on-start import.why.statistics",
             "WorldGuard/config.yml:13 fire.disable-fire-spread-blocks import.why.wrong",
             "WorldGuard/config.yml:16 dynamics.disable-leaf-decay import.why.wrong",
-            "WorldGuard/config.yml:18 build-permission-nodes.enable import.why.later",
             "WorldGuard/config.yml:19 blacklist.logging.file.open-files import.why.inner",
             "WorldGuard/config.yml:20 somebody-elses import.why.unknown",
         ]
@@ -166,6 +165,8 @@ op-permissions: true
     ];
     expected.dynamics.disable_ice_melting = true;
     expected.blacklist.use_as_whitelist = true;
+    expected.build_permission_nodes.enable = true;
+    expected.build_permission_nodes.deny_message = "Never!".to_owned();
     expected.blacklist.logging.file.enable = true;
     assert_eq!(new, expected);
 

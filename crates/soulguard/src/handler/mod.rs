@@ -15,6 +15,7 @@ mod respawn;
 mod trampling;
 pub mod weather;
 
+pub use blacklist::uses_block;
 pub use players::Causes;
 
 use soulguard_core::blacklist::On;

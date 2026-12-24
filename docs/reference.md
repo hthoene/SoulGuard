@@ -361,9 +361,31 @@ for owners of the region, `soulguard.region.info.member.inn` for its members and
 `soulguard.*` or `soulguard.region.info.own.*` give everything below depends on the plugin for
 permissions.
 
+### Build permissions
+
+With `build-permission-nodes.enable = true` players need a permission for each kind of block, being
+and item, whether a region is there or not. Names are those of the game, without `minecraft:`.
+
+| Permission | For |
+|---|---|
+| `soulguard.build.block.place.<block>` | Placing it. Lava, water and fire are blocks, too: `lava`, `water`, `fire`. |
+| `soulguard.build.block.remove.<block>` | Breaking it, or taking it away with a bucket. |
+| `soulguard.build.block.interact.<block>` | Clicking a block that reacts, changing it with an item, such as a hoe or bone meal, and stepping on plates and the like. |
+| `soulguard.build.entity.place.<type>` | Placing boats, minecarts, armour stands, frames, paintings and the like, and letting a being out of a spawn egg. |
+| `soulguard.build.entity.remove.<type>` | Breaking frames, paintings and leash knots. |
+| `soulguard.build.entity.interact.<type>` | A right click on it that does something, also getting on. |
+| `soulguard.build.entity.damage.<type>` | Hurting it, also with arrows and potions, and hitting boats, minecarts and armour stands. Other players are `player`. |
+| `soulguard.build.item.use.<item>` | A right click with an item that is no block, unless it opens or switches what was clicked. |
+
+The last two words can change places: `soulguard.build.block.stone.place` is the same as
+`soulguard.build.block.place.stone`. Some deeds are two: lighting a fire needs `item.use.flint_and_steel`
+and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak_boat`.
+`/soulguard why` names the permission that is missing.
+
 | Permission | Default | Allows |
 |---|---|---|
 | `soulguard.auto-invincible` | operators | God mode from joining on, with the setting `auto-invincible`. |
+| `soulguard.build` | operators | With `.block.place.<block>` and the like behind it: placing, breaking, using and hurting where `build-permission-nodes.enable` is true. See [below](#build-permissions). |
 | `soulguard.debug` | operators | `/soulguard why`, `/soulguard debug` |
 | `soulguard.fire-toggle.stop` | operators | `/stopfire`, `/soulguard stopfire`, `/allowfire`, `/soulguard allowfire` |
 | `soulguard.flushstates` | operators | `/soulguard flushstates` |
@@ -765,6 +787,16 @@ The file blacklist.txt in worlds/\<world> names blocks and items nobody may use 
 | `enable` | `false` | Whether to files. |
 | `path` | `"logs/%Y-%m-%d.log"` | Which file, from this folder on. %Y is the year, %m the month, %d the day, %W the week, %H the hour, %h the same up to 12, %i the minute, %s the second, %u the player and %% the sign %. |
 | `max-size-mb` | `100` | How large a file can get, in MB. A full one is kept as \<file>.old in place of an earlier one. 0: any size. |
+
+### `[build-permission-nodes]`
+
+Permissions for everything players place, break, use and hurt, whether a region is there or not, such as soulguard.build.block.place.stone. Which there are is in docs/reference.md.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `enable` | `false` | Whether players need them. Operators have all of them. |
+| `deny-message` | `""` | What somebody reads who lacks one. It can have colours such as &e, and %what%, %name% and %world%. "": SoulGuard's own text, which names the block, being or item. |
+| `keep-answers-ms` | `3000` | For how many thousandths of a second the answer for a player is kept. A change in a plugin for permissions counts after this at the latest. 0: it is asked for every time. |
 
 ### `[regions]`
 

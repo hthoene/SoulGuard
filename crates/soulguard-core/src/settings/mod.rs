@@ -7,6 +7,7 @@
 mod access;
 mod blacklist;
 mod blocks;
+mod build;
 mod life;
 mod mobs;
 mod nature;
@@ -26,6 +27,7 @@ use soulkit::settings;
 pub use access::{HostKeys, Security};
 pub use blacklist::{Blacklisted, ConsoleLog, FileLog, Logging};
 pub use blocks::{BlockSet, Blocks};
+pub use build::BuildPermissionNodes;
 pub use life::{Gameplay, PlayerDefaults, Trampling};
 pub use mobs::Mobs;
 pub use nature::{Dynamics, EventHandling, Fire, Ignition, Physics};
@@ -114,6 +116,7 @@ settings! {
         weather: Weather,
         dynamics: Dynamics,
         blacklist: Blacklisted,
+        build_permission_nodes: BuildPermissionNodes,
         regions: Regions,
         strict: Strict,
         colors: Colors,

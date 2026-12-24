@@ -44,6 +44,7 @@ import fights
 import trial_commands
 import trial_crash
 import trial_neighbour
+import trial_permits
 import trial_blacklist
 import trial_settings
 import tricks
@@ -330,7 +331,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -862,6 +863,10 @@ def test_settings(wasm):
 
 def test_blacklist(wasm):
     trial_blacklist.Trial(wasm, Server, Player, report).run()
+
+
+def test_permits(wasm):
+    trial_permits.Trial(wasm, Server, Player, report).run()
 
 
 def test_commands(wasm):

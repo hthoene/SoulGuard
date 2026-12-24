@@ -11,7 +11,7 @@ use soulguard_core::view::World;
 use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 use soulkit_protect::catalog::Held;
-use soulkit_protect::{Action, BlockState};
+use soulkit_protect::{Action, BlockState, Catalog};
 use soulkit_server::sdk::abi::events::{bucket_action, click, interact, menu_flag, slot};
 use soulkit_server::sdk::abi::item_stack::EMPTY;
 use soulkit_server::sdk::abi::players::equipment_slot;
@@ -121,7 +121,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
         let is_use = matches!(event.action(), interact::USE_ITEM | interact::USE_ON_BLOCK);
         if is_use
             && plugin.asks(event.world(), On::Use)
-            && !uses_block(plugin, ctx, event)
+            && !uses_block(&plugin.known.kept().catalog(), ctx, event)
             && plugin.is_item_listed(ctx, On::Use, event.item(), event.player())
         {
             event.cancel();
@@ -241,12 +241,11 @@ fn kind(item: ItemRef<'_>) -> Option<Thing> {
 }
 
 /// Whether a click opens or switches the block instead of using the item.
-fn uses_block(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &InteractEvent<'_>) -> bool {
+pub fn uses_block(catalog: &Catalog, ctx: &Ctx<'_>, event: &InteractEvent<'_>) -> bool {
     if event.action() != interact::USE_ON_BLOCK {
         return false;
     }
     let sneaks = || ctx.entity(event.player()).sneaking().unwrap_or(false);
-    let catalog = plugin.known.kept().catalog();
     let action = catalog.clicked(BlockState(event.state()), Held::Other, sneaks);
     matches!(
         action,

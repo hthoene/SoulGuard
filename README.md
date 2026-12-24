@@ -6,9 +6,10 @@ Region protection for [Soulshale](https://soulshale.org) servers, as a native pl
 - **Flags** change that for each region and say more: who comes in and out, greetings, game mode, time and weather, healing, blocked commands, chat, fire, fluids, growth and more.
 - **Players can claim** regions of their own.
 - **A blacklist** for each world refuses, notes or punishes the use of single blocks and items: [blacklist.txt](docs/blacklist.md).
+- **Build permissions,** if switched on, for each kind of block, being and item: [which there are](docs/reference.md#build-permissions).
 - **Without a region and with the default settings** nothing is forbidden, and SoulGuard costs next to nothing.
 
-**Not there yet:** build permissions for each kind of block, `/locate` and `/stoplag`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
+**Not there yet:** `/locate` and `/stoplag`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
 
 **Java plugins that need WorldGuard,** such as ProtectionStones or AreaShop, do not find it with SoulGuard. More in [changing over from WorldGuard](docs/from-worldguard.md).
 

@@ -39,22 +39,19 @@ fn transform(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut TransformEvent<'_>) 
     if !catalog.harm(number).is_alive() {
         return;
     }
-    let being = Being {
-        kind: catalog.kind(number),
-        number,
-        id: event.new_entity().to_u128(),
-    };
+    let being = Being::new(&catalog, number, event.new_entity().to_u128());
     drop(catalog);
     let old = ctx.entity(event.entity());
     let Ok(place) = old.location() else {
         return;
     };
-    let origin = if old.tamed().unwrap_or(false) {
+    let is_tame = old.tamed().unwrap_or(false);
+    let origin = if is_tame {
         Origin::Tame
     } else {
         Origin::Nature
     };
-    let case = Case::new(Action::Appear(origin), What::Being(being));
+    let case = Case::new(Action::Appear(origin), What::Being(being.tamed(is_tame)));
     let at = [worlds::block(place.pos)];
     refuse::all(plugin, ctx, event, place.world, case, &at, || {
         Subject::Unknown

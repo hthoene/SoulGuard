@@ -70,7 +70,6 @@ const OTHERS: &[(&str, &str, &str)] = &[
         "10",
         "import.why.inner",
     ),
-    ("build-permission-nodes.enable", "false", "import.why.later"),
     (
         "physics.vine-like-rope-ladders",
         "false",
@@ -90,7 +89,6 @@ const DEFAULTS: &[(&str, &str)] = &[(
 /// Settings that say nothing without one of [`OTHERS`].
 const DEPENDENT: &[&str] = &[
     "blacklist.logging.database",
-    "build-permission-nodes.deny-message",
     "chest-protection",
     "regions.sql",
     "simulation.sponge",
