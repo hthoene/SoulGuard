@@ -51,6 +51,14 @@ def shots_of_dispensers(t):
             dispense(t, f"a dispenser shoots a {name} at a {kind}", item, [gone], before, items=True)
     pot = ["setblock ~2 ~ ~ decorated_pot"]
     dispense(t, "a dispenser shoots an arrow at a pot", "arrow", ["unless block ~2 ~ ~ decorated_pot"], pot)
+    gone = ["unless entity @e[type=item_frame,distance=..8]"]
+    within = ["setblock ~6 ~ ~ stone", "summon item_frame ~5 ~ ~ {Facing:4b}"]
+    for item in ("snowball", "egg", "wind_charge", "fire_charge", "arrow"):
+        if item in ("snowball", "egg", "wind_charge"):
+            dispense(t, f"a dispenser shoots a {item} at a item_frame", item, gone, frame, items=True)
+        own = [*within, dispenser(item, place="~2 ~ ~")]
+        shoot = lambda s: s.run("setblock ~2 ~1 ~ redstone_block")
+        t.both(f"a dispenser inside shoots a {item} at a item_frame", gone, own, shoot, inside=True)
 
 
 @case(16)

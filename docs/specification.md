@@ -329,7 +329,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 
 | Case | What happens |
 |---|---|
-| **Piston** pushes or pulls | Whatever stands behind it: slime, honey, flying machines. Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. Pulling by a sticky piston is asked in the same way *(Soulshale up to beta.38 does not name the blocks then)*. Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
+| **Piston** pushes or pulls | Whatever stands behind it: slime, honey, flying machines. Every moved block is asked at its old and new place, every broken one at its place. One refusal stops the whole movement. `pistons deny` at the piston or at a moved block stops it, too. Pulling by a sticky piston is asked in the same way. Slime and honey machines, pistons moving pistons, and several pistons at once are the same case. |
 | Piston from a parent region into its child | Permitted; the other direction is not, unless `nonplayer-protection-domains` joins them. |
 | **Water and lava** flow across a border | Only with `high-frequency-flags`. `water-flow`, `lava-flow` deny: not into a place with this value. With `protect-against-liquid-flow` too: the source place must be a member of the target place. Without both settings water flows everywhere, as in the original. |
 | Lava lights something | `lava-fire` at the place of the fire (`high-frequency-flags` needed). |
@@ -344,7 +344,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
 | Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14); an item that has fallen into the hopper lies at the hopper's own place. |
-| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) is asked again for each fire with the same subject, and lights none if none of its blocks breaks **[A]**. *Soulshale up to beta.38 does not name these fires.* So a TNT cannon outside breaks nothing inside, one inside works [T]. |
+| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) is asked again for each fire with the same subject, and lights none if none of its blocks breaks **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
 | **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it. Players: `pvp`, if a player caused it. |
 | **Falling blocks** of every kind: sand, gravel, anvils, concrete powder, dripstone, sulfur spikes, icicles, scaffolding, the dragon egg | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it [T]. A block thrown by TNT or slime, or falling through an end portal, is the same case. |
 | **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button; at a block the shot flies on. |
@@ -359,7 +359,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out, and walking into it pushes it **[A]** (`strict.pushing-vehicles`, 12.14). A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
 | **Player in a vehicle** at a border with `entry deny` | The vehicle stops at the border and the player gets off at the last permitted place. |
 | **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
-| **Cobwebs of somebody who dies with the effect "weaving"** | `block-place`; a player is asked as themselves. Soulshale up to beta.38 does not report them. |
+| **Cobwebs of somebody who dies with the effect "weaving"** | `block-place`; a player is asked as themselves. |
 | **Mob that comes from outside** and changes blocks | Counts as a member of the place where it now stands; with `use-entity-origin` as one of the place where it was created. So a creeper that walked in destroys blocks, but not while it hunts a stranger; if it hunts a member, it does [T]. |
 | **Nether portal** | With `nether-portal-protection` (on): if arriving would make a new portal where the traveller may not build, the journey is refused. |
 | **Lightning** | `lightning` at the place: deny means no bolt; its fire is asked at each fire block. A trident's thrower is the subject for beings it hurts or changes, such as a villager that becomes a witch **[A]**. *Soulshale does not say which bolt changed a being; until then `mob-spawning` and `deny-spawn` decide whether the new being appears, and the old one stays if not.* |
@@ -427,7 +427,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Flag | Value | Default | Whom | Importance | What it does |
 |---|---|---|---|---|---|
 | `creeper-explosion` | state | allow | T | common | Creepers. |
-| `enderdragon-block-damage` | state | allow | T | rare | Dragon breaking blocks. Needs a Soulshale newer than beta.38. |
+| `enderdragon-block-damage` | state | allow | T | rare | Dragon breaking blocks. |
 | `ghast-fireball` | state | allow | T | common | Ghast fireballs and wither skulls. Not the small fire of blazes [RN 5.7.1]. |
 | `wither-damage` | state | allow | T | rare | Explosion and block breaking of the wither itself. |
 | `breeze-charge-explosion` | state | allow | T | rare | Wind charge of a breeze. Only in the release notes [RN 7.0.11]. |
@@ -777,7 +777,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `block-fireball-explosions`, `block-fireball-block-damage` | false | Ghast fireballs. | common |
 | `block-windcharge-explosions` | false | Wind charges. Only in the release notes [RN 7.0.13]. | rare |
 | `block-other-explosions` | false | All other explosions. | common |
-| `block-enderdragon-block-damage` | false | The dragon breaks no blocks. Needs a Soulshale newer than beta.38. | common |
+| `block-enderdragon-block-damage` | false | The dragon breaks no blocks. | common |
 | `block-enderdragon-portal-creation` | false | Waits for an event for the End's exit portal. | rare |
 | `anti-wolf-dumbness` | false | Tame wolves are not hurt by lava, fire, suffocation, falling, cactus. | rare |
 | `allow-tamed-spawns` | true | Beings somebody has tamed are spared by the rules about appearing [RN 5.9]. **[A]** | rare |
@@ -799,7 +799,7 @@ Both teleports obey `entry deny`, unlike the original, which only warns that the
 
 `disable-creature-trampling` and `disable-player-trampling` in each of the three, false, common.
 
-Soulshale up to beta.38 asks nobody when turtle eggs are trampled; newer versions do. Nothing in the game tramples sniffer eggs; the settings are there for the import and for what may come.
+Nothing in the game tramples sniffer eggs; the settings are there for the import and for what may come.
 
 ### 12.9 `weather`
 
@@ -886,7 +886,7 @@ By default SoulGuard lets through what the original lets through, also where tha
 | `strict.copper-golems` | A copper golem counts like a hopper that stands where it was built: it neither takes from nor fills a container this place may not reach. *Waits for an event of Soulshale.* | common |
 | `strict.jukeboxes` | A jukebox counts like a hopper for the chest above it. *Waits for an event of Soulshale.* | rare |
 | `strict.hoppers-taking-items` | A hopper or hopper minecart takes up items lying around only where its place may open containers. | rare |
-| `strict.spreading` | Grass, mycelium, vines, mushrooms and sculk do not grow over a border: where they grow from counts like a stranger from there. Needs a Soulshale newer than beta.38. | rare |
+| `strict.spreading` | Grass, mycelium, vines, mushrooms and sculk do not grow over a border: where they grow from counts like a stranger from there. | rare |
 | `strict.pushing-vehicles` | Walking into a boat or minecart moves it only if one may ride it. | rare |
 | `strict.trading` | Trading with a villager is asked with `interact`. | rare |
 | `strict.lighting-creepers` | Lighting a creeper is asked like lighting a fire. | rare |
@@ -1186,7 +1186,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | Build permissions (14) | **there, in the version after the first** | Large, but independent of regions; many servers do not use them. |
 | Functions for plugins (17.4) | **there** | As planned in section 14 of the architecture. |
 | Flags of other plugins (17.4) | **there** | As planned in section 14 of the architecture. |
-| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there, with the first Soulshale after beta.38** | Needs `may_area`. |
+| `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there** | Needs `may_area`. |
 | `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
 | `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | It has none today. |
 | `gameplay.disable-conduit-effects` | **as soon as Soulshale names the cause** | It reports the effect of a conduit as that of a beacon. The setting is there and off by default. |

@@ -34,7 +34,9 @@ weather.disable-powered-creepers = true
 Kim = "secret.example.com"
 """
 # To see that the same things happen without them.
-OTHERWISE = "regions.disable-bypass-by-default = true\n"
+OTHERWISE = """regions.disable-bypass-by-default = true
+event-handling.break-hoppers-on-denied-move = false
+"""
 Y = -60
 HOME = f"""regions:
   home: {{type: cuboid, min: {{x: 40, y: -64, z: 0}}, max: {{x: 49, y: 99, z: 9}}}}
@@ -90,6 +92,7 @@ class Trial:
         config.write_text(OTHERWISE)
         self.start()
         self.bypass()
+        self.hopper()
         self.life(False)
         self.experience(False)
         self.weather(False)
@@ -180,6 +183,15 @@ class Trial:
         self.breaks("the bypass is off at first", False)
         self.ben.do("/rg bypass on")
         self.breaks("and can be switched on", True)
+
+    def hopper(self):
+        """One that is refused and stays waits as long as after an item it has moved."""
+        self.server.ask("setblock 40 -60 5 chest", "Changed")
+        self.server.ask(f"setblock 39 -60 5 hopper[facing=east]{{Items:[{{Slot:0b,id:'minecraft:stone',count:3}}]}}", "Changed")
+        time.sleep(1)
+        waits = [int(self.data("block 39 -60 5 TransferCooldown").rsplit(" ", 1)[1]) for _ in range(20)]
+        kept = self.is_so("if data block 39 -60 5 Items[{count:3}]")
+        self.check(kept and sum(wait > 0 for wait in waits) > 5, f"a refused hopper that stays keeps its items and waits: {waits}")
 
     def life(self, is_on):
         """Each time the same is done, and `is_on` says whether the settings are there."""

@@ -1,10 +1,6 @@
-"""What the WASM build does while it starts again after a crash: `server.py crash <folder>`.
-
-The folder holds the layer for WebAssembly plugins, 0.1.4 or newer.
-"""
+"""What the WASM build does while it starts again after a crash: `server.py crash`."""
 
 import re
-import shutil
 import sys
 import time
 
@@ -29,8 +25,8 @@ def large():
 
 
 class Trial:
-    def __init__(self, layer, server, player, report):
-        self.layer, self.new_server, self.new_player, self.report = layer, server, player, report
+    def __init__(self, server, player, report):
+        self.new_server, self.new_player, self.report = server, player, report
         self.failed = []
 
     def check(self, is_right, what):
@@ -46,18 +42,11 @@ class Trial:
         return "passed" in self.server.ask(f"execute if {condition}", r"Test (passed|failed)")
 
     def prepare(self):
-        """The first start brings the layer of the release, which another one replaces then."""
+        """The first start makes the folders."""
         self.server = self.new_server(True, trial="-crash")
         self.server.stop()
         plugins = self.server.folder / "plugins/wasm"
-        for file in self.layer.iterdir():
-            shutil.copy(file, plugins)
         (plugins / "permissions.toml").write_text(PERMISSIONS)
-        settings = self.server.folder / "soulshale.toml"
-        text, count = re.subn(r"(?m)^#?auto-update = true$", "auto-update = false", settings.read_text())
-        if not count:
-            sys.exit("soulshale.toml has no auto-update")
-        settings.write_text(text)
         self.file = next(plugins.rglob("config.toml")).parent / "worlds/world/regions.yml"
         self.file.parent.mkdir(parents=True, exist_ok=True)
         self.file.write_text(REGIONS)

@@ -50,7 +50,7 @@ impl Protects for SoulGuard {
         Some(origin.map_or(place, |pos| Location { pos, ..place }))
     }
 
-    /// A hopper that may not move something breaks, or it would try again in every tick. One whose
+    /// A hopper that may not move something breaks, or it would go on trying. One whose
     /// world has no regions yet stays.
     fn refused(&self, ctx: &Ctx<'_>, refusal: &Refusal<'_, Why>) {
         let Subject::Place(at) = refusal.case.subject else {

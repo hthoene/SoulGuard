@@ -115,7 +115,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 65 | Channelling trident: villager becomes a witch, lightning lights fire | [GP 1125], 2020; [GP 639], 2019 | Stopped, §6 |
 | 66 | Shoot out of a safe zone | [R 1481], 2026 | Stopped, §5.1 |
 | 67 | Fire charges break minecarts and frames | [WG 922], 2014 | Stopped, §6 |
-| 68 | Potions or arrows of harming from a dispenser at the border | [WG 1020], 2014 | Stopped, §6. Soulshale does not name the place of snowballs, eggs and charges from a dispenser yet; until then the subject is unknown, which is stricter |
+| 68 | Potions or arrows of harming from a dispenser at the border | [WG 1020], 2014 | Stopped, §6; snowballs, eggs and charges as well |
 | 69 | Push with a mace or, since 26.4, with snowballs | [Wiki 26.4] | Snowballs: stopped, §5. The push of a mace beside the being it hits: open, Soulshale has no event for it |
 
 ### Growing and spreading

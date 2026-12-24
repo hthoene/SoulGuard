@@ -4,7 +4,7 @@ This document says what SoulGuard does with the 49 flags many servers know from 
 
 **Built so far:** L8a to L8i (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
 
-"The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. Soulshale beta.38 is older; where that matters, the text says so.
+"The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. SoulGuard needs beta.39, which has all of it.
 
 **Marks:** **[T]** was observed on the add-on; where its pages say something else, the observation counts. **[A]** is an assumption: the public pages are silent or unclear, and it was not tried. **Waits** means that Soulshale lacks something (section 7). All costs are estimates **[A]** that follow from measurements in section 9 of the plan.
 
@@ -226,7 +226,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 
 **While used** means: on a server where at least one region sets the flag, for everybody the event concerns, also outside of the region. "Answer" is the decision itself, 0.06 µs without a region at the place and about 0.3 µs with up to four.
 
-| Flags | What serves them | In beta.38 | While used |
+| Flags | What serves them | In beta.39 | While used |
 |---|---|---|---|
 | `teleport-on-entry`, `-exit` | `PLAYERS_MOVED` as for greetings, `PLAYER_TELEPORT`; a teleport in a task | yes | per step onto another block one comparison, 0.15 to 0.5 µs, shared with greetings and effects |
 | `join-location` | `PLAYER_SPAWN_LOCATION` | yes | once per join |
@@ -238,13 +238,13 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `glide` force | `GLIDING`, and `ENTITY_TOGGLE` refused when the game wants to end it | yes, tried (E14) | one event per tick for each player who glides without elytra |
 | `frostwalker` | `ENTITY_BLOCK_FORM`, has a handler | yes | one more flag in an answer |
 | `godmode` | the handlers of `invincible` and `/god` | yes | one more flag |
-| `keep-inventory`, `keep-exp` | `PLAYER_DEATH`: `keep_inventory`, `level_fate`, `experience` | **no,** needs events 1.50 for keeping one without the other | once per death |
+| `keep-inventory`, `keep-exp` | `PLAYER_DEATH`: `keep_inventory`, `level_fate`, `experience` | yes, since events 1.50 | once per death |
 | `item-durability` | `ITEM_DAMAGE`, has a handler | yes | an answer per worn item |
 | `lightning-damage` | `ENTITY_DAMAGE`, has a handler | yes | only for damage by lightning |
 | `chat-prefix`, `-suffix` | `PLAYER_CHAT`, whose whole line is replaced (`CHAT_LINE`) | yes | once per message |
 | `give-effects`, `blocked-effects` | `ENTITY_POTION_EFFECT`, `add_effect`, `remove_effect`; the effects somebody has: their NBT | yes | an answer per change of an effect on a player; 3 to 7 µs once on entering |
 | `play-sounds` | `players.sound`, `stop_sound` | yes | on entering |
-| `worldedit` | `may_area` of the protection contract, which may be stricter for tools | **no,** services 1.2 | one more flag per set of regions in a box; asked off the tick |
+| `worldedit` | `may_area` of the protection contract, which may be stricter for tools | yes, since services 1.2 | one more flag per set of regions in a box; asked off the tick |
 | `nether-portals` | `PORTAL_CREATE`; with `nether-portals-also-using` `ENTITY_PORTAL_ENTER` | yes | once per portal lit; with the setting an answer per tick for each being in a portal |
 | `chunk-unload` | `chunks.set_ticket` | yes | nothing per event. After a change of regions one look at all of them, in the background, and at most 256 tickets per tick; the loaded chunks cost what they cost |
 | `villager-trade` | `PLAYER_INTERACT_ENTITY`, as `Action::Trade` | yes | one more flag |
@@ -361,9 +361,9 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
 | **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
-| **X7 Quitting while dead** | The file of a player keeps what an earlier death chose, and it counts for whoever quits while they are dead and comes back: their levels are doubled, or items and levels are gone. | `keep-inventory`, `keep-exp` | Waits for Soulshale; `scripts/trial_dying.py` says when it is gone. |
+| **X7 Quitting while dead** | Up to beta.38 the file of a player kept what an earlier death chose, and it counted for whoever quit while they were dead and came back. | `keep-inventory`, `keep-exp` | Fixed in beta.39; `scripts/trial_dying.py` tries it. |
 
-None of them blocks a package. Two things come with a newer Soulshale than beta.38, which SoulGuard needs from now on: keeping items and experience apart (events 1.50), and the question for whole areas (services 1.2).
+None of them blocks a package.
 
 ## 8. What was observed
 
