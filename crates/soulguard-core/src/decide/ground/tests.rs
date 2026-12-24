@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use soulkit::testing::Rng;
-use soulkit_protect::catalog::Kind;
+use soulkit_protect::catalog::{Harm, Kind};
 use soulkit_protect::testing::{
     ANNA, BEN, BLOCKS, FIGHTING, MACHINES, NATURE, Situation, USING, answers,
 };
@@ -715,6 +715,8 @@ fn lists_of_beings_keep_only_these_away() {
     let appears = |world: &World, number: u32, origin: Origin, place: i32| {
         let being = What::Being(Being {
             kind: Kind::Other,
+            harm: Harm::Nothing,
+            is_tame: false,
             number,
             id: 0,
         });
