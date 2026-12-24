@@ -73,8 +73,8 @@ mod tests {
         fs::write(world.join("config.toml"), "").unwrap();
         assert!(!lines("/soulguard running", &town.console())[0].contains("reload"));
 
-        fs::write(own.join("config.toml"), "commands.familiar-names = false").unwrap();
-        assert_eq!(reload()[1], "These take effect after a restart: commands.familiar-names");
+        fs::write(own.join("config.toml"), "op-permissions = false").unwrap();
+        assert_eq!(reload()[1], "These take effect after a restart: op-permissions");
         assert!(!block_tnt());
     }
 }

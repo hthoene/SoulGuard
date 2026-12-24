@@ -265,7 +265,7 @@ mod tests {
             ("debug testdamage Ben", expected(&ben, 1, Some(Asked::Hurt))),
             ("debug testplace -t ben", expected(&ben, 2, Some(Asked::Place))),
         ] {
-            assert_eq!(question(&format!("/wg {line}"), &town), question_of, "{line}");
+            assert_eq!(question(&format!("/soulguard {line}"), &town), question_of, "{line}");
         }
         assert_eq!(
             lines("/soulguard why *", &town.anna()),

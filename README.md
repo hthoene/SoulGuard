@@ -54,7 +54,7 @@ Water and lava flow into regions from outside unless you change two settings, as
 
 ## Commands, permissions, flags, settings
 
-The [reference](docs/reference.md) lists all of them. In short: `/rg` for regions, `/soulguard` (`/worldguard`, `/wg`) for the plugin, `/god`, `/heal`, `/slay` and `/stack` for players, `/stopfire` when it burns. Only operators may use them until a permission says otherwise.
+The [reference](docs/reference.md) lists all of them. In short: `/rg` for regions, `/soulguard` for the plugin, `/god`, `/heal`, `/slay` and `/stack` for players, `/stopfire` when it burns. Only operators may use them until a permission says otherwise.
 
 - **Settings** are in `plugins/soulguard/config.toml`, each with its default and what it does; `plugins/soulguard/worlds/<world>/config.toml` holds only what differs in one world. `/soulguard reload` reads them again.
 - **Texts** are changed, and languages added, in `plugins/soulguard/lang/<language>.json`.

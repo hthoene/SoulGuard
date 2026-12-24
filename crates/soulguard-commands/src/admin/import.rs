@@ -401,7 +401,7 @@ regions:
         );
         assert_eq!(town.show("town"), "none");
 
-        let shown = lines("/wg import -n -w old=world", &town.console());
+        let shown = lines("/soulguard import -n -w old=world", &town.console());
         assert!(shown.contains(&"Nothing has changed yet.".to_owned()), "{shown:#?}");
         assert_eq!((town.show("town").as_str(), config(&plugins)), ("none", String::new()));
 

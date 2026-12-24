@@ -34,9 +34,7 @@ mod tests {
     fn names_version_build_and_server_to_those_with_a_permission() {
         let mut anna = anna();
         let answer = ["SoulGuard 1.2.3 (native) on Soulshale 0.1.0 for Minecraft 26.4.1"];
-        for line in ["/soulguard version", "/wg version", "/worldguard version"] {
-            assert_eq!(lines(line, &anna), answer);
-        }
+        assert_eq!(lines("/soulguard version", &anna), answer);
         for command in soulkit::command::spec::all(crate::COMMANDS) {
             anna = anna.without(command.permission);
         }

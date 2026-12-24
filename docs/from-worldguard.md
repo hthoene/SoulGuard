@@ -81,7 +81,7 @@ They have the same sections and names, but stand in `config.toml` instead of `co
 | `blacklist.logging.file.open-files` | none: a file is open only while something is written into it |
 | `blacklist.logging.file.path` | the same name, but counted from `plugins/soulguard` on; by default `logs/%Y-%m-%d.log` |
 
-New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `commands`, `colors` and `strict`: [reference](reference.md#settings).
+New here are `blacklist.repeat-after-ms`, `blacklist.logging.file.max-size-mb`, `build-permission-nodes.keep-answers-ms`, `refusals`, `colors` and `strict`: [reference](reference.md#settings).
 
 ## What is different
 
@@ -89,6 +89,7 @@ Everything else is meant to work as you know it. If something does not, please [
 
 | Difference | Reason |
 |---|---|
+| `/soulguard` instead of `/worldguard` and `/wg`: `/soulguard reload`, `/soulguard god` | SoulGuard goes by its own name |
 | Permissions are called `soulguard.*` | it is a plugin of its own |
 | Settings in TOML instead of YAML | a mistake is named with its line, and all our plugins share one way |
 | No MySQL and no `/rg migratedb` | WorldGuard advises against it itself; danger of losing data |

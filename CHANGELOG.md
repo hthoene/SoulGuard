@@ -45,6 +45,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `soulguard:region` names in `by` the plugin that has changed a region.
 - **New settings `[api]`:** switch these functions off, shut plugins out, write their changes into the log. Plugins in the sandbox set flags that run commands only with `api.commands-from-sandbox = true`.
 - The WASM build needs the grants `commands.run` for `command-on-…` and `commands.console` for `console-command-…`, `players.kick` for the action `kick`, and `server.access` as well for `ban`.
+- **`/worldguard` and `/wg` are gone:** type `/soulguard`, such as `/soulguard reload`. The setting `commands.familiar-names` had no other use and is gone too. The line in `config.toml` may stay: it does nothing, and the console notes that.
 
 ## 0.1.0 (2026-12-24)
 
