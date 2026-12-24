@@ -17,7 +17,9 @@ use soulguard_core::blacklist::{self, Blacklist, Section};
 use soulguard_core::flag::{Flag, FlagSet};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
-use soulguard_core::store::{REGIONS, RegionFile, Saved, folder_name, world_name};
+use soulguard_core::store::{
+    REGIONS, RegionFile, Saved, TakenOver, folder_name, former_folder_name, take_over,
+};
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::command::Sender;
 use soulkit::files::{self, Problem};
@@ -36,6 +38,12 @@ use crate::source::Source;
 
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
+/// The worlds that are never extra ones.
+const VANILLA: [&str; 3] = [
+    "minecraft:overworld",
+    "minecraft:the_nether",
+    "minecraft:the_end",
+];
 /// What an import could not take over.
 const REPORT: &str = "import-report.txt";
 
@@ -73,6 +81,8 @@ struct Shared {
     events: Events,
     /// The files of each world, by its name, also of worlds that are gone.
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
+    /// What the folder of an extra world was called by earlier versions, by its name.
+    former: Mutex<BTreeMap<Arc<str>, String>>,
     texts: OnceLock<Arc<Texts>>,
     /// Loading and saving, for whoever wants to know.
     running: Running,
@@ -208,6 +218,7 @@ impl Worlds {
             handlers,
             events,
             files: Mutex::default(),
+            former: Mutex::default(),
             texts: OnceLock::new(),
             running,
         });
@@ -517,15 +528,22 @@ impl Shared {
         (self.folder.join(FOLDER).join(folder), shown)
     }
 
+    /// Moves what an extra world has in a folder with a former name into its own.
+    fn take_over(&self, name: &Arc<str>) -> io::Result<TakenOver> {
+        let former = lock(&self.former).get(name).cloned();
+        former.map_or_else(
+            || Ok(TakenOver::default()),
+            |former| take_over(&self.folder.join(FOLDER), &folder_name(name), &former),
+        )
+    }
+
     /// Takes a world in, closed, and answers its name; `None` if it is known or gone.
     fn come(&self, world: WorldHandle) -> Option<Arc<str>> {
         let about = worlds::name(ServerWorld(world))?;
-        let all = worlds::all().into_iter();
-        let default = all
-            .filter(|world| world.id == "minecraft:overworld")
-            .map(|world| world.folder)
-            .next();
-        let name = world_name(&about.id, &about.folder, &default.unwrap_or_default());
+        let all = worlds::all();
+        let name = about.usual(&all);
+        let default = all.into_iter().find(|world| world.id == VANILLA[0]);
+        let default = default.map_or_else(String::new, |world| world.folder);
         let key = key(world);
         let blocks = self.blocks();
         let taken = self.state.change(&self.handlers, |view| {
@@ -550,6 +568,10 @@ impl Shared {
             Ok((next, (name, is_other)))
         });
         let (name, is_other) = taken.ok()?;
+        if !VANILLA.contains(&&*about.id) {
+            let former = former_folder_name(&about.id, &default);
+            lock(&self.former).insert(Arc::clone(&name), former);
+        }
         if is_other {
             let what = Message::new("store.same-name").arg(&*name);
             self.log(&[Problem::of(about.id, what)]);
@@ -733,10 +755,29 @@ impl Shared {
         });
     }
 
+    /// Before a world that has come reads anything: gets its files from a former folder. What goes
+    /// wrong is told, and keeps the world closed, when its regions are read.
+    fn begin(&self, name: &Arc<str>) {
+        let files = self.files(name);
+        let _disk = lock(&files.disk);
+        let from = self.take_over(name).map(|taken| taken.from);
+        let (_, shown) = self.folder_of(name);
+        let problems: Vec<_> = from
+            .into_iter()
+            .flatten()
+            .map(|from| {
+                let what = Message::new("store.taken-over").arg(format!("{FOLDER}/{from}"));
+                Problem::of(shown.as_str(), what)
+            })
+            .collect();
+        self.log(&problems);
+    }
+
     /// Reads the settings and regions of a world that has come, and says what is wrong.
     fn open(&self, name: &Arc<str>) {
-        self.set_up(name);
         let is_first = !lock(&self.files).contains_key(name);
+        self.begin(name);
+        self.set_up(name);
         self.read_regions(name);
         if is_first {
             self.tell_begun(name);
@@ -841,8 +882,17 @@ impl Shared {
         if self.state.read().find(name).is_some_and(is_unsaved) {
             return Err(Failed::Kept(Kept::Unsaved));
         }
+        let left = match self.take_over(name) {
+            Ok(taken) => taken.left.into_iter(),
+            Err(error) => return Err(Failed::File(vec![self.failed(name, &error)])),
+        };
         let mut file = disk.file.clone();
-        let loaded = file.load().map_err(Failed::File)?;
+        let mut loaded = file.load().map_err(Failed::File)?;
+        let shown = self.folder_of(name).1;
+        loaded.problems.extend(left.map(|left| {
+            let what = Message::new("store.left").arg(shown.as_str());
+            Problem::of(format!("{FOLDER}/{left}"), what)
+        }));
         let regions = loaded.regions;
         let taken = self.edit(name, |world| {
             if is_unsaved(world) {
