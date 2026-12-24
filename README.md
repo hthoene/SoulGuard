@@ -86,7 +86,6 @@ scripts/server.py test        # both builds on a real server
 | `soulguard-core` | regions, rules, settings, files; knows no server |
 | `soulguard-commands` | the commands; knows no server |
 | `soulguard` | the plugin |
-| `soulkit-protect`, `soulkit-protect-server` | what every plugin that protects places needs; will move to [SoulKit](https://github.com/hthoene/SoulKit) |
 
 A new command is one file in `crates/soulguard-commands/src/<area>/`, its name in the `area!` list of that folder, and its texts in `lang/<area>/en_us.json`. Registration, permission, help and packaging follow from that. A new flag is one line in `crates/soulguard-core/src/flag/`, a new setting an entry in `crates/soulguard-core/src/settings/`. `UPDATE_REFERENCE=1 cargo test --package=soulguard-commands reference` writes `docs/reference.md` again; the check fails while it is out of date.
 
