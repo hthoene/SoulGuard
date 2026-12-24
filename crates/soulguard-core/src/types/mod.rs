@@ -1,8 +1,9 @@
-//! Types of blocks and beings that lists of flags name, one bit for each.
+//! Types of blocks, items and beings that lists of flags name, one bit for each.
 //!
 //! A server's types stand once in an [`Index`]. What a list names is found when a region gets it or
 //! its file is read, so a question looks up a bit and compares no names.
 
+mod items;
 pub(crate) mod old;
 
 use std::collections::{BTreeSet, HashMap};
@@ -16,6 +17,9 @@ use crate::decide::Identity;
 use crate::flag::{Entries, Kind, OF_TYPES, Value};
 use crate::set::RegionSet;
 use crate::settings::BlockSet;
+
+pub(crate) use items::can_be_disabled;
+pub use items::{BENCH_WORDS, Bench, DISABLED, THROWN};
 
 const BLOCKS: &str = "minecraft:block";
 const BEINGS: &str = "minecraft:entity_type";
@@ -55,6 +59,9 @@ pub struct Index {
     /// The states that stand in water.
     soaked: BlockSet,
     beings: Box<[(u32, Temper)]>,
+    items: Box<[u32]>,
+    /// The places of blocks that are benches.
+    benches: Box<[(usize, Bench)]>,
 }
 
 /// To which of the [`CATEGORIES`] a being belongs.
@@ -102,11 +109,15 @@ impl Index {
             })
             .collect();
         beings.sort_unstable_by_key(|(number, _)| *number);
-        Self {
+        let mut index = Self {
             blocks: blocks.into(),
             soaked,
             beings: beings.into(),
-        }
+            items: items::all(source),
+            benches: Box::default(),
+        };
+        index.benches = items::bench_blocks(&index, source);
+        index
     }
 
     #[inline]
@@ -122,6 +133,11 @@ impl Index {
             .beings
             .binary_search_by_key(&number, |(being, _)| *being);
         place.ok()
+    }
+
+    #[inline]
+    fn item(&self, number: u32) -> Option<usize> {
+        self.items.binary_search(&number).ok()
     }
 
     /// Whether the block stands in water.
@@ -161,10 +177,12 @@ impl Types {
         let (mut places, mut unknown) = (BTreeSet::new(), Vec::new());
         for entry in names {
             let name = entry.to_lowercase();
-            let is_known = if of == Entries::Blocks {
-                find_blocks(index, &name, source, &mut places)
-            } else {
-                find_beings(index, of, &name, source, &mut places)
+            let is_known = match of {
+                Entries::Blocks => find_blocks(index, &name, source, &mut places),
+                Entries::Items | Entries::Thrown => items::find(index, &name, source, &mut places),
+                Entries::Disabled => items::find_disabled(index, &name, source, &mut places),
+                Entries::Benches => items::find_bench(&name, &mut places),
+                _ => find_beings(index, of, &name, source, &mut places),
             };
             if !is_known {
                 unknown.push(Arc::clone(entry));
@@ -209,6 +227,26 @@ impl Types {
     #[inline]
     pub fn has_being(&self, number: u32) -> bool {
         self.has(self.index.being(number))
+    }
+
+    /// Whether it names the item with this number. Things that are thrown have the same number as
+    /// their item, because the server gives each name one.
+    #[inline]
+    pub fn has_item(&self, number: u32) -> bool {
+        self.has(self.index.item(number))
+    }
+
+    /// Whether it names a bench. `with_ender`: the word for all means ender chests as well.
+    pub fn has_bench(&self, bench: Bench, with_ender: bool) -> bool {
+        items::names(|place| self.has(Some(place)), bench, with_ender)
+    }
+
+    /// Whether it names the bench this block is.
+    pub fn has_bench_block(&self, block: BlockState, with_ender: bool) -> bool {
+        let place = self.index.block(block);
+        let mut benches = self.index.benches.iter();
+        let bench = benches.find(|(at, _)| Some(*at) == place);
+        bench.is_some_and(|(_, bench)| self.has_bench(*bench, with_ender))
     }
 
     /// Whether it names water.
@@ -348,7 +386,7 @@ pub(crate) mod testing {
 
     use super::*;
 
-    const STATES: [&str; 11] = [
+    const STATES: [&str; 13] = [
         "stone",
         "oak_log[axis=x]",
         "oak_log[axis=y]",
@@ -360,6 +398,16 @@ pub(crate) mod testing {
         "water[level=1]",
         "fire",
         "crafting_table",
+        "chipped_anvil[facing=north]",
+        "ender_chest",
+    ];
+    const ITEMS: [&str; 6] = [
+        "mace",
+        "iron_spear",
+        "wooden_spear",
+        "egg",
+        "experience_bottle",
+        "stick",
     ];
     const ALIVE: [(&str, Harm); 6] = [
         ("zombie", Harm::Monster),
@@ -377,15 +425,24 @@ pub(crate) mod testing {
         fn states(&self) -> impl Iterator<Item = String> {
             STATES.into_iter().map(full)
         }
-        fn names(&self, _: &str) -> Vec<String> {
-            ALIVE.map(|(name, _)| full(name)).to_vec()
+        fn names(&self, registry: &str) -> Vec<String> {
+            if registry == BEINGS {
+                ALIVE.map(|(name, _)| full(name)).to_vec()
+            } else {
+                ITEMS.map(full).to_vec()
+            }
         }
         fn tag(&self, _: &str, tag: &str) -> Option<Vec<String>> {
-            (tag == "minecraft:logs").then(|| vec![full("oak_log")])
+            match tag {
+                "minecraft:logs" => Some(vec![full("oak_log")]),
+                "minecraft:spears" => Some(vec![full("iron_spear"), full("wooden_spear")]),
+                _ => None,
+            }
         }
         /// From behind, since the numbers need not stand in the order of the names.
         fn key(&self, name: &str) -> Option<u32> {
-            let place = ALIVE.iter().position(|(known, _)| full(known) == name)?;
+            let mut names = ALIVE.iter().map(|(name, _)| name).chain(&ITEMS);
+            let place = names.position(|known| full(known) == name)?;
             u32::try_from(100 - 7 * place).ok()
         }
         fn life(&self, _: &str) -> Life {
@@ -408,6 +465,7 @@ pub(crate) mod testing {
         BlockState(u32::try_from(place).unwrap())
     }
 
+    /// The number of a being or an item.
     pub fn being(name: &str) -> u32 {
         catalog::Source::key(&Small, &full(name)).unwrap()
     }
@@ -427,7 +485,7 @@ pub(crate) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{being, find};
+    use super::testing::{being, block, find};
     use super::*;
     use crate::flag::Value;
 
@@ -494,5 +552,64 @@ mod tests {
         // The list of the original knows no such words.
         assert_eq!(read(Entries::Beings, "all,bat").unknown().len(), 1);
         assert!(!read(Entries::Mobs, "bat").has_being(1));
+    }
+
+    #[test]
+    fn items_are_named_alone_by_tags_and_by_the_words_of_each_flag() {
+        let all = [
+            "mace",
+            "iron_spear",
+            "wooden_spear",
+            "egg",
+            "experience_bottle",
+            "stick",
+        ];
+        for (of, text, items) in [
+            (Entries::Items, "minecraft:Stick,exp_bottle", &[4, 5][..]),
+            (Entries::Items, "#spears", &[1, 2]),
+            (Entries::Disabled, "spear", &[1, 2]),
+            (Entries::Disabled, "MACE, iron_spear", &[0, 1]),
+            (Entries::Thrown, "minecraft:egg", &[3]),
+        ] {
+            let types = read(of, text);
+            let named = (0..all.len()).filter(|item| types.has_item(being(all[*item])));
+            assert_eq!(named.collect::<Vec<_>>(), items, "{text}");
+            assert_eq!(types.unknown(), [], "{text}");
+        }
+        let unknown = read(Entries::Disabled, "trident,gold_spear,mace");
+        assert_eq!(unknown.unknown(), ["TRIDENT".into(), "GOLD_SPEAR".into()]);
+        for wrong in ["stick", "spears", "_spear", "#spears"] {
+            let is_wrong = |of| Value::parse(Kind::List(of), wrong, "").is_err();
+            assert!(
+                is_wrong(Entries::Thrown) && is_wrong(Entries::Disabled),
+                "{wrong}"
+            );
+        }
+    }
+
+    #[test]
+    fn all_benches_leave_ender_chests_out_unless_a_setting_says_so() {
+        let [bench, anvil, ender] = ["crafting_table", "chipped_anvil", "ender_chest"].map(block);
+        for (text, with_ender, named) in [
+            ("ALL", false, [true, true, false]),
+            ("minecraft:all", true, [true; 3]),
+            ("craft", true, [true, false, false]),
+            ("ENDER,ANVIL", false, [false, true, true]),
+        ] {
+            let types = read(Entries::Benches, text);
+            assert_eq!(types.unknown(), []);
+            let blocks = [bench, anvil, ender].map(|at| types.has_bench_block(at, with_ender));
+            assert_eq!(blocks, named, "{text}");
+            let benches = [Bench::Craft, Bench::Anvil, Bench::Ender];
+            let benches = benches.map(|bench| types.has_bench(bench, with_ender));
+            assert_eq!(benches, named, "{text}");
+            assert!(!types.has_bench_block(block("stone"), with_ender));
+        }
+        assert!(Value::parse(Kind::List(Entries::Benches), "furnace", "").is_err());
+        assert_eq!(Bench::of_menu("minecraft:smithing"), Some(Bench::Smithing));
+        assert_eq!(
+            [Bench::of_menu(""), Bench::of_menu("minecraft:generic_9x3")],
+            [None; 2]
+        );
     }
 }

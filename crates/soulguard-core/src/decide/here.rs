@@ -180,6 +180,19 @@ impl<'a> Here<'a> {
         })
     }
 
+    /// Whether a list flag names something, by the regions with the highest priority that set it.
+    pub fn is_listed(
+        &self,
+        flag: Flag,
+        acting: &Acting<'_>,
+        is_it: impl Fn(&List) -> bool,
+    ) -> bool {
+        let list = (flag, State::Deny);
+        let is_it = |_, list: &List| is_it(list);
+        let listed = self.ranked.listed(list, acting, is_it, &mut silent);
+        listed.is_some()
+    }
+
     /// What each region here says with a list flag, no matter whose value counts: the one with the
     /// highest priority first, then by name, and that for the whole world last. The same list is
     /// there once.

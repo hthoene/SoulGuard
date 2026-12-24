@@ -14,12 +14,14 @@
 //! - `take <slot>`: a shift click in the menu that was opened last
 //! - `sneak on|off`
 //! - `drop`: throws one of what the hand holds
+//! - `release`: stops using the item, which throws a trident
 //! - `smash <blocks> <id>`: a left click on a being while falling from so far above
 //! - `fall <blocks>`: from so far above to the feet
 //! - `hover <blocks>`: stays so far above the feet; `glide`: opens the elytra there
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
-//! - `pick <slot>`: a left click on a slot of the open menu
+//! - `pick <slot>`: a left click on a slot of the open menu, -999 for outside of it
+//! - `close`: closes the menu; the next one is the player's own
 //! - `copy <slot>`: puts the item the server gave last into a slot, as the creative inventory does
 //! - `say <text>`, `respawn`
 //! - `settle`: says `settled` once the server has dealt with everything before
@@ -197,6 +199,16 @@ impl Player {
                 direction: 0,
                 sequence,
             }),
+            ["release"] => self.client.send(&to::PlayerActionPacket {
+                action: DigAction::ReleaseUseItem,
+                pos: BlockPos { x: 0, y: 0, z: 0 },
+                direction: 0,
+                sequence,
+            }),
+            ["close"] => {
+                let container_id = std::mem::take(&mut self.menu);
+                self.client.send(&to::ContainerClose { container_id })
+            }
             ["smash", height, id] => {
                 let [x, y, z] = self.at;
                 for up in [number(height), 0.5] {

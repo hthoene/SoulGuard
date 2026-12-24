@@ -145,7 +145,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `chunk-unload` | state | – | deny: the chunks of the region stay loaded and go on working as long as the server runs. |
 | `villager-trade` | state | B | deny: no trading with villagers and wandering traders. Beside it `strict.trading` counts. |
 | `enderchest-access` | state | B | deny: ender chests do not open. |
-| `inventory-craft` | state | B | deny: the four fields for crafting in the inventory give nothing. |
+| `inventory-craft` | state | B | deny: what one crafts in the four fields of the inventory cannot be taken out. A crafting table is not meant. |
 
 - **`worldedit deny` on `__global__`** and `allow` on one region: edits only in that region. `allow` gives nobody a right they lack: SoulGuard always asks for each edit whether the player may build, which the original does not.
 - **Bypass for `worldedit`** also comes with the permission `soulguard.worldedit.bypass`, by default for nobody but operators.
@@ -161,8 +161,8 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 |---|---|---|---|
 | `allow-block-place`, `allow-block-break` | list of blocks | B | These blocks may be placed or broken, even if `build`, `block-place` or `block-break` say no. |
 | `deny-block-place`, `deny-block-break` | list of blocks | B | These may not, for members either. |
-| `deny-item-drops`, `deny-item-pickup` | list of items | B | These cannot be dropped or picked up. Beside them `item-drop` and `item-pickup` count. |
-| `disable-completely` | list of `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` (all) or a single one such as `IRON_SPEAR` | B | These items do nothing: no use, no hit, no throw, no boost, no saving from death. *The jab of a spear waits (section 7).* |
+| `deny-item-drops`, `deny-item-pickup` | list of items | B | These cannot be dropped or picked up. Beside them `item-drop` and `item-pickup` count. Tags such as `#minecraft:swords` and old names count, too. |
+| `disable-completely` | list of `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` (all) or a single one such as `IRON_SPEAR` | B | These items do nothing: no use, no hit, no throw, no boost, no saving from death. *The jab of a spear still works (section 7).* |
 | `disable-throw` | list of `EGG`, `SNOWBALL`, `ENDER_PEARL`, `EXPERIENCE_BOTTLE` | B | These cannot be thrown. The item stays. |
 | `permit-workbenches` | list of `ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER` | B | **Forbids** these, in spite of its name. `ALL` leaves out ender chests, unless `extra-flags.permit-all-includes-enderchest = true`. |
 
@@ -172,8 +172,10 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **Names:** blocks as Minecraft calls them, in capitals or not, and tags such as `#minecraft:logs`. Old names count as the ones of today. `TORCH` also means the one at a wall, and so with signs, banners, heads and corals. A fire somebody lights is the block `FIRE`.
 - **A name the server does not know** is refused when it is typed, and all of them are named. In a file it stays, does nothing, and the console names it at loading. Both also hold for the lists of beings, `deny-spawn` included.
 - **Whom:** players only. A piston moves a block that `deny-block-…` names **[T]**. Water, mobs and explosions go by the flags they always went by, too **[A]**. Editing tools do not count either: their question names no block (specification, section 20).
-- **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well.
-- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**.
+- **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well. If a block opens the menu, its region counts, otherwise that of the player. Menus other plugins open are theirs.
+- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it.
+- **Nothing is lost or doubled:** dropping, picking up, throwing and crafting are refused before the game moves an item. Two drops cannot be held back by any plugin: what has no room any more, such as an item at the cursor above a full inventory, falls to the ground; and so does what somebody has on them when they die.
+- **`deny-item-pickup`** says nothing, because it would do so in every tick for whoever stands on the item.
 - `permit-completely`, an old name of `disable-completely`, is read and written back under the new one. Version 4.4.7 does not know it and leaves it in the file unread **[T]**.
 
 ### 2.8 Mobs
@@ -197,7 +199,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `entry-permission` | permission | B | Only who has it enters. |
 | `entry-deny-permission` | permission | B | Who has it does not enter. If both are set for a player, only `entry-permission` counts. |
 | `player-count-limit` | whole number | B | No more than so many players in the region. 0: no limit **[T]**. |
-| `chambered-enderpearl` | state | – | deny: pearls the player has thrown before entering vanish on entering, so that they cannot pull somebody back out or in later. |
+| `chambered-enderpearl` | state | – | deny: pearls the player has thrown before entering vanish on entering, so that they cannot pull somebody back out or in later. Those in other worlds and from before a restart count, too. Joining inside is no entering. |
 
 - **Level and permission are asked like `entry`:** on coming in by any means, and inside at every step onto another block. Whoever drops below the level inside stays, but each step deeper in is refused **[T]**; the way out as with `entry` **[A]**. The answer of a placeholder counts for one second, so that walking does not ask it at every step.
 - **`player-count-limit`** is asked only on coming in, also by teleport **[T]**.
@@ -246,15 +248,15 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `chunk-unload` | `chunks.set_ticket` | yes | nothing per event. After a change of regions one look at all of them, in the background, and at most 256 tickets per tick; the loaded chunks cost what they cost |
 | `villager-trade` | `PLAYER_INTERACT_ENTITY`, as `Action::Trade` | yes | one more flag |
 | `enderchest-access` | `PLAYER_INTERACT`; needs an action of its own in SoulKit, today it is one with crafting tables | yes | an answer per click on one |
-| `inventory-craft` | `CRAFT_PREPARE`, `CRAFT_ITEM` | yes | an answer per change in a crafting field |
+| `inventory-craft` | `INVENTORY_CLICK` on the slot for the result, because the events about crafting do not name the menu | yes | an answer per click there |
 | `allow-…`, `deny-block-…` | `BLOCK_BREAK`, `BLOCK_PLACE`, `PLAYER_BUCKET`, have handlers | yes | one bit looked up per list and place, some ns |
-| `deny-item-drops`, `-pickup` | `PLAYER_DROP_ITEM`, `ENTITY_PICKUP_ITEM`, have handlers; need the item, as the blacklist does | yes | one bit per list |
-| `disable-completely` | `PLAYER_INTERACT`, `PLAYER_INTERACT_ENTITY`, `PLAYER_ATTACK_ENTITY`, `PLAYER_LAUNCH_PROJECTILE`, `ELYTRA_BOOST`, `ENTITY_RESURRECT` | yes; spear's jab: section 7 | first one comparison of the item, an answer only if it fits |
+| `deny-item-drops`, `-pickup` | `PLAYER_DROP_ITEM`, `ENTITY_PICKUP_ITEM`, `PLAYER_PICKUP_ARROW` with the item, as for the blacklist | yes | one bit per list |
+| `disable-completely` | `PLAYER_INTERACT`, with which every use begins, a boost with a rocket as well; `PLAYER_ATTACK_ENTITY`, `PLAYER_LAUNCH_PROJECTILE`, `ENTITY_RESURRECT`; `ITEM_USE_END` on entering | yes; spear's jab: section 7 | one bit per list, and one look at the player on entering |
 | `disable-throw` | `PLAYER_LAUNCH_PROJECTILE` | yes | per throw |
 | `permit-workbenches` | `INVENTORY_OPEN` with the kind of menu; ender chests as above | yes | per opened menu |
 | `deny-mobspawn` | `PRE_CREATURE_SPAWN`, `ENTITY_SPAWN`, have handlers | yes | one bit per list |
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
-| `chambered-enderpearl` | `PROJECTILE_LAUNCH`; removing the entity | yes | per pearl; at most 16 pearls kept per player |
+| `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
 | `hide-players` | hiding exists, but only one switch for all plugins | waits | on entering |
 | `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's | waits | on entering |
 
@@ -279,7 +281,7 @@ Section `extra-flags` in `config.toml`. All hold for the whole server, as in the
 | `godmode-returns` | false | Section 2.4. |
 | `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit but 1,000,000. |
 
-So far there are `switched-off`, `teleport-on-exit-ignores-teleports`, `check-order`, `allow-block-place-needs-membership`, `allow-block-break-needs-membership`, `waterlogged-check`, `nether-portals-also-using`, `godmode-returns` and `max-kept-chunks`; the others come with their flags. `godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
+`godmode-returns` and `godmode deny` need `use-player-move-event`: without it `/god` does not work inside, but comes back outside.
 
 Messages are in the language files like all others; an empty text means silence.
 
@@ -353,7 +355,7 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 
 | | Today | Needed for | Until then |
 |---|---|---|---|
-| **X1 Jab of a spear** | The jab reaches the game without any event that can be refused; only the damage to each being can. The lunge of the enchantment moves the player all the same. | `disable-completely` | Hits do no harm, throwing and charging do not work; the lunge does. `/rg flag` says so. |
+| **X1 Jab of a spear** | The jab reaches the game without any event that can be refused; only the damage to each being can. The lunge of the enchantment moves the player all the same. | `disable-completely` | Throwing, charging and hits with the other items do not work; the jab does, with its harm and its lunge (L8j). |
 | **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | The flag waits. |
 | **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
@@ -399,7 +401,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8d** Dying and chat | `keep-inventory`, `keep-exp`, `chat-prefix`, `chat-suffix` (4) | Items are tested for loss and doubling on a server: dying with each combination, with the game rule on and off, quitting while dead | L8a, a Soulshale with events 1.50 |
 | **L8e** Who may enter (done) | `entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit` (5) | Level and permission asked with `entry`, at every step; the number of players on coming in; the placeholder for that number | L8a |
 | **L8f** Blocks and mobs by list (done) | `allow-block-…` (2), `deny-block-…` (2), `deny-mobspawn` (5) | Lists as bits; a list as part of a rule, as `deny-spawn` is today; buckets | L8a; after L2 |
-| **L8g** Items | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
+| **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a; `may_area` connected, as L3 |
 | **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2), the jab of a spear | | L8a, L8g; X1, X2, X3 |

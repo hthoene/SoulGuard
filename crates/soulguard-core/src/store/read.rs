@@ -405,7 +405,11 @@ impl<'a> Reader<'a> {
     /// The flag a key names, or whose group it names.
     fn find(&self, key: &str) -> Option<(Flag, IsGroup)> {
         // As files write it, before the slower way for any case.
-        let find = |name: &str| self.flags.get(name).copied().or_else(|| Flag::find(name));
+        let find = |name: &str| {
+            let known = self.flags.get(name).copied();
+            let known = known.or_else(|| Flag::find(name));
+            known.or_else(|| Flag::renamed(name))
+        };
         let group = || find(key.strip_suffix("-group")?);
         find(key)
             .map(|flag| (flag, IsGroup::No))

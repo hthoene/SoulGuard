@@ -391,12 +391,13 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
 | Vehicles | VEHICLE_ENTITY_COLLISION, VEHICLE_MOVE for empty ones | `strict.pushing-vehicles`; never in SoulGuard, whose minecarts may roll | G9 | placing and mounting belong to "Using", hitting to "Fighting" |
 | Portals | PORTAL_CREATE; BLOCK_IGNITE right before it for one lit by hand; ENTITY_PORTAL_ENTER | a protecting region with `nether-portal-protection`, `nether-portals`; the last one only with `extra-flags.nether-portals-also-using` | G9 | PORTAL_CREATE names the traveller, but nobody for a portal lit by hand, so whoever has just lit the fire counts; no event for the End's exit portal; ENTITY_PORTAL_ENTER comes in every tick |
-| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding and effects | G10 | no riders of living mounts |
+| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `disable-completely` and `chambered-enderpearl` | G10 | no riders of living mounts |
 | Effects | ENTITY_POTION_EFFECT | `give-effects`, `blocked-effects` | G10 | milk that finds no effect is not told |
 | Gliding **(own)** | ENTITY_TOGGLE, PLAYERS_MOVED | `glide` | G10 | with `force` one event per tick for whoever glides without elytra |
 | Appearing **(own)** | PLAYER_SPAWN_LOCATION; PLAYER_RESPAWN_LOCATION | `join-location`; `spawn`, `respawn-location` | G10 | the first comes before the player is online, so the groups come from the login |
 | Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | |
+| Items and workstations of lists **(own)** | PLAYER_DROP_ITEM, ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_INTERACT, PLAYER_ATTACK_ENTITY, PLAYER_LAUNCH_PROJECTILE, ENTITY_RESURRECT, INVENTORY_OPEN, INVENTORY_CLICK, BLOCK_PLACE | its extra flag; the last one only with `extra-flags.permit-workbenches-also-placing` | G10 | the events about crafting do not name the menu, so the click on what is crafted is refused; no event for the jab of a spear |
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
 | Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting; ITEM_DAMAGE also `item-durability` | G11 | conduits are reported as beacons; no event for trampled turtle eggs in beta.38 |
 | Ladders and portals **(own)** | BLOCK_DESTROY; BLOCK_BREAK for ladders | `vine-like-rope-ladders`, `allow-portal-anywhere` | L9 | not BLOCK_PHYSICS, which comes far more often. The game asks a ladder only when its wall changes, so those below a ladder that goes are looked at once afterwards, from top to bottom; one gone without either event is missed |
@@ -970,7 +971,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e, L8f and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a, L8b, L8c, L8e, L8f, L8g and L8h are done; L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies

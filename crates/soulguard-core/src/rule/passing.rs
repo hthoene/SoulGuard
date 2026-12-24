@@ -1,5 +1,6 @@
 //! What comes of reaching another place by the extra flags: commands that run, where one is sent,
-//! and what goes on as long as one is inside. Sections 2.1, 2.2 and 2.5 of `docs/extra-flags.md`.
+//! ender pearls that vanish, and what goes on as long as one is inside. Sections 2.1, 2.2, 2.5 and
+//! 2.9 of `docs/extra-flags.md`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -8,11 +9,11 @@ use std::time::Duration;
 use soulkit::pos::BlockPos;
 
 use super::movement::At;
-use crate::decide::Acting;
+use crate::decide::{Acting, Why};
 use crate::flag::{
-    COMMAND_ON_ENTRY, COMMAND_ON_EXIT, CONSOLE_COMMAND_ON_ENTRY, CONSOLE_COMMAND_ON_EXIT,
-    CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER, Flag, FlagSet, List, PLAY_SOUNDS, Place,
-    TELEPORT_ON_ENTRY, TELEPORT_ON_EXIT, Value, repeat,
+    CHAMBERED_ENDERPEARL, COMMAND_ON_ENTRY, COMMAND_ON_EXIT, CONSOLE_COMMAND_ON_ENTRY,
+    CONSOLE_COMMAND_ON_EXIT, CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER, Flag, FlagSet, List,
+    PLAY_SOUNDS, Place, TELEPORT_ON_ENTRY, TELEPORT_ON_EXIT, Value, repeat,
 };
 use crate::set::RegionNo;
 use crate::store;
@@ -30,7 +31,7 @@ const LEADS: FlagSet = FlagSet::of(&[TELEPORT_ON_ENTRY, TELEPORT_ON_EXIT]);
 /// Those that do something of their own as long as somebody is inside.
 const INSIDE: FlagSet = FlagSet::of(&[PLAY_SOUNDS, CONSOLE_COMMAND_REPEAT, CONSOLE_COMMAND_TIMER]);
 /// All of them.
-pub(super) const ALL: FlagSet = RUNS.union(&LEADS).union(&INSIDE);
+pub(super) const ALL: FlagSet = RUNS.union(&LEADS).union(&INSIDE).with(CHAMBERED_ENDERPEARL);
 
 /// Commands that run, those of one region after the other.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -72,6 +73,18 @@ pub fn runs<'a>(from: &At<'a>, to: &At<'a>, acting: &Acting<'_>) -> [Runs<'a>; 2
         console: only(CONSOLE_COMMAND_ON_ENTRY, &new, &old),
     };
     [left, entered]
+}
+
+/// Whether the ender pearls somebody has thrown vanish because they enter a region that says so.
+pub fn takes_pearls(from: &At<'_>, to: &At<'_>, acting: &Acting<'_>) -> bool {
+    let flag = CHAMBERED_ENDERPEARL;
+    if !to.uses(flag) {
+        return false;
+    }
+    let Err(Why::Flag { region, .. }) = to.here().permits(flag, acting) else {
+        return false;
+    };
+    from.world.key != to.world.key || !from.here().has_source(flag, region, acting)
 }
 
 /// Where a region sends somebody.
@@ -419,6 +432,21 @@ mod tests {
         );
         assert_eq!(leads(5, 12, true), "300");
         assert_eq!(leads(3, 10, true), "200 300");
+    }
+
+    #[test]
+    fn pearls_vanish_only_on_entering_the_region_that_says_so() {
+        let world = world(&[
+            ("town", "chambered-enderpearl", "deny"),
+            ("market", "chambered-enderpearl", "allow"),
+        ]);
+        let takes = |from, to| {
+            let acting = Acting::player(ANNA, &Nobody);
+            takes_pearls(&at(&world, from), &at(&world, to), &acting)
+        };
+        assert!(takes(-1, 0) && takes(-1, 3) && takes(12, 5));
+        // Inside, on leaving, and where a region above permits it.
+        assert!(!takes(0, 1) && !takes(0, 3) && !takes(0, -1) && !takes(-1, 6));
     }
 
     #[test]

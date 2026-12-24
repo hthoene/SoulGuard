@@ -3,6 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use crate::types;
+
 /// What the entries of a list are, which decides how they are written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Entries {
@@ -15,6 +17,14 @@ pub enum Entries {
     /// Types of blocks, written the same way, and tags of them: lower case, with `#` and their
     /// namespace.
     Blocks,
+    /// Types of items, written like those of blocks.
+    Items,
+    /// The words of `disable-completely`: capitals.
+    Disabled,
+    /// The words of `disable-throw`: capitals.
+    Thrown,
+    /// The words of `permit-workbenches`: capitals.
+    Benches,
     /// Commands to compare with: lower case, with a slash.
     Commands,
     /// Commands to run, as they were given, with a slash.
@@ -57,7 +67,10 @@ impl Entries {
             Self::Names => entry.into(),
             Self::Beings if entry.contains(':') => entry.to_lowercase().into(),
             Self::Beings => format!("minecraft:{}", entry.to_lowercase()).into(),
-            Self::Mobs | Self::Blocks => type_name(entry).ok_or(NoEntry)?.into(),
+            Self::Mobs | Self::Blocks | Self::Items => type_name(entry).ok_or(NoEntry)?.into(),
+            Self::Disabled => word(entry, types::can_be_disabled)?,
+            Self::Thrown => word(entry, |word| types::THROWN.contains(&word))?,
+            Self::Benches => word(entry, |word| types::BENCH_WORDS.contains(&word))?,
             Self::Commands => format!("/{}", without_slash(&entry.to_lowercase())).into(),
             Self::Lines => format!("/{}", without_slash(entry)).into(),
             Self::Repeats { most } => {
@@ -72,6 +85,12 @@ impl Entries {
             Self::EffectNames => format!("minecraft:{}", effect_name(entry).ok_or(NoEntry)?).into(),
         }))
     }
+}
+
+/// One of the words a flag takes.
+fn word(entry: &str, is_known: impl Fn(&str) -> bool) -> Result<Arc<str>, NoEntry> {
+    let word = type_name(entry).filter(|word| is_known(word));
+    word.map(Arc::from).ok_or(NoEntry)
 }
 
 /// A type as the add-on for extra flags writes it, `STONE`, or a tag or a type of a mod with its

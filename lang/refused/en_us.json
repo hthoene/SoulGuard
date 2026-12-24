@@ -29,6 +29,7 @@
   "soulguard.refused.what.change": "change that",
   "soulguard.refused.what.chat": "send messages",
   "soulguard.refused.what.command": "use this command",
+  "soulguard.refused.what.craft": "craft in your inventory",
   "soulguard.refused.what.drop": "drop items",
   "soulguard.refused.what.ender-chest": "open ender chests",
   "soulguard.refused.what.fertilize": "use bone meal",
@@ -43,8 +44,10 @@
   "soulguard.refused.what.potion": "use this potion",
   "soulguard.refused.what.sign": "write on signs",
   "soulguard.refused.what.sleep": "sleep",
+  "soulguard.refused.what.throw": "throw that",
   "soulguard.refused.what.trade": "trade",
   "soulguard.refused.what.turn": "turn that",
   "soulguard.refused.what.use": "use that",
-  "soulguard.refused.what.use-portal": "use portals"
+  "soulguard.refused.what.use-portal": "use portals",
+  "soulguard.refused.what.workbench": "use this workstation"
 }

@@ -360,7 +360,7 @@ def test():
             failed.append(end)
             report("FAILED", "WASM:" if wasm else "native:", end)
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_chunks, test_halt, test_worlds)
+    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_chunks, test_halt, test_worlds)
     trials = [(trial, wasm) for trial in tried for wasm in (False, True)]
     threads = [threading.Thread(target=one, args=trial) for trial in trials]
     for thread in threads:
@@ -911,6 +911,10 @@ def test_doors(wasm):
 
 def test_lists(wasm):
     trial_extra.Lists(wasm, Server, Player, report).run()
+
+
+def test_items(wasm):
+    trial_extra.Items(wasm, Server, Player, report).run()
 
 
 def test_felt(wasm):

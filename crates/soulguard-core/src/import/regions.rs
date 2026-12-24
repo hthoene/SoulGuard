@@ -204,6 +204,7 @@ fn look_at(all: &RegionSet, number: RegionNo, region: &Region, losses: &mut Loss
         let name = entry.key.strip_suffix("-group").unwrap_or(&entry.key);
         let is_known = Flag::find(&entry.key)
             .or_else(|| Flag::find(name))
+            .or_else(|| Flag::renamed(name))
             .is_some();
         let why = if is_known {
             "import.region.flag-value"

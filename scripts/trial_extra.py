@@ -1,6 +1,7 @@
 """The extra flags of docs/extra-flags.md. Part of `server.py test`, on servers of its own: `Trial` has
 the switches, each once where it is deny and once in the open, `Ways` commands, teleports and sounds, `Doors`
-who may enter, `Felt` flying, speeds and effects, `Lists` the blocks and mobs a list names.
+who may enter, `Felt` flying, speeds and effects, `Lists` the blocks and mobs a list names,
+`Items` dropping, picking up, using, throwing and crafting.
 """
 
 import re
@@ -1086,3 +1087,297 @@ class Lists(Trial):
         self.server.ask(f"{flag} deny-block-place clear", "is no longer set")
         done = self.puts(MINE, "stone", "stone")
         self.check(done == ([], True), f"and is gone at once: {done}")
+
+
+HOLD, KEEP, OFF, THROW, WORK, CRAFT, PEARL = range(100, 240, 20)
+DISABLED = ("MACE", "FIREWORK_ROCKET", "WIND_CHARGE", "TOTEM_OF_UNDYING", "TRIDENT", "GOAT_HORN", "SPEAR")
+THROWN = ("egg", "snowball", "ender_pearl", "experience_bottle")
+BENCHES = ("anvil", "cartography_table", "crafting_table", "grindstone", "loom", "smithing_table", "stonecutter")
+# Its owner may do no more than others.
+ITEMS = f"""regions:
+  hold: {{{box(HOLD)}, owners: {{players: [ben]}}, flags: {{build: allow, deny-item-drops: ['STICK', '#minecraft:planks']}}}}
+  keep: {{{box(KEEP)}, flags: {{build: allow, deny-item-pickup: ['STICK', 'ARROW']}}}}
+  off: {{{box(OFF)}, flags: {{build: allow, permit-completely: [{', '.join(DISABLED)}]}}}}
+  throw: {{{box(THROW)}, flags: {{build: allow, disable-throw: [{', '.join(THROWN).upper()}]}}}}
+  work: {{{box(WORK)}, flags: {{build: allow, permit-workbenches: ['ALL']}}}}
+  craft: {{{box(CRAFT)}, flags: {{build: allow, inventory-craft: deny}}}}
+  pearl: {{{box(PEARL)}, flags: {{build: allow, chambered-enderpearl: deny}}}}
+"""
+# The hotbar in the menu of the own inventory, the field it is crafted from first, and what is crafted.
+FIRST, FIELD, RESULT, OUTSIDE = 36, 1, 0, -999
+
+
+class Items(Trial):
+    """Items that lists name. Each refusal leaves as many as there were."""
+
+    def run(self):
+        self.server = self.new_server(self.wasm, trial="-items")
+        self.config = next((self.server.folder / "plugins").rglob("config.toml"))
+        self.server.stop()
+        self.config.write_text(SETTINGS)
+        world = self.config.parent / "worlds/world"
+        world.mkdir(parents=True, exist_ok=True)
+        (world / "regions.yml").write_text(ITEMS)
+        self.server = self.new_server(self.wasm, again=True, trial="-items")
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        self.check(not wrong, f"everything is read, the old name of a flag, too: {wrong}")
+        self.server.ask(f"forceload add 0 0 {PEARL + 19} 19", "force loaded")
+        while not self.is_so(f"if loaded {PEARL + 19} 0 19"):
+            time.sleep(0.1)
+        self.server.say("gamerule keep_inventory true")
+        self.ben = self.new_player(self.server, "Ben")
+        self.mode("survival")
+        for part in (self.drops, self.picks_up, self.disabled, self.hits, self.tridents, self.totems, self.throws, self.benches, self.crafts, self.pearls, self.typed):
+            self.server.say("clear Ben")
+            self.server.say("kill @e[type=!player]")
+            part()
+        self.at_rest(world / "regions.yml", ("DropListed", "PickUpListed", "UseDisabled", "Throw", "OpenBench", "CraftInHand"))
+        self.server.stop()
+        if self.failed:
+            raise SystemExit(f"{len(self.failed)} of the extra flags: {self.failed}")
+
+    def count(self, item):
+        """How many Ben has, those at the cursor and in the fields for crafting included."""
+        answer = self.server.ask(f"clear Ben {item} 0", r"Found \d+ matching|No items were found")
+        found = re.search(r"Found (\d+)", answer)
+        return int(found[1]) if found else 0
+
+    def lying(self, item):
+        one = f"@e[type=item,nbt={{Item:{{id:'minecraft:{item}'}}}},limit=1]"
+        answer = self.server.ask(f"data get entity {one} Item.count", r"entity data: \d+|No entity was found")
+        found = re.search(r"data: (\d+)", answer)
+        return int(found[1]) if found else 0
+
+    def fill(self, first=0):
+        """Stone in all slots from this one on."""
+        for slot in range(first, 36):
+            self.server.say(f"item replace entity Ben container.{slot} with stone 64")
+        self.server.ask("item replace entity Ben weapon.offhand with stone 64", "Replaced")
+
+    def drops(self):
+        no = refusal("drop items")
+        done = []
+        for x in (HOLD, OPEN):
+            self.stand(x + 5.5)
+            self.holds("stick 5")
+            done.append((self.told("drop")[0], self.count("stick"), self.lying("stick")))
+            self.server.say("kill @e[type=item]")
+        self.check(done == [([no], 5, 0), ([], 4, 1)], f"deny-item-drops: {done}")
+        self.stand(HOLD + 5.5)
+        self.holds("dirt 5")
+        done = self.told("drop")[0], self.count("dirt"), self.lying("dirt")
+        self.check(done == ([], 4, 1), f"others fall: {done}")
+        self.server.say("kill @e[type=item]")
+        self.holds("oak_planks 64")
+        self.fill(1)
+        done = self.told("drop")[0], self.count("oak_planks"), self.lying("oak_planks")
+        self.check(done == ([no], 64, 0), f"with a full inventory, by a tag: {done}")
+        self.ben.do(f"pick {FIRST}")
+        done = self.told(f"pick {OUTSIDE}")[0], self.count("oak_planks"), self.lying("oak_planks")
+        self.check(done == ([no], 64, 0), f"from the cursor: {done}")
+        self.ben.do(f"pick {FIRST}")
+        self.holds("stone 64")
+        told, has, lies = self.told(f"pick {OUTSIDE}")[0], self.count("oak_planks"), self.lying("oak_planks")
+        self.check(told == [no] and has + lies == 64, f"what has no room is neither lost nor doubled: {told}, {has} and {lies}")
+
+    def picks_up(self):
+        def takes(x, what, item, data):
+            self.server.say("clear Ben")
+            self.stand(x + 5.5)
+            self.server.say(f"summon {what} {x + 5.5} {Y} 5.5 {data}")
+            end = time.monotonic() + (1.5 if x == KEEP else 10)
+            while time.monotonic() < end and not self.count(item):
+                pass
+            there = self.is_so(f"if entity @e[type={what}]")
+            self.server.say(f"kill @e[type={what}]")
+            return self.count(item), there
+
+        stick = "{Item:{id:'minecraft:stick',count:3},PickupDelay:0s}"
+        done = takes(KEEP, "item", "stick", stick), takes(OPEN, "item", "stick", stick)
+        self.check(done == ((0, True), (3, False)), f"deny-item-pickup: {done}")
+        arrow = "{pickup:1b,item:{id:'minecraft:arrow',count:1}}"
+        done = takes(KEEP, "arrow", "arrow", arrow), takes(OPEN, "arrow", "arrow", arrow)
+        self.check(done == ((0, True), (1, False)), f"arrows as well: {done}")
+
+    def uses(self, x, item, line="use main"):
+        self.stand(x + 5.5)
+        self.holds(f"{item} 5")
+        told = self.told(line)[0], self.count(item)
+        self.server.say("kill @e[type=!player]")
+        return told
+
+    def disabled(self):
+        no = refusal("use that")
+        done = [self.uses(x, "wind_charge") for x in (OFF, OPEN)]
+        self.check(done == [([no], 5), ([], 4)], f"disable-completely: {done}")
+        done = [self.uses(x, "firework_rocket", "click main 0 -1 2") for x in (OFF, OPEN)]
+        self.check(done == [([no], 5), ([], 4)], f"a rocket: {done}")
+        for item in ("goat_horn[instrument='minecraft:ponder_goat_horn']", "iron_spear"):
+            done = []
+            for x in (OFF, OPEN):
+                self.stand(x + 5.5)
+                self.holds(item)
+                done.append(self.told("use main")[0])
+            self.check(done == [[no], []], f"{item.split('[')[0]}: {done}")
+        self.server.say(f"setblock {OFF + 5} {Y} 7 chest")
+        self.stand(OFF + 5.5)
+        self.holds("mace")
+        done = self.told("click main 0 0 2")
+        self.check(done == ([], True), f"a click with it still opens a chest: {done}")
+        self.ben.do("close")
+        self.server.say(f"setblock {OFF + 5} {Y} 7 air")
+
+    def hits(self):
+        # With a spear one only jabs, which has no event yet.
+        for item in ("mace", "stick"):
+            done = []
+            for x in (OFF, OPEN):
+                self.stand(x + 5.5)
+                self.holds(item)
+                cow = self.summon(f"cow {x + 5.5} {Y} 7", "NoAI:1b,Tags:[tried]")
+                told = self.told(f"hit {cow}")[0]
+                # Others appear by themselves.
+                done.append((told, self.is_so("if entity @e[tag=tried,nbt={Health:10f}]")))
+                self.server.say("kill @e[tag=tried]")
+            wanted = ([], False) if item == "stick" else ([refusal("use that")], True)
+            self.check(done == [wanted, ([], False)], f"a hit with {item}: {done}")
+
+    def tridents(self):
+        def throws(begin, end):
+            self.stand(begin + 5.5, look="look 0 0")
+            self.holds("trident")
+            told = self.told("use main")[0]
+            time.sleep(0.8)
+            if begin != end:
+                self.stand(end + 5.5, look="look 0 0")
+            told += self.told("release")[0]
+            done = told, self.count("trident"), self.is_so("if entity @e[type=trident]")
+            self.server.say("kill @e[type=trident]")
+            return done
+
+        done = throws(OFF, OFF), throws(OPEN, OPEN)
+        self.check(done == (([refusal("use that")], 1, False), ([], 0, True)), f"a trident: {done}")
+        # The use has ended on the way, so there is nothing to refuse any more.
+        done = throws(OPEN, OFF)
+        self.check(done == ([], 1, False), f"one that was drawn outside: {done}")
+
+    def totems(self):
+        for x, saves in ((OFF, False), (OPEN, True)):
+            self.stand(x + 5.5)
+            self.server.ask("item replace entity Ben weapon.offhand with totem_of_undying", "Replaced")
+            start = len(self.ben.heard)
+            self.server.say("damage Ben 100")
+            self.ben.wait_for("health", start)
+            lives = self.is_so("if entity @a[name=Ben,nbt=!{Health:0f}]")
+            done = lives, self.count("totem_of_undying")
+            self.check(done == (saves, 0 if saves else 1), f"a totem {'saves' if saves else 'does not'}: {done}")
+            if not lives:
+                start = len(self.ben.heard)
+                self.ben.send("respawn")
+                self.ben.wait_for("at", start)
+        self.heal()
+
+    def throws(self):
+        no = refusal("throw that")
+        for item in THROWN:
+            done = [self.uses(x, item) for x in (THROW, OPEN)]
+            self.check(done == [([no], 5), ([], 4)], f"disable-throw: {item}: {done}")
+        self.stand(THROW + 5.5)
+        self.holds("snowball 16")
+        self.fill(1)
+        done = self.told("use main")[0], self.count("snowball"), self.is_so("if entity @e[type=snowball]"), self.lying("snowball")
+        self.check(done == ([no], 16, False, 0), f"with a full inventory: {done}")
+
+    def opened(self, x, block):
+        self.server.say(f"setblock {x + 5} {Y} 7 {block}")
+        self.stand(x + 5.5)
+        done = self.told("click main 0 0 2")
+        self.ben.do("close")
+        return done
+
+    def benches(self):
+        no = refusal("use this workstation"), refusal("open ender chests")
+        done = {block: self.opened(WORK, block) for block in BENCHES}
+        self.check(all(one == ([no[0]], False) for one in done.values()), f"permit-workbenches: {done}")
+        done = {block: self.opened(OPEN, block) for block in BENCHES}
+        self.check(all(one == ([], True) for one in done.values()), f"not elsewhere: {done}")
+        done = [self.opened(WORK, block) for block in ("ender_chest", "chest")]
+        self.check(done == [([], True)] * 2, f"nor ender chests and chests: {done}")
+        self.server.say(f"setblock {WORK + 5} {Y} 7 air")
+
+        def puts(block):
+            self.holds(f"{block} 5")
+            self.stand(WORK + 5.5)
+            told = self.told("against main 0 -1 2 1")[0]
+            there = self.is_so(f"if block {WORK + 5} {Y} 7 {block}")
+            self.server.say(f"setblock {WORK + 5} {Y} 7 air")
+            return told, there, self.count(block)
+
+        done = puts("loom")
+        self.check(done == ([], True, 4), f"they can be placed: {done}")
+        self.reload("extra-flags.permit-workbenches-also-placing = true\nextra-flags.permit-all-includes-enderchest = true\n")
+        done = [puts(block) for block in ("loom", "ender_chest", "chest")]
+        self.check(done == [([PLACE], False, 5)] * 2 + [([], True, 4)], f"unless a setting forbids it: {done}")
+        done = self.opened(WORK, "ender_chest")
+        self.check(done == ([no[1]], False), f"ender chests with their setting: {done}")
+        self.server.say(f"setblock {WORK + 5} {Y} 7 air")
+        self.server.say(f"setblock {OPEN + 5} {Y} 7 air")
+        self.reload()
+
+    def crafts(self):
+        no = refusal("craft in your inventory")
+        for x in (CRAFT, OPEN):
+            self.server.say("clear Ben")
+            self.stand(x + 5.5)
+            self.holds("oak_log 4")
+            self.fill(2)
+            self.ben.do(f"pick {FIRST}")
+            self.ben.do(f"pick {FIELD}")
+            done = [(self.told(line)[0], self.count("oak_log"), self.count("oak_planks")) for line in (f"pick {RESULT}", f"take {RESULT}")]
+            wanted = [([no], 4, 0)] * 2 if x == CRAFT else [([], 3, 4), ([], 0, 16)]
+            self.check(done == wanted, f"inventory-craft with a full inventory: {done}")
+            self.ben.do("close")
+            done = self.count("oak_log"), self.lying("oak_log")
+            self.check(done == (4 if x == CRAFT else 0, 0), f"nothing is lost on closing it: {done}")
+
+    def pearls(self):
+        def stays(go):
+            self.stand(OPEN + 5.5, look="look 0 -90")
+            self.holds("ender_pearl 2")
+            self.ben.do("use main")
+            flies = self.is_so("if entity @e[type=ender_pearl,tag=!other]")
+            go()
+            time.sleep(0.2)
+            there = self.is_so("if entity @e[type=ender_pearl,tag=!other]")
+            self.server.say("kill @e[type=ender_pearl,tag=!other]")
+            # The next one can be thrown a second later.
+            time.sleep(1)
+            return flies, there
+
+        self.server.say(f"summon ender_pearl {OPEN + 8} {Y + 9} 8.5 {{NoGravity:1b,Tags:[other]}}")
+        done = stays(lambda: self.stand(PEARL + 5.5)), stays(lambda: self.stand(OPEN + 12.5))
+        self.check(done == ((True, False), (True, True)), f"chambered-enderpearl: {done}")
+        self.server.ask("rg flag -w world_nether __global__ chambered-enderpearl deny", "is now")
+
+        def travels():
+            start = len(self.ben.heard)
+            self.server.say("execute in the_nether run tp Ben 5.5 140 5.5")
+            self.ben.wait_for("at", start)
+
+        done = stays(travels)
+        self.check(done == (True, False), f"in another world as well: {done}")
+        self.check(self.is_so("if entity @e[type=ender_pearl,tag=other]"), "those of others stay")
+        self.server.ask("rg flag -w world_nether __global__ chambered-enderpearl clear", "is no longer set")
+        start = len(self.ben.heard)
+        self.server.say(f"execute in overworld run tp Ben {OPEN + 5.5} {Y} 5.5")
+        self.ben.wait_for("at", start)
+
+    def typed(self):
+        flag = "rg flag -w world hold"
+        self.server.ask(f"{flag} deny-item-drops stick,no_such,#nothing", "does not know: NO_SUCH, #minecraft:nothing")
+        self.server.ask(f"{flag} disable-throw stick", "needs one or more of these.*EXPERIENCE_BOTTLE")
+        self.server.ask(f"{flag} disable-completely gold_spear", "does not know: GOLD_SPEAR")
+        self.server.ask(f"{flag} disable-completely mace,Iron_Spear", "is now: MACE,IRON_SPEAR")
+        self.server.ask("rg save -w world", "saved|written")
+        text = (self.config.parent / "worlds/world/regions.yml").read_text()
+        self.check("permit-completely" not in text and text.count("disable-completely") == 2, "the old name is written back as the new one")

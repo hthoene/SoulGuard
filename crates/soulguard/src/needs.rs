@@ -4,8 +4,9 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
-    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GLIDE, GODMODE, INVINCIBLE, ITEM_DURABILITY,
-    JOIN_LOCATION, LIGHTNING_DAMAGE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, RECEIVE_CHAT,
+    DENY_ITEM_DROPS, DENY_ITEM_PICKUP, DISABLE_COMPLETELY, DISABLE_THROW, EXP_DROPS, FALL_DAMAGE,
+    Flag, FlagSet, GLIDE, GODMODE, INVENTORY_CRAFT, INVINCIBLE, ITEM_DURABILITY, JOIN_LOCATION,
+    LIGHTNING_DAMAGE, NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, PERMIT_WORKBENCHES, RECEIVE_CHAT,
     RESPAWN_LOCATION, SEND_CHAT, SPAWN,
 };
 use soulguard_core::rule::{chat, movement as passing, weather};
@@ -223,6 +224,15 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Transform => view.asks(Action::Appear(Origin::Nature)),
             Topic::Board => any(|set| set.mobs.block_vehicle_entry),
             Topic::Slimes => any(|set| set.mobs.block_above_ground_slimes),
+            Topic::DropListed => has(DENY_ITEM_DROPS),
+            Topic::PickUpListed => has(DENY_ITEM_PICKUP),
+            Topic::UseDisabled => has(DISABLE_COMPLETELY),
+            Topic::Throw => has(DISABLE_THROW) || has(DISABLE_COMPLETELY),
+            Topic::OpenBench => has(PERMIT_WORKBENCHES),
+            Topic::PlaceBench => {
+                has(PERMIT_WORKBENCHES) && view.settings.extra_flags.permit_workbenches_also_placing
+            }
+            Topic::CraftInHand => has(INVENTORY_CRAFT),
             Topic::Blacklist(on) => view.blacklists_ask(on),
         },
     }
@@ -262,7 +272,7 @@ mod tests {
 
     /// Two that any region wakes, two more that a closed world wakes, and others that only a flag
     /// wakes.
-    const SOME: [Need; 36] = [
+    const SOME: [Need; 43] = [
         Need::Shared(handler::Topic::Break),
         Need::Shared(handler::Topic::Place),
         Need::Shared(handler::Topic::PickUp),
@@ -299,6 +309,13 @@ mod tests {
         Need::Own(Topic::Rope),
         Need::Own(Topic::Frameless),
         Need::Own(Topic::Halt),
+        Need::Own(Topic::DropListed),
+        Need::Own(Topic::PickUpListed),
+        Need::Own(Topic::UseDisabled),
+        Need::Own(Topic::Throw),
+        Need::Own(Topic::OpenBench),
+        Need::Own(Topic::PlaceBench),
+        Need::Own(Topic::CraftInHand),
     ];
 
     fn wanted(view: &View) -> Vec<Need> {
@@ -360,6 +377,16 @@ mod tests {
         }
         let all = "Step Teleport Ride Moved Arrive";
         assert_eq!(wanted_with("player-count-limit", "5"), all);
+        assert_eq!(wanted_with("deny-item-drops", "stick"), "DropListed");
+        assert_eq!(wanted_with("deny-item-pickup", "stick"), "PickUpListed");
+        assert_eq!(wanted_with("disable-throw", "egg"), "Throw");
+        assert_eq!(
+            wanted_with("disable-completely", "mace"),
+            more("UseDisabled Throw")
+        );
+        assert_eq!(wanted_with("permit-workbenches", "all"), "OpenBench");
+        assert_eq!(wanted_with("inventory-craft", "deny"), "CraftInHand");
+        assert_eq!(wanted_with("chambered-enderpearl", "deny"), follows);
         // Switched off by default.
         assert_eq!(wanted_with("console-command-repeat", "5 say a"), "");
     }

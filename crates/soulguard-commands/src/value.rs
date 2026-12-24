@@ -3,7 +3,7 @@
 use soulguard_core::flag::{Default, Entries, Flag, Group, Kind, Value, Wrong};
 use soulguard_core::region::Region;
 use soulguard_core::set::{RegionNo, RegionSet};
-use soulguard_core::types::CATEGORIES;
+use soulguard_core::types::{BENCH_WORDS, CATEGORIES, DISABLED, THROWN};
 use soulguard_core::view::World;
 use soulkit::message::Message;
 
@@ -21,6 +21,9 @@ pub fn offered(kind: Kind) -> &'static [&'static str] {
         Kind::Weather => &["clear", "rain"],
         Kind::Place => &["here"],
         Kind::List(Entries::Mobs) => &CATEGORIES,
+        Kind::List(Entries::Disabled) => &DISABLED,
+        Kind::List(Entries::Thrown) => &THROWN,
+        Kind::List(Entries::Benches) => &BENCH_WORDS,
         Kind::Glide => &["allow", "deny", "force"],
         Kind::Whole
         | Kind::Decimal
@@ -72,8 +75,12 @@ fn expected(flag: Flag, kind: Kind) -> Message {
         }
         Kind::List(Entries::Sounds) => "region.value.sounds",
         Kind::List(Entries::Blocks) => "region.value.blocks",
+        Kind::List(Entries::Items) => "region.value.items",
         Kind::List(Entries::Mobs) => {
             return Message::new("region.value.mobs").arg(CATEGORIES.join(", "));
+        }
+        Kind::List(Entries::Disabled | Entries::Thrown | Entries::Benches) => {
+            return Message::new("region.value.words").arg(offered(kind).join(", "));
         }
         Kind::List(Entries::Effects) => "region.value.effects",
         Kind::List(Entries::EffectNames) => "region.value.effect-names",

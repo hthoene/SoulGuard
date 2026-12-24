@@ -39,22 +39,20 @@ const NAMES: &[(&str, &str)] = &[
         "allow-block-break.waterlogged-material-check",
         "extra-flags.waterlogged-check",
     ),
+    (
+        "permit-workbenches.permit-workbench-block-placement-too",
+        "extra-flags.permit-workbenches-also-placing",
+    ),
+    (
+        "permit-workbenches.permit-all-includes-enderchest",
+        "extra-flags.permit-all-includes-enderchest",
+    ),
 ];
 
 /// Settings that do not exist here: the name, the value nobody has to know about, and the reason.
 const OTHERS: &[(&str, &str, &str)] = &[
     (
         "all-flags-control.papi-placeholders",
-        "false",
-        "import.why.later",
-    ),
-    (
-        "permit-workbenches.permit-workbench-block-placement-too",
-        "false",
-        "import.why.later",
-    ),
-    (
-        "permit-workbenches.permit-all-includes-enderchest",
         "false",
         "import.why.later",
     ),

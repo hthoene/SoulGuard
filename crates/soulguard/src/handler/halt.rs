@@ -13,7 +13,7 @@ use soulkit_server::sdk::abi::events::spawn_reason;
 use soulkit_server::sdk::event::{
     BlockDestroy, BlockFluidFlow, BlockPhysics, EntitiesLoad, EntitySpawn, Event as _,
 };
-use soulkit_server::sdk::{Ctx, Key, Owner, Result, Uuid, Vec3, raw, scheduler, warn};
+use soulkit_server::sdk::{Ctx, Key, Owner, Result, Uuid, Vec3, WorldHandle, raw, scheduler, warn};
 
 use super::blocks::survives;
 use super::{Handlers, Topic};
@@ -86,8 +86,8 @@ fn remove(ctx: &Ctx<'_>, known: &Known, all: &[(Uuid, u32)]) -> usize {
     removed.count()
 }
 
-/// Everything in a world.
-fn everything(ctx: &Ctx<'_>, world: soulkit_server::sdk::WorldHandle) -> Result<Vec<(Uuid, u32)>> {
+/// Everything in a world, or everything of one type; 0 for any.
+pub fn everything(ctx: &Ctx<'_>, world: WorldHandle, kind: u32) -> Result<Vec<(Uuid, u32)>> {
     let nobody = EntityInfo {
         uuid: Uuid::NIL,
         pos: Vec3 {
@@ -101,7 +101,7 @@ fn everything(ctx: &Ctx<'_>, world: soulkit_server::sdk::WorldHandle) -> Result<
     };
     let mut found = vec![nobody; 1024];
     loop {
-        let count = raw::entities::all_into(ctx, world, 0, &mut found)? as usize;
+        let count = raw::entities::all_into(ctx, world, kind, &mut found)? as usize;
         if count <= found.len() {
             let found = found.iter().take(count);
             return Ok(found.map(|one| (one.uuid, one.kind)).collect());
@@ -148,7 +148,7 @@ impl Around {
             let (name, world) = (Arc::clone(&world.name), handle(world.key));
             let (cleared, known) = (Arc::clone(&cleared), self.known.clone());
             scheduler::run_on(Owner::World(world), 0, move |ctx| {
-                match everything(ctx, world) {
+                match everything(ctx, world, 0) {
                     Ok(all) => {
                         let count = remove(ctx, &known, &all);
                         let counts = cleared.counts.lock();

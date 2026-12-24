@@ -1,5 +1,5 @@
-//! What extra flags do to players on the way and inside: commands that run, teleports, sounds and
-//! commands that repeat.
+//! What extra flags do to players on the way and inside: commands that run, teleports, ender pearls
+//! that vanish, sounds and commands that repeat.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -14,16 +14,20 @@ use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 use soulkit_protect_server::Follows as _;
 use soulkit_protect_server::movement::{Cause, Place, Step, Way};
+use soulkit_server::sdk::nbt::Compound;
 use soulkit_server::sdk::scheduler::{TaskId, every, run_on};
 use soulkit_server::sdk::{
-    Ctx, Location, Owner, Player, Result, Sender, Uuid, Vec3, debug, error, run_console,
+    Ctx, Key, Location, Owner, Player, Result, Sender, Uuid, Vec3, WorldHandle, debug, error, raw,
+    run_console,
 };
 use soulkit_server::{by_target, worlds};
 
 use crate::around;
+use crate::handler::halt::everything;
 use crate::movement::Movement;
 use crate::worlds::{Worlds, handle, key};
 
+const PEARL: &str = "minecraft:ender_pearl";
 /// So many places without a world are named on the console.
 const NAMED: usize = 1000;
 
@@ -197,6 +201,23 @@ impl Movement {
         }
     }
 
+    /// Removes the ender pearls the player has thrown, in all worlds. Those of an earlier time
+    /// online are there again, too, so nothing is kept about them.
+    pub(crate) fn take_pearls(&self, ctx: &Ctx<'_>, player: u128, at: &At<'_>) {
+        remove_pearls(ctx, handle(at.world.key), player);
+        let view = self.bypass.worlds.view();
+        for world in view.worlds().filter(|world| world.key != at.world.key) {
+            let world = handle(world.key);
+            let started = run_on(Owner::World(world), 0, move |ctx| {
+                remove_pearls(ctx, world, player);
+                Ok(())
+            });
+            if let Err(error) = started {
+                debug!("ender pearls in another world stay: {error}");
+            }
+        }
+    }
+
     /// Teleports the player in the next tick, behind everything else that comes of this step.
     fn send_on(&self, player: u128, to: Location) {
         let (of, uuid) = (self.clone(), Uuid::from_u128(player));
@@ -317,6 +338,26 @@ impl Movement {
         }
         for (_, line) in due.iter().filter_map(|entry| repeat(entry)) {
             run(&passing::fill(line, online.name(), player));
+        }
+    }
+}
+
+/// Removes the ender pearls of a player from a world.
+fn remove_pearls(ctx: &Ctx<'_>, world: WorldHandle, player: u128) {
+    let is_own = |pearl| {
+        let data = raw::entities::nbt_bytes(ctx, pearl).ok()?;
+        let data = Compound::from_bytes(&data).ok()?;
+        Some(data.get("Owner")?.as_uuid()?.to_u128() == player)
+    };
+    let pearls = Key::of(PEARL).and_then(|kind| everything(ctx, world, kind.raw()));
+    let pearls = pearls.unwrap_or_else(|error| {
+        debug!("ender pearls stay: {error}");
+        Vec::new()
+    });
+    for (pearl, _) in pearls {
+        if is_own(pearl) == Some(true) {
+            // Fails only for one that is gone already.
+            let _ = ctx.entity(pearl).remove();
         }
     }
 }
