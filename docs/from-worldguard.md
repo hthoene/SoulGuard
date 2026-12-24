@@ -112,5 +112,5 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 | Build permissions, `worldguard.build.…` | the same |
 | `/locate` | waits for Soulshale: a compass for a single player |
 | `/stoplag` | planned later. `/stopfire` is there |
-| Flags of the add-on Extra Flags | planned with a design of our own; they stay in the file |
+| Flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then |
 | Some flags and settings that wait for Soulshale | [known gaps](stricter.md#known-gaps). You can set them already; the console and `/rg flag` say that they do nothing yet |
