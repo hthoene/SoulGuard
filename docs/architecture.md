@@ -956,7 +956,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of living mounts | movement events in Soulshale |
 | **L6** Dragon and exit portal | events in Soulshale |
 | **L7** Table of functions and flags of other plugins | SoulPlots or the first plugin that asks |
-| **L8** Popular extra flags | a specification of its own |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a first; L8f comes after L2, L8g after L1b, L8i after `may_area`; L8j waits for Soulshale |
 | **L9** `/stoplag`, `/locate`, `vine-like-rope-ladders`, `allow-portal-anywhere` | a call for the compass of one player, for `/locate` |
 
 ### 10.6 Dependencies
