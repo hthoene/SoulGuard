@@ -44,7 +44,7 @@ pub(crate) mod yaml;
 #[cfg(test)]
 mod tests;
 
-pub use belongs::{IDENTITY, OTHERS, Settled, has_aside, settle, take_back};
+pub use belongs::{IDENTITY, OTHERS, Settled, bring, copy, has_aside, part, settle, take_back};
 pub use file::{BACKUPS, REGIONS, RegionFile, Saved};
 pub use former::{TakenOver, take_over};
 pub use known::begun;

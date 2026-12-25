@@ -32,7 +32,7 @@ use crate::needs::Handlers;
 use crate::passing::Passing;
 use crate::permits::{self, Gate, Permits};
 use crate::wand;
-use crate::worlds::Worlds;
+use crate::worlds::{Worlds, listen_to_soulworlds};
 use crate::{deeds, foreign, nodes, why};
 
 /// Below the plugin's folder: the earlier game modes of players a region has given another one.
@@ -181,6 +181,7 @@ impl ConcurrentPlugin for SoulGuard {
         placeholders::register(bypass.clone())?;
         let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
         listen(load)?;
+        listen_to_soulworlds(load)?;
         Ok(Self {
             kit,
             worlds,

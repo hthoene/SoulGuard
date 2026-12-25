@@ -4,7 +4,9 @@
 //! world whose regions are not read yet, or cannot be read, is closed: everything regions could
 //! forbid is refused there.
 
-use std::collections::BTreeMap;
+mod followed;
+
+use std::collections::{BTreeMap, VecDeque};
 use std::convert::Infallible;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,6 +45,9 @@ use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
 use crate::source::Server;
+
+use followed::Followed;
+pub use followed::listen as listen_to_soulworlds;
 
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
@@ -99,6 +104,10 @@ struct Shared {
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     /// What the folder of an extra world was called by earlier versions, by its name.
     former: Mutex<BTreeMap<Arc<str>, String>>,
+    /// What SoulWorlds has done and regions have not followed yet, the oldest first.
+    followed: Mutex<VecDeque<Followed>>,
+    /// Locked as long as they follow one of these.
+    following: Mutex<()>,
     texts: OnceLock<Arc<Texts>>,
     /// Knows which types lists name.
     known: Known,
@@ -275,6 +284,8 @@ impl Worlds {
             identities: Mutex::default(),
             files: Mutex::default(),
             former: Mutex::default(),
+            followed: Mutex::default(),
+            following: Mutex::default(),
             texts: OnceLock::new(),
             known,
             running,
