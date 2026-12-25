@@ -371,7 +371,7 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
 | **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
 | **X7 Quitting while dead** | Up to beta.38 the file of a player kept what an earlier death chose, and it counted for whoever quit while they were dead and came back. | `keep-inventory`, `keep-exp` | Fixed in beta.39; `scripts/trial_dying.py` tries it. |
-| **X8 Hiding whom another plugin hides from everybody** | A plugin can hide a player from everybody with `VISIBLE_BY_DEFAULT`. What others say about the same player meanwhile is not kept. | `hide-players` | Whoever enters while hidden that way and is shown again inside is seen until they leave and come back. Nobody is uncovered whom that plugin still hides. |
+| **X8 Hiding whom another plugin hides from everybody** | A plugin can hide a player from everybody with `VISIBLE_BY_DEFAULT`. When it changes that, the server forgets what all plugins have said about the player, and what they say while it is so is not kept either. | `hide-players` | Whoever is shown again that way inside is seen until they leave and come back. Nobody is uncovered whom that plugin still hides. |
 
 None of them blocks a package.
 
