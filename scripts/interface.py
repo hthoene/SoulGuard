@@ -276,7 +276,7 @@ def player(server):
     start = len(server.lines)
     guest.go(33, 71, 1)
     # A sandbox lets nobody in twice.
-    there = "soulguard: the plugin is running already" if server.ours_wasm else r"\[room-004\]"
+    there = "soulguard: the plugin is busy with the call this one comes from" if server.ours_wasm else r"\[room-004\]"
     server.expect("a step into a region", rf'rent hears: into \["room-004"\], out of \[\], now in .*{there}', start)
     start = len(server.lines)
     server.try_it("a room is shut", "rent shut room-006", "Shut: nobody comes into room-006")

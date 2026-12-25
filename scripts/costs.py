@@ -6,7 +6,7 @@ regions and the handlers rest, then there are 50,000 regions, up to four at each
 machines, whose borders lie across them. The difference is everything: SoulGuard, the calls it
 makes, and what the server does to tell it. CLOCK=1 measures the time of the processor instead,
 without valgrind and in many short turns. The WASM build is always measured that way: under valgrind
-the WebAssembly layer 0.1.4 crashes in the first call that takes long.
+WebAssembly layers up to 0.1.4 crash in the first call that takes long.
 """
 
 import os

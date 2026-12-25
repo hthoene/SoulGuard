@@ -4,7 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
-- **Needs a Soulshale newer than 0.1.0-beta.39.** On beta.39 this version does not start. The WASM build waits for a WebAssembly layer for it.
+- **Needs a Soulshale newer than 0.1.0-beta.39.** On beta.39 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.4, too.
 - **`entry` and `exit` hold for riders** of horses, camels, pigs, striders, nautiluses and happy ghasts as well, and for everybody in a boat, not only for whoever steers it. Greetings, healing, game mode and the like begin while riding. Who may not go on gets off, but not over more than three blocks of air: there the mount just stops.
 - The push of explosions, wind charges and maces no longer moves players and animals whoever caused it may not hurt.
 - **Spears** no longer push anybody or throw them off their mount where the player may not hurt them, and `disable-completely` refuses the jab of a spear as well, with the leap of its enchantment.
@@ -16,6 +16,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - Members put out their own fire in a cauldron of their region.
 - **Tags of data packs follow `/reload`,** in lists of flags and in blacklists, without `/soulguard reload` or a restart. The console names a tag that is gone once.
 - Fire charges from a dispenser outside no longer hit what is inside.
+- The WASM build fills in placeholders without a player as well, such as `%soulguard_players_in_region_<region>%`.
 
 ## 0.2.0
 

@@ -38,7 +38,8 @@ def melon(t, inside):
     stem = ["setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ melon_stem[age=7]", "setblock ~-2 ~ ~ stone",
             "setblock ~-1 ~ ~-1 stone", "setblock ~-1 ~ ~1 stone"]
     ticks(t, 1000)
-    t.both("a melon grows over the border", ["if block ~ ~ ~ melon"], stem, inside=inside, wait=20)
+    grown = "if block ~ ~ ~ melon"
+    t.both("a melon grows over the border", [grown], stem, lambda stage: t.sprint(stage, 400, grown), inside=inside)
     ticks(t, 0)
 
 

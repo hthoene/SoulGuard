@@ -307,6 +307,15 @@ class Trial:
         self.note(what, is_inside, is_open, inside, is_right, note + why)
         return is_right
 
+    def sprint(self, stage, ticks, condition):
+        """Lets time pass fast until something has happened that depends on chance, a few times at most."""
+        for _ in range(4):
+            start = len(self.server.lines)
+            self.server.ask(f"tick sprint {ticks}", "[Ss]print")
+            self.server.wait_for("Sprint completed", 60, start)
+            if stage.is_so(condition):
+                break
+
     def seen(self, player, id):
         """The number a being has for a player."""
         end = time.monotonic() + 5

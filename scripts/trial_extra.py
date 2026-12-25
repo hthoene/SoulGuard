@@ -590,11 +590,9 @@ class Doors(Ways):
     def rides(self, x):
         """Whether Ben gets in with a boat."""
         self.out(x - 3.5)
-        # Until then others can come into view.
-        time.sleep(0.4)
-        start = len(self.ben.heard)
-        self.server.ask(f"summon oak_boat {x - 1.5} {Y} 5.5", "Summoned")
-        self.ben.do(f"touch main {self.ben.wait_for('being', start).split()[0]}")
+        summon = f"summon oak_boat {x - 1.5} {Y} 5.5"
+        self.server.ask(summon, "Summoned")
+        self.ben.do(f"touch main {self.ben.sees(f'positioned {x - 1.5} {Y} 5.5', [summon])}")
         does_ride = self.is_so("as Ben on vehicle if entity @s[type=oak_boat]")
         for step in range(1, 11):
             self.ben.do(f"drive {x - 1.5 + step * 0.4} {Y} 5.5")

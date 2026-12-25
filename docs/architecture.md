@@ -734,7 +734,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer 0.1.4 (`7a619c4b3`, comes with beta.39) |
+| | WASM layer after 0.1.4 (`f3a8e59`, for Soulshale `97f726290`) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -742,6 +742,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
 | Falling blocks through a portal | as native, since the interface has the `uid` of a world |
 | Host keys | work: PLAYER_LOGIN names the address (N3) |
+| The End's exit portal | not heard yet: the server tells only plugins that asked for events 1.77 themselves, and for a WASM plugin the layer asks. Until then `mobs.block-enderdragon-portal-creation` does nothing in this build |
 | Tables of functions | not there; that is why 7.2 avoids them |
 | Reading 50,000 regions | 2 seconds of the 10 that `load` may take. A file of 16 MB with owners, members and two flags each needs 58 MiB, 94 MiB after reading it again; 128 MiB are requested. For more regions an admin raises `memory` below `[limits.soulguard]` in `permissions.toml` **[measured, trial build]** |
 | **A crash** | the layer starts the plugin again after 10 seconds, a minute and five minutes, after the fourth crash not at all, and keeps the events in `cancel-on-crash` cancelled until it runs |
@@ -753,7 +754,7 @@ Both from the same code, the shared protection included; the only difference is 
 | `commands.watch` | `blocked-cmds`, `allowed-cmds`, `security.block-in-game-op-command`; suggestions off the tick | the plugin sees every command, also passwords in them |
 | `commands.run`, `commands.console` | `command-on-entry`, `command-on-exit`; the flags `console-command-…` | the plugin acts with the rights of a player or of the console |
 | `server.access` | `security.deop-everyone-on-join` | the plugin could make operators, too |
-| `services.provide` | the protection contract and placeholders (7.3), so SoulEdit does not see regions without it; the console hears it with the first region. A placeholder without a player never reaches a WASM plugin | the plugin answers for the whole server |
+| `services.provide` | the protection contract and placeholders (7.3), so SoulEdit does not see regions without it; the console hears it with the first region. | the plugin answers for the whole server |
 
 **What stays refused after a crash.** `cancel-on-crash` in `package/wasm-plugin.toml` follows from all shared and own handlers: `Handlers` takes them in and can list them instead, `crash.rs` says for each topic whether it belongs there, and its test fails if the manifest differs. `scripts/lint_protect.py` reports a handler that does not go through `Handlers`. `server.py crash` tries it on a server.
 

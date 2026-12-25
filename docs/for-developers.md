@@ -226,4 +226,4 @@ SoulGuard's WASM build answers `services::may` and placeholders only with the gr
 soulguard = ["services.provide", "commands.watch"]
 ```
 
-Without it SoulGuard protects as before, but nobody who asks gets its answer, SoulEdit included, and the console says so. Placeholders without a player are not answered by this build.
+Without it SoulGuard protects as before, but nobody who asks gets its answer, SoulEdit included, and the console says so.

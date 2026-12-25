@@ -139,10 +139,10 @@ def carrying(t, inside):
     def golem(stage):
         stage.summon("copper_golem", -2, 0, 2)
         # It takes its time between two chests.
-        t.server.ask("tick sprint 2400", "[Ss]print")
-        t.server.wait_for("Sprint completed", 60, len(t.server.lines) - 2)
+        t.sprint(stage, 2400, out)
 
-    t.both("a copper golem carries a diamond out", ["if data block ~-4 ~ ~ Items[0]"], before, golem, inside=inside, wait=5)
+    out = "if data block ~-4 ~ ~ Items[0]"
+    t.both("a copper golem carries a diamond out", [out], before, golem, inside=inside)
 
 
 @case(36)

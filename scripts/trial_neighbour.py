@@ -148,9 +148,7 @@ class Trial:
     def placeholders(self):
         self.ben.go(12.5, Y, Z)
         text = "%soulguard_region%|%soulguard_can_build%|%soulguard_flag_greeting%|%soulguard_owners%|%soulguard_colour%"
-        # The WASM layer does not ask a plugin for a placeholder without a player.
-        nothing = text if self.wasm else "||||%soulguard_colour%"
-        for who, expected in (("Ben", "home|false|Hi|anna|%soulguard_colour%"), ("nobody", nothing)):
+        for who, expected in (("Ben", "home|false|Hi|anna|%soulguard_colour%"), ("nobody", "||||%soulguard_colour%")):
             found = self.ask(f"read {who} {text}")
             self.check(found == expected, f"{who} reads {found}")
         self.anna.go(5.5, Y, Z)
