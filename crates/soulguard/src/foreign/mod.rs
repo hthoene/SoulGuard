@@ -5,6 +5,7 @@ mod ask;
 mod change;
 mod flags;
 mod list;
+mod page;
 mod saved;
 #[cfg(test)]
 mod tests;
@@ -24,19 +25,23 @@ use soulkit_server::sdk::calls::PluginKind;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::worlds;
 
+use crate::bypass::Bypass;
 use crate::changers::Changer;
 use crate::plugin::SoulGuard;
 use crate::worlds::{Unchanged, Worlds, key};
 use change::{Reader, Stopped};
+pub use page::REGIONS_PAGE;
+use page::Server;
 pub use values::Field;
 use values::Values;
 
 /// Offers the functions and listens for plugins that add flags, which are the answer. Belongs into
-/// `load`.
+/// `load`. `who` knows the worlds and what players may do.
 pub fn register(
     load: &mut Load<SoulGuard, Concurrent>,
-    worlds: &Worlds,
+    who: &Bypass,
 ) -> Result<Extensions<api::NewFlags>> {
+    let worlds = &who.worlds;
     let asked = worlds.clone();
     let gate = Gate::new(
         move || asked.settings(),
@@ -80,6 +85,13 @@ pub fn register(
             saved::are_saved(now, plugin.worlds.written(&world.name), &asked.regions)
         })
         .register()?;
+    let pages = page::pages(Server(who.clone()));
+    pages.offer(load, &gate)?;
+    let named = worlds.clone();
+    worlds.changers().show_with(pages, move |world, region| {
+        let id = named.with(world, |world| named.id(&world.name)).flatten()?;
+        Some(page::name(&id, region))
+    });
     flags::listen(load, worlds, &gate)
 }
 

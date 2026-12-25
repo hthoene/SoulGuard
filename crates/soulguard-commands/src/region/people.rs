@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use soulguard_core::decide::{Acting, Identity as _};
+use soulguard_core::decide::{Acting, Identity};
 use soulguard_core::region::{MAX_PEOPLE, People, Person, Region, RegionId};
 use soulguard_core::set::RegionSet;
 use soulguard_core::view::World;
@@ -186,7 +186,7 @@ pub fn advice(
 }
 
 /// How many regions somebody can own who becomes an owner, with `strict.limit-added-owners`.
-struct Limit<'a> {
+pub struct Limit<'a> {
     person: &'a Person,
     name: &'a str,
     known: Asked,
@@ -195,20 +195,19 @@ struct Limit<'a> {
 
 impl<'a> Limit<'a> {
     /// `None` for groups, which have no limit.
-    fn of(
-        caller: &dyn Caller<SoulGuard>,
+    pub fn of(
+        identity: &dyn Identity,
         world: &World,
         person: &'a Person,
         name: &'a str,
     ) -> Option<Self> {
-        let server = &caller.own().server;
         let uuid = match person {
             Person::Player(uuid) => Some(*uuid),
             Person::Name(_) => None,
             Person::Group(_) => return None,
         };
         // The groups of somebody of whom only the name is known are not known either.
-        let is_in = |group: &str| uuid.is_some_and(|uuid| server.is_in_group(uuid, group));
+        let is_in = |group: &str| uuid.is_some_and(|uuid| identity.is_in_group(uuid, group));
         let is_named = |other: &str| other == name.to_lowercase();
         let most = world.settings.regions.max_region_count(is_in);
         Some(Self {
@@ -220,7 +219,7 @@ impl<'a> Limit<'a> {
     }
 
     /// Refuses somebody who is not one of the owners yet and has no region left.
-    fn check(&self, regions: &RegionSet, owners: &People) -> Result<(), Message> {
+    pub fn check(&self, regions: &RegionSet, owners: &People) -> Result<(), Message> {
         let (uuid, is_owner) = match self.person {
             Person::Player(uuid) => (*uuid, owners.has_player(*uuid)),
             // Nobody has this UUID, so the name alone counts.
@@ -255,7 +254,7 @@ pub fn put_in(call: &Call<'_>, role: Role, given: Given) -> Answer {
             && !access::holds(caller, UNLIMITED);
         let limits = meant.iter().filter(|_| is_limited);
         let limits: Vec<_> = limits
-            .filter_map(|(person, name)| Limit::of(caller, world, person, name))
+            .filter_map(|(person, name)| Limit::of(&*caller.own().server, world, person, name))
             .collect();
         caller.own().change(key, |regions| {
             let number = find_or_global(regions, &id)?;

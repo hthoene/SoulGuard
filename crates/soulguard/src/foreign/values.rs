@@ -29,6 +29,23 @@ pub enum Field {
     Group(Flag),
 }
 
+impl Field {
+    /// The values on the page of a region that are others when this one is.
+    pub fn paths(self) -> Vec<String> {
+        let own = |path: &str| vec![path.to_owned()];
+        match self {
+            Self::Area => ["area", "size"].map(str::to_owned).into(),
+            Self::Priority => own("priority"),
+            Self::Parent => own("parent"),
+            Self::Owners => own("owners"),
+            Self::Members => own("members"),
+            Self::Flags | Self::Groups => Vec::new(),
+            Self::Flag(flag) => vec![format!("flags.{flag}"), "flag-count".to_owned()],
+            Self::Group(flag) => vec![format!("groups.{flag}")],
+        }
+    }
+}
+
 /// What every region has.
 pub const PARTS: [(&str, Field, Part); 7] = [
     ("area", Field::Area, Part::Area),

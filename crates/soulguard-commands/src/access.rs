@@ -113,15 +113,25 @@ pub fn may(
     id: &RegionId,
     standing: impl FnOnce() -> Standing,
 ) -> bool {
-    if holds(caller, node) {
+    may_by(&|node| holds(caller, node), node, id, standing)
+}
+
+/// The same for whoever `holds` tells the permissions of.
+pub fn may_by(
+    holds: &dyn Fn(&str) -> bool,
+    node: &str,
+    id: &RegionId,
+    standing: impl FnOnce() -> Standing,
+) -> bool {
+    if holds(node) {
         return true;
     }
     let id = id.as_str().to_ascii_lowercase();
-    if holds(caller, &format!("{node}.{id}")) {
+    if holds(&format!("{node}.{id}")) {
         return true;
     }
     let standing = standing();
-    let through = |standing| holds(caller, &format!("{node}.{standing}.{id}"));
+    let through = |standing| holds(&format!("{node}.{standing}.{id}"));
     standing == Standing::Owner && through("own")
         || standing >= Standing::Member && through("member")
 }

@@ -94,7 +94,7 @@ impl ConcurrentPlugin for SoulGuard {
             worlds: worlds.clone(),
             known: known.clone(),
             bypass: bypass.clone(),
-            flags: foreign::register(load, &worlds)?,
+            flags: foreign::register(load, &bypass)?,
             sender: Sender::Console,
         };
         let permits = Permits::new(worlds.clone(), known.clone(), gate);

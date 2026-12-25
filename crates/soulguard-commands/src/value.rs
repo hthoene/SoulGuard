@@ -85,7 +85,7 @@ pub fn given<'t>(
 }
 
 /// The world in front of a place, and the place: only an extra flag can lead to another world.
-fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
+pub fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
     if flag.kind() != Kind::Place || !flag.is_extra() {
         return None;
     }

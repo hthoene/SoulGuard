@@ -30,6 +30,7 @@ use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
 use soulkit_protect_server::Contract;
 use soulkit_server::api::Tell;
+use soulkit_server::panel::Asker;
 use soulkit_server::sdk::{
     self, Ctx, Result, World as ServerWorld, WorldHandle, error, raw, scheduler,
 };
@@ -196,6 +197,17 @@ impl Switched {
         }
         world.is_open = !is_on;
     }
+}
+
+/// Other regions for a world.
+#[derive(Clone, Debug)]
+pub struct Exchange {
+    /// The world.
+    pub world: WorldKey,
+    /// Those it has.
+    pub old: RegionSet,
+    /// Those that take their place.
+    pub new: RegionSet,
 }
 
 /// Why regions that were read are not taken over.
@@ -552,6 +564,45 @@ impl Worlds {
         self.shared.changers.changed(world, &old, &new, who);
         self.shared.events.changed(world, &old, &new, who.plugin());
         Ok(())
+    }
+
+    /// Exchanges the regions of several worlds, all or none. `false`, and nothing changes, if one of
+    /// them has others by now or none any more: then whoever wants it looks again.
+    pub fn exchange(&self, who: &Asker, all: &[Exchange]) -> bool {
+        let done = self.shared.state.change(&self.shared.handlers, |view| {
+            let mut next = view.clone();
+            for one in all {
+                let world = next.world_mut(one.world).ok_or(())?;
+                let is_there = world.is_open && world.settings.regions.enable;
+                if !is_there || !world.regions.is_same(&one.old) {
+                    return Err(());
+                }
+                world.regions = one.new.clone();
+            }
+            Ok((next, ()))
+        });
+        if done.is_err() {
+            return false;
+        }
+        self.saving.ask();
+        for one in all {
+            let (world, old, new) = (one.world, &one.old, &one.new);
+            let changers = &self.shared.changers;
+            changers.changed(world, old, new, Changer::Page(who));
+            let events = &self.shared.events;
+            events.changed(world, old, new, Some(&who.plugin));
+        }
+        true
+    }
+
+    /// What writes regions.
+    pub const fn saving(&self) -> &Soon {
+        &self.saving
+    }
+
+    /// The id of the world with this name.
+    pub fn id(&self, name: &str) -> Option<String> {
+        lock(&self.shared.ids).get(name).cloned()
     }
 
     /// Who has changed regions lately.

@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **The regions as a page of SoulPanel,** as a draft: all worlds in one table with search, and of each region flags, owners, members, priority and parent. Whoever changes something there needs the permissions of the commands and has to be in the game. If somebody else was faster, both values are shown, and a `regions.yml` that was edited by hand is left alone. The section `[api]` says which plugins may ask for it.
 - **Regions belong to a world, not to its name.** After deleting a world and making one with the same name, the new one had the regions of the old one. Now it begins without any, and the old regions are put aside in `worlds/<world>/other-worlds/`. Once the old world is back, so are they. Nothing is deleted. The console says what was put aside.
 - **`/rg takeback`** brings regions back that were put aside although it is the same world, such as after a move in which the world has lost its identity. It needs the permission `soulguard.region.takeback`.
 - Nothing has to be converted: the regions so far belong to the worlds that are there at the first start.

@@ -10,6 +10,7 @@ use crate::{Command, Group, SoulGuard};
 mod area;
 pub(crate) mod kind;
 mod people;
+pub mod rights;
 mod wand;
 
 soulkit::area! {

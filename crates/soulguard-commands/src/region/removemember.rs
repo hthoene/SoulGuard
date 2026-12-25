@@ -11,7 +11,7 @@ use super::kind::{Known, Somebody, Typed, World};
 use super::people::{self, Given, Named, Role};
 use crate::{Command, SoulGuard};
 
-const NODE: &str = "soulguard.region.removemember";
+pub const NODE: &str = "soulguard.region.removemember";
 
 arguments! {
     struct Input for SoulGuard {

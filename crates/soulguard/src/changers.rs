@@ -1,4 +1,8 @@
-//! Who has changed which value of a region, for plugins that ask for versions. Rests until one does.
+//! Who has changed which value of a region, for plugins that ask for versions and for a panel. Rests
+//! until one does.
+
+use std::fmt;
+use std::sync::{Arc, OnceLock};
 
 use soulguard_core::flag::FlagSet;
 use soulguard_core::region::{Region, RegionId};
@@ -6,12 +10,17 @@ use soulguard_core::set::{Change, RegionNo, RegionSet};
 use soulguard_core::view::WorldKey;
 use soulkit::command::Sender;
 use soulkit_api::By;
+use soulkit_api::panel::News;
 use soulkit_server::api::{self, by};
+use soulkit_server::panel::{Asker, Pages};
 
-use crate::foreign::Field;
+use crate::foreign::{Field, REGIONS_PAGE};
 
 /// So many regions of one change are looked at.
 const MOST: usize = 1000;
+
+/// So many of them are told one by one to whoever shows a page.
+const MOST_TOLD: usize = 100;
 
 /// Somebody who changes regions.
 #[derive(Clone, Copy, Debug)]
@@ -20,15 +29,18 @@ pub enum Changer<'a> {
     Plugin(&'a str),
     /// Somebody with a command.
     Sender(Sender),
+    /// Somebody on a page of a panel, which tells about it itself.
+    Page(&'a Asker),
     /// Somebody who has edited the file.
     File,
 }
 
 impl<'a> Changer<'a> {
     /// The plugin, if it is one.
-    pub const fn plugin(self) -> Option<&'a str> {
+    pub fn plugin(self) -> Option<&'a str> {
         match self {
             Self::Plugin(plugin) => Some(plugin),
+            Self::Page(asker) => Some(&asker.plugin),
             Self::Sender(_) | Self::File => None,
         }
     }
@@ -37,6 +49,7 @@ impl<'a> Changer<'a> {
         match self {
             Self::Plugin(plugin) => By::plugin(plugin),
             Self::Sender(sender) => by(sender),
+            Self::Page(asker) => asker.by(),
             Self::File => By::file(),
         }
     }
@@ -48,6 +61,8 @@ struct Touched {
     world: WorldKey,
     id: RegionId,
     fields: Vec<Field>,
+    /// It has come or gone.
+    is_whole: bool,
 }
 
 /// A region among the others.
@@ -102,6 +117,7 @@ impl Touched {
             world,
             id: any.id.clone(),
             fields,
+            is_whole: both.is_none(),
         })
     }
 
@@ -116,21 +132,89 @@ impl Touched {
 
 /// Who has changed regions lately. Copies share it.
 #[derive(Clone, Debug, Default)]
-pub struct Changers(api::Changers<Touched>);
+pub struct Changers {
+    last: api::Changers<Touched>,
+    /// Shows the regions in a panel.
+    page: Arc<OnceLock<Page>>,
+}
+
+/// The pages, and what a region is called there.
+struct Page(Pages, NameOf);
+
+type NameOf = Box<dyn Fn(WorldKey, &RegionId) -> Option<String> + Send + Sync>;
+
+impl fmt::Debug for Page {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+fn news(by: &By) -> News {
+    let mut news = News::new(REGIONS_PAGE);
+    news.by = Some(by.clone());
+    news
+}
+
+impl Page {
+    fn tell(&self, by: &By, touched: &[Touched]) {
+        let Self(pages, name) = self;
+        if touched.len() > MOST_TOLD {
+            pages.changed(news(by));
+            return;
+        }
+        for one in touched {
+            let mut news = news(by);
+            news.object = name(one.world, &one.id);
+            news.paths = (!one.is_whole).then(|| {
+                let paths = one.fields.iter().flat_map(|field| field.paths());
+                paths.collect()
+            });
+            pages.changed(news);
+        }
+    }
+}
 
 impl Changers {
     /// Somebody asks for versions. Before the regions are read.
     pub fn follow(&self) {
-        self.0.follow();
+        self.last.follow();
+    }
+
+    /// Who shows the regions in a panel, and what a region is called there. Once.
+    pub fn show_with(
+        &self,
+        pages: Pages,
+        name: impl Fn(WorldKey, &RegionId) -> Option<String> + Send + Sync + 'static,
+    ) {
+        self.page.get_or_init(|| Page(pages, Box::new(name)));
+    }
+
+    /// Those pages, if anybody looks at them.
+    fn watched(&self) -> Option<&Page> {
+        self.page.get().filter(|page| page.0.is_followed())
+    }
+
+    fn is_resting(&self) -> bool {
+        !self.last.is_following() && self.watched().is_none()
+    }
+
+    fn note(&self, who: Changer<'_>, touched: Vec<Touched>) {
+        if let Some(page) = self.watched().filter(|_| !matches!(who, Changer::Page(_))) {
+            page.tell(&who.by(), &touched);
+        }
+        self.last.note(&who.by(), touched);
     }
 
     /// The regions of a world have changed from one state to another that has come from it.
     pub fn changed(&self, world: WorldKey, old: &RegionSet, new: &RegionSet, who: Changer<'_>) {
-        if !self.0.is_following() {
+        if self.is_resting() {
             return;
         }
         let Some(changes) = old.changes(new, MOST) else {
-            self.0.forget();
+            self.last.forget();
+            if let Some(Page(pages, _)) = self.watched() {
+                pages.changed(news(&who.by()));
+            }
             return;
         };
         let touched = changes.into_iter().filter_map(|change| match change {
@@ -140,13 +224,13 @@ impl Changers {
             }
             Change::Removed(number) => Touched::between(world, placed(old, number), None),
         });
-        self.0.note(&who.by(), touched.collect());
+        self.note(who, touched.collect());
     }
 
     /// The regions of a world were read from the file, where each can have another number. In the
     /// background.
     pub fn read(&self, world: WorldKey, old: &RegionSet, new: &RegionSet) {
-        if !self.0.is_following() {
+        if self.is_resting() {
             return;
         }
         let find = |regions, id| RegionSet::find(regions, id).and_then(|at| placed(regions, at));
@@ -158,14 +242,14 @@ impl Changers {
             .filter(|(_, region)| new.find(&region.id).is_none());
         let gone =
             gone.filter_map(|(number, _)| Touched::between(world, placed(old, number), None));
-        self.0.note(&By::file(), kept.chain(gone).collect());
+        self.note(Changer::File, kept.chain(gone).collect());
     }
 
     /// Who has changed a value last, if that is known.
     pub fn last(&self, world: WorldKey, id: &RegionId, field: Field) -> Option<By> {
         let is_meant =
             |touched: &Touched| touched.world == world && touched.id == *id && touched.has(field);
-        self.0.last(is_meant)
+        self.last.last(is_meant)
     }
 }
 
