@@ -14,11 +14,14 @@
 //! | `show <region>` | tells what a region has |
 //! | `list` | tells which regions there are: `owner=Kim after=hotel count=5` |
 //! | `at <x,y,z>` | tells which regions are there and what `flag=pvp` comes to, also `player=Kim` |
+//! | `may <x,y,z>` | tells whether somebody may do there what asks `flag=chest-access`, or build without it: `player=Kim`, `standing=member`, `from=<x,y,z>` |
 //! | `shut <room>`, `open <room>` | nobody comes into the room while it is cleaned, whatever its region says |
 //! | `price <x,y,z>` | tells what a night costs there and whether the room may be let, which admins say with the flags of this plugin: `/rg flag room-001 rent-price 25` |
 //! | `many <places>` | asks for that many places at once |
 //! | `pass <player>` | tells whether regions hold somebody up |
 //! | `cost <calls>` | how long a call takes |
+//!
+//! `java/` is a plugin in Java that uses SoulGuard, too.
 
 #![deny(unsafe_code)]
 
@@ -27,9 +30,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use soulguard_api::{
-    Act as Do, At, BYPASS, CROSS, CROSSED, Change, Children, FLAGS_AT, Fault, Flag, Flags,
-    IfExists, LIST, List, Part, Passing, Person, REGION, REGIONS_AT, SOULGUARD, Shape, State,
-    add_flags, change, flag_at, region, regions, regions_at,
+    Act as Do, At, BYPASS, CROSS, CROSSED, Change, Children, FLAGS_AT, FLAGS_TEST, Fault, Flag,
+    Flags, IfExists, LIST, List, Otherwise, PVP, Part, Passing, Person, REGION, REGIONS_AT,
+    SOULGUARD, Shape, Standing, State, Test, add_flags, change, flag_at, region, regions,
+    regions_at,
 };
 use soulkit::arguments;
 use soulkit::command::kind::{Choice, Word, Words};
@@ -72,6 +76,7 @@ enum Deed {
     Show,
     List,
     At,
+    May,
     Shut,
     Open,
     Price,
@@ -88,6 +93,7 @@ const DEEDS: Choice<Deed> = Choice(&[
     (&["show"], Deed::Show),
     (&["list"], Deed::List),
     (&["at"], Deed::At),
+    (&["may"], Deed::May),
     (&["shut"], Deed::Shut),
     (&["open"], Deed::Open),
     (&["price"], Deed::Price),
@@ -218,6 +224,21 @@ fn run(ctx: &Ctx<'_>, deed: Deed, text: &str, fields: &Fields<'_>) -> Result<Str
             let names = regions_at(ctx, world, at)?.join(", ");
             let value = value.unwrap_or_else(|| "nothing".to_owned());
             Ok(format!("[{names}], {flag} is {value}"))
+        }
+        Deed::May => {
+            let flags = fields.get("flag").map(str::to_owned);
+            let test = Test {
+                flags: flags.into_iter().collect(),
+                world: world.to_owned(),
+                at: Some(block(text)?),
+                places: None,
+                player: fields.player("player")?,
+                standing: fields.get("standing").map(Standing::from),
+                from: fields.get("from").map(block).transpose()?,
+                otherwise: fields.get("otherwise").map(Otherwise::from),
+            };
+            let tested = SOULGUARD.call(ctx, &FLAGS_TEST, test)?;
+            Ok(format!("{}", tested.allowed.unwrap_or_default()))
         }
         Deed::Shut => {
             let is_new = shut().insert(text.to_owned());
@@ -449,6 +470,15 @@ impl Plugin for RentPlugin {
             );
             Ok(())
         })?;
+        // The crate reads the lines SoulGuard tells. This hears the same event with fields, as plugins in
+        // other languages do; the server lets only SoulGuard publish it.
+        if let Some(pvp) = PVP.with_fields() {
+            pvp.listen(load, |_, _, fight| {
+                let region = fight.region.as_deref().unwrap_or("no region");
+                info!("rent hears: a fight at {}, refused by {region}", fight.at.x);
+                Ok(())
+            })?;
+        }
         Ok(Self)
     }
 }

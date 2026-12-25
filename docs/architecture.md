@@ -1107,18 +1107,21 @@ From WorldGuard's public [documentation for programmers](https://worldguard.engi
 
 ### 14.2 Functions
 
-API `soulguard`, version 1.0.
+API `soulguard`, version 1.1: `flags.test` and the events with fields came with it.
 
 | Function | Request | Answer |
 |---|---|---|
 | `regions.at` (open) | `world`, `at`, or `places`: up to 1,000 | names, highest priority first; for `places` a list of them |
 | **`flags.at`** (open) | `flags`: names; `world`, `at` or `places`; `player` | the value of each flag as text, `null` where it has none |
+| **`flags.test`** (open, 1.1) | `flags`: names of flags of the kind `state`, or none for the right to build; `world`, `at` or `places`; one of `player`, `standing` (`stranger`, `member`, `owner`) and `from`, a block; `otherwise`: `build`, `allow` or `deny` | `allowed`, or for `places` a list of `true` and `false` |
 | `region.get` | `world`, `name` | everything the event `soulguard:region` has, as fields |
 | `regions.list` | `world`; `area`, `owner`, `member`; `after`, `count`, `only`: which fields | a page of regions |
 | **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index`: which change |
 | `player.bypass` | `player`, `world` | `true` or `false` |
 
 **`flags.at`** decides exactly as a handler does: priority, parents, region groups, the default. Without `player` the question is about a stranger. The bypass is not part of it, as in the original; `player.bypass` answers that.
+
+**`flags.test`** is the decision of our own handlers (`Ranked::is_allowed`), asked from outside: one flag that denies refuses, otherwise one that allows permits, and otherwise the right to build decides, or what `otherwise` says. Without `otherwise` the defaults of the flags say which: a flag that stands for a kind of building asks for the right to build, one that is allowed by default permits. `standing` is somebody who is a stranger, a member or an owner in every region there, for whoever draws a map or explains a region without a player at hand. `from` is a block that acts, such as a piston or a dispenser: it belongs to the regions it lies in.
 
 **`regions.change`**, each change with `name` and `do`:
 
@@ -1156,9 +1159,20 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 ### 14.4 Events
 
 - **`soulguard:cross` and `soulguard:crossed` follow whoever listens** (`has_handlers`, `HandlersChanged`). Done; the setting `region-events` is gone (a file that still has it gets a note and is read as before), since nothing is left for it to decide: without a listener nobody is followed, and with one the listener wants it.
-- **Published with `events.publish`,** which lets only SoulGuard use its names. `LineEvent` of SoulKit does it, for SoulPlots as well. The crate `soulguard-api` hears genuine ones only: it looks at the plugin the server names as the source.
+- **Two names for each,** `soulguard:cross` with lines and `soulguard:cross-fields` with fields (1.1), after [SoulKit, 13.5](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#135-encoding). `BothForms` makes the fields of the lines, so there is one place that says what an event tells. `soulguard:cross` and `soulguard:pvp` ask the listeners with lines first; if one of them cancels, that is decided.
+- **Published with `events.publish`,** which lets only SoulGuard use its names. `BothForms` of SoulKit does it, for SoulPlots as well. The crate `soulguard-api` hears genuine ones only: it looks at the plugin the server names as the source.
 - **Without a listener nothing is prepared:** no text, no comparison of old and new regions. `soulguard:region` and `soulguard:pvp` ask `has_handlers` as well now.
 - **A region with more than 1 MiB of text,** which the server lets nobody publish, is told as `change=all`.
+- **What it costs, measured** (native release package, Soulshale 0.1.0-beta.39). Without a listener a step costs what it did: 467 instructions in the handler of `PlayerMove` with 20 players among 50,000 regions, 468 to 469 before. The time of one event, from before SoulGuard's handler to after it, middle and best tenth of 500, on a machine with other work (load 93 on 32 processors, so only the comparison counts):
+
+| Who listens | Step across a border, `cross` | Refused hit, `pvp` |
+|---|---|---|
+| nobody | 0.3 µs, 0.2 µs | 22 to 26 µs, 17 to 19 µs |
+| a native plugin, lines | 31 to 45 µs, 26 to 28 µs | 47 to 70 µs, 33 to 35 µs |
+| a native plugin, fields | 35 to 53 µs, 29 to 31 µs | 58 to 83 µs, 38 to 42 µs |
+| a plugin in Java, fields | 49 to 84 µs, 31 to 50 µs | 92 µs, 45 to 53 µs |
+
+A listener costs this only where regions change under a player or refuse a fight, not at each step.
 
 ### 14.5 The way through the code
 
@@ -1169,10 +1183,10 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
 | `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
 | `soulguard/src/foreign/` | the functions: `ask.rs` places, `list.rs` regions, `change.rs` changes from text to `RegionChange` and back to a refusal; without a server but for `mod.rs`; `flags.rs` takes in the flags of others |
-| `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…` |
+| `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…`; whether flags permit something, for `flags.test` |
 | `soulguard-core/src/set/page.rs` | the next regions behind a name, for the parts of a list |
 | `soulguard/src/worlds.rs` | `learn`: gives the regions of all open worlds the values of new flags |
-| `scripts/interface.py` | tries functions and flags with `examples/rent`, native and WASM, on real servers; `scripts/tester` is the second plugin with the same flags |
+| `scripts/interface.py` | tries functions and flags with `examples/rent`, native and WASM, and `examples/rent/java`, on real servers; `scripts/tester` is the second plugin with the same flags |
 
 **What SG3 has to connect.**
 

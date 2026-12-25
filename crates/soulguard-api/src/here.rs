@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use soulkit_api::sdk::{BlockPos, Ctx, Uuid};
-use soulkit_api::{Fault, Function, record};
+use soulkit_api::{Fault, Function, record, words};
 
 use crate::SOULGUARD;
 
@@ -102,6 +102,87 @@ impl Worth {
     }
 }
 
+words! {
+    /// Somebody who is not named, but stands the same way to every region.
+    pub enum Standing {
+        /// Neither owner nor member.
+        Stranger = "stranger",
+        /// A member of all regions, but owner of none.
+        Member = "member",
+        /// An owner of all regions.
+        Owner = "owner",
+    }
+}
+
+words! {
+    /// What decides where no region sets one of the flags.
+    pub enum Otherwise {
+        /// Whether they may build there, which members may: as for breaking, placing and using.
+        Build = "build",
+        /// It is allowed.
+        Allow = "allow",
+        /// It is not.
+        Deny = "deny",
+    }
+}
+
+record! {
+    /// May somebody do something at one place or at many of them: either `at` or `places`. Who it is
+    /// about say `player`, `standing` or `from`, one of them at most; without any it is a stranger
+    /// everywhere.
+    pub struct Test {
+        /// The flags the deed asks, such as `chest-access`, all of the kind `state`. One deny refuses it,
+        /// otherwise one allow permits it. Without any the right to build decides, and `build` among
+        /// them means the same.
+        flags: Vec<String> = Vec::new(),
+        /// The id of the world.
+        world: String,
+        /// One block.
+        at: Option<BlockPos>,
+        /// Up to 1000 blocks.
+        places: Option<Vec<BlockPos>>,
+        /// A player, in the game or not. That they may pass regions does not count, see `player.bypass`.
+        player: Option<Uuid>,
+        /// Somebody who is this in all regions.
+        standing: Option<Standing>,
+        /// Something at this block of the same world does it, such as a piston or a machine: it belongs to
+        /// the regions there.
+        from: Option<BlockPos>,
+        /// What decides where no region sets one of the flags. Missing: as their defaults say, the right
+        /// to build for most.
+        otherwise: Option<Otherwise>,
+    }
+}
+
+record! {
+    /// Whether they may.
+    #[non_exhaustive]
+    pub struct Tested {
+        /// With `at`: whether they may there.
+        allowed: Option<bool>,
+        /// With `places`: the same for each of the blocks.
+        places: Option<Vec<bool>>,
+    }
+}
+
+impl Tested {
+    /// At one block.
+    pub const fn at(allowed: bool) -> Self {
+        Self {
+            allowed: Some(allowed),
+            places: None,
+        }
+    }
+
+    /// At each of many blocks.
+    pub const fn of_places(places: Vec<bool>) -> Self {
+        Self {
+            allowed: None,
+            places: Some(places),
+        }
+    }
+}
+
 record! {
     /// A player in a world.
     pub struct Passing {
@@ -137,6 +218,13 @@ pub const FLAGS_AT: Function<Flags, Worth> = Function::open(
     "flags.at",
     "What flags come to at a place, decided as SoulGuard itself does: by priority, parents, groups \
      and defaults. `not-found` if there is no such flag.",
+);
+
+/// Whether flags permit something; [`is_allowed`] asks for one player at one block.
+pub const FLAGS_TEST: Function<Test, Tested> = Function::open(
+    "flags.test",
+    "Whether somebody may do what asks these flags, decided as SoulGuard itself does for its own \
+     flags. `not-found` if there is no such flag.",
 );
 
 /// Whether a player passes regions.
@@ -176,4 +264,27 @@ pub fn flag_at(
     let worth = SOULGUARD.call(ctx, &FLAGS_AT, request)?;
     let values = worth.flags.unwrap_or_default();
     Ok(values.into_values().next().flatten())
+}
+
+/// Whether regions let a player, or a stranger, do at a block what asks these flags: `["chest-access"]`.
+/// Without flags, whether they may build.
+pub fn is_allowed(
+    ctx: &Ctx<'_>,
+    flags: &[&str],
+    world: &str,
+    at: BlockPos,
+    player: Option<Uuid>,
+) -> Result<bool, Fault> {
+    let request = Test {
+        flags: flags.iter().map(|&flag| flag.to_owned()).collect(),
+        world: world.to_owned(),
+        at: Some(at),
+        places: None,
+        player,
+        standing: None,
+        from: None,
+        otherwise: None,
+    };
+    let tested = SOULGUARD.call(ctx, &FLAGS_TEST, request)?;
+    Ok(tested.allowed.unwrap_or_default())
 }

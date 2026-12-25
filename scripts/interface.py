@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The interface for other plugins (docs/api.md) between real plugins on real servers: SoulGuard, and
-the example Rent, which uses it, each as native and as WASM build.
+the example Rent, which uses it, each as native and as WASM build, and a plugin in Java, which
+JAVA_HOME switches on: a JDK of version 25 or newer.
 
 usage: interface.py [native-native | wasm-native | native-wasm | wasm-wasm]...
 
@@ -16,7 +17,10 @@ import re
 import subprocess
 import sys
 import threading
+import time
 
+import java
+from fights import offline
 from project import ROOT
 from server import Player, Server, build_tester, end_servers, report, server_program
 from trial_neighbour import install
@@ -30,11 +34,14 @@ PAIRS = ["native-native", "wasm-native", "native-wasm", "wasm-wasm"]
 class Trial(Server):
     """A server with both plugins, and what has gone wrong on it."""
 
-    def __init__(self, pair):
+    def __init__(self, pair, doorman):
         self.pair, self.failed = pair, []
         self.ours_wasm, self.rent_wasm = (build == "wasm" for build in pair.split("-"))
         rent = ("plugins/wasm", ROOT / "dist/rent.wasm") if self.rent_wasm else ("plugins", ROOT / "dist/rent.soul")
-        super().__init__(self.ours_wasm, trial=f"-interface-{pair}", also=[rent])
+        # Java beside each build of SoulGuard, once.
+        self.has_java = doorman and not self.rent_wasm
+        more = [("plugins", java.layer()), ("plugins", doorman)] if self.has_java else []
+        super().__init__(self.ours_wasm, trial=f"-interface-{pair}", also=[rent, *more])
         self.data = self.folder / ("plugins/wasm" if self.ours_wasm else "plugins") / "soulguard"
 
     def again(self):
@@ -76,7 +83,7 @@ class Trial(Server):
         self.try_it(
             f"{plugin} is {'on' if on else 'off'}",
             f"soulshale plugins {'enable' if on else 'disable'} {plugin}",
-            rf"(?i){plugin}.* (is )?({word})",
+            rf"(?i){plugin}.* (is )?({word})|{'enabled' if on else 'disabled'} {plugin}",
         )
 
     def finds(self, what, start):
@@ -135,6 +142,7 @@ def trial(server):
     try_it("a change by hand", "rg flag room-002 -w world pvp allow", "rent hears: changed room-002, by nobody else")
     try_it("is seen", "rent at 17,71,1", r"\[room-002\], pvp is allow")
 
+    tests(server)
     flags(server)
     refusals = [
         ("change room-001 do=make", r"exists \(change 0\)"),
@@ -204,6 +212,32 @@ def trial(server):
         report("FAILED", f"{server.pair}:", *problems)
 
 
+def tests(server):
+    """What flags let somebody do in room-000, whose chests only members open and nobody lights."""
+    set_up = "rent change room-000 flag.chest-access=allow group.chest-access=members flag.lighter=deny"
+    server.try_it("a room with flags", set_up, "Change: 1 changed")
+    for who, chest, build in (
+        ("", False, False),
+        (" standing=stranger", False, False),
+        (" standing=member", True, True),
+        (" standing=owner", True, True),
+        (" player=nobody", False, False),
+        # Blocks in the same region belong to it, those of the next room do not.
+        (" from=2,71,1", True, True),
+        (" from=9,71,1", False, False),
+    ):
+        may = lambda is_so: f"May: {str(is_so).lower()}$"
+        server.try_it(f"chests{who}", f"rent may 1,71,1 flag=chest-access{who}", may(chest))
+        server.try_it(f"building{who}", f"rent may 1,71,1{who}", may(build))
+        server.try_it(f"fire{who}", f"rent may 1,71,1 flag=lighter{who}", may(False))
+        server.try_it(f"fire far away{who}", f"rent may 1,200,1 flag=lighter{who}", may(True))
+    server.try_it("nobody says no", "rent may 1,71,1 flag=tnt otherwise=allow", "May: true$")
+    server.try_it("nobody says yes", "rent may 1,200,1 flag=tnt otherwise=deny", "May: false$")
+    server.try_it("a flag without yes and no", "rent may 1,71,1 flag=greeting", r"failed: .*the field flags\[0\]")
+    server.try_it("two at once", "rent may 1,71,1 player=nobody standing=owner", "failed: .*the field standing")
+    server.try_it("an unknown flag", "rent may 1,71,1 flag=pvpp", "not-found: there is no flag pvpp")
+
+
 def flags(server):
     """Flags of Rent, set by hand, and what becomes of them when either plugin is off."""
     try_it, turn = server.try_it, server.turn
@@ -218,6 +252,8 @@ def flags(server):
     try_it("as wrong as by hand", "rent change room-002 flag.rent-price=much", r"unreadable \(change 0\): flags.rent-price")
     try_it("saved", "rg save -w world", "(?i)saved")
 
+    if server.has_java:
+        turn("Doorman", False)
     start = len(server.lines)
     turn("rent", False)
     server.expect("nobody listens any more", REST, start)
@@ -248,6 +284,8 @@ def flags(server):
     try_it("its values are read", *price)
     try_it("nothing is unsaved", "rg load -w world", r"world is loaded\. Regions: ")
     try_it("nor lost", *price)
+    if server.has_java:
+        turn("Doorman", True)
 
 
 def two_plugins(server):
@@ -287,7 +325,67 @@ def player(server):
     server.try_it("it is open", "rent open room-006", "Open: room-006 was shut: true")
     guest.go(49, 71, 1)
     server.expect("now somebody does", r'rent hears: into \["room-006"\], out of \["room-004"\]', start)
+    fight(server, guest)
     guest.leave()
+
+
+def fight(server, guest):
+    """A hit that the hotel refuses, and all events as a plugin in Java hears them."""
+    server.say("gamemode survival Guest")
+    server.say("rg flag __global__ -w world pvp")
+    other = Player(server, "Other")
+    server.say("gamemode survival Other")
+    other.go(50, 71, 1)
+    guest.go(49, 71, 1)
+    id = offline("Other").hex
+    line = guest.wait_for_being(id)
+    start = len(server.lines)
+    guest.do(f"hit {line}")
+    server.expect("fields in Rust", r"rent hears: a fight at 50, refused by hotel", start)
+    if server.has_java:
+        try_java(server, guest, (other, line), start)
+    other.leave()
+
+
+def try_java(server, guest, victim, start):
+    try_it, expect = server.try_it, server.expect
+    other, number = victim
+    expect("Java hears a fight", "doorman hears: a fight in hotel, permitted: false", start)
+    health = lambda: float(server.ask("data get entity Other Health", "entity data:").split()[-1].rstrip("f"))
+    before = health()
+    try_it("Java permits it", "doorman fights true", "doorman fights: true")
+    # Nobody is hurt twice within half a second.
+    time.sleep(0.6)
+    start = len(server.lines)
+    guest.do(f"hit {number}")
+    expect("the next one", "doorman hears: a fight in hotel, permitted: true", start)
+    if not health() < before:
+        server.failed.append("a fight permitted by Java")
+        report("FAILED", f"{server.pair}: Java permits a fight, and nobody is hurt")
+    try_it("Java forbids it", "doorman fights false", "doorman fights: false")
+
+    start = len(server.lines)
+    guest.go(57, 71, 1)
+    expect("Java hears a step", r"doorman hears: into \[room-007\], out of \[room-006\], teleport to \[57, 71, 1\]", start)
+    try_it("Java guards a room", "doorman guard room-006", "doorman guard: room-006")
+    start = len(server.lines)
+    server.say("tp Guest 49 71 1")
+    expect("and keeps players out", f"doorman keeps {offline('Guest')} out of room-006", start)
+    try_it("who stay where they are", "execute positioned 57 71 1 if entity @a[name=Guest,distance=..2]", "Test passed")
+    server.expect_not("which is no step", r"hears: into \[\"?room-006", start)
+    try_it("Java opens it", "doorman guard nothing", "doorman guard: nothing")
+
+    change = "rent change room-000 priority=5"
+    try_it("Java hears of a region", change, r"doorman hears: changed room-000 \{.*chest-access=allow")
+    try_it("Java changes regions", "doorman make java", r"doorman make: \{changed=1", r"doorman hears: made java")
+    for who, is_so in ("stranger", False), ("member", True), ("owner", True), (offline("Guest"), False), ("2,71,1", True):
+        try_it(f"Java asks for {who}", f"doorman may 1,71,1 chest-access {who}", rf"doorman may: \{{allowed={str(is_so).lower()}")
+    try_it("Java asks who builds", "doorman may 1,71,1 - member", r"doorman may: \{allowed=true")
+    try_it("a mistake in Java", "doorman may 1,71,1 greeting", r"doorman may: .*the field flags\[0\]")
+    try_it("a flag there is not", "doorman may 1,71,1 pvpp", r"doorman may: .*not-found")
+    try_it("Java asks for many places", "doorman many 1000", r"doorman many: 1000 places, allowed at \d+")
+    try_it("too many", "doorman many 1001", r"doorman many: .*limit")
+    try_it("the cost in Java", "doorman cost 2000", "doorman cost: .* µs for one place")
 
 
 def events(server):
@@ -308,9 +406,13 @@ def events(server):
     server.expect_not("so steps are followed", REST, start)
     start = len(server.lines)
     turn("neighbour", False)
+    if server.has_java:
+        try_it("Java listens on", "rg info gate -w world", "gate")
+        server.expect_not("so steps are followed for Java", REST, start)
+        turn("Doorman", False)
     server.expect("the last one goes", REST, start)
     start = len(server.lines)
-    turn("neighbour", True)
+    turn("Doorman" if server.has_java else "neighbour", True)
     server.expect("the first one comes", WAKE, start)
 
 
@@ -324,11 +426,14 @@ def main():
         for plugin in (".", "examples/rent"):
             subprocess.run([ROOT / "scripts/package.sh"], check=True, env=os.environ | {"PLUGIN": plugin})
     build_tester()
+    doorman = java.plugin(ROOT / "examples/rent/java") if java.is_there() else None
+    if not doorman:
+        report("without JAVA_HOME there is no plugin in Java")
     failed = {pair: ["it did not come to its end"] for pair in pairs}
 
     def one(pair):
         try:
-            server = Trial(pair)
+            server = Trial(pair, doorman)
             trial(server)
             failed[pair] = server.failed
         except (SystemExit, Exception) as end:

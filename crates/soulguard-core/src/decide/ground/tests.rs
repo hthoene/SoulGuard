@@ -22,6 +22,8 @@ use crate::types::{
 };
 use crate::view::WorldKey;
 
+mod tested;
+
 const KIM: u128 = 3;
 const LEE: u128 = 4;
 
@@ -1339,25 +1341,7 @@ fn what_flags_come_to_is_what_the_explanation_says() {
     let tables = [BLOCKS, USING, MACHINES, NATURE, FIGHTING].concat();
     let mut told = 0;
     for seed in 0..200 {
-        let mut random = Rng::new(seed);
-        let mut world = random_world(&mut random);
-        let numbers: Vec<_> = world.regions.iter().map(|(number, _)| number).collect();
-        for number in numbers {
-            let change = |region: &mut Region| {
-                let states = Flag::ours().filter(|flag| flag.kind() == flag::Kind::State);
-                for flag in states {
-                    if random.below(5) == 0 {
-                        let state = *random.pick(&[State::Allow, State::Deny]).unwrap();
-                        assert!(region.flags.set(flag, Value::State(state)));
-                        let group = random.pick(&Group::ALL).copied();
-                        let _ = region
-                            .flags
-                            .set_group(flag, group.filter(|_| state == State::Deny));
-                    }
-                }
-            };
-            world.regions.change(number, change).unwrap();
-        }
+        let world = flagged_world(seed);
         let ground = Protection::new(&world, &Nobody);
         for situation in &tables {
             let player = match situation.case.subject {
@@ -1394,6 +1378,30 @@ fn what_flags_come_to_is_what_the_explanation_says() {
         }
     }
     assert!(told > 10_000, "{told}");
+}
+
+/// A random world whose regions have random values of our state flags.
+fn flagged_world(seed: u64) -> World {
+    let mut random = Rng::new(seed);
+    let mut world = random_world(&mut random);
+    let numbers: Vec<_> = world.regions.iter().map(|(number, _)| number).collect();
+    for number in numbers {
+        let change = |region: &mut Region| {
+            let states = Flag::ours().filter(|flag| flag.kind() == flag::Kind::State);
+            for flag in states {
+                if random.below(5) == 0 {
+                    let state = *random.pick(&[State::Allow, State::Deny]).unwrap();
+                    assert!(region.flags.set(flag, Value::State(state)));
+                    let group = random.pick(&Group::ALL).copied();
+                    let _ = region
+                        .flags
+                        .set_group(flag, group.filter(|_| state == State::Deny));
+                }
+            }
+        };
+        world.regions.change(number, change).unwrap();
+    }
+    world
 }
 
 /// The same world, but each region has values and groups for a hundred flags of other plugins.

@@ -53,6 +53,8 @@ enum Who<'a> {
     Player(u128, &'a dyn Identity),
     /// The numbers of the regions it lies in, or of those that count.
     Place(Few<u32, 16>),
+    /// Somebody who belongs to every region like that.
+    Everywhere(Standing),
     Unknown,
 }
 
@@ -112,6 +114,12 @@ impl<'a> Acting<'a> {
         Self(Who::Unknown)
     }
 
+    /// Somebody who is this in every region, whoever it is: for questions about owners and members as
+    /// such.
+    pub const fn everywhere(standing: Standing) -> Self {
+        Self(Who::Everywhere(standing))
+    }
+
     /// Whether it is a player.
     #[inline]
     pub(super) const fn is_player(&self) -> bool {
@@ -137,6 +145,7 @@ impl<'a> Acting<'a> {
                 standing
             }
             Who::Place(regions) if lies_in(regions.as_slice(), set, region) => Standing::Owner,
+            Who::Everywhere(standing) => *standing,
             Who::Place(_) | Who::Unknown => Standing::Stranger,
         }
     }
@@ -159,6 +168,7 @@ impl fmt::Debug for Acting<'_> {
         match &self.0 {
             Who::Player(uuid, _) => f.debug_tuple("Player").field(uuid).finish(),
             Who::Place(regions) => f.debug_tuple("Place").field(&regions.as_slice()).finish(),
+            Who::Everywhere(standing) => f.debug_tuple("Everywhere").field(standing).finish(),
             Who::Unknown => f.write_str("Unknown"),
         }
     }

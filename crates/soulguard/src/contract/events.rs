@@ -1,19 +1,19 @@
 //! SoulGuard's own events, which any plugin can hear by name.
 //!
-//! Without a listener nothing is prepared for them, and players are followed for others only while
-//! somebody hears who comes and goes.
+//! Each has two forms: the lines made here, and fields under a second name, for plugins in Java and
+//! other languages. Without a listener nothing is prepared for them, and players are followed for
+//! others only while somebody hears who comes and goes.
 
+use soulguard_api::{CROSS, CROSSED, Crossing, Fight, PVP, REGION, RegionChanged};
 use soulguard_core::decide::Why;
-use soulguard_core::outside::{
-    CROSS, CROSSED, PVP, REGION, all_regions, crossing, one_region, pvp,
-};
+use soulguard_core::outside::{all_regions, crossing, one_region, pvp};
 use soulguard_core::rule::movement::At;
 use soulguard_core::set::RegionSet;
 use soulguard_core::view::{View, WorldKey};
 use soulkit_protect::{Subject, What};
 use soulkit_protect_server::Refusal;
 use soulkit_protect_server::movement::{Place, Step, Way};
-use soulkit_server::api::LineEvent;
+use soulkit_server::api::BothForms;
 use soulkit_server::sdk::{Ctx, Result, World, WorldHandle};
 use soulkit_server::worlds;
 
@@ -26,10 +26,10 @@ const TOLD: usize = 100;
 /// The events as the server knows them.
 #[derive(Clone, Copy, Debug)]
 pub struct Events {
-    region: LineEvent,
-    cross: LineEvent,
-    crossed: LineEvent,
-    pvp: LineEvent,
+    region: BothForms<RegionChanged>,
+    cross: BothForms<Crossing>,
+    crossed: BothForms<Crossing>,
+    pvp: BothForms<Fight>,
 }
 
 /// The id of a world, as other plugins know it.
@@ -41,10 +41,10 @@ impl Events {
     /// Belongs into `load`.
     pub fn new() -> Result<Self> {
         Ok(Self {
-            region: LineEvent::new(REGION)?,
-            cross: LineEvent::new(CROSS)?,
-            crossed: LineEvent::new(CROSSED)?,
-            pvp: LineEvent::new(PVP)?,
+            region: BothForms::new(&REGION)?,
+            cross: BothForms::new(&CROSS)?,
+            crossed: BothForms::new(&CROSSED)?,
+            pvp: BothForms::new(&PVP)?,
         })
     }
 
@@ -61,7 +61,7 @@ impl Events {
             let texts = changes.into_iter();
             let texts = texts.filter_map(|change| one_region(&id, change, (old, new), by));
             // The server takes no larger ones.
-            let fits = |text: String| (text.len() <= LineEvent::MOST_BYTES).then_some(text);
+            let fits = |text: String| self.region.fits(&text).then_some(text);
             texts.map(fits).collect()
         });
         let texts: Vec<_> = texts.unwrap_or_else(|| vec![all_regions(&id, by)]);

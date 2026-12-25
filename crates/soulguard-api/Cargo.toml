@@ -2,7 +2,7 @@
 name = "soulguard-api"
 description = "What other plugins can do with SoulGuard: ask for regions and flags, and change regions."
 # That of the interface, not that of the plugin.
-version = "1.0.0"
+version = "1.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

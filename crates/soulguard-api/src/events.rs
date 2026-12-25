@@ -95,7 +95,8 @@ pub const REGION: Event<RegionChanged> = Event::of_lines(
     "soulguard:region",
     "Regions of a world have changed.",
     changed,
-);
+)
+.and_fields("soulguard:region-fields");
 
 /// A player is about to come into a region or out of one, and regions permit it. Whoever cancels it
 /// keeps them where they are.
@@ -103,21 +104,24 @@ pub const CROSS: Event<Crossing> = Event::of_lines(
     "soulguard:cross",
     "A player is about to come into a region or out of one. Cancelling keeps them back.",
     crossing,
-);
+)
+.and_fields("soulguard:cross-fields");
 
 /// A player has come into a region or out of one.
 pub const CROSSED: Event<Crossing> = Event::of_lines(
     "soulguard:crossed",
     "A player has come into a region or out of one.",
     crossing,
-);
+)
+.and_fields("soulguard:crossed-fields");
 
 /// A region refuses that a player hurts another one. Whoever cancels it permits it.
 pub const PVP: Event<Fight> = Event::of_lines(
     "soulguard:pvp",
     "A region refuses that a player hurts another one. Cancelling permits it.",
     fight,
-);
+)
+.and_fields("soulguard:pvp-fields");
 
 fn changed(lines: &Lines<'_>) -> Result<RegionChanged, Wrong> {
     let named = lines.get("region");
