@@ -163,7 +163,7 @@
   "soulguard.region.redefine.help": "Gives a region the place you have selected. Everything else about it stays.",
   "soulguard.region.redefine.template": "%s has no place any more and is a template now.",
   "soulguard.region.remove.both": "Give -f or -u, not both.",
-  "soulguard.region.remove.children": "%s is removed, and so are the regions below it: %s.",
+  "soulguard.region.remove.children": "%s is removed. Regions below it that are gone as well: %s.",
   "soulguard.region.remove.done": "%s is removed.",
   "soulguard.region.remove.flag-f": "Removes its children as well.",
   "soulguard.region.remove.flag-u": "Its children stay without a parent.",

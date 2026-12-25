@@ -81,7 +81,7 @@ mod tests {
         assert_eq!(lines("/rg del town -u", &town.anna()), ["town is removed."]);
         assert_eq!(town.show("a"), "a 0,0,0 9,9,9");
         let answer = lines("/rg rem a -f", &town.anna());
-        assert_eq!(answer, ["a is removed, and so are the regions below it (1)."]);
+        assert_eq!(answer, ["a is removed. Regions below it that are gone as well: 1."]);
         assert_eq!(town.show("b"), "none");
     }
 

@@ -69,7 +69,7 @@ mod tests {
         assert_eq!(
             answer[..5],
             [
-                "Flags of inn",
+                "Flags of inn · page 1 of 19",
                 "passthrough: allow",
                 "nonplayer-protection-domains: nothing",
                 "build: like building",

@@ -50,17 +50,11 @@ pub fn warning(warning: Message) -> Message {
 
 /// Parts in a row with commas between them; `none` if there are none.
 pub fn list<P: Into<Message>>(parts: impl IntoIterator<Item = P>, none: &'static str) -> Message {
-    let mut all = Vec::new();
-    for part in parts {
-        if !all.is_empty() {
-            all.push(Message::text(", "));
-        }
-        all.push(part.into());
-    }
-    if all.is_empty() {
+    let mut parts = parts.into_iter().map(Into::into).peekable();
+    if parts.peek().is_none() {
         return Message::new(none);
     }
-    Message::join(all)
+    Message::listed(parts)
 }
 
 /// The first of some names in a row, and how many more there are.

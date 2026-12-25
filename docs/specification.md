@@ -857,9 +857,9 @@ An import names each of them if it was changed, with the reason.
 | `blacklist.logging.file.open-files` | A file is open only while something is written into it. |
 | `simulation.sponge.*`, `chest-protection.*` | Section 22; the original is about to remove both. |
 
-### 12.13 `colors` **S**
+### 12.13 `messages` and `colors` **S**
 
-Ours: `result`, `error`, `refusal`, `hint`, `heading`, `heading-line`, `text`, `label`, `value`, `name`, `in-answers`, `command`, `parent`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the message around it, with ` bold` behind it for bold text (`"red bold"`). The defaults are the original's colours (2.6); there `in-answers` is `"none"`, because it does not make names stand out in answers.
+Ours, and the same in all our plugins. `messages.prefix` is the name in front of messages, `"SoulGuard"` by default and `""` for none. `colors` has `text`, `hint`, `value`, `heading`, `name`, `command`, `separator` and `error`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the text around it, with ` bold` behind it for bold text. The defaults are those of the [chat design](https://github.com/hthoene/SoulKit/blob/main/docs/chat-design.md) (2.6). A file of 0.2.0 or earlier gets them once: what still had an old default changes, what an admin has set stays, and the file as it was is kept as `config.before-2.toml`.
 
 ### 12.14 `strict`: stricter than the original
 
