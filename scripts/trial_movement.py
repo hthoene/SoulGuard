@@ -78,7 +78,7 @@ def said(heard):
 
 
 def test_movement(server, worlds, check, join):
-    """Answers the server, which is another one afterwards: the first one is killed."""
+    """On foot, by teleport and in vehicles. At its end the server is killed and starts again."""
     trial = Trial(server, worlds, check, join)
     server.ask("forceload add 230 300 339 309", "force loaded")
     while "failed" in server.ask("execute if loaded 339 0 309", r"Test (passed|failed)"):
@@ -96,7 +96,7 @@ def test_movement(server, worlds, check, join):
     effects(trial, ben)
     chat(trial, anna, ben)
     respawn(trial, ben)
-    return leaving(trial, anna, ben)
+    leaving(trial, anna, ben)
 
 
 def on_foot(trial, anna, ben):
@@ -324,7 +324,7 @@ def leaving(trial, anna, ben):
     server.process.wait()
     for player in (anna, ben):
         player.process.kill()
-    server = trial.server = type(server)(server.wasm, again=True)
+    server = trial.server = type(server)(server.wasm, again=True, trial=server.trial)
     ben = trial.join(server, "Ben")
     time.sleep(0.5)
     check(trial.mode(ben) == 2, "after a crash Ben is where they were")
@@ -332,5 +332,4 @@ def leaving(trial, anna, ben):
     time.sleep(0.3)
     check(trial.mode(ben) == 1, f"and gets the game mode back outside: {trial.mode(ben)}")
     ben.leave()
-    server.ask("forceload remove all", "force loaded")
-    return server
+    server.stop()

@@ -123,6 +123,6 @@ def snow_over_blocks(t):
     ticks(t, 600)
     t.both("snow lies only on stone", ["unless blocks ~ ~ ~-3 ~8 ~ ~3 ~ ~5 ~-3 all"], only_over_stone(ground), wait=20)
     ticks(t, 0)
-    t.server.say("weather clear")
+    t.clear_up()
     for stage in t.stages:
         stage.run("fillbiome ~ ~-1 ~-3 ~8 ~4 ~3 plains")
