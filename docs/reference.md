@@ -886,6 +886,7 @@ Permissions for everything players place, break, use and hurt, whether a region 
 | `claim-only-inside-existing-regions` | `false` | Whether /rg claim works only where it touches a region the player owns already. |
 | `max-region-count-per-player` | `{ default = 7 }` | How many regions a player can own in a world and still claim another one, by permission group. Of several groups the largest number counts, "default" for those in none of them. |
 | `set-parent-on-claim` | `""` | The region that becomes the parent of each claimed one, "" for none. If it does not exist, nobody can claim. |
+| `new-world-starts-empty` | `false` | Whether another world that is loaded under a known name begins without regions, such as one that was deleted and made anew. Those of the old one are put aside then, and are back once it is; /rg takeback brings them back, too. Otherwise regions go by the name of the world. |
 
 ### `[regions.uuid-migration]`
 

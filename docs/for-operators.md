@@ -25,11 +25,15 @@ What the original leaves open and how to close it is on a page of its own: [stri
 
 ## A new world under an old name
 
-Regions belong to a world, not to its name. Each world has an identity, a UUID in its folder that the server makes. If another world is loaded under a known name, SoulGuard puts the regions of the old one with their backups into a folder in `worlds/<world>/other-worlds/`, named after the time and the old identity, and begins without regions. Once the old world is there again, such as from a backup, it gets its regions back by itself. Nothing is deleted. `config.toml` and `blacklist.txt` of the world stay with the name.
+Regions go by the name of their world. If you delete a world and make another one with the same name, it has the regions of the old one. The same holds for a world you have moved, and for a map that is copied afresh from a template: they stay protected.
 
-- **When the identity changes although it is the same world:** some ways of copying a world leave its identity out (`data/paper/metadata.dat`, in older worlds `uid.dat`). Then the regions are put aside, too, and **the world is not protected until you bring them back**. The console says so and names the command: `/rg takeback -w <world>`. After moving worlds by hand, look at the console at the first start.
-- **`/rg takeback [folder] [-w <world>]`** takes the regions that were put aside last, or those in the folder you name. What the world has now is put aside in exchange, so you can go back. It needs the permission `soulguard.region.takeback`.
-- **After the update** the regions so far belong to the worlds that are there at the first start.
+Each world also has an identity, a UUID in its folder that the server makes. SoulGuard notes it, and says on the console when another world has come under a known name and keeps the regions: once for each name, not again for each copy.
+
+**To let new worlds begin empty,** set `new-world-starts-empty = true` in `[regions]`, in `config.toml` for all worlds or in `worlds/<world>/config.toml` for one. If another world is loaded under a known name then, SoulGuard puts the regions of the old one with their backups into a folder in `worlds/<world>/other-worlds/`, named after the time and the old identity, and begins without regions. Once the old world is there again, such as from a backup, it gets its regions back by itself. Nothing is deleted. `config.toml` and `blacklist.txt` of the world stay with the name.
+
+- **When the identity changes although it is the same world:** some ways of copying a world leave its identity out (`data/paper/metadata.dat`, in older worlds `uid.dat`). With the setting on the regions are put aside then, too, and **the world is not protected until you bring them back**. The console says so and names the command: `/rg takeback -w <world>`. After moving worlds by hand, look at the console at the first start.
+- **`/rg takeback [folder] [-w <world>]`** takes the regions that were put aside last, or those in the folder you name. What the world has now is put aside in exchange, so you can go back. It works whatever the setting says, and needs the permission `soulguard.region.takeback`.
+- **Switching the setting on or off** moves nothing by itself: it counts from the next other world on. What was put aside stays there until you bring it back.
 - **If `identity.txt` is damaged** the regions count for the world that is there, and the console says so.
 - **A renamed world** begins without regions: SoulGuard looks for them only under the name. Rename the folder in `worlds/` along with it.
 

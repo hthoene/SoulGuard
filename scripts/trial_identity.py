@@ -1,5 +1,5 @@
-"""Regions belong to the identity of a world, not to its name: a new world under an old name begins
-without any, and the old one finds its own again. Part of `server.py test`, on a server of its own."""
+"""Regions go by the name of a world. With `new-world-starts-empty` a new world under an old name
+begins without any, and the old one finds its own again. Part of `server.py test`, on a server of its own."""
 
 import re
 import shutil
@@ -9,7 +9,8 @@ from trial_worlds import Trial as Worlds
 from trial_worlds import regions
 
 NAME = "mine"
-OTHER = r"This is another world than before"
+OTHER = r"This is another world than before.*The regions of the old one are in"
+KEEPS = r"This is another world than before.*It keeps the regions"
 
 
 class Trial(Worlds):
@@ -33,6 +34,13 @@ class Trial(Worlds):
         self.lists(*names)
         return start
 
+    def whose(self):
+        text = self.file(NAME, "identity.txt").read_text()
+        return re.search(r"^world: (.+)$", text, re.MULTILINE)[1]
+
+    def told(self, pattern):
+        return sum(bool(re.search(pattern, line)) for line in self.server.lines)
+
     def aside(self):
         others = self.worlds / NAME / "other-worlds"
         return sorted(folder.name for folder in others.iterdir()) if others.exists() else []
@@ -47,15 +55,28 @@ class Trial(Worlds):
         # As the published version leaves it: nothing says whose the regions are.
         self.file(NAME).parent.mkdir(parents=True)
         self.file(NAME).write_text(regions("old"))
-        self.file(NAME, "config.toml").write_text("regions.max-region-count-per-player = 3\n")
         self.server = self.new_server(self.wasm, again=True, trial="-identity")
         self.comes_with("old")
         identity = self.file(NAME, "identity.txt")
-        first = identity.read_text()
+        first = self.whose()
 
+        # As shipped, regions stay with the name; the console says so once, not for each world.
+        self.leave("shipped-1")
+        self.comes_with("old")
+        self.saw(KEEPS)
+        second = self.whose()
+        self.leave("shipped-2")
+        self.comes_with("old")
+        self.check(len({first, second, self.whose()}) == 3, "each new identity is noted")
+        self.check(self.told(KEEPS) == 1, "the console says once that the regions stay")
+        self.check(not self.aside() and not self.told(OTHER), "nothing is put aside")
+        first = self.whose()
+
+        # From here on a new world starts empty.
+        self.file(NAME, "config.toml").write_text("regions.new-world-starts-empty = true\n")
         self.leave("old-world")
         self.comes_with()
-        self.check(identity.read_text() != first, "the new world has another identity")
+        self.check(self.whose() != first, "the new world has another identity")
         self.check(self.file(NAME, "config.toml").exists(), "the settings stay with the name")
         aside = self.aside()
         self.check(len(aside) == 1, f"the old regions are put aside: {aside}")
@@ -66,7 +87,7 @@ class Trial(Worlds):
         self.leave("new-world")
         shutil.move(folder / "old-world", self.folder)
         self.comes_with("old")
-        self.check(identity.read_text() == first, "the old world has its identity")
+        self.check(self.whose() == first, "the old world has its identity")
         self.check(self.aside() != aside and len(self.aside()) == 1, "the new regions are put aside")
 
         # A copy without the file of its identity, as after a move by hand.
@@ -79,6 +100,13 @@ class Trial(Worlds):
         self.lists("old")
         self.ask(f"rg takeback -w {NAME} nowhere", "Nothing was put aside")
         self.lists("old")
+
+        # Switched off again: nothing comes back by itself, and nothing is lost.
+        self.file(NAME, "config.toml").unlink()
+        aside = self.aside()
+        self.leave("shipped-3")
+        self.comes_with("old")
+        self.check(self.aside() == aside and self.told(KEEPS) == 2, "what is put aside stays there")
 
         # Over a start, with a damaged file beside.
         self.server.stop()
@@ -96,7 +124,7 @@ class Trial(Worlds):
         self.saw(r"identity\.txt: The file is damaged")
         self.saw(rf"{NAME} is loaded\. Regions: 1\.")
         self.lists("old")
-        self.check(identity.read_text() == text, "the identity is written anew")
+        self.check(self.whose() in text, "the identity is written anew")
         self.server.stop()
         if self.failed:
             raise SystemExit(f"{len(self.failed)} of regions and identities: {self.failed}")

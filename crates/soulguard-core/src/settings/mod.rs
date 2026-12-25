@@ -282,6 +282,10 @@ settings! {
         /// The region that becomes the parent of each claimed one, "" for none. If it does not exist,
         /// nobody can claim.
         set_parent_on_claim: String = String::new() => Text,
+        /// Whether another world that is loaded under a known name begins without regions, such as one
+        /// that was deleted and made anew. Those of the old one are put aside then, and are back once it
+        /// is; /rg takeback brings them back, too. Otherwise regions go by the name of the world.
+        new_world_starts_empty: bool = false => Switch,
         uuid_migration: UuidMigration,
     }
     gone {

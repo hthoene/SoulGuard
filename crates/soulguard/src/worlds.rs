@@ -892,7 +892,7 @@ impl Shared {
     /// wrong is told, and keeps the world closed, when its regions are read.
     fn begin(&self, name: &Arc<str>) {
         let files = self.files(name);
-        let mut disk = lock(&files.disk);
+        let _disk = lock(&files.disk);
         let from = self.take_over(name).map(|taken| taken.from);
         let (_, shown) = self.folder_of(name);
         let problems: Vec<_> = from
@@ -904,7 +904,6 @@ impl Shared {
             })
             .collect();
         self.log(&problems);
-        let _ = self.settle(name, &files, &mut disk);
     }
 
     /// Sees to it that the files are those of the world that has the name now, and tells what was
@@ -915,7 +914,12 @@ impl Shared {
             return Ok(());
         };
         let (folder, shown) = self.folder_of(name);
-        let settled = settle(&folder, identity, SystemTime::now())?;
+        let starts_empty = {
+            let state = self.state.read();
+            let world = state.find(name);
+            world.is_some_and(|world| world.settings.regions.new_world_starts_empty)
+        };
+        let settled = settle(&folder, identity, starts_empty, SystemTime::now())?;
         if settled.aside.is_some() || settled.back.is_some() {
             Self::forget(files, disk, folder, &shown);
         }
@@ -927,10 +931,19 @@ impl Shared {
             let what = Message::new("store.same-world").arg(format!("{shown}/{OTHERS}/{back}"));
             Problem::of(shown.as_str(), what.tone(Tone::Quiet))
         });
+        let kept = settled.is_kept.then(|| {
+            let what = Message::new("store.keeps-regions").tone(Tone::Quiet);
+            Problem::of(shown.as_str(), what)
+        });
         let whose = settled
             .was_damaged
             .then(|| Problem::of(format!("{shown}/{IDENTITY}"), Message::new("store.whose")));
-        let told: Vec<_> = other.into_iter().chain(same).chain(whose).collect();
+        let told: Vec<_> = other
+            .into_iter()
+            .chain(same)
+            .chain(kept)
+            .chain(whose)
+            .collect();
         self.log(&told);
         Ok(())
     }
@@ -946,6 +959,11 @@ impl Shared {
         let is_first = !lock(&self.files).contains_key(name);
         self.begin(name);
         self.set_up(name);
+        {
+            // Also where the settings want no regions. What goes wrong is told as above.
+            let files = self.files(name);
+            let _ = self.settle(name, &files, &mut lock(&files.disk));
+        }
         self.read_regions(name);
         if is_first {
             self.tell_begun(name);
