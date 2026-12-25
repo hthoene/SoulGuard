@@ -8,7 +8,11 @@ For authors of plugins. Regions, flags and commands work as in 0.3.0, and what o
 
 - **Events with fields:** `soulguard:region-fields`, `soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` say the same as the events without `-fields`, which have lines of text. Plugins in Java hear only these: the library they use passes on no events with lines.
 - **The function `flags.test`** says whether flags permit something, for a player, for strangers, members or owners in general, or for a block that acts, such as a piston, at up to 1,000 places in one call. SoulGuard decides it exactly as it does for its own protection.
-- `examples/rent/java` is a plugin in Java that hears the events, permits a fight, keeps players out of a region and calls the functions. The interface `soulguard` has version 1.1.
+- `examples/rent/java` is a plugin in Java that hears the events, permits a fight, keeps players out of a region and calls the functions. The interface `soulguard` has version 1.2.
+- **Two plugins that change the same region no longer overwrite each other unnoticed.** `region.get` and `regions.list` give each value a version if asked, and `regions.change` takes them back in `expects`. If one of them is another by now, nothing changes, and the refusal `conflict` names each value, what it is now, its version and who has changed it: a plugin, a player, the console or somebody who has edited the file. Another flag of the same region is no conflict.
+- **Whether a change is on the disk:** the event `soulguard:saved` tells when the file of a world was written or could not be, and the function `regions.saved` says it of single values, also after SoulGuard was loaded anew or the server has crashed.
+- A refusal of `regions.change` names the field in `field`, not only the change in `index`.
+- In Rust `Which`, `List` and `Changes` have the new field `versions`; `Which::of` and `Changes::of` make them without it.
 
 ## 0.3.0
 

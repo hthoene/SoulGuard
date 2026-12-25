@@ -13,6 +13,7 @@ those of server.py. By starting the servers you accept Minecraft's EULA
 
 import atexit
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -28,6 +29,8 @@ from trial_neighbour import install
 ADDS = "rent adds flags: rent-price, rent-allowed"
 # The handlers of steps, which only somebody who listens keeps awake here.
 REST, WAKE = (rf"handlers that {what}: \[.*Moved" for what in ("rest", "wake"))
+# Not what the server says about the run before, which `lost` has killed.
+CRASH = r"panick|(?<!or it )crashed"
 PAIRS = ["native-native", "wasm-native", "native-wasm", "wasm-wasm"]
 
 
@@ -142,6 +145,7 @@ def trial(server):
     try_it("a change by hand", "rg flag room-002 -w world pvp allow", "rent hears: changed room-002, by nobody else")
     try_it("is seen", "rent at 17,71,1", r"\[room-002\], pvp is allow")
 
+    versions(server)
     tests(server)
     flags(server)
     refusals = [
@@ -196,8 +200,9 @@ def trial(server):
     try_it("no regions are wanted", "rent at 1,71,1", r"At: \[\], pvp is ")
     try_it("and none are made", "rent build 3", "SoulGuard refuses, off: ")
     server.settings("regions", ("enable = false", "enable = true"))
+    lost(server)
     server.stop()
-    problems = [l for l in server.lines if re.search(r"panick|crashed", l)]
+    problems = [l for l in server.lines if re.search(CRASH, l)]
 
     (server.data / "worlds/world/regions.yml").write_text("regions:\n  gate: {type: cuboid\n")
     install(server.folder / "plugins")
@@ -206,10 +211,126 @@ def trial(server):
     try_it("nothing is changed", "rent build 3", "SoulGuard refuses, closed: ")
     events(server)
     server.stop()
-    problems += [l for l in server.lines if re.search(r"panick|crashed", l)]
+    problems += [l for l in server.lines if re.search(CRASH, l)]
     if problems:
         server.failed.append("no crash")
         report("FAILED", f"{server.pair}:", *problems)
+
+
+def version(server, region, field):
+    """The version of a value, as Rent reads it."""
+    line = server.ask(f"rent show {region} versions=true", r"rent Show: area=")
+    found = re.search(rf" {re.escape(field)}=(\w+)", line)
+    return found[1] if found else "none"
+
+
+def swap(server, region, flag, value, seen):
+    """Rent sets a flag it has seen with this version, and hears the new one."""
+    line = server.ask(f"rent change {region} flag.{flag}={value} seen.flags.{flag}={seen}", r"rent Change: 1 changed, now")
+    return re.search(rf"flags\.{flag}=(\w+)", line)[1]
+
+
+def versions(server):
+    """Two callers change the same region, and whether that is on the disk."""
+    try_it, pvp = server.try_it, "flags.pvp"
+    start = len(server.lines)
+    seen, tnt = version(server, "room-002", pvp), version(server, "room-002", "flags.tnt")
+    new = swap(server, "room-002", "pvp", "deny", seen)
+    late = f"rent change room-002 flag.pvp=allow seen.{pvp}={seen}"
+    refused = rf'conflict \(change 0\): .*; {pvp} is Some\(Text\("deny"\)\), version {new}, by '
+    try_it("the second one of two", late, refused + "plugin rent")
+    try_it("another flag", f"rent change room-002 flag.tnt=deny seen.flags.tnt={tnt}", "Change: 1 changed")
+    try_it("it waits for the disk", f"rent saved room-002 seen.{pvp}={new}", "Saved: (waiting|saved), ")
+    server.expect("it is on the disk", "rent hears: minecraft:overworld is saved: true", start)
+    try_it("which can be asked", f"rent saved room-002 seen.{pvp}={new}", "Saved: saved, everything: true")
+    try_it("not the one before", f"rent saved room-002 seen.{pvp}={seen}", "Saved: different, ")
+    try_it("by a command", "rg flag room-002 -w world pvp allow", "rent hears: changed room-002, by nobody else")
+    try_it("which is a conflict", f"rent change room-002 flag.pvp=allow seen.{pvp}={new}", r"conflict .*Text\(\"allow\"\).*, by console")
+
+    file, now = server.data / "worlds/world/regions.yml", version(server, "room-002", pvp)
+    wait_saved(server, "room-002", pvp, now)
+    file.write_text(with_pvp(file.read_text(), "room-002", "deny"))
+    try_it("the file by hand", "rg load -w world", r"world is loaded\. Regions: ")
+    hand = rf'conflict .*Text\("deny"\).*version {new}, by file'
+    try_it("which is one, too", f"rent change room-002 flag.pvp=allow seen.{pvp}={now}", hand)
+    if server.has_java:
+        start = len(server.lines)
+        look = server.ask(f"doorman look room-002 {pvp}", "doorman look: ").split()[-1]
+        try_it("Java sees the same version", f"rent saved room-002 seen.{pvp}={look}", "Saved: saved, ")
+        try_it("Java changes it", f"doorman swap room-002 pvp allow {look}", rf"doorman swap: changed, now .*{pvp}={now}")
+        try_it("Java is too late", f"doorman swap room-002 pvp allow {look}", rf"doorman swap: refused, conflict .*id=doorman.*{now}")
+        server.expect("Java hears of the disk", "doorman hears: minecraft:overworld is saved: true", start)
+        try_it("Java asks for the disk", f"doorman saved room-002 {pvp} {now}", r"doorman saved: \{all=true, regions=\[saved\]")
+    else:
+        now = swap(server, "room-002", "pvp", "allow", new)
+
+    # Whatever is written to this device finds a full disk. A sandbox may not even open it.
+    full = pathlib.Path(f"{file}.part")
+    wait_saved(server, "room-002", pvp, now)
+    full.symlink_to("/dev/full")
+    start = len(server.lines)
+    new = swap(server, "room-002", "pvp", "deny", version(server, "room-002", pvp))
+    server.expect("the disk is full", "rent hears: minecraft:overworld is saved: false .*regions.yml", start)
+    failed = r"Saved: failed, everything: false\. .*regions.yml"
+    try_it("which can be asked, too", f"rent saved room-002 seen.{pvp}={new}", failed)
+    full.unlink(missing_ok=True)
+    server.expect("there is room again", "rent hears: minecraft:overworld is saved: true", start, 20)
+    try_it("and it is saved", f"rent saved room-002 seen.{pvp}={new}", "Saved: saved, everything: true")
+
+    # Somebody has edited the file and made a mistake, and it was not read.
+    whole = file.read_text()
+    file.write_text("regions:\n  gate: {type: cuboid\n")
+    start = len(server.lines)
+    new = swap(server, "room-002", "pvp", "allow", new)
+    server.expect("a file with a mistake stays", "is saved: false .*regions.conflict.yml", start)
+    try_it("and it is known", f"rent saved room-002 seen.{pvp}={new}", r"Saved: failed, .*regions.conflict.yml")
+    file.write_text(with_pvp(whole, "room-002", "allow"))
+    try_it("it is repaired", "rg load -w world -f", r"world is loaded\. Regions: ")
+    try_it("and right", f"rent saved room-002 seen.{pvp}={new}", "Saved: (saved|different), everything: true")
+    server.turn("soulguard", False)
+    server.turn("soulguard", True)
+    now = version(server, "room-002", pvp)
+    new = swap(server, "room-002", "pvp", "deny" if now == new else "allow", now)
+    # A plugin that is switched off saves first.
+    server.turn("soulguard", False)
+    start = len(server.lines)
+    server.turn("soulguard", True)
+    server.finds("it is back with flags of others", start)
+    try_it("after it was loaded anew", f"rent saved room-002 seen.{pvp}={new}", "Saved: saved, everything: true")
+    # As the trials behind this one want it.
+    server.say("rg flag room-002 -w world pvp allow")
+
+
+def with_pvp(text, region, value):
+    """The file of a world as somebody edits it who gives a region another `pvp`."""
+    text, times = re.subn(rf"(\n +{region}:.*?pvp: )\w+", rf"\g<1>{value}", text, count=1, flags=re.DOTALL)
+    if not times:
+        sys.exit(f"{region} has no pvp in its file")
+    return text
+
+
+def wait_saved(server, region, field, now):
+    """Until a value is on the disk."""
+    end = time.monotonic() + 15
+    while "Saved: saved, everything: true" not in server.ask(f"rent saved {region} seen.{field}={now}", "rent Saved: "):
+        if time.monotonic() > end:
+            sys.exit(f"{field} of {region} is not saved")
+        time.sleep(0.2)
+
+
+def lost(server):
+    """The server is killed between a change and saving it."""
+    # The settings that switch regions off and on again have them read anew.
+    now = version(server, "room-003", "flags.pvp")
+    new = swap(server, "room-003", "pvp", "allow", now)
+    server.process.kill()
+    server.process.wait()
+    if any(re.search(CRASH, line) for line in server.lines):
+        server.failed.append("no crash before the kill")
+    server.again()
+    server.expect("it starts again", r"world is loaded\. Regions: ", 0, 30)
+    server.try_it("the change is lost", f"rent saved room-003 seen.flags.pvp={new}", "Saved: different, everything: true")
+    server.try_it("the one before is there", f"rent saved room-003 seen.flags.pvp={now}", "Saved: saved, everything: true")
 
 
 def tests(server):

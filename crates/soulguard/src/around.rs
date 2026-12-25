@@ -45,6 +45,8 @@ pub struct Around {
     pub bypass: Bypass,
     /// The plugins that add flags.
     pub flags: Extensions<NewFlags>,
+    /// Who types the command.
+    pub sender: Sender,
 }
 
 impl Identity for Around {
@@ -73,7 +75,7 @@ impl Server for Around {
     }
 
     fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
-        self.worlds.change(world, edit)
+        self.worlds.change(self.sender, world, edit)
     }
 
     fn selection(&self, player: u128) -> Option<String> {

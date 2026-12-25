@@ -234,7 +234,7 @@ fn the_rules_of_the_commands_hold() {
     let people = |wanted: &mut Wanted| {
         wanted.owners.add = (0..=MAX_PEOPLE as u128).map(Person::Player).collect();
     };
-    assert_eq!(refused("town", people), Unfit::People);
+    assert_eq!(refused("town", people), Unfit::Owners);
     let world = [make("__global__", None)];
     assert_eq!(set.apply(&world), failed(0, Refused::Global));
 

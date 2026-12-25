@@ -3,7 +3,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use soulguard_commands::{COMMANDS, Effect, Running, Seen, Server, migrate_uuids};
+use soulguard_api::SAVED;
+use soulguard_commands::{COMMANDS, Effect, Running, Seen, migrate_uuids};
 use soulguard_core::flag::FlagSet;
 use soulguard_core::settings::Settings;
 use soulguard_core::{settings, store};
@@ -13,6 +14,7 @@ use soulkit::message::Message;
 use soulkit_protect_server::movement::Walks;
 use soulkit_protect_server::{Wake, handler, movement};
 use soulkit_server::Kit;
+use soulkit_server::api::Tell;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir, scheduler};
 use soulkit_server::texts::Markup;
@@ -79,7 +81,7 @@ impl ConcurrentPlugin for SoulGuard {
             settings,
             begun,
             Handlers::new(wake, (permits_wake, gate.clone())),
-            events,
+            (events, Tell::while_heard(SAVED)?),
             running.clone(),
             known.clone(),
         );
@@ -93,18 +95,22 @@ impl ConcurrentPlugin for SoulGuard {
             known: known.clone(),
             bypass: bypass.clone(),
             flags: foreign::register(load, &worlds)?,
+            sender: Sender::Console,
         };
         let permits = Permits::new(worlds.clone(), known.clone(), gate);
         let explains = permits.clone();
-        let server: Arc<dyn Server> = Arc::new(around.clone());
+        let server = around.clone();
         let asked = around.clone();
         let select = load.event_kind(around::SELECT)?;
         let kit = Kit::with(
             "soulguard",
             COMMANDS,
-            move |_| Seen {
+            move |sender| Seen {
                 view: own.view(),
-                server: Arc::clone(&server),
+                server: Arc::new(Around {
+                    sender,
+                    ..server.clone()
+                }),
                 running: running.clone(),
             },
             move |effect, ask| {
@@ -202,7 +208,7 @@ impl ConcurrentPlugin for SoulGuard {
 
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         movement::disable(&self.movement, ctx);
-        self.worlds.disable();
+        self.worlds.disable(ctx);
         self.journal.finish();
         Ok(())
     }

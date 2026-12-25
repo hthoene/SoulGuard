@@ -4,6 +4,7 @@
 
 mod around;
 mod bypass;
+mod changers;
 mod contract;
 #[cfg(test)]
 mod crash;
