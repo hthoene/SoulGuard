@@ -133,7 +133,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 |---|---|---|---|
 | 74 | Ride in: pig, horse, boat, minecart, happy ghast | [WG 646], 2013; [WG 1436], 1.12.2 | Boats, minecarts and getting on: stopped, §8.1. Riders of living mounts: open, Soulshale does not tell of their steps yet |
 | 75 | Sit on something just behind the border, or get off there | [PS 3008], 2021 | Stopped, §8.1 |
-| 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them, a chorus fruit only with the player's next packet, which takes them back. Open on beta.39 if it leads further than 10 blocks, which is rare: no PLAYER_MOVE seems to come then, perhaps because Soulshale takes it for moving too quickly. So case 34 can fail by chance; flags `enderpearl`, `chorus-fruit-teleport` in addition |
+| 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them, a chorus fruit only with the player's next packet, which takes them back. Open on beta.39 if it leads further than 10 blocks, which is rare: no PLAYER_MOVE seems to come then, perhaps because Soulshale takes it for moving too quickly. Case 34 lets it lead less far; flags `enderpearl`, `chorus-fruit-teleport` in addition |
 | 77 | Nether portal whose other side is built inside | [GP 1550], 2021 | Stopped, §6 |
 | 78 | Commands of other plugins (`/home`, `/back`, `/tpa`) | [PS 3782], 2022 | Stopped, §8.1, unless `use-player-teleports` is off |
 | 79 | Leave the game inside, be shut out, join again | [PS 3070], 2021 | Open, as in the original: the player may stay but take no step inside (§8.1) |

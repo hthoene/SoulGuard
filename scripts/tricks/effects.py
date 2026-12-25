@@ -157,8 +157,11 @@ def trade(t, stage):
         t.ben.do(click)
     if not t.becomes(stage, ["if items entity Ben container.* stone"], 5):
         raise ValueError("nothing is sold")
-    time.sleep(1.5)
-    return points(t, t.ben) > before, stage.is_so("if entity @e[type=villager,distance=..9,nbt={VillagerData:{level:2}}]")
+    # The orbs fly to Ben, on a busy server for a while.
+    end = time.monotonic() + 4
+    while not (has_more := points(t, t.ben) > before) and time.monotonic() < end:
+        time.sleep(0.1)
+    return has_more, t.becomes(stage, ["if entity @e[type=villager,distance=..9,nbt={VillagerData:{level:2}}]"], 4)
 
 
 @case("health and food")
