@@ -246,7 +246,7 @@ fn a_place_belongs_only_to_its_highest_regions_if_that_is_set() {
 }
 
 #[test]
-fn a_flag_where_an_action_begins_refuses_all_of_it() {
+fn a_flag_where_an_action_begins_counts_for_all_of_it() {
     let still = world(regions(&["a 0..9 pistons=deny", "b 10..19"]));
     assert!(!may(&still, PUSH, thing(5), 25) && !may(&still, PUSH, thing(15), 5));
     assert!(may(&still, PUSH, thing(15), 16));
@@ -268,11 +268,18 @@ fn a_flag_where_an_action_begins_refuses_all_of_it() {
         );
         (answer.is_ok(), stay.clone())
     };
-    assert!(!explode(&quiet, Blast::Other, 5).0);
+    // The rest of the explosion happens.
+    assert_eq!(explode(&quiet, Blast::Other, 5), (true, vec![0, 1, 2]));
     // A flag at one block keeps all of them, being no member does not.
     assert_eq!(explode(&quiet, Blast::Other, 12), (true, vec![0, 1, 2]));
     assert_eq!(explode(&still, Blast::Other, 5), (true, vec![1]));
-    let quiet = world(regions(&["a 0..9 tnt=deny", "b 10..19"]));
+    let mut quiet = world(regions(&["a 0..9 tnt=deny", "b 10..19"]));
+    assert_eq!(explode(&quiet, Blast::Tnt, 5), (true, vec![0, 1]));
+    assert_eq!(explode(&quiet, Blast::Tnt, 12), (true, vec![0]));
+    assert_eq!(explode(&quiet, Blast::WindCharge, 25), (true, vec![0, 1]));
+    let mut settings = Settings::default();
+    settings.strict.explosions = true;
+    quiet.settings = Arc::new(settings);
     assert!(!explode(&quiet, Blast::Tnt, 5).0);
     assert_eq!(explode(&quiet, Blast::Tnt, 12), (true, vec![0]));
     assert!(

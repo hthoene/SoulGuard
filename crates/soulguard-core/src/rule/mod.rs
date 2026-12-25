@@ -41,7 +41,8 @@ pub use forbid::{Forbidden, forbidden};
 pub struct Rule {
     /// Asked at each place. None at all: always permitted.
     pub questions: &'static [Question],
-    /// Asked once where the action comes from; a refusal there refuses all of it.
+    /// Asked once where the action comes from; a refusal there refuses all of it. Of an explosion it
+    /// keeps all blocks, and the rest happens, unless `stops` is set.
     pub source: &'static [Question],
     /// Everything that can matter for one of the questions.
     pub(crate) flags: FlagSet,
@@ -49,6 +50,8 @@ pub struct Rule {
     pub(crate) asks_build: bool,
     /// Whether one place where a question of the source refuses keeps all others as well.
     pub(crate) is_strict: bool,
+    /// Whether there is no explosion at all where the source refuses.
+    pub(crate) stops: bool,
     /// Which lists of types it asks besides.
     pub(crate) lists: Lists,
 }
@@ -204,9 +207,11 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::DryCoral => &nature::DRY_CORAL,
         Action::DryFarmland => &nature::DRY_FARMLAND,
         Action::MoistenFarmland => &nature::MOISTEN_FARMLAND,
-        Action::Explode(blast) => explosions::explode(blast),
+        Action::Explode(blast) => explosions::explode(blast, settings),
         Action::HurtByBlast(blast) => explosions::hurt(blast, settings),
-        Action::HurtPlayer => &fighting::PLAYER,
+        Action::PushByBlast(blast) => explosions::push(blast, settings),
+        Action::HurtPlayer | Action::BlowUpPlayer => &fighting::PLAYER,
+        Action::PushWithMace => &fighting::SMASH,
         Action::HurtPlayerFrom => &fighting::PLAYER_FROM,
         Action::HurtAnimal | Action::HurtTamed | Action::HurtVillager => &fighting::ANIMAL,
         Action::HurtVehicle => &fighting::VEHICLE,
@@ -307,6 +312,7 @@ impl Rule {
             flags,
             asks_build,
             is_strict: false,
+            stops: false,
             lists: Lists::Nothing,
         }
     }
@@ -314,6 +320,12 @@ impl Rule {
     /// Where a question of the source refuses one place, none of the others is touched either.
     const fn all_or_nothing(mut self) -> Self {
         self.is_strict = true;
+        self
+    }
+
+    /// Where the source refuses, it neither hurts nor pushes anybody.
+    const fn stopping(mut self) -> Self {
+        self.stops = true;
         self
     }
 
@@ -581,7 +593,11 @@ mod tests {
                 "other-explosion + block-break",
             ),
             (Action::HurtByBlast(Blast::Creeper), "creeper-explosion"),
-            (Action::HurtByBlast(Blast::Tnt), "tnt"),
+            (
+                Action::PushByBlast(Blast::Breeze),
+                "breeze-charge-explosion",
+            ),
+            (Action::BlowUpPlayer, "pvp"),
         ] {
             assert_eq!(written(action), flags, "{action:?}");
         }
@@ -589,7 +605,12 @@ mod tests {
             Action::Fish,
             Action::HurtMonster,
             Action::RollVehicle,
+            Action::HurtByBlast(Blast::Tnt),
             Action::HurtByBlast(Blast::WindCharge),
+            Action::HurtByBlast(Blast::Gust),
+            Action::PushByBlast(Blast::Creeper),
+            Action::PushByBlast(Blast::Tnt),
+            Action::PushByBlast(Blast::WindCharge),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
         }
@@ -600,6 +621,15 @@ mod tests {
         let mut settings = Settings::default();
         settings.regions.explosion_flags_block_entity_damage = false;
         assert!(of(Action::HurtByBlast(Blast::Creeper), &settings).is_free());
+        settings.strict.explosions = true;
+        assert!(of(Action::HurtByBlast(Blast::Tnt), &settings).is_free());
+        settings.regions.explosion_flags_block_entity_damage = true;
+        for action in [
+            Action::HurtByBlast(Blast::Tnt),
+            Action::PushByBlast(Blast::Tnt),
+        ] {
+            assert!(!of(action, &settings).is_free(), "{action:?}");
+        }
         settings.regions.nether_portal_protection = false;
         assert!(!of(Action::MakePortal, &settings).asks_build);
         settings.extra_flags.nether_portals_also_using = true;

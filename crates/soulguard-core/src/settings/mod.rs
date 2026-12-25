@@ -218,6 +218,10 @@ settings! {
         /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
         /// interact and ride.
         pushing_vehicles: bool = false => Switch,
+        /// Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from
+        /// hurting and pushing anybody, and the flags of other explosions from pushing players in
+        /// creative mode. Otherwise they are about blocks alone.
+        explosions: bool = false => Switch,
         /// Whether /rg addowner refuses players who own as many regions as they could claim with
         /// regions.max-region-count-per-player. Otherwise others can give them any number.
         limit_added_owners: bool = false => Switch,

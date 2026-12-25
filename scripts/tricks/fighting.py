@@ -552,6 +552,58 @@ def pushed_by_tnt(t):
         pushed(t, f"{owner}'s TNT pushes a cow", cow, blast, 1.5, inside=may)
 
 
+def is_pushed(stage, player, act):
+    """Whether what `act` does pushes this player, who stands 1.5 blocks behind the border."""
+    stage.stand(player, 1.5, 0.5)
+    # What came before, such as from the last explosion, is over.
+    time.sleep(0.3)
+    start = len(player.heard)
+    act(stage)
+    end = time.monotonic() + 1.5
+    while time.monotonic() < end:
+        if "pushed" in player.heard[start:]:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def bang(kind, data=""):
+    """Something explodes two blocks away from the player; `data` may name an owner."""
+    how = {"tnt": "fuse:10", "creeper": "ignited:1b,Fuse:10s," + STILL}.get(kind, "Motion:[0d,-1d,0d]")
+    height = 0 if kind in ("tnt", "creeper") else 1.2
+    return lambda stage: stage.summon(kind, 3, height, 0, how + data)
+
+
+@case("pushed players")
+@case("pushed players", "strict")
+def pushed_players(t):
+    """Whoever may not be hurt is not pushed either, but flags about explosions say little about that."""
+    is_strict = t.settings == "strict"
+    by = {name: f",owner:{as_nbt(offline(name))}" for name in ("Anna", "Ben")}
+    shots = {name: f",Owner:{as_nbt(offline(name))}" for name in ("Anna", "Ben")}
+
+    def push(what, player, act, may, mode="creative", **flags):
+        t.flag(**flags)
+        t.mode(player, mode)
+        t.server.say(f"effect give {player.name} resistance 60 4 true")
+        t.both(f"{what} pushes {player.name} in {mode}", None, act=lambda s: is_pushed(s, player, act), inside=may, items=True)
+        t.server.say(f"effect clear {player.name}")
+        t.mode(player, "creative")
+        t.flag(**dict.fromkeys(flags))
+
+    for mode in ("creative", "survival"):
+        push("Ben's TNT", t.anna, bang("tnt", by["Ben"]), False, mode)
+        push("Ben's TNT", t.ben, bang("tnt", by["Ben"]), True, mode)
+        push("Anna's TNT", t.ben, bang("tnt", by["Anna"]), True, mode)
+        push("a creeper", t.ben, bang("creeper"), True, mode)
+    push("Ben's wind", t.anna, bang("wind_charge", shots["Ben"]), False)
+    push("TNT where it is off", t.anna, bang("tnt"), not is_strict, tnt="deny")
+    push("wind where it is off", t.anna, bang("wind_charge", shots["Anna"]), not is_strict, wind_charge_burst="deny")
+    push("a creeper where it is off", t.ben, bang("creeper"), not is_strict, creeper_explosion="deny")
+    push("a creeper where it is off", t.ben, bang("creeper"), False, "survival", creeper_explosion="deny")
+    push("a breeze where it is off", t.ben, bang("breeze_wind_charge"), False, breeze_charge_explosion="deny")
+
+
 @case(47)
 def skeletons(t):
     """The arrow of a skeleton that hunts Ben, who stands behind the frame, and of one that hunts nobody."""

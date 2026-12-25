@@ -294,7 +294,7 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Turn an item in a frame | `item-frame-rotation` |
 | Put an item into a frame or take it out; place or break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place or break a cushion [T]; hit a mannequin **[A]**; give an item to an allay | only `build` |
 | Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
-| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity. The push of explosions, wind and a mace as well, also where it does no harm: whoever may not hurt a being does not move it. |
+| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity. The push of a mace as well: whoever may not hurt a being does not move it. For explosions see section 6. |
 | Shoot at a button, a target block or a bell | `interact`, `use` |
 | Shoot down a pot, a chorus flower or dripstone | `block-break` |
 | Set a candle or campfire on fire with a burning arrow; light TNT with one | `block-place`, `lighter`; `interact`, `tnt` |
@@ -345,8 +345,9 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
 | Hopper takes an item lying on the ground | Permitted, also over a border [T]. `strict.hoppers-taking-items` closes that (12.14); an item that has fallen into the hopper lies at the hopper's own place. |
-| **Explosion** | First its own flag (table below) at its centre: deny means no explosion at all. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) is asked again for each fire with the same subject, and lights none if none of its blocks breaks **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
-| **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it. Players: `pvp`, if a player caused it. |
+| **Explosion** | First its own flag (table below) at its centre: deny means that no block breaks, but the explosion happens, and whom it hurts and pushes is asked where they are [T]. With TNT the centre does not matter, only the place of each block [T]. Then each block it would destroy is asked with the explosion's subject, and blocks that are refused stay. The rest breaks as usual. **Creepers are stricter:** if only one of these blocks lies where `creeper-explosion` is deny, the creeper destroys nothing at all, outside neither; with TNT and `tnt` deny the blocks outside do break [T]. For the other explosions we do as for creepers **[A]**, except for wind, which breaks nothing. An explosion that lights fires (bed, ghast) is asked again for each fire with the same subject, and lights none if none of its blocks breaks **[A]**. So a TNT cannon outside breaks nothing inside, one inside works [T]. |
+| **Explosion hurts beings and things** (animals, armour stands, frames, cushions, boats, minecarts) | Each is asked at its own place with the explosion's subject, as if that subject hit it. TNT outside harms none of them inside [T]. In addition, with `explosion-flags-block-entity-damage` (on by default) the explosion's flag at the place of the being also protects it, but not `tnt` and `wind-charge-burst`, which are about blocks alone [T]; `strict.explosions` adds them (12.14). Players: `pvp`, if another player caused it, and `mob-damage` for creepers. |
+| **Explosion pushes** | Whom it may not hurt it does not push. Players in creative mode, who are not hurt, are pushed whatever the flag of the explosion says; only `breeze-charge-explosion` keeps everybody from being pushed. If another player is behind it, `pvp` decides, for wind as well. Whoever throws a wind charge can always jump with it [T]. |
 | **Falling blocks** of every kind: sand, gravel, anvils, concrete powder, dripstone, sulfur spikes, icicles, scaffolding, the dragon egg | The place it fell from is the subject; where it lands is asked with `block-place`. If refused, it drops as an item, so nobody loses it [T]. A block thrown by TNT or slime, or falling through an end portal, is the same case. |
 | **Arrow, trident, snowball** from outside | The shooter is the subject; asked is what it hits: a being, a frame, a painting, a button, a chorus flower, a pot, a target block, TNT that a burning arrow would light. A refused hit does nothing, not even press the button; at a block the shot flies on. |
 | **Wind charge** that bursts outside | Doors, trapdoors, buttons and beings inside are asked at their own place, not where it bursts. |
@@ -380,7 +381,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Wither itself | `wither-damage` | `block-wither-explosions`, `…-block-damage` |
 | Ender dragon | `enderdragon-block-damage` | `block-enderdragon-block-damage` |
 | Breeze | `breeze-charge-explosion` | `block-windcharge-explosions` **[A]** |
-| Wind charge of a player or dispenser | `wind-charge-burst`, with `use` for doors and buttons, with `pvp` for pushing players | `block-windcharge-explosions` |
+| Wind charge of a player or dispenser | `wind-charge-burst` for doors and buttons, with `use`; pushing players: only `pvp` | `block-windcharge-explosions` |
 | Bed, respawn anchor, end crystal, everything else | `other-explosion` | `block-other-explosions` |
 
 ## 7. Flags
@@ -893,6 +894,7 @@ By default SoulGuard lets through what the original lets through, also where tha
 | `strict.pushing-vehicles` | Walking into a boat or minecart moves it only if one may ride it. | rare |
 | `strict.trading` | Trading with a villager is asked with `interact`. | rare |
 | `strict.lighting-creepers` | Lighting a creeper is asked like lighting a fire. | rare |
+| `strict.explosions` | Where the flags `tnt` and `wind-charge-burst` refuse, there is no such explosion, and TNT hurts and pushes nobody there. The flags of other explosions also keep players in creative mode from being pushed. | common |
 | `strict.limit-added-owners` | `/rg addowner` refuses a player who already owns as many regions as claims allow (section 10). | rare |
 
 A setting that waits can be set already; the console says at the start that it does nothing yet.
@@ -1176,6 +1178,21 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | 28 | `/stoplag` with and without `confirm`, `-c`, `-i`, `-s`, by an operator, with a player without the permission beside; around it 50 kinds of beings and things, tame, named, saved for good, leashed, riding; the same in chunks that load afterwards. | The table in section 11. | named beings stay |
 | 29 | While it holds: beings and things created, water, lava, sand, torches without a hold, lamps, pistons, redstone, fences. | Living beings and armour stands do not appear, the rest does. Sand falls. Nothing else moves or reacts, and fences do not join. | sand stops |
 | 30 | `vine-like-rope-ladders` and `allow-portal-anywhere` on, after a reload and after a restart: ladders and portals that lose wall and frame, by command and by a player. | As with both off: the ladders fall, the portal goes. | they work |
+
+**Tried for whom explosions, wind and maces push,** 2026-12-25, the same server and versions
+
+| # | Setup and action | What happened | Assumed before |
+|---|---|---|---|
+| 31 | TNT of the owner, of a stranger and of nobody, creepers, wind charges of both, breezes, inside a region without flags; beside it owner, stranger, cow and monster, players in survival and in creative mode. | The owner's push everybody. A stranger's push the stranger and monsters. Nobody's hurt and push all players and monsters. Creative mode makes no difference. | the same |
+| 32 | The same with `pvp`, `damage-animals` and `build`, allow and deny. | `pvp allow`: a stranger's push all players; `pvp deny`: only whoever caused it. The others decide about cows. | the same |
+| 33 | `tnt deny`. | TNT hurts and pushes as without it. Blocks inside stay, blocks outside break, wherever the centre is. | no explosion at all |
+| 34 | `creeper-explosion`, `other-explosion` and `mob-damage` deny. | Players in survival mode are neither hurt nor pushed, players in creative mode are pushed. | nobody is pushed |
+| 35 | `breeze-charge-explosion deny`; `wind-charge-burst` allow and deny. | Nobody is pushed; no difference. | with `wind-charge-burst deny` nobody is pushed |
+| 36 | The centre in a region where all these flags are deny, everybody else outside. | Hurt and pushed as usual. | no explosion at all |
+| 37 | A mace beside others; the same with the enchantment "wind burst" and `other-explosion deny`. | The smash pushes those the player may hurt. The gust pushes all the same. | the same |
+| 38 | Wind charges of the owner and of a stranger at doors, trapdoors, levers and buttons inside, with `use` and `wind-charge-burst` allow. | Nothing moves, not even for the owner. | works for members |
+
+Row 38 is not taken over yet: here a member's wind opens doors.
 
 **Not seen,** so these stay as written: the rows named below the tables in section 5; whether `interact deny` also keeps members from mounting; explosions other than creepers and TNT at a border; everything still marked **[A]** elsewhere, none of which holds up a package.
 

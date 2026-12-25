@@ -7,6 +7,8 @@ use crate::flag::{
 };
 
 pub(super) static PLAYER: Rule = Rule::new(&[Question::build(&[PVP])]);
+/// Whether anything can have a say in whom the smash of a mace pushes.
+pub(super) static SMASH: Rule = Rule::new(&[Question::build(&[PVP, DAMAGE_ANIMALS])]);
 /// Only a deny counts where the attacker is, so nobody shoots out of a safe place.
 pub(super) static PLAYER_FROM: Rule = Rule::new(&[Question::flags(&[PVP])]);
 pub(super) static ANIMAL: Rule = Rule::new(&[Question::build(&[DAMAGE_ANIMALS])]);
