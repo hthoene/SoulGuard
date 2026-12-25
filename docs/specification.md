@@ -710,7 +710,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 - `config.toml` in SoulGuard's folder holds the settings for all worlds; `worlds/<world>/config.toml` holds only what differs in one world. A key marked **S** exists only for the whole server.
 - Sections and keys have the same names as in the original, so that its documentation and guides still help. The format is TOML instead of YAML, as in all our plugins (difference, section 20). Each key in the shipped file has a comment of ours.
 - `/soulguard reload` takes over changes of all files at once while the server runs, also `regions.enable`. A wrong value: the message names file, key and line, and all settings stay as they were. Only `op-permissions` waits for a restart; the answer says so if it was changed.
-- Lists of blocks, items, beings and effects use Minecraft's names (`minecraft:` may be left out). Tags such as `#minecraft:logs` are allowed, too.
+- Lists of blocks, items, beings and effects use Minecraft's names (`minecraft:` may be left out). Tags such as `#minecraft:logs` are allowed, too, and follow the data packs after `/reload`; one that is gone stays in the list and is named once on the console.
 - **Everything is off or neutral after installation**, as in the original: without regions and changed settings SoulGuard forbids nothing.
 
 "Later" in the last column means: not in the first version, see section 22. "rare" or "common" means: in the first version.
