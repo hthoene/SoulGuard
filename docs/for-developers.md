@@ -48,7 +48,7 @@ services::may_subject(Some(player), Action::Damage(uuid), cow, world, pos)?;
 
 SoulGuard believes what is named and does not read the world for it. So it does not know whether an animal is tame or has a saddle on: it counts as wild, and as one to ride.
 
-This works from any thread. It asks whichever protection plugins there are, and without any the answer is yes. SoulGuard answers in well under a microsecond.
+This works from any thread. It asks whichever protection plugins there are, and without any the answer is yes. With 50,000 regions, four of them at the block, SoulGuard's answer takes about 5,000 instructions, about a microsecond, whatever is named (`scripts/server.py costs questions chests beds cows`).
 
 | Question | Answer |
 |---|---|

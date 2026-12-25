@@ -224,7 +224,9 @@ class Questions(Walkers):
     WHAT = "interact"
 
     def work(self):
+        start = len(self.server.lines)
         self.join()
+        self.server.wait_for(r"P0\[.* logged in", 60, start)
         self.ask(100)
         self.counted(lambda: self.ask(self.TIMES))
         start = len(self.server.lines)
