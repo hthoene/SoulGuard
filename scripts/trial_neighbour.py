@@ -343,7 +343,7 @@ class Trial:
         expect(anna, "......", "without any region nobody edits")
         limit("off")
         self.is_asked(False)
-        self.loads(REGIONS.replace("entry: allow}", "entry: allow, worldedit: deny}"), 3)
+        self.loads(REGIONS.replace("entry: allow}", "entry: allow, worldedit: deny}"), 4)
         expect(anna, "sss...", "worldedit deny holds for owners")
         self.check(self.ask("may Anna break 12 -61 3") == "true", "who still build there by hand")
         self.ask("grant Anna soulguard.worldedit.bypass")

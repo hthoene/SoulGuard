@@ -56,7 +56,7 @@ Commands look like this:
 
 - Main commands: `/region` and `/rg` for regions, `/soulguard` for the plugin itself. There is no `/worldguard` or `/wg` (section 20).
 - `/god`, `/heal`, `/locate`, `/stack` and the others keep their names. If a plugin that loaded earlier owns one, it keeps it (Soulshale skips the later one). Each of these commands therefore also exists below the main command: `/soulguard god`, `/soulguard heal` and so on.
-- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`.
+- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`. In the WASM build it is `/soulguard:locate`, because Soulshale gives no command of the server to a plugin in the sandbox; `/soulguard locate` works in both builds.
 - `/;` is an alias of `/stack` in the original and of `//sel` in SoulEdit (as in WorldEdit). Whichever plugin loads first gets it. We recommend nobody rely on it.
 
 ### 2.2 Arguments

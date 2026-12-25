@@ -18,7 +18,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.
 - `strict.copper-golems` keeps copper golems from outside away from chests inside, `strict.spreading` also holds for melons and pumpkins, and the new `strict.dragon-eggs` keeps dragon eggs from jumping over a border.
 - Items whose data say what a dispenser does with them (`dispense_behavior`) are asked about like any other.
-- **`/locate [player]`** points your compass to where a player is at that moment, and without a name back to the spawn, until you die or change the world. Permission: `soulguard.locate`. The game's own command stays reachable as `/minecraft:locate`.
+- **`/locate [player]`** points your compass to where a player is at that moment, and without a name back to the spawn, until you die or change the world. Permission: `soulguard.locate`. The game's own command stays reachable as `/minecraft:locate`. In the WASM build the game keeps `/locate`; type `/soulguard locate` there.
 - `@name` in `/god`, `/ungod`, `/heal` and `/slay` no longer minds upper and lower case, as in WorldGuard.
 - Members put out their own fire in a cauldron of their region.
 - **Tags of data packs follow `/reload`,** in lists of flags and in blacklists, without `/soulguard reload` or a restart. The console names a tag that is gone once.
@@ -44,6 +44,10 @@ One look for all messages, the same as in our other plugins and in Soulshale's o
 - A name that does not exist is underlined, and what you may have meant stands behind it.
 - `/rg info`: names of owners and members that copy their UUID at a click are gold. "nobody" and "none" are no longer red, because nothing is wrong with them.
 - Long lists of names end with how many more there are.
+
+### Known limit
+
+- On Soulshale 0.1.0-beta.39 a chorus fruit can lead into a region with `entry deny` if it takes the player further than 10 blocks, which is rare. That is as in 0.2.0: this version of Soulshale does not tell plugins about these teleports beforehand.
 
 ## 0.2.0
 

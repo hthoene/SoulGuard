@@ -281,4 +281,6 @@ class Trial:
         self.check(all(name in rest for name in ("Hide", "Moved", "Arrive")), f"without the flag the handlers rest: {rest}")
         self.seen("without the regions")
         wrong = [line for line in self.server.lines if re.search("/(WARN|ERROR)]", line) and "[soulguard]" in line and " in vain: " not in line]
+        # The server keeps its own command from a WASM plugin.
+        wrong = [line for line in wrong if not line.endswith("taken already: /locate (the server has it; use /soulguard:locate)")]
         self.check(not wrong, f"nothing to complain about: {wrong}")

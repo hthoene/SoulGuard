@@ -211,10 +211,12 @@ class Trial:
         # The server tells where somebody is as of the last tick.
         time.sleep(0.5)
         spawn = "minecraft:overworld 3 -60 7"
+        # The server keeps its own command from a WASM plugin.
+        locate = "soulguard:locate" if self.wasm else "locate"
         there = r"Your compass points to where KimB is now\."
-        points(self.anna, "/locate kimb", there, "minecraft:overworld 200 -60 -301")
-        points(self.anna, "/locate", r"Your compass points to the spawn\.", spawn)
-        self.types(self.anna, "/locate kim", r"Several players fit\..*", ".*", "Usage: .*")
+        points(self.anna, f"/{locate} kimb", there, "minecraft:overworld 200 -60 -301")
+        points(self.anna, f"/{locate}", r"Your compass points to the spawn\.", spawn)
+        self.types(self.anna, f"/{locate} kim", r"Several players fit\..*", ".*", "Usage: .*")
         points(self.anna, "/soulguard locate @KIMB", there, "minecraft:overworld 200 -60 -301")
         start = len(self.anna.heard)
         self.other.go(X, Y, Z + 6)
@@ -222,13 +224,13 @@ class Trial:
         self.server.ask(f"execute in the_nether run tp Anna {X} 100 {Z}", "Teleported")
         self.anna.wait_for("compass", start)
         self.check(self.anna.wait_for("compass", start) == spawn, "in another world it points to the spawn again")
-        self.types(self.anna, "/locate", r"Your compass points to the spawn\.")
+        self.types(self.anna, f"/{locate}", r"Your compass points to the spawn\.")
         last = [text for text in self.anna.heard if text.startswith("compass ")][-1]
         self.check(last.startswith("compass minecraft:the_nether "), f"in the Nether /locate means the spawn there: {last}")
         self.anna.go(X, Y, Z)
         self.server.ask(f"execute in overworld run tp Anna {X} {Y} {Z}", "Teleported")
-        self.types(self.kim, "/locate Anna", r"command\.unknown\.command", ".*")
-        self.says("locate Anna", "Only players|player")
+        self.types(self.kim, f"/{locate} Anna", r"command\.unknown\.command", ".*")
+        self.says(f"{locate} Anna", "Only players|player")
 
     def fire(self):
         def burn(seconds):
