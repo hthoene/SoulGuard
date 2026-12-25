@@ -282,6 +282,68 @@ fn whoever_was_slower_sees_the_conflict() {
 }
 
 #[test]
+fn a_region_gets_another_place() {
+    let town = town(
+        2,
+        &[TO_SEE[0], TO_SEE[1], "soulguard.region.redefine.own.r0"],
+    );
+    let pages = pages(Arc::clone(&town));
+    let (kim, console) = (
+        reader(&pages, kim()),
+        reader(&pages, Who::new(Asks::Console)),
+    );
+    let place = |who: &Reader<'_>, id: &str, region: &str, area: Option<String>| {
+        let object = format!("{ID} {region}");
+        let seen = who.read_all(REGIONS_PAGE, Some(&object)).unwrap();
+        let version = seen.values["area"].version.clone();
+        let change = match area {
+            Some(area) => on(region).set("area", area, version),
+            None => on(region).unset("area", version),
+        };
+        who.apply(Apply::new(id, vec![change]))
+    };
+    let done = place(&kim, "1", "r0", Some(format!("cuboid {ID} 9,70,-3 0,60,5")));
+    let Ok(Outcome::Done { done, .. }) = done else {
+        panic!("{done:?}");
+    };
+    let sorted = format!("cuboid {ID} 0,60,-3 9,70,5");
+    assert_eq!(done[0].values["area"].value, Some(sorted.into()));
+    let outline = format!("poly2d {ID} 60 70 0,0 20,0 0,20");
+    let done = place(&kim, "2", "r0", Some(outline));
+    assert!(matches!(done, Ok(Outcome::Done { .. })), "{done:?}");
+    // Not theirs, in another world, too few corners, and what has no place.
+    let box_of = |world: &str| Some(format!("cuboid {world} 0,0,0 1,1,1"));
+    for (id, who, region, area, reason) in [
+        ("3", &kim, "r1", box_of(ID), Reason::NotAllowed),
+        (
+            "4",
+            &kim,
+            "r0",
+            box_of("minecraft:the_nether"),
+            Reason::Invalid,
+        ),
+        (
+            "5",
+            &kim,
+            "r0",
+            Some(format!("poly2d {ID} 0 9 0,0 5,5")),
+            Reason::Invalid,
+        ),
+        ("6", &console, "__global__", box_of(ID), Reason::Invalid),
+    ] {
+        let refused = refusal(place(who, id, region, area));
+        assert_eq!(refused.reason, reason, "{refused}");
+        assert_eq!(
+            refused.places()[0].path.as_deref(),
+            Some("area"),
+            "{refused}"
+        );
+    }
+    let done = place(&console, "7", "r0", None);
+    assert!(matches!(done, Ok(Outcome::Done { .. })), "{done:?}");
+}
+
+#[test]
 fn a_change_that_is_not_in_the_file_is_not_called_saved() {
     let town = town(1, &[]);
     let pages = pages(Arc::clone(&town));

@@ -13,6 +13,8 @@ use soulkit_server::api;
 use soulkit_server::sdk::Uuid;
 use soulkit_server::sdk::calls::Data;
 
+use crate::foreign::change::shape;
+
 /// What every region has or can have, besides its flags.
 const PATHS: [&str; 8] = [
     "world",
@@ -46,6 +48,7 @@ impl Sent for Object {
                 None if matches!(&**path, "owners" | "members") => {
                     Some(people(&persons(Some(value))))
                 }
+                None if path == "area" => tidy_area(value),
                 None => None,
             };
             // What cannot be read is refused later, with the reason.
@@ -98,6 +101,21 @@ fn tidy(flag: Flag, data: &Data) -> Option<Data> {
     let (world, place) = elsewhere.unwrap_or(("", &typed));
     let value = value::read(flag, place, world).ok()?;
     Some(sent(&value, ""))
+}
+
+/// An area with its corners in the order in which a region has them.
+fn tidy_area(data: &Data) -> Option<Data> {
+    let area = soulguard_api::Shape::read(data, Unknown::Skipped).ok()?;
+    let world = area.world()?;
+    let selection = shape(&area, world).ok()?.selection(world)?;
+    area_text(world, &selection)
+}
+
+fn area_text(world: &str, selection: &Selection) -> Option<Data> {
+    let Selection::Area { area, .. } = selection else {
+        return None;
+    };
+    Some(api::shape(world, area).to_string().into())
 }
 
 /// The value of a flag of a region in `world`.
@@ -175,12 +193,7 @@ impl Spot<'_> {
         let region = self.region;
         match path {
             "world" => Some(self.id.into()),
-            "area" => {
-                let Selection::Area { area, .. } = region.shape.selection(self.id)? else {
-                    return None;
-                };
-                Some(api::shape(self.id, &area).to_string().into())
-            }
+            "area" => area_text(self.id, &region.shape.selection(self.id)?),
             "size" => {
                 let blocks = region.shape.bounds()?.volume();
                 Some(Data::Int(i64::try_from(blocks).unwrap_or(i64::MAX)))

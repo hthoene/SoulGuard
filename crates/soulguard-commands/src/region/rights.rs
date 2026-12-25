@@ -10,7 +10,7 @@ use soulkit::message::Message;
 
 use super::claim::UNLIMITED;
 use super::people::{Limit, hyphened};
-use super::{addmember, addowner, flag as flags, remove, removemember, removeowner};
+use super::{addmember, addowner, flag as flags, redefine, remove, removemember, removeowner};
 use super::{setparent, setpriority};
 use crate::access::{self, On};
 
@@ -37,6 +37,8 @@ pub struct Rights<'a> {
 pub enum Part {
     /// The region as a whole.
     Region,
+    /// Its place.
+    Area,
     /// Its rank.
     Priority,
     /// Its parent.
@@ -96,6 +98,9 @@ impl Rights<'_> {
             Act::Remove(_) => return need(Part::Region, &on, remove::NODE),
             Act::Set(wanted) => wanted,
         };
+        if wanted.shape.is_some() {
+            need(Part::Area, &on, redefine::NODE)?;
+        }
         if wanted.priority.is_some() {
             need(Part::Priority, &on, setpriority::NODE)?;
         }

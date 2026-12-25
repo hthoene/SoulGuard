@@ -21,13 +21,13 @@ use soulguard_core::set::{Act, Children, Failed, RegionChange, RegionNo, Wanted,
 use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 use soulkit_api::panel::{Asks, Choice, MOST_PATH, Mark, Noun, Options};
-use soulkit_api::{Reason, Refused};
+use soulkit_api::{Reason, Refused, Unknown, Value as _, Wrong};
 use soulkit_server::Soon;
 use soulkit_server::panel::{Ask, Asker, Found, No, Objects, Pages, Panel, Ready, Step, Table};
 use soulkit_server::sdk::Uuid;
 use soulkit_server::sdk::calls::{Data, PluginKind};
 
-use super::change::refused;
+use super::change::{refused, shape};
 use crate::worlds::Exchange;
 use object::{Object, Spot, persons, read, text};
 pub use server::Server;
@@ -259,6 +259,7 @@ impl<G: Ground> Regions<G> {
                 checked.check(&change).map_err(|no| {
                     let path = match no.part {
                         Part::Region => String::new(),
+                        Part::Area => "area".to_owned(),
                         Part::Priority => "priority".to_owned(),
                         Part::Parent => "parent".to_owned(),
                         Part::Owners => "owners".to_owned(),
@@ -343,6 +344,11 @@ impl<G: Ground> Regions<G> {
                         wanted.groups.push((flag, new.and_then(group)));
                     }
                 }
+                (_, "area") => {
+                    let area = new.map(|new| area(new, spot.id)).transpose();
+                    let area = area.map_err(|wrong| refuse(path, wrong.to_string()))?;
+                    wanted.shape = Some(area.unwrap_or(Shape::Nowhere));
+                }
                 (_, "priority") => {
                     wanted.priority = new.and_then(|new| new.to::<i32>().ok());
                 }
@@ -406,6 +412,17 @@ fn gone(flag: &str) -> Refused {
     Refused::not_found(&format!("flag {flag}"))
 }
 
+/// The place of a region in the world with this id.
+fn area(text: &Data, id: &str) -> Result<Shape, Wrong> {
+    let area = soulguard_api::Shape::read(text, Unknown::Refused)?;
+    if area.world().is_some_and(|world| world != id) {
+        return Err(Wrong::new(format!(
+            "the region is in {id}, and stays there"
+        )));
+    }
+    shape(&area, id)
+}
+
 fn group(word: &Data) -> Option<Group> {
     Group::find(text(word))
 }
@@ -430,7 +447,7 @@ fn unfit(step: &Step<Object>, plan: &Plan<'_>, failed: Failed) -> Refused {
     let path = match refused.get::<String>("field").as_deref() {
         Some("add-owners") => "owners".to_owned(),
         Some("add-members") => "members".to_owned(),
-        Some(path) if path == "parent" || path.contains('.') => path.to_owned(),
+        Some(path) if matches!(path, "area" | "parent") || path.contains('.') => path.to_owned(),
         _ => String::new(),
     };
     let ready = plan.from.get(failed.index);

@@ -74,14 +74,17 @@ pub fn all() -> Vec<Block> {
             "place",
             "Place",
             [
-                Block::field("world", "World", Shape::world()),
-                Block::field("area", "Area", Shape::area()).optional(),
+                Block::field("world", "World", Shape::world()).mark(Mark::Locked),
+                Block::field("area", "Area", Shape::area())
+                    .help("What is protected, in the world of the region. Without it, nothing is.")
+                    .optional()
+                    .mark(Mark::Careful),
                 Block::field("size", "Blocks", Shape::whole(0, i64::MAX))
                     .help("Of a region with many corners: of the box around it.")
-                    .optional(),
-                Block::field("flag-count", "Flags", Shape::whole(0, i64::MAX)),
-            ]
-            .map(|block| block.mark(Mark::Locked)),
+                    .optional()
+                    .mark(Mark::Locked),
+                Block::field("flag-count", "Flags", Shape::whole(0, i64::MAX)).mark(Mark::Locked),
+            ],
         ),
     ]
 }
