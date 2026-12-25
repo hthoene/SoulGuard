@@ -472,7 +472,7 @@ regions.
 | `pvp` | `allow`, `deny` | members | Hurting players. |
 | `sleep` | `allow`, `deny` | members | Beds, also where they explode. |
 | `respawn-anchors` | `allow`, `deny` | members | Respawn anchors, also where they explode. |
-| `tnt` | `allow`, `deny` | members | Lighting TNT, its explosion and damage. |
+| `tnt` | `allow`, `deny` | members | Lighting TNT and what its explosion breaks. |
 | `vehicle-place` | `allow`, `deny` | members | Placing boats and minecarts. |
 | `vehicle-destroy` | `allow`, `deny` | members | Damaging and breaking boats and minecarts. |
 | `lighter` | `allow`, `deny` | members | Flint and steel, fire charge. |
@@ -482,7 +482,7 @@ regions.
 | `firework-damage` | `allow`, `deny` | members | Damage by fireworks. |
 | `use-anvil` | `allow`, `deny` | members | Anvils. |
 | `use-dripleaf` | `allow`, `deny` | members | Tilting big dripleaves. |
-| `wind-charge-burst` | `allow`, `deny` | members | The burst of a thrown wind charge. |
+| `wind-charge-burst` | `allow`, `deny` | members | What the burst of a thrown wind charge moves. |
 | `creeper-explosion` | `allow`, `deny` | `allow` | Explosions of creepers. |
 | `enderdragon-block-damage` | `allow`, `deny` | `allow` | The dragon breaking blocks. |
 | `ghast-fireball` | `allow`, `deny` | `allow` | Fireballs of ghasts and wither skulls. |
@@ -905,6 +905,7 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `spreading` | `false` | Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a border: a region takes only what comes from a place that belongs to it. |
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |
 | `pushing-vehicles` | `false` | Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride. |
+| `explosions` | `false` | Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from hurting and pushing anybody, and the flags of other explosions from pushing players in creative mode. Otherwise they are about blocks alone. |
 | `limit-added-owners` | `false` | Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number. |
 
 ### `[extra-flags]`

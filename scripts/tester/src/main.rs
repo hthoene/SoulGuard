@@ -57,6 +57,8 @@ const TICK: Duration = Duration::from_millis(50);
 
 struct Player {
     client: TestClient<TcpStream>,
+    /// The number the player has for the server.
+    id: i32,
     at: [f64; 3],
     look: [f32; 2],
     sequence: i32,
@@ -99,6 +101,10 @@ fn hand(word: &str) -> Hand {
         "off" => Hand::OffHand,
         _ => panic!("not a hand: {word}"),
     }
+}
+
+fn moves(LpVec3(Vec3 { x, y, z }): LpVec3) -> bool {
+    [x, y, z].iter().any(|part| part.abs() > 0.0)
 }
 
 /// A right click on the middle of one side of a block.
@@ -420,6 +426,10 @@ impl Player {
             Ok(From::AwardStats(_)) => say("settled"),
             Ok(From::ContainerSetSlot(new)) => self.given = new.item,
             Ok(From::SetPlayerInventory(new)) => self.given = new.item,
+            Ok(From::Login(login)) => self.id = login.entity_id,
+            Ok(From::SetEntityMotion(one)) if one.entity_id == self.id && moves(one.movement) => {
+                say("pushed");
+            }
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
@@ -463,6 +473,13 @@ impl Player {
                     say(&format!("{kind} {}", text.plain()));
                 };
                 match id {
+                    // By an explosion; one that may not push says zero. Everything else sets the motion.
+                    Ok(clientbound::ADD_ENTITY_MOTION) => {
+                        rest.varint().unwrap();
+                        if moves(LpVec3::decode(&mut rest).unwrap()) {
+                            say("pushed");
+                        }
+                    }
                     Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
                     Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
                     Ok(clientbound::STOP_SOUND) => say("hush"),
@@ -487,6 +504,7 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
     stream.set_read_timeout(Some(patience)).unwrap();
     Player {
         client,
+        id: 0,
         at: [0.0; 3],
         look: [0.0; 2],
         sequence: 0,

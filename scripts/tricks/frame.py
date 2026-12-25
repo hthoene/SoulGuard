@@ -37,6 +37,7 @@ strict.pushing-vehicles = true
 strict.trading = true
 strict.lighting-creepers = true
 strict.limit-added-owners = true
+strict.explosions = true
 """,
     # What holds for a whole world, with or without regions.
     "world": ALWAYS + """fire.lava-spread-blocks = ["stone"]

@@ -228,6 +228,8 @@ const fn what(action: Action) -> &'static str {
         | Action::MoistenFarmland
         | Action::Explode(_)
         | Action::HurtByBlast(_)
+        | Action::PushByBlast(_)
+        | Action::PushWithMace
         | Action::HurtMonster
         | Action::MobHurtsPlayer
         | Action::Appear(_)
@@ -240,6 +242,7 @@ const fn what(action: Action) -> &'static str {
         | Action::RollVehicle
         | Action::PushVehicle => "refused.what.other",
         Action::HurtPlayer
+        | Action::BlowUpPlayer
         | Action::HurtPlayerFrom
         | Action::HurtAnimal
         | Action::HurtTamed

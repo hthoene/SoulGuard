@@ -389,11 +389,21 @@ impl Spot for Near<'_> {
         places: &[BlockPos],
         mut stay: impl FnMut(usize),
     ) -> Result<(), Why> {
-        let acting = self.begin(case)?;
-        if self.forbidden == Forbidden::Blocks {
-            (0..places.len()).for_each(stay);
-            return Ok(());
-        }
+        let acting = match self.begin(case) {
+            Ok(acting) if self.forbidden != Forbidden::Blocks => acting,
+            // A flag where an explosion begins keeps the blocks, and the rest of it happens.
+            Err(why)
+                if self.rule.stops
+                    || !matches!(case.action, Action::Explode(_))
+                    || matches!(why, Why::Setting | Why::Closed) =>
+            {
+                return Err(why);
+            }
+            _ => {
+                (0..places.len()).for_each(stay);
+                return Ok(());
+            }
+        };
         let is_strict = |why| {
             let of = |question: &Question| matches!(why, Why::Flag { flag, .. } if question.flags.contains(&flag));
             self.rule.is_strict && self.rule.source.iter().any(of)

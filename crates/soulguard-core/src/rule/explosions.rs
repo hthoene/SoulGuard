@@ -13,8 +13,8 @@ const BREAKS: Question = Question::build(&[BLOCK_BREAK]);
 /// Wind breaks nothing, it opens doors.
 const OPERATES: Question = Question::build(&[INTERACT, USE]);
 
-/// What kinds of explosions ask: where the flag refuses at the centre, there is none at all, and
-/// one of these places with it keeps all blocks. The second rule is about hurting beings.
+/// What kinds of explosions ask: where the flag refuses at the centre or at one of the blocks, all
+/// blocks stay. The second rule is about hurting beings.
 macro_rules! explosions {
     ($($name:ident = $flag:ident;)*) => {
         $(static $name: [Rule; 2] = {
@@ -35,11 +35,14 @@ explosions! {
     OTHERS = OTHER_EXPLOSION;
 }
 
-const EXPLODES: Question = Question::flags(&[TNT]);
 /// TNT keeps only the blocks that are refused.
-static TNTS: [Rule; 2] = [
-    Rule::with_source(&[Question::build(&[BLOCK_BREAK, TNT])], &[EXPLODES]),
-    Rule::new(&[EXPLODES]),
+static TNTS: Rule = Rule::new(&[TNT_BREAKS]);
+const TNT_BREAKS: Question = Question::build(&[BLOCK_BREAK, TNT]);
+const TNT_EXPLODES: Question = Question::flags(&[TNT]);
+/// The same with `strict.explosions`.
+static TNTS_STRICTLY: [Rule; 2] = [
+    Rule::with_source(&[TNT_BREAKS], &[TNT_EXPLODES]).stopping(),
+    Rule::new(&[TNT_EXPLODES]),
 ];
 
 const BLOWS: Question = Question::flags(&[BREEZE_CHARGE_EXPLOSION]);
@@ -50,34 +53,52 @@ static BREEZES: [Rule; 2] = [
 
 const BURSTS: Question = Question::build(&[WIND_CHARGE_BURST]);
 static WIND: Rule = Rule::with_source(&[OPERATES], &[BURSTS]);
-
-const fn of(blast: Blast) -> &'static [Rule; 2] {
-    match blast {
-        Blast::Creeper => &CREEPERS,
-        Blast::Tnt => &TNTS,
-        Blast::Fireball | Blast::WitherSkull => &GHASTS,
-        Blast::Wither => &WITHERS,
-        Blast::Dragon => &DRAGONS,
-        Blast::Breeze => &BREEZES,
-        Blast::WindCharge | Blast::Crystal | Blast::Other => &OTHERS,
-    }
-}
+static WIND_STRICTLY: Rule = Rule::with_source(&[OPERATES], &[BURSTS]).stopping();
+static GUSTS: Rule = Rule::new(&[OPERATES]);
 
 /// What an explosion asks for the blocks around it.
-pub(super) const fn explode(blast: Blast) -> &'static Rule {
+pub(super) const fn explode(blast: Blast, settings: &Settings) -> &'static Rule {
+    let is_strict = settings.strict.explosions;
     match blast {
+        Blast::Creeper => &CREEPERS[0],
+        Blast::Tnt if is_strict => &TNTS_STRICTLY[0],
+        Blast::Tnt => &TNTS,
+        Blast::Fireball | Blast::WitherSkull => &GHASTS[0],
+        Blast::Wither => &WITHERS[0],
+        Blast::Dragon => &DRAGONS[0],
+        Blast::Breeze => &BREEZES[0],
+        Blast::WindCharge if is_strict => &WIND_STRICTLY,
         Blast::WindCharge => &WIND,
-        _ => &of(blast)[0],
+        Blast::Gust => &GUSTS,
+        Blast::Crystal | Blast::Other => &OTHERS[0],
     }
 }
 
 /// What it asks for a being in its reach, besides what hurting the being asks.
 pub(super) const fn hurt(blast: Blast, settings: &Settings) -> &'static Rule {
-    let is_asked = settings.regions.explosion_flags_block_entity_damage;
+    if !settings.regions.explosion_flags_block_entity_damage {
+        return &super::FREE;
+    }
     match blast {
-        // Its push has a question of its own, and it does no other harm.
-        Blast::WindCharge => &super::FREE,
-        _ if is_asked => &of(blast)[1],
-        _ => &super::FREE,
+        Blast::Creeper => &CREEPERS[1],
+        Blast::Tnt if settings.strict.explosions => &TNTS_STRICTLY[1],
+        Blast::Fireball | Blast::WitherSkull => &GHASTS[1],
+        Blast::Wither => &WITHERS[1],
+        Blast::Dragon => &DRAGONS[1],
+        Blast::Breeze => &BREEZES[1],
+        Blast::Crystal | Blast::Other => &OTHERS[1],
+        // As in the original, the flag of TNT is about blocks alone. Wind does no harm, and whom it
+        // pushes is asked like hurting them.
+        Blast::Tnt | Blast::WindCharge | Blast::Gust => &super::FREE,
+    }
+}
+
+/// What it asks for a player it pushes without hurting them, besides hurting them if another player
+/// is behind it. As in the original, the flags of what breaks blocks keep nobody from being pushed.
+pub(super) const fn push(blast: Blast, settings: &Settings) -> &'static Rule {
+    if matches!(blast, Blast::Breeze) || settings.strict.explosions {
+        hurt(blast, settings)
+    } else {
+        &super::FREE
     }
 }
