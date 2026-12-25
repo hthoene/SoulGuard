@@ -18,7 +18,9 @@
   "soulguard.store.not-key": "Here must be a name with a colon.",
   "soulguard.store.not-named": "There is nothing with this name in front of it.",
   "soulguard.store.not-region": "This is no region.",
+  "soulguard.store.other-world": "This is another world than before with the same name. The regions of the old one are in %s now. If they belong to this world, such as after a move or from a backup, `/rg takeback -w %s` brings them back.",
   "soulguard.store.same-name": "Another world has this name already, so this one is called %s.",
+  "soulguard.store.same-world": "The regions of this world are back from %s.",
   "soulguard.store.several": "The file goes on after its end.",
   "soulguard.store.taken-over": "Taken over from %s, which was the name of this folder before.",
   "soulguard.store.too-deep": "Too many lists or maps in each other.",
@@ -31,6 +33,7 @@
   "soulguard.store.unknown-part": "Nothing but regions: may stand here.",
   "soulguard.store.unknown-types": "This server does not know these names in lists of blocks or beings, so they do nothing: %s",
   "soulguard.store.waits": "%s does nothing yet, because Soulshale does not say what it needs for that.",
+  "soulguard.store.whose": "The file is damaged, so nobody can say which world the regions belong to. They count for the one that is there now.",
   "soulguard.store.wrong-name": "Not a name for a region: letters, digits and _ , ' - + / are allowed.",
   "soulguard.store.wrong-value": "This value is wrong. It stays in the file but does nothing."
 }

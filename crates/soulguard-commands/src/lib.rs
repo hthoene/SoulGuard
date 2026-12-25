@@ -73,6 +73,13 @@ pub enum Effect {
     },
     /// Writes regions to their files.
     Save(Worlds),
+    /// Gives a world the regions that were put aside for another one of its name.
+    TakeBack {
+        /// Its name.
+        world: Arc<str>,
+        /// The folder they are in; the last one without.
+        which: Option<String>,
+    },
     /// Tells about a region that was made or moved, and adds a word if the game itself protects
     /// the spawn there.
     AtSpawn {

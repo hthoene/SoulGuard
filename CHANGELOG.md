@@ -4,7 +4,11 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
-For authors of plugins. Regions, flags and commands work as in 0.3.0, and what other plugins use already stays as it is.
+- **Regions belong to a world, not to its name.** After deleting a world and making one with the same name, the new one had the regions of the old one. Now it begins without any, and the old regions are put aside in `worlds/<world>/other-worlds/`. Once the old world is back, so are they. Nothing is deleted. The console says what was put aside.
+- **`/rg takeback`** brings regions back that were put aside although it is the same world, such as after a move in which the world has lost its identity. It needs the permission `soulguard.region.takeback`.
+- Nothing has to be converted: the regions so far belong to the worlds that are there at the first start.
+
+For authors of plugins. What other plugins use already stays as it is.
 
 - **Events with fields:** `soulguard:region-fields`, `soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` say the same as the events without `-fields`, which have lines of text. Plugins in Java hear only these: the library they use passes on no events with lines.
 - **The function `flags.test`** says whether flags permit something, for a player, for strangers, members or owners in general, or for a block that acts, such as a piston, at up to 1,000 places in one call. SoulGuard decides it exactly as it does for its own protection.

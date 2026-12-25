@@ -13,8 +13,8 @@ use crate::set::RegionSet;
 /// The name of the file.
 pub const REGIONS: &str = "regions.yml";
 
-const CONFLICT: &str = "regions.conflict.yml";
-const FOLDER: &str = "backups";
+pub(super) const CONFLICT: &str = "regions.conflict.yml";
+pub(super) const FOLDER: &str = "backups";
 
 /// Backups of one world.
 pub const BACKUPS: usize = 5;

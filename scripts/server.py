@@ -44,6 +44,7 @@ import trial_commands
 import trial_crash
 import trial_dying
 import trial_halt
+import trial_identity
 import trial_neighbour
 import trial_extra
 import trial_permits
@@ -334,7 +335,7 @@ def test(builds):
         for _, trial in trials:
             trial(kind.startswith("WASM"))
 
-    tried = (test_build, test_moving, test_rights, test_fighting, test_nature, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_worlds)
+    tried = (test_build, test_moving, test_rights, test_fighting, test_nature, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_worlds, test_identity)
     # Each on servers of its own.
     kinds = {f"{'WASM' if wasm else 'native'} {trial.__name__}": {trial.__name__: trial} for trial in tried for wasm in builds}
     failed = share_out(kinds, one, TARGET / "server/took-test.json")
@@ -955,6 +956,10 @@ def test_neighbour(wasm):
 
 def test_worlds(wasm):
     trial_worlds.Trial(wasm, Server, Player, report).run()
+
+
+def test_identity(wasm):
+    trial_identity.Trial(wasm, Server, Player, report).run()
 
 
 def try_import(server, wasm, config, ask, check):

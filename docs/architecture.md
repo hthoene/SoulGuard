@@ -95,7 +95,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `kept` | which chunks stay loaded because of the flag `chunk-unload`, and which regions are too much |
 | `settings` | the list of all settings and their values per world |
 | `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
-| `store` | reading and writing `regions.yml`, backups, conflicts |
+| `store` | reading and writing `regions.yml`, backups, conflicts; `belongs`: whose the regions are |
 | `import` | data of the original |
 
 | `soulguard-commands` | Holds |
@@ -609,10 +609,14 @@ plugins/soulguard/
     regions.yml                   the format of the original
     backups/regions-<time>.yml    the last five
     regions.conflict.yml          only after a conflict
+    identity.txt                  the UUID of the world, and what is under way
+    other-worlds/<time>-<uuid>/   regions.yml, regions.conflict.yml and backups of another world
   players/<uuid>.toml             only while a region has changed the game mode, flight, speeds or effects
 ```
 
 **Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. For an extra world among the dimensions of the default world Soulshale gives the path to it since beta.38 (`world/dimensions/minecraft/extra`); it is called by the last part of its dimension key, `extra`, which has no capital letters. A dimension of a data pack or of a plugin's own namespace that belongs to the default world is called `<folder>_<namespace>_<path>`. What earlier versions have saved in a folder named after the path (`worlds/world_dimensions_minecraft_extra/`), or an admin has brought along in one with capital letters, moves to the folder with the usual name before anything is read. Nothing is written over; if both have regions, those in the folder with the usual name count and the console names the others. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]** `<time>` is `YYYYMMDD-HHMMSS` in UTC.
+
+**Another world under the same name** (`store::belongs`): before the regions of a world are read, `identity.txt` is compared with the identity the server gives. If they differ, the files of the old world move into a folder of their own and those of the new one, if there are any, back out of theirs. `identity.txt` first says which folder is filled and which is emptied; after a crash in the middle the next start finishes it. `/rg takeback` goes the same way with a folder of another identity.
 
 ### 6.2 Reading
 

@@ -1,6 +1,7 @@
 # For server operators
 
 - [Settings and files](#settings-and-files)
+- [A new world under an old name](#a-new-world-under-an-old-name)
 - [The WASM build](#the-wasm-build)
 - [What it costs](#what-it-costs)
 
@@ -14,11 +15,23 @@ What the original leaves open and how to close it is on a page of its own: [stri
 | `worlds/<world>/config.toml` | only what differs in one world |
 | `worlds/<world>/regions.yml` | the regions of a world, in the format WorldGuard's users know |
 | `worlds/<world>/backups` | the last five versions of `regions.yml` |
+| `worlds/<world>/identity.txt` | which world these regions belong to |
+| `worlds/<world>/other-worlds/` | [regions of other worlds that had this name](#a-new-world-under-an-old-name), with their backups |
 | `lang/<language>.json` | texts you have changed, and languages you have added |
 
 `/soulguard reload` reads settings and texts again. After you have edited regions by hand, type `/rg load`.
 
 **A damaged file of regions is never written over.** Everything regions could forbid is refused in its world until the file is repaired and loaded.
+
+## A new world under an old name
+
+Regions belong to a world, not to its name. Each world has an identity, a UUID in its folder that the server makes. If another world is loaded under a known name, SoulGuard puts the regions of the old one with their backups into a folder in `worlds/<world>/other-worlds/`, named after the time and the old identity, and begins without regions. Once the old world is there again, such as from a backup, it gets its regions back by itself. Nothing is deleted. `config.toml` and `blacklist.txt` of the world stay with the name.
+
+- **When the identity changes although it is the same world:** some ways of copying a world leave its identity out (`data/paper/metadata.dat`, in older worlds `uid.dat`). Then the regions are put aside, too, and **the world is not protected until you bring them back**. The console says so and names the command: `/rg takeback -w <world>`. After moving worlds by hand, look at the console at the first start.
+- **`/rg takeback [folder] [-w <world>]`** takes the regions that were put aside last, or those in the folder you name. What the world has now is put aside in exchange, so you can go back. It needs the permission `soulguard.region.takeback`.
+- **After the update** the regions so far belong to the worlds that are there at the first start.
+- **If `identity.txt` is damaged** the regions count for the world that is there, and the console says so.
+- **A renamed world** begins without regions: SoulGuard looks for them only under the name. Rename the folder in `worlds/` along with it.
 
 ## The WASM build
 
