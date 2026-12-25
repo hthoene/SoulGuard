@@ -63,9 +63,13 @@ pub fn all() -> Vec<Block> {
                     .mark(Mark::Normal),
             ],
         ),
-        Block::section("groups", "For whom flags hold", groups)
-            .help("Only for some people instead of those a flag usually holds for.")
-            .with("folded", true),
+        Block::flags(
+            "groups",
+            "For whom flags hold",
+            Noun::new("flag", "flags"),
+            groups,
+        )
+        .help("Only for some people instead of those a flag usually holds for."),
         Block::section(
             "place",
             "Place",

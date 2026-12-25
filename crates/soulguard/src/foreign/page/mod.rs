@@ -376,26 +376,22 @@ impl<G: Ground> Regions<G> {
 }
 
 /// Refuses to remove what others depend on.
-fn removable(
-    spot: &Spot<'_>,
-    ready: &Ready<Object>,
-    step: &Step<Object>,
-) -> Result<(), Refused> {
-        let Some(number) = spot.number else {
-            let text = "nothing is set for the whole world, so there is nothing to remove";
-            return Err(step.refuse(ready, "", text));
-        };
-        let regions = &spot.world.regions;
-        let child = regions.children(number).into_iter().next();
-        let Some(child) = child.and_then(|child| regions.get(child)) else {
-            return Ok(());
-        };
-        let text = format!(
-            "it is the parent of other regions, such as {}: give them another one first",
-            child.id
-        );
-        Err(step.refuse(ready, "", text))
-    }
+fn removable(spot: &Spot<'_>, ready: &Ready<Object>, step: &Step<Object>) -> Result<(), Refused> {
+    let Some(number) = spot.number else {
+        let text = "nothing is set for the whole world, so there is nothing to remove";
+        return Err(step.refuse(ready, "", text));
+    };
+    let regions = &spot.world.regions;
+    let child = regions.children(number).into_iter().next();
+    let Some(child) = child.and_then(|child| regions.get(child)) else {
+        return Ok(());
+    };
+    let text = format!(
+        "it is the parent of other regions, such as {}: give them another one first",
+        child.id
+    );
+    Err(step.refuse(ready, "", text))
+}
 
 /// Why a flag does not get a value.
 enum Bad {
