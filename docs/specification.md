@@ -1039,7 +1039,7 @@ Players are followed for `soulguard:cross` and `soulguard:crossed` only while an
 
 ### 17.4 Functions for plugins
 
-Functions that native, WASM and Java plugins call through the server: regions at a point, regions that touch a box, all regions of a world; one region with all data; one or several flags for a player or a place; whether flags permit something, for a player, a kind of people or a block that acts; bypass; make, change, remove regions. [api.md](api.md) lists them, and [for-developers.md](for-developers.md#regions-and-flags-the-functions) says how they are used.
+Functions that native, WASM and Java plugins call through the server: regions at a point, regions that touch a box, all regions of a world; one region with all data; one or several flags for a player or a place; whether flags permit something, for a player, a kind of people or a block that acts; bypass; make, change, remove regions, on request only if they are still as the caller has seen them; whether changes are on the disk. [api.md](api.md) lists them, and [for-developers.md](for-developers.md#regions-and-flags-the-functions) says how they are used.
 
 **Flags of their own:** a plugin adds flags with name, type, default, default group and help, at any time, not only before the start as in the original [D-F]. Two plugins with the same flag: same type is shared, another type is refused. SoulGuard keeps, shows and decides them like its own and does nothing with them; the plugin asks. Their values stay in the file when the plugin is gone. [for-developers.md](for-developers.md#flags-of-your-own) says how, section 14 of the architecture why.
 

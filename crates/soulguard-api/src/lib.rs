@@ -50,6 +50,8 @@
 //! | [`Flag`], [`add_flags`] | flags of your own, which admins set like all others |
 //! | [`region()`], [`regions`], [`List`] | regions with everything they have |
 //! | [`change()`], [`Change`] | making, changing and removing regions, many as one |
+//! | [`Change::expect`], [`Refused::conflicts`] | changing only what is still as you have seen it |
+//! | [`ARE_SAVED`], [`SAVED`] | whether a change is on the disk |
 //! | [`BYPASS`] | whether a player passes regions |
 //! | [`REGION`], [`CROSS`], [`CROSSED`], [`PVP`] | events |
 //! | [`SOULGUARD`] | calls the functions, and says whether `SoulGuard` is there |
@@ -80,18 +82,26 @@ mod region;
 
 use soulkit_api::Api;
 
-pub use change::{Act, CHANGE, Change, Changed, Changes, Children, IfExists, MOST_CHANGES, change};
-pub use events::{CROSS, CROSSED, Crossing, Fight, PVP, REGION, RegionChanged, Way, What};
+pub use change::{
+    ARE_SAVED, Act, CHANGE, Change, Changed, Changes, Children, IfExists, Kept, MOST_CHANGES, Seen,
+    Unsure, change,
+};
+pub use events::{
+    CROSS, CROSSED, Crossing, Fight, PVP, REGION, RegionChanged, SAVED, Saved, Way, What,
+};
 pub use flag::{FLAGS_VERSION, Flag, FlagValue, Kind, NewFlag, NewFlags, Place, State, add_flags};
 pub use here::{
     At, BYPASS, Bypass, FLAGS_AT, FLAGS_TEST, Flags, MOST_PLACES, Names, Otherwise, Passing,
     REGIONS_AT, Standing, Test, Tested, Values, Worth, flag_at, is_allowed, regions_at,
 };
 pub use region::{GET, LIST, List, Part, Person, Region, Which, region, regions};
-pub use soulkit_api::{Fault, Page, Reason, Refused, Shape, sdk, world_id};
+pub use soulkit_api::{
+    By, Conflict, Fault, Page, Reason, Refused, Shape, Stored, Version, Versions, Who, Wrong, sdk,
+    world_id,
+};
 
 /// The version of the interface, not that of the plugin.
-pub const VERSION: (u32, u32) = (1, 1);
+pub const VERSION: (u32, u32) = (1, 2);
 
 /// The functions of `SoulGuard`.
 pub static SOULGUARD: Api = Api::new("soulguard", VERSION);
@@ -113,7 +123,7 @@ What other plugins can do with SoulGuard, for authors in any language. Plugins i
 without these functions, such as asking whether a player may build, is in \
 [SoulGuard for other plugins](for-developers.md).
 
-Version 1.1. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls \
+Version 1.2. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls \
 between plugins describes it.
 
 - **Everything answers at once,** from any thread, and what was changed is seen by the next call.
@@ -124,7 +134,9 @@ between plugins describes it.
   operator does not want it, or there are no regions in this world to change. `offline`: the player is \
   not in the game. For changes also `exists`: the name is taken; `unreadable`: `field` names the text \
   that cannot be read; `global`: that is not possible with `__global__`; `circle`: a region would be \
-  its own parent; `has-children`: say in `children` what happens to them.
+  its own parent; `has-children`: say in `children` what happens to them; `conflict`: see \
+  [Changing only what you have seen](#changing-only-what-you-have-seen). If one of the changes is to \
+  blame, `index` says which one, from 0 on, and `field` which of its fields, such as `flags.pvp`.
 - **Unknown fields and wrong values** are mistakes in the calling plugin: the call fails, and its text \
   names the field.
 - **In a world where the settings switch regions off,** questions are answered as without any region.
@@ -134,6 +146,39 @@ between plugins describes it.
   `/wasm grant <plugin> plugins.call.soulguard`. If SoulGuard itself is the WASM build, it needs it for \
   the open ones as well. Even then it sets no flags that run commands, unless \
   the setting `api.commands-from-sandbox` allows it.";
+
+    const SEEING: &str = "\
+Two plugins, or two people who use one, can change the same region. So that none of them overwrites the \
+other unnoticed, say what you have seen:
+
+1. `region.get` or `regions.list` with `versions: true` gives each value a version: \
+   `\"versions\": { \"priority\": \"…\", \"flags\": \"…\", \"flags.pvp\": \"…\" }`.
+2. `regions.change` takes them back in `expects`, for the values that matter to you: \
+   `{ \"name\": \"inn\", \"do\": \"set\", \"flags\": { \"pvp\": \"deny\" }, \"expects\": { \"flags.pvp\": \"…\" } }`. \
+   Somebody else may have changed another flag of the region meanwhile: that is no conflict.
+3. With `versions: true` the answer has the new versions in `regions`. Keep them for the next change, and \
+   for `regions.saved`.
+
+- **Names of values:** `area`, `priority`, `parent`, `owners`, `members`, `flags` and `groups` for all of \
+  them together, `flags.<name>` and `groups.<name>` for a single one.
+- **Versions are only compared.** They are made of the content, so they stay the same after a restart, and \
+  a value that was changed and changed back has the version it had. `none` is the version of what is not \
+  there: a flag that is not set, or every value of a region that does not exist.
+- **All are compared before the first change is made,** with the regions as they were before the call.
+- **The refusal `conflict`** has a list `conflicts`, with `index`, `field`, `value` (missing if there is \
+  none, or if it is too long to be told), `version` and `by` for each value that is another one. `by` \
+  says who has changed it last, if that is known: `kind` is `plugin`, `player`, `console` or `file`, and \
+  `id` the plugin or the UUID of the player. `left-out` says how many more there are if they are too many \
+  for an answer.
+- **Before you remove a region,** name all seven of the first line in `expects`. Then nothing goes that \
+  you have not seen.
+
+A change counts at once, and the file follows. `regions.saved` says of the versions a change has answered \
+whether they are on the disk: `saved`, `waiting`, `failed` or `different`. The event `soulguard:saved` \
+tells when it is worth asking. After `failed` SoulGuard goes on trying, unless somebody has edited \
+`regions.yml` by hand: then `text` names the file beside it that has the regions, and an admin has to \
+decide. If SoulGuard was loaded anew or the server has crashed, ask again with the same versions: \
+`different` means that the change is lost, or that somebody has changed the value since.";
 
     const ADDING: &str = "\
 A plugin adds flags by offering a small interface itself: `<its id>:soulguard`, version 1.0, with the one \
@@ -153,7 +198,7 @@ asks once each time. In Rust `add_flags` does that.
   `/wasm grant soulguard plugins.call.<plugin>`, and then `/soulguard reload`.";
 
     const EVENTS: &str = "\
-Each event has two names, and a plugin listens to one of them. `soulguard:region-fields`, \
+Each event but `soulguard:saved` has two names, and a plugin listens to one of them. `soulguard:region-fields`, \
 `soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` have the fields below, for \
 every language. `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` say the same \
 as lines of `key=value`; [SoulGuard for other plugins](for-developers.md#events) describes them. The \
@@ -166,7 +211,7 @@ crate `soulguard-api` reads the lines and hands over the same fields.
 - **Who listens to the lines comes first.** If one of them cancels an event, it is decided, and those \
   who listen to the fields do not hear of it.
 - **`regions.change` in a handler** answers `Busy`; call it later. A plugin hears of its own changes, too.
-- **The interface has the names with fields since 1.1.** An older SoulGuard never tells them.";
+- **The interface has the names with fields since 1.1, and `soulguard:saved` since 1.2.** An older SoulGuard never tells them.";
 
     #[test]
     fn the_reference_is_up_to_date() {
@@ -180,6 +225,8 @@ crate `soulguard-api` reads the lines and hands over the same fields.
         page.function(&GET);
         page.function(&LIST);
         page.function(&CHANGE);
+        page.section("Changing only what you have seen", SEEING);
+        page.function(&ARE_SAVED);
         page.section("Flags of your own", ADDING);
         page.function(&describe::<NewFlags>());
         page.section("Events", EVENTS);
@@ -187,6 +234,7 @@ crate `soulguard-api` reads the lines and hands over the same fields.
         page.event(&CROSS);
         page.event(&CROSSED);
         page.event(&PVP);
+        page.event(&SAVED);
         page.check(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/api.md"));
     }
 

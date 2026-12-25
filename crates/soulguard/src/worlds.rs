@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
+use soulguard_api as api;
 use soulguard_commands::seen::{Edit, Renewed};
 use soulguard_commands::{Running, Worlds as Which};
 use soulguard_core::blacklist::{self, Blacklist, Section};
@@ -27,9 +28,13 @@ use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
 use soulkit_protect_server::Contract;
-use soulkit_server::sdk::{self, Result, World as ServerWorld, WorldHandle, error, raw, scheduler};
+use soulkit_server::api::Tell;
+use soulkit_server::sdk::{
+    self, Ctx, Result, World as ServerWorld, WorldHandle, error, raw, scheduler,
+};
 use soulkit_server::{Reply, Soon, Texts, Wait, trouble, worlds};
 
+use crate::changers::{Changer, Changers};
 use crate::contract::Answering;
 use crate::contract::events::Events;
 use crate::handler::weather;
@@ -81,6 +86,12 @@ struct Shared {
     handlers: Handlers,
     /// Tell other plugins.
     events: Events,
+    /// Tells them when regions are on the disk.
+    saved: Tell<api::Saved>,
+    /// Who has changed regions lately.
+    changers: Changers,
+    /// The id of each world, by its name, also of worlds that are gone.
+    ids: Mutex<BTreeMap<Arc<str>, String>>,
     /// The files of each world, by its name, also of worlds that are gone.
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     /// What the folder of an extra world was called by earlier versions, by its name.
@@ -106,13 +117,22 @@ struct Files {
     disk: Mutex<Disk>,
     /// What a world still had to save when it was unloaded.
     left: Mutex<Option<RegionSet>>,
+    /// Never locked for long, so also for whoever owns a world.
+    written: Mutex<Written>,
+}
+
+/// What the file of a world has.
+#[derive(Clone, Debug, Default)]
+pub struct Written {
+    /// The regions in it.
+    pub regions: RegionSet,
+    /// Why the last attempt to write it has failed.
+    pub problem: Option<Arc<str>>,
 }
 
 #[derive(Clone, Debug)]
 struct Disk {
     file: RegionFile,
-    /// The regions as the file has them.
-    in_file: RegionSet,
     /// The regions as they were last written, to that file or, after a conflict, beside it.
     written: RegionSet,
     /// Whether the console knows about the conflict.
@@ -220,7 +240,7 @@ impl Worlds {
         settings: Settings,
         begun: FlagSet,
         handlers: Handlers,
-        events: Events,
+        (events, saved): (Events, Tell<api::Saved>),
         running: Running,
         known: Known,
     ) -> Self {
@@ -235,6 +255,9 @@ impl Worlds {
             state: State::new(view),
             handlers,
             events,
+            saved,
+            changers: Changers::default(),
+            ids: Mutex::default(),
             files: Mutex::default(),
             former: Mutex::default(),
             texts: OnceLock::new(),
@@ -459,7 +482,7 @@ impl Worlds {
 
     /// Saves everything and lets go of all worlds. When the server only sleeps, the next start
     /// reads them again.
-    pub fn disable(&self) {
+    pub fn disable(&self, ctx: &Ctx<'_>) {
         for world in self.view().worlds() {
             self.shared.leave(world.key);
         }
@@ -468,12 +491,19 @@ impl Worlds {
             trouble::note("saving regions", &"not written");
             error!("regions are not saved: {failed}");
         }
+        self.shared.saved.finish(ctx);
     }
 
     /// Changes the regions of a world in one step, which counts at once and is saved soon. An
     /// error changes nothing.
-    pub fn change(&self, world: WorldKey, edit: Edit<'_>) -> std::result::Result<(), Message> {
-        self.change_by(None, world, edit).map_err(|why| match why {
+    pub fn change(
+        &self,
+        sender: Sender,
+        world: WorldKey,
+        edit: Edit<'_>,
+    ) -> std::result::Result<(), Message> {
+        let changed = self.change_by(Changer::Sender(sender), world, edit);
+        changed.map_err(|why| match why {
             Unchanged::Gone => Message::new("region.no-world").tone(Tone::Error),
             Unchanged::Off(name) => off(&name),
             Unchanged::Closed(name) => Message::new("region.closed").arg(&*name).tone(Tone::Error),
@@ -481,10 +511,10 @@ impl Worlds {
         })
     }
 
-    /// The same for the plugin with this id, or for nobody else.
+    /// The same for anybody.
     pub fn change_by<E>(
         &self,
-        plugin: Option<&str>,
+        who: Changer<'_>,
         world: WorldKey,
         edit: impl FnOnce(&mut RegionSet) -> std::result::Result<(), E>,
     ) -> std::result::Result<(), Unchanged<E>> {
@@ -504,8 +534,19 @@ impl Worlds {
             },
         )?;
         self.saving.ask();
-        self.shared.events.changed(world, &old, &new, plugin);
+        self.shared.changers.changed(world, &old, &new, who);
+        self.shared.events.changed(world, &old, &new, who.plugin());
         Ok(())
+    }
+
+    /// Who has changed regions lately.
+    pub fn changers(&self) -> &Changers {
+        &self.shared.changers
+    }
+
+    /// What the file of the world with this name has. Does not touch it.
+    pub fn written(&self, name: &Arc<str>) -> Written {
+        lock(&self.shared.files(name).written).clone()
     }
 
     /// Writes the regions of a world and keeps a copy of the file. Touches files.
@@ -573,11 +614,11 @@ impl Shared {
             Arc::new(Files {
                 disk: Mutex::new(Disk {
                     file: RegionFile::new(folder, &name),
-                    in_file: RegionSet::default(),
                     written: RegionSet::default(),
                     is_told: false,
                 }),
                 left: Mutex::default(),
+                written: Mutex::default(),
             })
         });
         Arc::clone(files)
@@ -630,6 +671,7 @@ impl Shared {
             Ok((next, (name, is_other)))
         });
         let (name, is_other) = taken.ok()?;
+        lock(&self.ids).insert(Arc::clone(&name), about.id.clone());
         if !VANILLA.contains(&&*about.id) {
             let former = former_folder_name(&about.id, &default);
             lock(&self.former).insert(Arc::clone(&name), former);
@@ -938,11 +980,12 @@ impl Shared {
         let files = self.files(name);
         let mut disk = lock(&files.disk);
         // From a world of this name that was unloaded a moment ago.
-        if let Err(error) = self.save_left(&files, &mut disk) {
+        if let Err(error) = self.save_left(name, &files, &mut disk) {
             return Err(Failed::File(vec![self.failed(name, &error)]));
         }
+        let in_file = lock(&files.written).regions.clone();
         let is_unsaved =
-            |world: &World| !force && world.is_open && !world.regions.is_same(&disk.in_file);
+            |world: &World| !force && world.is_open && !world.regions.is_same(&in_file);
         if self.state.read().find(name).is_some_and(is_unsaved) {
             return Err(Failed::Kept(Kept::Unsaved));
         }
@@ -968,17 +1011,24 @@ impl Shared {
             if is_unsaved(world) {
                 return Err(Kept::Unsaved);
             }
-            world.regions = regions.clone();
-            world.is_open = true;
-            Ok(world.key)
+            let old = std::mem::replace(&mut world.regions, regions.clone());
+            let was_open = std::mem::replace(&mut world.is_open, true);
+            Ok((world.key, was_open.then_some(old)))
         });
-        self.events.read(taken.map_err(Failed::Kept)?);
+        let (key, old) = taken.map_err(Failed::Kept)?;
+        if let Some(old) = old {
+            self.changers.read(key, &old, &regions);
+        }
+        self.events.read(key);
         let count = regions.len();
         *disk = Disk {
             file,
-            in_file: regions.clone(),
-            written: regions,
+            written: regions.clone(),
             is_told: false,
+        };
+        *lock(&files.written) = Written {
+            regions,
+            problem: None,
         };
         Ok((count, loaded.problems))
     }
@@ -1007,16 +1057,17 @@ impl Shared {
                     Ok(world.key)
                 });
                 match taken {
-                    Ok(world) => self.events.changed(world, &old, &next, None),
+                    Ok(world) => {
+                        self.changers.changed(world, &old, &next, Changer::File);
+                        self.events.changed(world, &old, &next, None);
+                    }
                     // Somebody was faster.
                     Err(Kept::Unsaved) => continue,
                     Err(Kept::Off | Kept::Gone) => return,
                 }
                 // The file says the same as before, so there is nothing to save.
-                let Disk {
-                    in_file, written, ..
-                } = &mut *disk;
-                for kept in [in_file, written] {
+                let mut in_file = lock(&files.written);
+                for kept in [&mut in_file.regions, &mut disk.written] {
                     if kept.is_same(&old) {
                         *kept = next.clone();
                     }
@@ -1028,13 +1079,13 @@ impl Shared {
     }
 
     /// Saves what a world had when it was unloaded.
-    fn save_left(&self, files: &Files, disk: &mut Disk) -> io::Result<()> {
+    fn save_left(&self, name: &Arc<str>, files: &Files, disk: &mut Disk) -> io::Result<()> {
         let left = lock(&files.left).clone();
         let Some(regions) = left else {
             return Ok(());
         };
         if !regions.is_same(&disk.written) {
-            self.write(disk, &regions)?;
+            self.write(name, files, disk, &regions)?;
         }
         *lock(&files.left) = None;
         Ok(())
@@ -1044,7 +1095,7 @@ impl Shared {
     fn save(&self, name: &Arc<str>, always: bool) -> io::Result<Done> {
         let files = self.files(name);
         let mut disk = lock(&files.disk);
-        self.save_left(&files, &mut disk)?;
+        self.save_left(name, &files, &mut disk)?;
         if !self.has_regions(name) {
             return Ok(Done::Nothing);
         }
@@ -1056,10 +1107,43 @@ impl Shared {
         if !always && regions.is_same(&disk.written) {
             return Ok(Done::Nothing);
         }
-        self.write(&mut disk, regions)
+        self.write(name, &files, &mut disk, regions)
     }
 
-    fn write(&self, disk: &mut Disk, regions: &RegionSet) -> io::Result<Done> {
+    /// Writes the regions of a world, and tells other plugins how it went.
+    fn write(
+        &self,
+        name: &Arc<str>,
+        files: &Files,
+        disk: &mut Disk,
+        regions: &RegionSet,
+    ) -> io::Result<Done> {
+        let done = self.write_file(disk, regions);
+        let problem = match &done {
+            Ok(Done::Beside(beside)) => {
+                let what = Message::new("store.conflict").arg(beside.as_str());
+                Some(Problem::of(disk.file.name(), what))
+            }
+            Ok(_) => None,
+            Err(error) => Some(self.failed(name, error)),
+        };
+        let problem = problem.map(|problem| Arc::<str>::from(self.plain(&problem)));
+        let mut written = lock(&files.written);
+        let is_known = problem.is_some() && written.problem == problem;
+        written.problem.clone_from(&problem);
+        if problem.is_none() {
+            written.regions = regions.clone();
+        }
+        drop(written);
+        let id = lock(&self.ids).get(name).cloned();
+        if let Some(id) = id.filter(|_| !is_known) {
+            let text = problem.map(|problem| problem.to_string());
+            self.saved.add(api::Saved::new(id, text));
+        }
+        done
+    }
+
+    fn write_file(&self, disk: &mut Disk, regions: &RegionSet) -> io::Result<Done> {
         let what = Message::new("admin.running.save").arg(disk.file.name());
         let _running = self.running.begin(what);
         let saved = disk.file.save(regions, SystemTime::now())?;
@@ -1067,7 +1151,6 @@ impl Shared {
         match saved {
             Saved::Done(problem) => {
                 self.log(problem.as_slice());
-                disk.in_file = regions.clone();
                 disk.is_told = false;
                 Ok(Done::Saved(regions.len()))
             }

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use super::{Children, Refused, RegionNo, RegionSet};
 use crate::flag::{CHUNK_UNLOAD, Flag, Group, List, Value};
-use crate::region::{People, Person, Region, RegionId, Shape};
+use crate::region::{People, Person, Region, RegionId, Shape, TooManyPeople};
 
 /// One of many changes.
 #[derive(Clone, Debug)]
@@ -88,8 +88,10 @@ pub enum Unfit {
     Value(Flag),
     /// The flag has no groups.
     Group(Flag),
-    /// A list has more than [`MAX_PEOPLE`](crate::region::MAX_PEOPLE).
-    People,
+    /// There are more than [`MAX_PEOPLE`](crate::region::MAX_PEOPLE) owners.
+    Owners,
+    /// There are more members than that.
+    Members,
 }
 
 impl From<Refused> for Unfit {
@@ -295,13 +297,15 @@ impl Wanted {
                 return Err(Unfit::Group(flag));
             }
         }
-        self.owners.put(&mut region.owners)?;
-        self.members.put(&mut region.members)
+        let owners = self.owners.put(&mut region.owners);
+        owners.map_err(|TooManyPeople| Unfit::Owners)?;
+        let members = self.members.put(&mut region.members);
+        members.map_err(|TooManyPeople| Unfit::Members)
     }
 }
 
 impl WantedPeople {
-    fn put(&self, people: &mut People) -> Result<(), Unfit> {
+    fn put(&self, people: &mut People) -> Result<(), TooManyPeople> {
         if let Some(all) = &self.all {
             *people = all.clone();
         }
@@ -309,7 +313,7 @@ impl WantedPeople {
             people.remove(person);
         }
         for person in &self.add {
-            people.add(person.clone()).map_err(|_| Unfit::People)?;
+            people.add(person.clone())?;
         }
         Ok(())
     }

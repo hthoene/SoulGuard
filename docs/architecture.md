@@ -1107,7 +1107,7 @@ From WorldGuard's public [documentation for programmers](https://worldguard.engi
 
 ### 14.2 Functions
 
-API `soulguard`, version 1.1: `flags.test` and the events with fields came with it.
+API `soulguard`, version 1.2. `flags.test` and the events with fields came with 1.1; versions, `regions.saved` and `soulguard:saved` with 1.2.
 
 | Function | Request | Answer |
 |---|---|---|
@@ -1116,7 +1116,8 @@ API `soulguard`, version 1.1: `flags.test` and the events with fields came with 
 | **`flags.test`** (open, 1.1) | `flags`: names of flags of the kind `state`, or none for the right to build; `world`, `at` or `places`; one of `player`, `standing` (`stranger`, `member`, `owner`) and `from`, a block; `otherwise`: `build`, `allow` or `deny` | `allowed`, or for `places` a list of `true` and `false` |
 | `region.get` | `world`, `name` | everything the event `soulguard:region` has, as fields |
 | `regions.list` | `world`; `area`, `owner`, `member`; `after`, `count`, `only`: which fields | a page of regions |
-| **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index`: which change |
+| **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index` and `field`: which change, and which of its fields |
+| **`regions.saved`** (1.2) | `world`, `regions`: names with versions | for each one `saved`, `waiting`, `failed` or `different`; `all` and `text` for the file |
 | `player.bypass` | `player`, `world` | `true` or `false` |
 
 **`flags.at`** decides exactly as a handler does: priority, parents, region groups, the default. Without `player` the question is about a stranger. The bypass is not part of it, as in the original; `player.bypass` answers that.
@@ -1138,6 +1139,23 @@ API `soulguard`, version 1.1: `flags.test` and the events with fields came with 
 - **Saving** follows as for commands, once for many changes. There is no function to save.
 - **`soulguard:region` tells of these changes** like of all others, with a new key `by`: the id of the plugin.
 - **A world whose file has a mistake** answers `closed`. The original has a special set of regions for this case, which plugins forget.
+
+**Versions** (1.2) have the form of [SoulKit, 13.17](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#1317-versions-and-whether-a-change-is-saved), which also says why they are made of the content and why saving is asked with them.
+
+- **`foreign/values.rs`** is the only place that says what a value of a region is and how it looks: answers, versions and conflicts come from it.
+- **Compared in `change::make`,** which runs under the lock of `Worlds::change_by`, before the first change is made. A mismatch takes the state along (a copy of a few pointers); what the refusal says is put together afterwards, without the lock.
+- **`changers.rs`** notes for each change which values of which region are different and who it was, for at most 1,000 regions in one change. It rests until a call asks for versions. After `/rg load` it compares by name, since the numbers of regions are others then.
+- **`Files::written`** holds the regions as the file has them and why the last attempt has failed. Whoever writes the file locks it only to put the new state in, so `regions.saved` can ask it on any thread. The memory is shared with the regions in force.
+- **After an edit by hand that was not read,** `regions.yml` stays and the regions go into `regions.conflict.yml`, as before. For other plugins that is `failed`, with the name of that file in `text`.
+
+**What it costs,** in instructions of one call without the server around it (trial build, a region with ten flags among 900):
+
+| Call | Before 1.2 | Without versions | With them |
+|---|---|---|---|
+| `regions.change`, one flag | 88,600 | 87,800 | 144,800: comparing one version, two new ones in the answer |
+| `region.get` | 41,500 | 42,200 | 190,300: 19 versions |
+
+Without versions the difference is that of an optional field that is read and one that is not sent. With them a version takes about 8,000, of which a checksum is a third where the processor has no instructions for it, as under valgrind. So a long list with versions belongs on a thread of the caller's own or behind `only`, not into a tick.
 
 **Later, each as an addition:** the reason of a decision (`/soulguard why`), the settings of a world, reading regions near a player for maps while they walk.
 
@@ -1186,6 +1204,7 @@ A listener costs this only where regions change under a player or refuse a fight
 | `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…`; whether flags permit something, for `flags.test` |
 | `soulguard-core/src/set/page.rs` | the next regions behind a name, for the parts of a list |
 | `soulguard/src/worlds.rs` | `learn`: gives the regions of all open worlds the values of new flags |
+| `soulguard/src/foreign/values.rs`, `saved.rs`, `soulguard/src/changers.rs` | the values of a region and their versions; whether they are on the disk; who has changed them |
 | `scripts/interface.py` | tries functions and flags with `examples/rent`, native and WASM, and `examples/rent/java`, on real servers; `scripts/tester` is the second plugin with the same flags |
 
 **What SG3 has to connect.**

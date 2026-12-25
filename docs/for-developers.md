@@ -54,7 +54,7 @@ This works from any thread. It asks whichever protection plugins there are, and 
 
 ## Regions and flags: the functions
 
-SoulGuard offers the interface `soulguard` with seven functions. [Its reference](api.md) lists every field.
+SoulGuard offers the interface `soulguard` with eight functions. [Its reference](api.md) lists every field.
 
 | Function | For | Consent of the operator, for a WASM plugin |
 |---|---|---|
@@ -64,6 +64,7 @@ SoulGuard offers the interface `soulguard` with seven functions. [Its reference]
 | `player.bypass` | whether regions hold a player up | needed |
 | `region.get`, `regions.list` | regions with everything they have; all of a world, those of a player, those in an area | needed |
 | `regions.change` | make, change and remove regions, up to 1,000 changes that all count or none | needed |
+| `regions.saved` | whether changes are on the disk | needed |
 
 **In Rust** take the crate `soulguard-api`, which has them as types:
 
@@ -100,8 +101,26 @@ boolean may = soulGuard.call("flags.test", new Data()
 - **`flags.at` or `flags.test`?** The first gives the value of a flag. The second decides with one or several flags, as SoulGuard does for its own protection: one that denies refuses, otherwise one that allows permits, and where none says anything counts whether they may build there, or what `otherwise` says. The flag `build` in the list stands for the right to build. Bypass, blacklist and the settings of SoulGuard are not part of it.
 - **Ask when it matters, not in each tick.** `flags.at` takes about 3 µs between native plugins and 4 to 7 µs with a WASM build. Whoever wants to know for each step listens to `soulguard:crossed` and keeps the answer. Many places go into one call with `places`.
 - **Change only what you mean.** `set` with `add-members` leaves everything else as it is, also what an admin has changed a moment ago. Reading a region and writing all of it back does not.
+- **If somebody decides by what they see,** such as an admin in a menu, say what they have seen: read with `versions`, and change with `expects`. If somebody else was faster, the call is refused with `conflict`, which names the value there is now and who has changed it. [The reference](api.md#changing-only-what-you-have-seen) has the steps.
 - **The rules are those of the commands,** except for those about the player who types: how many regions somebody may own, how large a claim may be and `location-flags-only-inside-regions` are up to your plugin.
-- **Saving happens by itself** some seconds later, once for many changes. If nothing is different after a call, nothing is saved and no event comes.
+- **Saving happens by itself** some seconds later, once for many changes. If nothing is different after a call, nothing is saved and no event comes. Whoever has to know it listens to `soulguard:saved` and asks `regions.saved`.
+
+```rust
+use soulguard_api::{CHANGE, Change, Changes, GET, SOULGUARD, Which};
+
+let inn = SOULGUARD.call(ctx, &GET, Which::of(world, "inn").with_versions())?;
+// … somebody looks at it and decides …
+let change = Change::set("inn").flag("pvp", "deny").expect("flags.pvp", inn.version("flags.pvp"));
+match SOULGUARD.call(ctx, &CHANGE, Changes::of(world, vec![change]).with_versions()) {
+    // `regions` has the new versions, for the next change and for `regions.saved`.
+    Ok(changed) => keep(changed.regions),
+    Err(fault) => {
+        for conflict in fault.refused().map(|no| no.conflicts()).unwrap_or_default() {
+            tell(conflict.field, conflict.value, conflict.by);
+        }
+    }
+}
+```
 
 **When a call has no answer**
 

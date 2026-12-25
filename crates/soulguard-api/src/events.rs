@@ -90,6 +90,34 @@ record! {
     }
 }
 
+record! {
+    /// The file with the regions of a world was written, or could not be.
+    #[non_exhaustive]
+    pub struct Saved {
+        /// The id of the world.
+        world: String,
+        /// Whether the regions are on the disk, as they were a moment ago.
+        saved: bool,
+        /// Why not.
+        text: Option<String>,
+    }
+}
+
+impl Saved {
+    /// The file was written, or could not be for this reason.
+    pub const fn new(world: String, text: Option<String>) -> Self {
+        let saved = text.is_none();
+        Self { world, saved, text }
+    }
+}
+
+/// The regions of a world were saved, or could not be. It has fields and no other name.
+pub const SAVED: Event<Saved> = Event::new(
+    "soulguard:saved",
+    "The file with the regions of a world was written, or could not be. The second is told once and \
+     not for each attempt.",
+);
+
 /// Regions have changed, a moment ago. The plugin that has changed them hears it as well.
 pub const REGION: Event<RegionChanged> = Event::of_lines(
     "soulguard:region",
