@@ -211,6 +211,14 @@ Writes the regions of a world to their file now. Changes are written by themselv
 - `-w` – The world; without it yours, from the console all. (a loaded world)
 - Permission: `soulguard.region.save`
 
+### `/region takeback [folder] [-w <world>]`
+
+Brings back the regions that were put aside because another world with the same name had come: the last ones, or those in the folder the console has named. Those the world has now are put aside in turn.
+
+- `folder` – a text; put it in quotes if it contains spaces
+- `-w` – The world; without it yours. (a loaded world)
+- Permission: `soulguard.region.takeback`
+
 ### `/region migrateheights [-w <world>]`
 
 Lets regions from height 0 to 255 reach the borders of the world again.
@@ -435,6 +443,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.region.select` | operators | `/region select` |
 | `soulguard.region.setparent` | operators | `/region setparent` |
 | `soulguard.region.setpriority` | operators | `/region setpriority` |
+| `soulguard.region.takeback` | operators | `/region takeback` |
 | `soulguard.region.teleport` | operators | `/region teleport` |
 | `soulguard.region.teleportcenter` | operators | `/rg teleport -c`. |
 | `soulguard.region.toggle-bypass` | operators | `/region bypass` |

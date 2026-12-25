@@ -9,6 +9,7 @@
 //! | `file` | [`RegionFile`]: the file of a world, its backups, edits from outside |
 //! | `names` | what the folders of worlds are called |
 //! | `former` | takes over folders worlds had before |
+//! | `belongs` | puts the regions of another world with the same name aside |
 //! | `known` | which flags begin to do something with this version |
 //!
 //! What this version does not know in a file, or cannot use, is kept as text and written back.
@@ -31,6 +32,7 @@
 //! assert!(String::from_utf8(out).unwrap().contains("fly: allow"));
 //! ```
 
+mod belongs;
 mod file;
 mod former;
 mod known;
@@ -42,6 +44,7 @@ pub(crate) mod yaml;
 #[cfg(test)]
 mod tests;
 
+pub use belongs::{IDENTITY, OTHERS, Settled, has_aside, settle, take_back};
 pub use file::{BACKUPS, REGIONS, RegionFile, Saved};
 pub use former::{TakenOver, take_over};
 pub use known::begun;

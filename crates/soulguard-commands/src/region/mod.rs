@@ -19,7 +19,7 @@ soulkit::area! {
     flag, flags, info, list,
     setpriority, setparent,
     select, teleport, bypass,
-    load, save, migrateheights, migrateuuid,
+    load, save, takeback, migrateheights, migrateuuid,
 }
 
 pub use bypass::{bypass_node, bypass_status, may_bypass};

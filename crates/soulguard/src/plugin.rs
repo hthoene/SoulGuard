@@ -119,6 +119,9 @@ impl ConcurrentPlugin for SoulGuard {
                         performing.load(worlds, force, ask.later())?;
                     }
                     Effect::Save(worlds) => performing.save(worlds, ask.later())?,
+                    Effect::TakeBack { world, which } => {
+                        performing.take_back(world, which, ask.later())?;
+                    }
                     Effect::AtSpawn { world, area, lines } => {
                         around::tell_of_spawn(world, area, lines, ask.later())?;
                     }

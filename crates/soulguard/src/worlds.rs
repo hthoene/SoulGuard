@@ -19,7 +19,8 @@ use soulguard_core::flag::{Flag, FlagSet};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{
-    REGIONS, RegionFile, Saved, TakenOver, folder_name, former_folder_name, read_again, take_over,
+    IDENTITY, OTHERS, REGIONS, RegionFile, Saved, Settled, TakenOver, folder_name,
+    former_folder_name, has_aside, read_again, settle, take_back, take_over,
 };
 use soulguard_core::types;
 use soulguard_core::view::{View, World, WorldKey};
@@ -92,6 +93,8 @@ struct Shared {
     changers: Changers,
     /// The id of each world, by its name, also of worlds that are gone.
     ids: Mutex<BTreeMap<Arc<str>, String>>,
+    /// Which world has a name now or had it last, by the UUID in its folder.
+    identities: Mutex<BTreeMap<Arc<str>, u128>>,
     /// The files of each world, by its name, also of worlds that are gone.
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     /// What the folder of an extra world was called by earlier versions, by its name.
@@ -137,6 +140,17 @@ struct Disk {
     written: RegionSet,
     /// Whether the console knows about the conflict.
     is_told: bool,
+}
+
+impl Disk {
+    /// Nothing was read or written yet.
+    fn new(folder: PathBuf, name: &str) -> Self {
+        Self {
+            file: RegionFile::new(folder, name),
+            written: RegionSet::default(),
+            is_told: false,
+        }
+    }
 }
 
 /// How saving a world went.
@@ -258,6 +272,7 @@ impl Worlds {
             saved,
             changers: Changers::default(),
             ids: Mutex::default(),
+            identities: Mutex::default(),
             files: Mutex::default(),
             former: Mutex::default(),
             texts: OnceLock::new(),
@@ -578,6 +593,18 @@ impl Worlds {
         self.of_each(which, reply, Shared::answer_save)
     }
 
+    /// Exchanges the regions of a world for some that were put aside, in the background, and
+    /// answers from there.
+    pub fn take_back(&self, name: Arc<str>, which: Option<String>, reply: Reply) -> Result<()> {
+        let shared = Arc::clone(&self.shared);
+        scheduler::run_async(move || {
+            let mut lines = Vec::new();
+            shared.answer_take_back(&name, which.as_deref(), &mut lines);
+            reply.send(lines);
+        })?;
+        Ok(())
+    }
+
     fn of_each(
         &self,
         which: Which,
@@ -612,11 +639,7 @@ impl Shared {
         let files = files.entry(Arc::clone(name)).or_insert_with(|| {
             let (folder, name) = self.folder_of(name);
             Arc::new(Files {
-                disk: Mutex::new(Disk {
-                    file: RegionFile::new(folder, &name),
-                    written: RegionSet::default(),
-                    is_told: false,
-                }),
+                disk: Mutex::new(Disk::new(folder, &name)),
                 left: Mutex::default(),
                 written: Mutex::default(),
             })
@@ -648,6 +671,7 @@ impl Shared {
         let default = all.into_iter().find(|world| world.id == VANILLA[0]);
         let default = default.map_or_else(String::new, |world| world.folder);
         let key = key(world);
+        let identity = worlds::identity(ServerWorld(world));
         let blocks = self.blocks();
         let taken = self.state.change(&self.handlers, |view| {
             if view.world(key).is_some() {
@@ -672,6 +696,9 @@ impl Shared {
         });
         let (name, is_other) = taken.ok()?;
         lock(&self.ids).insert(Arc::clone(&name), about.id.clone());
+        if let Some(identity) = identity {
+            lock(&self.identities).insert(Arc::clone(&name), identity);
+        }
         if !VANILLA.contains(&&*about.id) {
             let former = former_folder_name(&about.id, &default);
             lock(&self.former).insert(Arc::clone(&name), former);
@@ -865,7 +892,7 @@ impl Shared {
     /// wrong is told, and keeps the world closed, when its regions are read.
     fn begin(&self, name: &Arc<str>) {
         let files = self.files(name);
-        let _disk = lock(&files.disk);
+        let mut disk = lock(&files.disk);
         let from = self.take_over(name).map(|taken| taken.from);
         let (_, shown) = self.folder_of(name);
         let problems: Vec<_> = from
@@ -877,6 +904,41 @@ impl Shared {
             })
             .collect();
         self.log(&problems);
+        let _ = self.settle(name, &files, &mut disk);
+    }
+
+    /// Sees to it that the files are those of the world that has the name now, and tells what was
+    /// exchanged. What the one before still had to save has to be in them.
+    fn settle(&self, name: &Arc<str>, files: &Files, disk: &mut Disk) -> io::Result<()> {
+        self.save_left(name, files, disk)?;
+        let Some(identity) = lock(&self.identities).get(name).copied() else {
+            return Ok(());
+        };
+        let (folder, shown) = self.folder_of(name);
+        let settled = settle(&folder, identity, SystemTime::now())?;
+        if settled.aside.is_some() || settled.back.is_some() {
+            Self::forget(files, disk, folder, &shown);
+        }
+        let other = settled.aside.map(|aside| {
+            let what = Message::new("store.other-world").arg(format!("{shown}/{OTHERS}/{aside}"));
+            Problem::of(shown.as_str(), what.arg(&**name))
+        });
+        let same = settled.back.map(|back| {
+            let what = Message::new("store.same-world").arg(format!("{shown}/{OTHERS}/{back}"));
+            Problem::of(shown.as_str(), what.tone(Tone::Quiet))
+        });
+        let whose = settled
+            .was_damaged
+            .then(|| Problem::of(format!("{shown}/{IDENTITY}"), Message::new("store.whose")));
+        let told: Vec<_> = other.into_iter().chain(same).chain(whose).collect();
+        self.log(&told);
+        Ok(())
+    }
+
+    /// The files are others now.
+    fn forget(files: &Files, disk: &mut Disk, folder: PathBuf, shown: &str) {
+        *disk = Disk::new(folder, shown);
+        *lock(&files.written) = Written::default();
     }
 
     /// Reads the settings and regions of a world that has come, and says what is wrong.
@@ -993,6 +1055,9 @@ impl Shared {
             Ok(taken) => taken.left.into_iter(),
             Err(error) => return Err(Failed::File(vec![self.failed(name, &error)])),
         };
+        if let Err(error) = self.settle(name, &files, &mut disk) {
+            return Err(Failed::File(vec![self.failed(name, &error)]));
+        }
         let mut file = disk.file.clone();
         let mut loaded = file.load().map_err(Failed::File)?;
         let shown = self.folder_of(name).1;
@@ -1245,6 +1310,84 @@ impl Shared {
                 lines.push(Message::new("region.no-world").tone(Tone::Error));
             }
         }
+    }
+
+    fn answer_take_back(&self, name: &Arc<str>, which: Option<&str>, lines: &mut Vec<Message>) {
+        let line = |key: &'static str| Message::new(key).arg(&**name);
+        let (_, shown) = self.folder_of(name);
+        match self.take_back(name, which) {
+            Ok(Some(Settled { aside, back, .. })) => {
+                let path = |folder: String| format!("{shown}/{OTHERS}/{folder}");
+                let done = Message::new("region.takeback.done");
+                lines.push(done.arg(back.map(path).unwrap_or_default()).arg(&**name));
+                if let Some(aside) = aside {
+                    lines.push(Message::new("region.takeback.aside").arg(path(aside)));
+                }
+            }
+            Ok(None) => return lines.push(line("region.takeback.none").tone(Tone::Error)),
+            Err(what) => {
+                lines.push(what.tone(Tone::Error));
+                let world = self.state.get();
+                if world.find(name).is_none_or(|world| world.is_open) {
+                    return;
+                }
+            }
+        }
+        self.answer_load(name, true, lines);
+    }
+
+    /// Exchanges the files of a world, which is closed afterwards. `None`: there are no others,
+    /// and nothing has changed.
+    fn take_back(
+        &self,
+        name: &Arc<str>,
+        which: Option<&str>,
+    ) -> std::result::Result<Option<Settled>, Message> {
+        let failed = |error: io::Error| {
+            let line = Message::new("region.takeback.failed").arg(&**name);
+            line.arg(error.to_string())
+        };
+        let identity = lock(&self.identities).get(name).copied();
+        let identity =
+            identity.ok_or_else(|| Message::new("region.takeback.unknown").arg(&**name))?;
+        let files = self.files(name);
+        let mut disk = lock(&files.disk);
+        self.settle(name, &files, &mut disk).map_err(failed)?;
+        let (folder, shown) = self.folder_of(name);
+        if !has_aside(&folder, which).map_err(failed)? {
+            return Ok(None);
+        }
+        // Nobody can change regions between the last time they are written and the exchange.
+        loop {
+            let closed = self.edit(name, |world| {
+                if world.is_open
+                    && world.settings.regions.enable
+                    && !world.regions.is_same(&disk.written)
+                {
+                    return Err(Kept::Unsaved);
+                }
+                world.is_open = false;
+                Ok(())
+            });
+            match closed {
+                Ok(()) => break,
+                Err(Kept::Unsaved) => {
+                    let world = self.state.get();
+                    let Some(world) = world.find(name) else {
+                        continue;
+                    };
+                    let done = self.write(name, &files, &mut disk, &world.regions);
+                    if let Done::Beside(beside) = done.map_err(failed)? {
+                        let line = Message::new("region.save.conflict").arg(&**name);
+                        return Err(line.arg(beside));
+                    }
+                }
+                Err(Kept::Off | Kept::Gone) => return Err(Message::new("region.no-world")),
+            }
+        }
+        let taken = take_back(&folder, identity, which, SystemTime::now()).map_err(failed)?;
+        Self::forget(&files, &mut disk, folder, &shown);
+        Ok(taken)
     }
 
     fn back_up(&self, name: &Arc<str>) -> std::result::Result<(), Message> {

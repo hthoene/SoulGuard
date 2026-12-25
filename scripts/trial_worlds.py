@@ -150,6 +150,8 @@ class Trial:
             (old / "worlds" / world / "regions.yml").write_text(regions(region))
         (old / "config.yml").write_text("summary-on-start: false\n")
         self.comes("fields")
+        # Its files are read in the background, and this waits for them.
+        self.ask("rg load -w fields", r"fields is loaded\. Regions: 0\.")
         self.ask("soulguard import -n -w castle=later", "Nothing has changed yet")
         start = len(self.server.lines)
         self.ask("soulguard import -f -w castle=later", r"fields: regions taken over: 1\.")
