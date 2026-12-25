@@ -273,6 +273,8 @@ class Trial:
         self.list.write_text(WHITELIST)
         self.config.write_text(before.replace("use-as-whitelist = false", "use-as-whitelist = true"))
         server.ask("soulguard reload", r"Settings and texts are up to date")
+        # Below blocks grass becomes dirt after a while, which the list does not let anybody click.
+        server.ask(f"setblock {X} {Y - 1} {Z + 2} grass_block", "Changed|Could not")
         self.refused("click main 0 -1 2", "SoulGuard » You may not use this here: TNT.")
         self.holds("dirt")
         self.check(self.ben.told("click main 0 -1 2") == [], "dirt is in the whitelist")

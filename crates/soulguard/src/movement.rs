@@ -113,7 +113,8 @@ impl Movement {
         let message = messages::notice(Message::new(what).arg(online.name()).arg(names.join(", ")));
         for staff in players.all() {
             if self.bypass.may(staff, NOTIFY) {
-                self.texts.send(Sender::Player(staff), vec![message.clone()]);
+                self.texts
+                    .send(Sender::Player(staff), vec![message.clone()]);
             }
         }
     }

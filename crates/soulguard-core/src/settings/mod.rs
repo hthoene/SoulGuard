@@ -555,12 +555,12 @@ mod tests {
         let folder = folder("settings-colours");
         let text = Settings::default().text();
         let start = text.find("[colors]").unwrap();
-        let mut old = text[..start].replace("config-version = 2", "config-version = 1");
-        old.push_str("[colors]\n");
-        for (name, default, _) in COLORS_BEFORE {
-            let value = if *name == "value" { "\"aqua\"" } else { default };
-            old.push_str(&format!("{name} = {value}\n"));
-        }
+        let colors = COLORS_BEFORE.iter().map(|&(name, default, _)| {
+            let value = if name == "value" { "\"aqua\"" } else { default };
+            format!("{name} = {value}\n")
+        });
+        let old = text[..start].replace("config-version = 2", "config-version = 1");
+        let old = format!("{old}[colors]\n{}", colors.collect::<String>());
         fs::write(folder.join(FILE), old).unwrap();
         let (settings, problems) = load(&folder);
         assert!(problems.iter().all(Problem::is_notice), "{problems:?}");

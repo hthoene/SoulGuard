@@ -151,7 +151,11 @@ pub fn shown(value: &Value, world: &str) -> Message {
     if text.chars().count() <= SHOWN {
         return text.into();
     }
-    text.chars().take(SHOWN).chain(['…']).collect::<String>().into()
+    text.chars()
+        .take(SHOWN)
+        .chain(['…'])
+        .collect::<String>()
+        .into()
 }
 
 /// What holds for a flag where nobody has set it.
