@@ -1,45 +1,76 @@
-# SoulGuard
+<p align="center">
+  <img src="docs/assets/logo.svg" width="112" alt="SoulGuard logo">
+</p>
 
-Region protection for [Soulshale](https://soulshale.org) servers, as a native plugin written in Rust. It replaces WorldGuard with the commands, flags and settings its users know, and takes over existing regions. It is not connected to WorldGuard or EngineHub.
+<h1 align="center">SoulGuard</h1>
+
+<p align="center">
+  <b>Region protection for Soulshale servers.</b><br>
+  The regions, flags and commands server owners know, in a native plugin written in Rust. Takes over existing regions.
+</p>
+
+<p align="center">
+  <a href="https://github.com/hthoene/SoulGuard/releases"><img src="https://img.shields.io/github/v/release/hthoene/SoulGuard?sort=semver&label=release&color=e2ac3f" alt="Latest release"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.39%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.39 or newer"></a>
+  <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://soulshale.org"><img src="https://img.shields.io/badge/website-soulshale.org-e2ac3f" alt="Website of Soulshale"></a>
+  <a href="docs/reference.md"><img src="https://img.shields.io/badge/docs-in%20this%20repository-e2ac3f" alt="Documentation"></a>
+  <a href="https://discord.soulshale.org"><img src="https://img.shields.io/badge/Discord-join-5865f2?logo=discord&logoColor=white" alt="Discord"></a>
+</p>
+
+<p align="center">
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#first-steps">First steps</a> ·
+  <a href="#speed">Speed</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#help">Help</a>
+</p>
 
 > [!WARNING]
 > **SoulGuard is still very untested.** It is actively developed to give Soulshale servers a full replacement for WorldGuard. If something does not work as you expect, please [open an issue](https://github.com/hthoene/SoulGuard/issues).
 
+## What it does
+
+You mark a place and say who may build there; everybody else can only look. SoulGuard replaces WorldGuard, but is not connected to it or to EngineHub. After `/rg define shop Anna`, this is what others read when they break a block in the shop:
+
+```text
+SoulGuard » You are not allowed to break blocks here.
+```
+
 - **Regions protect** against breaking and placing blocks, clicks on doors, chests and everything else, fighting, explosions, mobs, pistons, hoppers and dispensers, falling blocks, and other players' edits with SoulEdit.
 - **Flags** change that for each region and say more: who comes in and out, greetings, game mode, time and weather, healing, blocked commands, chat, fire, fluids, growth and more.
+- **`/soulguard why`** explains what you may do with a block, and which region and flag decide it.
 - **Players can claim** regions of their own.
 - **A blacklist** for each world refuses, notes or punishes the use of single blocks and items: [blacklist.txt](docs/blacklist.md).
 - **Build permissions,** if switched on, for each kind of block, being and item: [which there are](docs/reference.md#build-permissions).
-- **Without a region and with the default settings** nothing is forbidden, and SoulGuard costs next to nothing.
 
-**Not there yet:** `/locate`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
+Without a region and with the default settings nothing is forbidden, and SoulGuard costs next to nothing.
 
-**Java plugins that need WorldGuard,** such as ProtectionStones or AreaShop, do not find it with SoulGuard. More in [changing over from WorldGuard](docs/from-worldguard.md).
+### Good to know
+
+| What | How it is |
+|---|---|
+| **Water and lava** | flow into regions from outside unless you change two settings, as in WorldGuard: [stricter protection](docs/stricter.md#water-and-lava-from-outside) |
+| **Riders** | of horses and other living mounts are not stopped by `entry` and `exit` yet. This and a few smaller things wait for Soulshale: [known gaps](docs/stricter.md#known-gaps) |
+| **Not there yet** | `/locate` and some flags of the add-on Extra Flags: [the whole list](docs/from-worldguard.md#not-there-yet) |
+| **Java plugins that need WorldGuard** | such as ProtectionStones or AreaShop, do not find it with SoulGuard: [changing over](docs/from-worldguard.md) |
 
 ## Install
 
-SoulGuard needs [Soulshale 0.1.0-beta.39](https://github.com/hthoene/soulshale/releases) or newer. **It does not start on 0.1.0-beta.38;** SoulGuard 0.1.0 does.
+1. Check that the server is [Soulshale 0.1.0-beta.39](https://github.com/hthoene/soulshale/releases) or newer. On 0.1.0-beta.38 only SoulGuard 0.1.0 starts.
+2. Download **one** of the two files from the [releases](https://github.com/hthoene/SoulGuard/releases), copy it into its folder and restart the server.
 
-Install **one** of the two builds and restart the server:
-
-| File | Copy it into | Runs on |
+| File | Folder | Good to know |
 |---|---|---|
-| `soulguard.soul` (native, the fast one) | `plugins/` | Linux and macOS on x86_64 and ARM64, Windows on x86_64 |
-| `soulguard.wasm` (WebAssembly, in a sandbox) | `plugins/wasm/` | the same systems |
+| `soulguard.soul` | `plugins/` | **Take this one.** Native, the fast one |
+| `soulguard.wasm` | `plugins/wasm/` | WebAssembly, in a sandbox. Slower, protects less for at least 10 seconds after a crash, and needs [grants](docs/for-operators.md#the-wasm-build) |
 
-Soulshale's builds for 32-bit systems cannot run it.
-
-> **Take the native build.** Both decide the same, but the WASM build is slower. It needs WebAssembly layer 0.1.4, which Soulshale 0.1.0-beta.39 brings along; layer 0.1.3 does not load it. After a crash it is gone for at least 10 seconds: breaking, placing, clicking and fighting stay refused until it runs again, everything else is not protected meanwhile.
-
-Some of the WASM build works only with a grant, given with `/wasm grant soulguard <grant>`. The console names each one that is needed:
-
-| Grant | Without it |
-|---|---|
-| `services.provide` | other plugins, such as SoulEdit, do not hear what is protected, and there are no placeholders |
-| `commands.watch` | the flags `blocked-cmds` and `allowed-cmds` and the setting `security.block-in-game-op-command` do nothing |
-| `commands.run`, `commands.console` | the flags `command-on-…` and `console-command-…` run nothing |
-| `server.access` | the setting `security.deop-everyone-on-join` and the action `ban` of blacklists do nothing |
-| `players.kick` | the actions `kick` and `ban` of blacklists send nobody away |
+Both run on Linux and macOS (x86_64 and ARM64) and on Windows (x86_64), not on Soulshale's builds for 32-bit systems.
 
 ## First steps
 
@@ -50,56 +81,54 @@ Some of the WASM build works only with a grant, given with `/wasm grant soulguar
 5. **Look:** a right click with leather on a block tells which regions are there. `/rg info shop` shows everything about one, `/rg list` all of them.
 6. **Ask why:** `/soulguard why` explains for the block or being in the crosshairs what you may do and which region, flag and priority decide it; `/soulguard why Ben` does it for Ben.
 
-Water and lava flow into regions from outside unless you change two settings, as in WorldGuard. That and more is in [stricter protection](docs/stricter.md).
+Besides `/rg` for regions there are `/soulguard` for the plugin, `/god`, `/heal`, `/slay` and `/stack` for players, and `/stopfire` when it burns. Only operators may use them until a permission says otherwise.
 
-## Commands, permissions, flags, settings
-
-The [reference](docs/reference.md) lists all of them. In short: `/rg` for regions, `/soulguard` for the plugin, `/god`, `/heal`, `/slay` and `/stack` for players, `/stopfire` when it burns. Only operators may use them until a permission says otherwise.
-
-- **Settings** are in `plugins/soulguard/config.toml`, each with its default and what it does; `plugins/soulguard/worlds/<world>/config.toml` holds only what differs in one world. `/soulguard reload` reads them again.
-- **Texts** are changed, and languages added, in `plugins/soulguard/lang/<language>.json`.
-- **Regions** of a world are in `plugins/soulguard/worlds/<world>/regions.yml`, in the format WorldGuard's users know. Edit the file and type `/rg load`. A file that cannot be read is never written over: everything regions could forbid is refused in its world until the file is repaired and loaded. The last five versions are in `backups` beside it.
+**Settings** are in `plugins/soulguard/config.toml`, each with its default and what it does; `/soulguard reload` reads them again. [Single worlds, texts, languages and the files of the regions](docs/for-operators.md#settings-and-files).
 
 ## Speed
 
-One question among 50,000 regions takes 0.06 µs where there is no region and about 0.3 µs where up to four overlap. The regions need 16 to 28 MB of memory. Handlers of events nobody needs are at rest. How this was measured, and what single events cost on a server: [architecture, section 9.3](docs/architecture.md#93-targets).
+| With 50,000 regions | Measured |
+|---|---:|
+| One question where there is no region | **0.06 µs** |
+| One question where up to four regions overlap | about 0.3 µs |
+| Memory for the regions | 16 to 28 MB |
 
-On a whole server with 50,000 regions, four of them on top of each other at the machines, one hopper event costs 3.5 µs of processor time (WASM 7.1 µs) and one piston 1.5 µs (WASM 4.8 µs), Soulshale's part included. 500 walking players cost about 0.1 ms per tick. The walking was measured with Soulshale 0.1.0-beta.38, the rest with beta.39, on a busy machine with 32 cores, so take them as rough.
+<sub>Benchmarks of the core on a machine with 32 cores. [What events cost on a whole server](docs/for-operators.md#what-it-costs) and [how it was measured](docs/architecture.md#93-targets).</sub>
 
-## Build
+## Documentation
 
-You need [Rust](https://rustup.rs) (the toolchain of `rust-toolchain.toml` installs itself), git, bash and Python 3.11 or newer.
-
-```sh
-scripts/package.sh            # dist/soulguard.soul for this system and dist/soulguard.wasm
-scripts/release.sh            # dist/release/: both for all systems, licences, checksums, notes (Linux)
-scripts/server.py run         # a test server with the plugin; add --wasm for the other build
-```
-
-## Develop
-
-```sh
-scripts/quick-check.sh        # before every push; needs cargo-deny (cargo install --locked cargo-deny)
-scripts/check.sh              # everything, with both packages
-scripts/server.py test        # both builds on a real server
-scripts/interface.py          # both builds with a plugin that uses the functions
-```
-
-- [Conventions](docs/CONVENTIONS.md): the rules for code, texts and changes
-- [Architecture](docs/architecture.md): crates, how a decision is made, how something new is added
-- [Specification](docs/specification.md): what every command, flag and setting does
-- [For other plugins](docs/for-developers.md): asking regions, changing them, flags of their own, placeholders, events, and which edits of plugins regions cannot stop; [every function](docs/api.md)
-- [Known tricks](docs/known-tricks.md): how players got around protection, and what SoulGuard does about it
-
-| Crate | Holds |
+| Page | What is in it |
 |---|---|
-| `soulguard-core` | regions, rules, settings, files; knows no server |
-| `soulguard-commands` | the commands; knows no server |
-| `soulguard` | the plugin |
-| `soulguard-api` | what other plugins use: the functions and events as types |
-| `examples/rent` | a plugin that does so |
+| [Reference](docs/reference.md) | All commands, permissions, flags and settings |
+| [Changing over from WorldGuard](docs/from-worldguard.md) | Step by step, permissions, settings, what is different and what is missing |
+| [For server operators](docs/for-operators.md) | Settings and files, damaged files, the WASM build, what it costs |
+| [Stricter protection](docs/stricter.md) | Gaps the original leaves open and how to close them, and what is still open here |
+| [Blacklist](docs/blacklist.md) | Refusing, noting and punishing the use of single blocks and items |
+| [Known tricks](docs/known-tricks.md) | How players got around protection, and what SoulGuard does about it |
+| [For other plugins](docs/for-developers.md) | Asking regions, changing them, flags of their own, placeholders, events; [every function](docs/api.md) |
+| [Changelog](CHANGELOG.md) | What each version has brought |
 
-A new command is one file in `crates/soulguard-commands/src/<area>/`, its name in the `area!` list of that folder, and its texts in `lang/<area>/en_us.json`. Registration, permission, help and packaging follow from that. A new flag is one line in `crates/soulguard-core/src/flag/`, a new setting an entry in `crates/soulguard-core/src/settings/`. `UPDATE_REFERENCE=1 cargo test --package=soulguard-commands reference` writes `docs/reference.md` again, with `--package=soulguard-api` `docs/api.md`; the check fails while one is out of date.
+These pages describe `main`. The events with fields, which plugins in Java can hear, and the function `flags.test` come after 0.3.0.
+
+## More for your server
+
+| | Plugin | What it brings |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/hthoene/SoulEdit/main/docs/assets/logo.svg" width="32" alt=""> | [SoulEdit](https://github.com/hthoene/SoulEdit) | World editing: selections, brushes, schematics and undo |
+| <img src="https://raw.githubusercontent.com/hthoene/SoulPlots/main/docs/assets/logo.svg" width="32" alt=""> | [SoulPlots](https://github.com/hthoene/SoulPlots) | Plots: worlds in which every player gets a place of their own |
+
+All of them work alone and know each other. More plugins: [soulshale.org/plugins](https://soulshale.org/plugins).
+
+## Help
+
+- [Report a problem](https://github.com/hthoene/SoulGuard/issues) or tell us what is missing
+- [Discord](https://discord.soulshale.org): questions and news about Soulshale and its plugins
+
+## For developers
+
+[Building and changing SoulGuard](docs/building.md) has the commands, the crates, and how a command, a flag or a setting is added. The [specification](docs/specification.md) says what every command, flag and setting does, the [architecture](docs/architecture.md) how a decision is made, and the [conventions](docs/CONVENTIONS.md) hold the rules for code, texts and changes.
+
+Shared building blocks for plugins are in [SoulKit](https://github.com/hthoene/SoulKit).
 
 ## Licence
 
