@@ -1,14 +1,16 @@
-//! Lightning, beings that become others, and what settings say about single mobs.
+//! Lightning, beings that become others, the way out of the End, and what settings say about
+//! single mobs.
 
 use soulguard_core::view::World;
 use soulkit_protect::catalog::Harm;
 use soulkit_protect::{Action, Being, Case, Origin, Subject, What};
 use soulkit_protect_server::{Protects as _, refuse};
+use soulkit_server::sdk::abi::events::portal_kind;
 use soulkit_server::sdk::event::{
-    EntityTransform, Event as _, LightningEvent, LightningStrike, PreCreatureSpawn, PreSpawnEvent,
-    TransformEvent, VehicleEnter, VehicleEvent,
+    EntityTransform, Event as _, LightningEvent, LightningStrike, PortalCreate, PortalCreateEvent,
+    PreCreatureSpawn, PreSpawnEvent, TransformEvent, VehicleEnter, VehicleEvent,
 };
-use soulkit_server::sdk::{Ctx, Key, Result};
+use soulkit_server::sdk::{Ctx, Key, Result, raw};
 use soulkit_server::worlds;
 
 use super::{Handlers, Topic};
@@ -18,11 +20,13 @@ use crate::worlds::key;
 /// With `mobs.block-above-ground-slimes` slimes appear only below this height.
 const GROUND: i32 = 60;
 const SLIME: &str = "minecraft:slime";
+const END_PORTAL: &str = "minecraft:end_portal";
 
 pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<LightningStrike>(Topic::Lightning, strike)?;
     handlers.add::<EntityTransform>(Topic::Transform, transform)?;
     handlers.add::<VehicleEnter>(Topic::Board, board)?;
+    handlers.add::<PortalCreate>(Topic::ExitPortal, open)?;
     handlers.add::<PreCreatureSpawn>(Topic::Slimes, attempt)
 }
 
@@ -73,6 +77,22 @@ fn board(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut VehicleEvent<'_>) {
     drop(catalog);
     let is_blocked = |world: &World| world.settings.mobs.block_vehicle_entry;
     if is_about && plugin.worlds.with(key(place.world), is_blocked) == Some(true) {
+        event.cancel();
+    }
+}
+
+/// The exit portal is also built closed, as when somebody comes to the End for the first time. It
+/// opens when the dragon dies, and when nobody goes on calling a new one.
+fn open(plugin: &SoulGuard, _: &Ctx<'_>, event: &mut PortalCreateEvent<'_>) {
+    if event.kind() != portal_kind::END {
+        return;
+    }
+    let is_blocked = |world: &World| world.settings.mobs.block_enderdragon_portal_creation;
+    let is_portal =
+        |&state: &u32| raw::blocks::state_text(state).is_ok_and(|text| text == END_PORTAL);
+    if plugin.worlds.with(key(event.world()), is_blocked) == Some(true)
+        && event.states().iter().any(is_portal)
+    {
         event.cancel();
     }
 }

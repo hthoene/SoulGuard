@@ -12,8 +12,7 @@ settings! {
         /// Whether somebody who holds a potion with such an effect cannot use one of the same kind in the
         /// other hand either.
         block_potions_overly_reliably: bool = false => Switch,
-        /// Whether conduits have no effect. Waits for the server: Soulshale 0.1.0-beta.39 says that a
-        /// beacon gives it, and beacons are not meant here.
+        /// Whether conduits have no effect.
         disable_conduit_effects: bool = false => Switch,
     }
 }

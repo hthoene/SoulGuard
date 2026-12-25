@@ -376,30 +376,34 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Topic | Events | Awake with | Package | Open |
 |---|---|---|---|---|
 | Blocks by players | BLOCK_BREAK, BLOCK_PLACE, PLAYER_BUCKET, BLOCK_FERTILIZE; CAULDRON_LEVEL_CHANGE and ENTITY_CHANGE_BLOCK for a burning player | a protecting region | G7 | names only one block, the half clicked or placed |
-| Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN for riders, LECTERN_TAKE, PLAYER_ITEM_FRAME_CHANGE, GAMEPLAY_ACTION for hanging things and placed beings | a protecting region | G7 | the client uses the item in its hand on its own after a refused click |
+| Using | PLAYER_INTERACT, PLAYER_INTERACT_ENTITY, INVENTORY_OPEN for riders, LECTERN_TAKE, PLAYER_ITEM_FRAME_CHANGE, GAMEPLAY_ACTION for hanging things and placed beings, ENTITY_PLACE also for cushions | a protecting region | G7 | the client uses the item in its hand on its own after a refused click |
 | Spawn eggs on fluids | ENTITY_SPAWN | a protecting region with `strict.spawn-eggs-on-fluids` | G7 | names no player: the one whose click with an egg came just before on the same thread |
 | Copying a block | PLAYER_PICK_BLOCK | never in SoulGuard, nobody can forbid it | G7 | |
 | Pistons | BLOCK_PISTON | a protecting region, `pistons` | G8 | what a sticky piston pulls is asked like what is pushed |
 | Hoppers, droppers and crafters at containers | INVENTORY_MOVE_ITEM, CRAFTER_CRAFT | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; the event says whether the source pushes or the target pulls, and the one that acts is asked; refused, it comes again every 8 ticks unless the hopper breaks |
 | Hoppers taking up items | INVENTORY_PICKUP_ITEM | a protecting region with `strict.hoppers-taking-items` | G8 | an item that has fallen into the hopper lies at the hopper's own place |
+| Copper golems | INVENTORY_MOVE_ITEM | a protecting region with `strict.copper-golems` | G8 | the golem's `ORIGIN` is the subject; refused, it goes on to the next chest |
+| Dragon eggs that jump | BLOCK_FLUID_FLOW | a protecting region with `strict.dragon-eggs` | G8 | the place it lay at is the subject |
 | Sponges | SPONGE_ABSORB | a protecting region with `strict.sponges` | G8 | |
 | Dispensers, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, ENTITY_CHANGE_BLOCK | a protecting region; for blocks that shall not fall `no-physics-gravel`, `no-physics-sand` | G8 | what a dispenser does to the block in front of it is asked at BLOCK_DISPENSE, what it does to a being at the other two; a refused landing needs the item dropped by the handler |
 | Fluids | BLOCK_FLUID_FLOW | `high-frequency-flags` with a flag or `protect-against-liquid-flow`; `disable-water-damage-blocks`, `lava-spread-blocks` | G8 | |
 | Fire | BLOCK_IGNITE, BLOCK_SPREAD, BLOCK_BURN | a protecting region for players' lighters; otherwise as fluids | G8 | the source is named to the policy; one spread comes as BLOCK_IGNITE and BLOCK_SPREAD, only the first is asked |
-| Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE; ENTITY_BLOCK_FORM for snow golems and ice underfoot | its flag or its setting in `dynamics`; `snow-fall-blocks`; ice underfoot a protecting region | G8 | no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there; sculk comes as BLOCK_SPREAD, SCULK_BLOOM before it is not needed |
+| Growth and weathering | BLOCK_GROW, BLOCK_SPREAD, BLOCK_FORM, BLOCK_FADE, LEAVES_DECAY, MOISTURE_CHANGE; ENTITY_BLOCK_FORM for snow golems and ice underfoot | its flag or its setting in `dynamics`; `snow-fall-blocks`; ice underfoot a protecting region | G8 | BLOCK_GROW names the stem of a melon or pumpkin, the others no source; weathering copper is BLOCK_FORM, so `copper-fade` belongs there; sculk comes as BLOCK_SPREAD, SCULK_BLOOM before it is not needed |
 | Trees, bone meal | GROWTH_BLOCKS | a protecting region | L4 | names all blocks before the first one changes; each is asked and left out if refused. First the box around them, so a tree far from regions costs little. A dispenser is not named, its front block counts as the subject. STRUCTURE_GROW is not needed |
 | Explosions | ENTITY_EXPLODE | a protecting region, an explosion flag or setting | G9 | comes before the damage and before the blocks break, so the shared part remembers the last 64 explosions with whoever is behind them, for the damage that follows; a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny`; fires of an explosion come one by one as BLOCK_IGNITE afterwards and are asked with what is remembered; the dragon comes as an explosion without a radius and is not remembered |
 | Fighting | ENTITY_DAMAGE, VEHICLE_DAMAGE, ENTITY_COMBUST, PLAYER_FISH, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, GAMEPLAY_ACTION for frames and lingering potions | a protecting region, a flag about fighting, `disable-mob-damage` | G9 | attacker asked at the victim's place and at their own |
+| Pushing | KNOCKBACK of explosions and maces; ENTITY_TRANSFORM by lightning | a protecting region | G9 | asked as hurting the being, for whoever is behind it; what a hit pushes is asked with the hit |
+| Lit creepers | CREEPER_IGNITE | a protecting region | G9 | the explosion does not name who lit it, so the last 32 are remembered |
 | Shooting at blocks | PROJECTILE_HIT, GAMEPLAY_ACTION for arrows on plates | a protecting region | G9 | TNT is asked for here and not at TNT_PRIME, which does not name an arrow without a shooter |
 | What does not hurt players **(own)** | ENTITY_DAMAGE, ENTITY_COMBUST, PLAYER_DEATH, PLAYER_JOIN | `invincible`, `godmode`, `fall-damage`, `lightning-damage`, a setting of `player-damage`, `anti-wolf-dumbness`, `auto-invincible` | G9 | |
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
 | Vehicles | VEHICLE_ENTITY_COLLISION, VEHICLE_MOVE for empty ones | `strict.pushing-vehicles`; never in SoulGuard, whose minecarts may roll | G9 | placing and mounting belong to "Using", hitting to "Fighting" |
-| Portals | PORTAL_CREATE; BLOCK_IGNITE right before it for one lit by hand; ENTITY_PORTAL_ENTER | a protecting region with `nether-portal-protection`, `nether-portals`; the last one only with `extra-flags.nether-portals-also-using` | G9 | PORTAL_CREATE names the traveller, but nobody for a portal lit by hand, so whoever has just lit the fire counts; no event for the End's exit portal; ENTITY_PORTAL_ENTER comes in every tick |
-| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `disable-completely` and `chambered-enderpearl` | G10 | no riders of living mounts |
+| Portals | PORTAL_CREATE; BLOCK_IGNITE right before it for one lit by hand; ENTITY_PORTAL_ENTER | a protecting region with `nether-portal-protection`, `nether-portals`; the last one only with `extra-flags.nether-portals-also-using` | G9 | PORTAL_CREATE names the traveller, but nobody for a portal lit by hand, so whoever has just lit the fire counts; the End's exit portal is one of the kind `END` with blocks `end_portal`, asked only with `block-enderdragon-portal-creation`; ENTITY_PORTAL_ENTER comes in every tick |
+| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `disable-completely` and `chambered-enderpearl` | G10 | riders come with PLAYERS_CARRIED |
 | Effects | ENTITY_POTION_EFFECT | `give-effects`, `blocked-effects` | G10 | milk that finds no effect is not told |
 | Gliding **(own)** | ENTITY_TOGGLE, PLAYERS_MOVED | `glide` | G10 | with `force` one event per tick for whoever glides without elytra |
 | Appearing **(own)** | PLAYER_SPAWN_LOCATION; PLAYER_RESPAWN_LOCATION | `join-location`; `spawn`, `respawn-location` | G10 | the first comes before the player is online, so the groups come from the login |
-| Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_MOVE, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; VEHICLE_MOVE comes after the step and cannot be refused; no teleport event for chorus fruit |
+| Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_STEER, PLAYERS_CARRIED, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; PLAYERS_CARRIED comes after the step and cannot be refused, VEHICLE_STEER before it |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, BLOCK_EXP, ENTITY_SPAWN, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | BLOCK_EXP names the block for grindstones, broken furnaces and results a number key takes; experience from breeding, trading and blocks broken without a player: the orb is refused at ENTITY_SPAWN by its `XP_ORB_REASON`; without `reward_exp` of PLAYER_TRADE a villager would never reach the next level |
 | Items and workstations of lists **(own)** | PLAYER_DROP_ITEM, ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_INTERACT, PLAYER_ATTACK_ENTITY, PLAYER_LAUNCH_PROJECTILE, ENTITY_RESURRECT, INVENTORY_OPEN, INVENTORY_CLICK, BLOCK_PLACE | its extra flag; the last one only with `extra-flags.permit-workbenches-also-placing` | G10 | the events about crafting do not name the menu, so the click on what is crafted is refused; no event for the jab of a spear |
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
@@ -411,7 +415,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 
 **A handler that rests is still called** as long as another one of the same event is awake, also one of another plugin: resting only saves the server the event. So each handler asks its flag or setting itself.
 
-**A click is decided once, when it begins** (PLAYER_INTERACT, PLAYER_INTERACT_ENTITY). BLOCK_DAMAGE, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE by hand, NOTE_PLAY, LECTERN_INSERT, PLAYER_SPAWN_CHANGE and ARMOR_STAND_MANIPULATE follow such a click, so they would only ask the same again and have no handler; PLAYER_BED_ENTER has one for `entry` alone (5.2). Asked later are only things whose place or item the click does not tell: blocks, fluids, frames, boats, bone meal. Cushions have no event of their own and are decided at the click; so is a dragon egg at the left click, since it jumps before anything else is reported.
+**A click is decided once, when it begins** (PLAYER_INTERACT, PLAYER_INTERACT_ENTITY). BLOCK_DAMAGE, SIGN_CHANGE, PLAYER_HARVEST_BLOCK, PLAYER_SHEAR_BLOCK, CAULDRON_LEVEL_CHANGE by hand, NOTE_PLAY, LECTERN_INSERT, PLAYER_SPAWN_CHANGE and ARMOR_STAND_MANIPULATE follow such a click, so they would only ask the same again and have no handler; PLAYER_BED_ENTER has one for `entry` alone (5.2). Asked later are only things whose place or item the click does not tell: blocks, fluids, frames, boats, bone meal. A dragon egg is decided at the left click, since it jumps before anything else is reported.
 
 **The region wand** has a handler of its own before the protection; it looks at right clicks on blocks only and never rests, because it also answers where no region is.
 
@@ -570,8 +574,8 @@ Kept in a table that is replaced when somebody joins or leaves, so looking someb
 ### 5.2 A step
 
 1. Same block as before: done. That is most packets, some ns each.
-2. **May the player do this?** Only while `entry` or `exit` is used in any region; `PLAYER_MOVE` asks before the step and sets the player back. Every step inside is asked as well, because the original refuses those, too **[O3]**. Boats and minecarts report a step only after it (`VEHICLE_MOVE`): the shared part moves the vehicle back to the old place and lets the player get off there. Getting on a vehicle or into a bed is asked at the place of that; who may not get off where the server puts them gets off where the vehicle is. Chorus fruit reports no teleport, but a step to the new place, so `entry` and `exit` hold for it; the flag `chorus-fruit-teleport` waits for Soulshale (7.1).
-3. **Is it another place?** `PLAYERS_MOVED` brings all moved players of a world once per tick. `is_same` compares the regions at the old and the new block, both searched anew: keeping them per player would cost memory for each and a check whether the state is still the same. The same regions: done.
+2. **May the player do this?** Only while `entry` or `exit` is used in any region; `PLAYER_MOVE` asks before the step and sets the player back. Every step inside is asked as well, because the original refuses those, too **[O3]**. **Riders:** what a player steers asks before its step (`VEHICLE_STEER`), once for everybody on it; if one of them may not, the step is refused and this player gets off, unless there are only three blocks of air below. Minecarts and drifting boats report a step only after it (`PLAYERS_CARRIED`, once per tick and world for all riders): the shared part stops the vehicle, moves it back to the old place and lets the player get off there. The place of a rider is that of the lowest vehicle, since a seat moves when its vehicle only turns. Getting on a vehicle or into a bed is asked at the place of that; who may not get off where the server puts them gets off where the vehicle is. Chorus fruit is a teleport with a cause of its own.
+3. **Is it another place?** `PLAYERS_MOVED` brings all moved players of a world once per tick, `PLAYERS_CARRIED` those who ride. `is_same` compares the regions at the old and the new block, both searched anew: keeping them per player would cost memory for each and a check whether the state is still the same. The same regions: done.
 4. **What changes?** Greetings compare the old and the new value of their flags, the effects what holds with what is wanted now.
 
 An **effect** compares the value at the old and the new place. Game mode, time, weather, healing and feeding are shared: SoulGuard says in `wants` what its regions want, the shared part applies the difference and takes it back. Healing and feeding run from one task per second for each player who stands in such a region, and for nobody else. Greeting and farewell, titles and notices are SoulGuard's, called from `crossed`.
@@ -579,8 +583,6 @@ An **effect** compares the value at the old and the new place. Game mode, time, 
 When a region or flag with an effect changes, the players in this world are looked at once, also those who stand still. `/soulguard flushstates` does the same on demand.
 
 **With bypass [O7]:** all effects hold except the game mode; that is one condition in `rule::movement`.
-
-**Riders of living mounts** are not covered until Soulshale reports their movement (7.1). No replacement of our own.
 
 ### 5.3 Game mode
 
@@ -664,31 +666,31 @@ plugins/soulguard/
 | Resting handlers, contracts, groups, placeholders, own events, origin of beings | there |
 | `may_area` with `protection_area_register` | there. `Protection::area` in the core gives one answer for a box, or the parts that differ; `Answers::edit` of the shared `contract` hands it over. |
 | The dispenser whose bone meal grows something | GROWTH_BLOCKS names only the block in front; that one is the subject |
-| Movement of players riding living mounts | missing, seen in G2: ENTITY_MOVE gives the same place twice (L5) |
-| Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | Soulshale's dispensers go by the item's name only, so such an item does nothing special yet, and there is nothing to ask; once they do, it has to be read from the item |
-| Teleport by chorus fruit | no PLAYER_TELEPORT; `chorus-fruit-teleport` waits for it |
+| Movement of riders | VEHICLE_STEER, PLAYERS_CARRIED (L5) |
+| Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | read from the item at BLOCK_DISPENSE, which does not say which of its steps will run, so all of them are asked |
+| Teleport by chorus fruit | PLAYER_TELEPORT with the cause `CHORUS_FRUIT` |
 | The container if it is a minecart; the cost of the item | missing in INVENTORY_MOVE_ITEM |
 | Experience of breeding turtles, frogs and sniffers | neither ENTITY_BREED nor a reason at the orb (seen in beta.38 and `dev` `7a8447e8f`); `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | Snowballs, eggs and charges from dispensers | PROJECTILE_LAUNCH and `ORIGIN` since beta.39: the dispenser is the subject |
 | Falling block refused to land | disappears without an item; the handler drops it |
-| Who lit a TNT that explodes, also through other TNT | only in the TNT's NBT, not at all in a chain |
-| The End's exit portal | no event (L6) |
-| Beings pushed by an explosion, by wind or by a mace | no event, also when the damage is refused; the push reaches into regions |
-| Who threw the trident that called a bolt | the bolt can be read during LIGHTNING_STRIKE since events 1.70, but ENTITY_TRANSFORM does not name it |
-| Where a melon or pumpkin grows from | BLOCK_GROW has no source, so `strict.spreading` does not hold for the fruit beside a stem |
-| Who lit the TNT in a sulfur cube | not known; its subject is unknown |
+| Who lit a TNT that explodes, also through other TNT or inside a sulfur cube | `OWNER` of the TNT and of projectiles |
+| Who lit a creeper | only CREEPER_IGNITE says it, the creeper does not; the handler remembers it, and a creeper lit before the plugin was loaded counts by its place |
+| The End's exit portal | PORTAL_CREATE (L6) |
+| Beings pushed by an explosion, by wind or by a mace | KNOCKBACK, before the push |
+| Who threw the trident that called a bolt | ENTITY_TRANSFORM names the bolt, whose cause is the player |
+| Where a melon or pumpkin grows from | BLOCK_GROW names the stem |
 | `may` telling containers, doors, animals, monsters and players apart | missing; it carries a position or a UUID. Our own handlers are not affected |
-| A copper golem moving items between chests; a jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.copper-golems` and `strict.jukeboxes` wait for it |
+| A copper golem moving items between chests | INVENTORY_MOVE_ITEM with the golem |
+| A jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.jukeboxes` waits for it |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
-| Placing a cushion | neither ENTITY_PLACE nor HANGING_PLACE; decided at PLAYER_INTERACT with the cushion in the hand |
-| Hitting a cushion | no HANGING_BREAK, only ENTITY_DAMAGE, which the handlers of fighting ask |
-| Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names nobody; the subject is unknown, so protected water stays, also for members |
-| Who lit the TNT inside a sulfur cube | no TNT_PRIME, and ENTITY_EXPLODE names the cube only; the subject is unknown |
+| Placing a cushion | ENTITY_PLACE |
+| Hitting a cushion | HANGING_BREAK, after ENTITY_DAMAGE, which is asked first |
+| Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names the being |
 | The compass of one player; playing out an event | missing; small or rare |
 | Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
 | Resting handlers and asking for listeners in the SDK | there (`Subscription::set_armed`, `has_handlers`) |
 
-What waits is handled as the specification says: flags without an event can be set and the answer says that they do nothing yet.
+What waits can be set, and the console says that it does nothing yet.
 
 **Three more things were missing.** N1 and N2 are there by now; none blocks the first version.
 
@@ -875,6 +877,8 @@ From section 19 of the specification, for the reference machine. All are goals *
 
 **What walking costs on a server (S6)** (native, beta.38, 200 scripted players who walk without crossing a border, `entry` and `greeting` in use, load 27 to 50 on 32 cores; time inside the handlers, the clock included): PLAYER_MOVE 0.1 µs per packet with the regions elsewhere and 0.15 µs inside three of them, PLAYERS_MOVED 0.1 µs per player. Together 0.04 to 0.05 ms per tick, so 0.1 to 0.13 ms for 500 players; at the higher load up to twice that. The time of a whole tick varied by several ms with and without the handlers, so no difference could be seen there.
 
+**What riding and pushing cost on a server** (`scripts/server.py costs --native pushed riders walkers`, dev build after beta.39, the same 50,000 regions; instructions counted by callgrind, so the load of 55 on 32 cores does not matter). Twenty players on horses, the mean of all their steps: 1,470 for each VEHICLE_STEER and about 2,600 for each rider in PLAYERS_CARRIED, together about five times a walker, because the vehicle, its place and its passengers are asked of the server. Ten explosions with 100 cows around each: about 16,000 for each being that is pushed, in the handlers and the calls they make, and about 29,000 with the delivery by Soulshale; the two runs at rest differ by 16,000 for each being, so the second number is rough. Both rest while no region needs them.
+
 **What a server with 50,000 regions pays for machines (S4, S5, S13)** (`scripts/server.py costs`, beta.39; four regions on top of each other at every block of the machines, a border every three blocks, 128 stripes times four layers in one place, which is much denser than usual). "In all" is SoulGuard, the calls it makes and what Soulshale does to deliver the event, compared with handlers at rest. Time is processor time of the whole program, the median of six pairs at load 78 to 100 on 32 cores, so it is rough; instructions come from callgrind and do not depend on the load. The WASM build has times only: under valgrind its layer 0.1.4 crashes in the first call that takes long.
 
 | | Native, in all | Native, instructions | WASM, in all |
@@ -969,8 +973,8 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Waits for |
 |---|---|
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | nothing any more: `may_area` is there since beta.39 |
-| **L5** Riders of living mounts | movement events in Soulshale |
-| **L6** The End's exit portal | an event in Soulshale; the dragon's blocks are done |
+| **L5** Riders of all mounts (done) | nothing any more; needs the version after beta.39 |
+| **L6** The End's exit portal and the dragon's blocks (done) | nothing any more; the portal needs the version after beta.39 |
 | **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | nothing any more, works on beta.39 |
 | **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done; L8j waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |

@@ -221,7 +221,6 @@ fn about(flag: Flag) -> String {
     };
     let note = match flag.note() {
         Some(Note::HighFrequency) => " Only with `regions.high-frequency-flags`.",
-        Some(Note::Waits) => " **Does nothing yet:** Soulshale does not tell plugins about it.",
         None => "",
     };
     format!("{}{group}{note}", flag.help())

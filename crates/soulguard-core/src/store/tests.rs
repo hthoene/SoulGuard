@@ -621,6 +621,9 @@ fn a_file_that_was_only_touched_is_the_same() {
     // The same length, another content.
     let edited = fs::read_to_string(&path).unwrap().replace("town", "tomb");
     fs::write(&path, edited).unwrap();
+    // The clock of the files is too coarse to tell this from the moment of saving.
+    let touched = fs::File::options().write(true).open(&path).unwrap();
+    touched.set_modified(now()).unwrap();
     assert!(matches!(
         file.save(&town(), now()).unwrap(),
         Saved::Conflict(_)

@@ -193,11 +193,13 @@ const fn what(action: Action) -> &'static str {
         | Action::PushBlock
         | Action::MoveItem
         | Action::TakeItem
+        | Action::CarryItem
         | Action::SoakUp
         | Action::Land
         | Action::BurstWind
         | Action::FlowWater
         | Action::FlowLava
+        | Action::JumpEgg
         | Action::HardenLava
         | Action::HardenConcrete
         | Action::SpreadFire

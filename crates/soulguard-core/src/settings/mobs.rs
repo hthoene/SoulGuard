@@ -27,6 +27,8 @@ settings! {
         block_fireball_block_damage: bool = false => Switch,
         /// Whether the ender dragon breaks no blocks where it flies.
         block_enderdragon_block_damage: bool = false => Switch,
+        /// Whether the way out of the End stays closed when the ender dragon dies.
+        block_enderdragon_portal_creation: bool = false => Switch,
         /// Whether wind charges do not burst.
         block_windcharge_explosions: bool = false => Switch,
         /// Whether nothing else explodes either: beds, respawn anchors, end crystals and what other

@@ -33,7 +33,7 @@ def comes_in(t, what, act, before=(), wait=0.5, **options):
     t.both(what, None, before, come, **options)
 
 
-def rides(kind, data=""):
+def ridden(kind, data=""):
     """Ben gets on outside and steers it in, as far as the server lets him."""
 
     def act(t, stage):
@@ -56,15 +56,50 @@ def riding(t):
     for kind, data in (
         ("oak_boat", ""),
         ("horse", f"Tame:1b,{saddle},{STILL}"),
+        ("camel", f"{saddle},{STILL}"),
         ("pig", f"{saddle},{STILL}"),
+        ("strider", f"{saddle},{STILL}"),
+        ("nautilus", f"Tame:1b,{saddle},{STILL}"),
         ("happy_ghast", f"equipment:{{body:{{id:'minecraft:red_harness',count:1}}}},{STILL}"),
     ):
-        act = rides(kind, data)
-        if kind == "pig":
-            t.home.hold(t.ben, "carrot_on_a_stick")
-        gap = {} if kind == "oak_boat" else {"inside": True, "why": "(known gap: Soulshale does not tell of the steps of living mounts)"}
-        comes_in(t, f"Ben rides in on a {kind}", lambda s: act(t, s), **gap)
-    t.home.hold(t.ben, "air")
+        act = ridden(kind, data)
+        t.home.hold(t.ben, {"pig": "carrot_on_a_stick", "strider": "warped_fungus_on_a_stick"}.get(kind, "air"))
+        comes_in(t, f"Ben rides in on a {kind}", lambda s: act(t, s))
+
+    def steered(stage):
+        """Ben sits behind Anna, who may come in."""
+        id = stage.summon("oak_boat", -4, 0, 0)
+        for player in (t.anna, t.ben):
+            stage.stand(player, -5.5, 0.5)
+            stage.server.say(f"ride {player.name} mount {id}")
+        time.sleep(0.2)
+        for step in range(24):
+            t.anna.send(f"drive {stage.x - 3.5 + step * 0.25} {stage.y} {stage.z + 0.5}")
+            time.sleep(0.05)
+        time.sleep(0.2)
+        came[stage] = stage.is_so(BEN.replace("Ben", "Anna"))
+        t.server.say("ride Anna dismount")
+        t.home.stand(t.anna, -8.5, 10.5)
+
+    came = {}
+    comes_in(t, "Ben comes in in Anna's boat", steered)
+    t.note("Anna goes on without Ben", came[t.home], came[t.open], True, all(came.values()))
+
+    def flown(stage):
+        """High above the ground nobody is made to get off."""
+        id = stage.summon("happy_ghast", -4, 5, 0, f"equipment:{{body:{{id:'minecraft:red_harness',count:1}}}},{STILL}")
+        stage.stand(t.ben, -5.5, 0.5)
+        stage.server.say(f"ride Ben mount {id}")
+        time.sleep(0.2)
+        for step in range(24):
+            t.ben.send(f"drive {stage.x - 3.5 + step * 0.25} {stage.y + 5} {stage.z + 0.5}")
+            time.sleep(0.05)
+        time.sleep(0.2)
+        rides[stage] = "passed" in t.server.ask("execute as Ben on vehicle if entity @s[type=happy_ghast]", "Test (passed|failed)")
+
+    rides = {}
+    comes_in(t, "Ben flies in on a happy ghast", flown)
+    t.note("Ben still sits on it", rides[t.home], rides[t.open], True, all(rides.values()))
 
     rails = ["fill ~-6 ~-1 ~ ~6 ~-1 ~ redstone_block", "fill ~-6 ~ ~ ~6 ~ ~ powered_rail[shape=east_west,powered=true]", "setblock ~7 ~ ~ stone"]
 

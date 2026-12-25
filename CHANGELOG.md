@@ -2,6 +2,19 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
+## Unreleased
+
+- **Needs a Soulshale newer than 0.1.0-beta.39.** On beta.39 this version does not start. The WASM build waits for a WebAssembly layer for it.
+- **`entry` and `exit` hold for riders** of horses, camels, pigs, striders, nautiluses and happy ghasts as well, and for everybody in a boat, not only for whoever steers it. Greetings, healing, game mode and the like begin while riding. Who may not go on gets off, but not over more than three blocks of air: there the mount just stops.
+- The push of explosions, wind charges and maces no longer moves players and animals whoever caused it may not hurt.
+- TNT belongs to who lit it, also through other TNT, by arrow or inside a sulfur cube, and a creeper to who lit it, for the blocks it breaks and the animals it hurts. Lightning called with a trident turns nobody into something else in a region of others.
+- The flag `chorus-fruit-teleport` and the setting `gameplay.disable-conduit-effects` work.
+- `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.
+- `strict.copper-golems` keeps copper golems from outside away from chests inside, `strict.spreading` also holds for melons and pumpkins, and the new `strict.dragon-eggs` keeps dragon eggs from jumping over a border.
+- Items whose data say what a dispenser does with them (`dispense_behavior`) are asked about like any other.
+- Members put out their own fire in a cauldron of their region.
+- Fire charges from a dispenser outside no longer hit what is inside.
+
 ## 0.2.0
 
 Blacklists, build permissions, 47 extra flags and functions for other plugins. The files of 0.1.0 (`config.toml`, `regions.yml`) go on working.

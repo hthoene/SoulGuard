@@ -736,6 +736,7 @@ def test_tricks(server, anna, ben, check):
 
     full = "water_cauldron[level=3]"
     burns(ben, full, full, "Ben does not use up the water of a cauldron")
+    burns(anna, full, "water_cauldron[level=2]", "Anna puts herself out in her own cauldron")
     burns(ben, "powder_snow", "powder_snow", "Ben does not melt powder snow")
     burns(anna, "powder_snow", "air", "Anna does")
     server.say(f"setblock 231 {y} 203 air")
@@ -835,7 +836,7 @@ def test_build(wasm):
     saw(r"world is loaded\. Regions: 3\.")
     saw(r"worlds/world/regions\.yml:2: worth: Unknown flag")
     saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
-    saw(r"worlds/world/config\.toml: strict\.copper-golems does nothing yet")
+    saw(r"worlds/world/config\.toml: strict\.jukeboxes does nothing yet")
     saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
     saw(r"worlds/world_nether/regions\.yml: Until this is repaired")
 

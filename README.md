@@ -12,13 +12,13 @@ Region protection for [Soulshale](https://soulshale.org) servers, as a native pl
 - **Build permissions,** if switched on, for each kind of block, being and item: [which there are](docs/reference.md#build-permissions).
 - **Without a region and with the default settings** nothing is forbidden, and SoulGuard costs next to nothing.
 
-**Not there yet:** `/locate`. Some things wait for Soulshale, above all `entry` and `exit` for riders of horses and other living mounts: [known gaps](docs/stricter.md#known-gaps).
+**Not there yet:** `/locate`. What else is open: [known gaps](docs/stricter.md#known-gaps).
 
 **Java plugins that need WorldGuard,** such as ProtectionStones or AreaShop, do not find it with SoulGuard. More in [changing over from WorldGuard](docs/from-worldguard.md).
 
 ## Install
 
-SoulGuard needs [Soulshale 0.1.0-beta.39](https://github.com/hthoene/soulshale/releases) or newer. **It does not start on 0.1.0-beta.38;** SoulGuard 0.1.0 does.
+SoulGuard needs a [Soulshale](https://github.com/hthoene/soulshale/releases) newer than 0.1.0-beta.39. **It does not start on 0.1.0-beta.39;** SoulGuard 0.2.0 does.
 
 Install **one** of the two builds and restart the server:
 

@@ -260,7 +260,6 @@ fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group
         Some(Note::HighFrequency) if !world.settings.regions.high_frequency_flags => {
             lines.push("region.flag.high-frequency");
         }
-        Some(Note::Waits) => lines.push("region.flag.waits"),
         _ => {}
     }
     let mut lines: Vec<Message> = lines.into_iter().map(Message::new).collect();
@@ -457,7 +456,6 @@ mod tests {
         assert_eq!(advice("__global__ pvp deny -g nonmembers"), 1);
         assert_eq!(advice("inn leaf-decay deny -g members"), 1);
         assert_eq!(advice("inn lava-flow deny"), 1);
-        assert_eq!(advice("inn chorus-fruit-teleport deny"), 1);
         assert_eq!(advice("inn chest-access deny"), 0);
         assert_eq!(advice("inn blocked-cmds tp,minecraft:msg,home a:b"), 1);
         town.settings(|settings| settings.regions.high_frequency_flags = true);

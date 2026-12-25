@@ -160,7 +160,9 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SplitChest if settings.strict.double_chests => &blocks::BREAK,
         Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
         Action::TakeItem if settings.strict.hoppers_taking_items => &machines::MOVE_ITEM,
+        Action::CarryItem if settings.strict.copper_golems => &machines::MOVE_ITEM,
         Action::SoakUp if settings.strict.sponges => &blocks::GO,
+        Action::JumpEgg if settings.strict.dragon_eggs => &machines::COME,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
         Action::PushVehicle if settings.strict.pushing_vehicles => &beings::MOUNT,
         Action::UseWorkstation
@@ -170,7 +172,9 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::SplitChest
         | Action::SpawnInFluid
         | Action::TakeItem
+        | Action::CarryItem
         | Action::SoakUp
+        | Action::JumpEgg
         | Action::LightCreeper
         | Action::EnterPortal(_)
         | Action::HardenConcrete
@@ -180,7 +184,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SpreadFire | Action::Burn => nature::frequent(settings, &nature::SPREAD_FIRE),
         Action::LightByLava => nature::frequent(settings, &nature::LIGHT_BY_LAVA),
         Action::LightByLightning => &nature::LIGHT_BY_LIGHTNING,
-        Action::GrowCrop => &nature::GROW_CROP,
+        Action::GrowCrop => nature::spread(settings, &nature::GROW_CROP),
         Action::GrowKelp => &nature::GROW_KELP,
         Action::GrowVine => nature::spread(settings, &nature::GROW_VINE),
         Action::GrowRock => &nature::GROW_ROCK,
@@ -435,6 +439,8 @@ mod tests {
         strict.strict.pushing_vehicles = true;
         strict.strict.sponges = true;
         strict.strict.hoppers_taking_items = true;
+        strict.strict.copper_golems = true;
+        strict.strict.dragon_eggs = true;
         for (action, like) in [
             (Action::JoinChest, Action::Place),
             (Action::SplitChest, Action::Break),
@@ -442,6 +448,8 @@ mod tests {
             (Action::LightCreeper, Action::Light),
             (Action::PushVehicle, Action::Mount),
             (Action::TakeItem, Action::MoveItem),
+            (Action::CarryItem, Action::MoveItem),
+            (Action::JumpEgg, Action::Land),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
             assert!(std::ptr::eq(of(action, &strict), of(like, &strict)));
@@ -619,6 +627,7 @@ mod tests {
             assert!(!rule.is_free() && rule.asks_build == is_flow, "{action:?}");
         }
         let spreading = [
+            Action::GrowCrop,
             Action::GrowVine,
             Action::SpreadGrass,
             Action::SpreadMycelium,
@@ -629,7 +638,7 @@ mod tests {
             settings.strict.spreading = is_strict;
             let asks_build = |&action: &Action| of(action, &settings).asks_build;
             let asking = spreading.iter().filter(|action| asks_build(action));
-            assert_eq!(asking.count(), if is_strict { 5 } else { 0 });
+            assert_eq!(asking.count(), if is_strict { 6 } else { 0 });
             assert!(!of(Action::GrowKelp, &settings).asks_build);
         }
         assert!(!of(Action::MoveItem, &settings).is_free());

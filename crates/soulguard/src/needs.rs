@@ -220,6 +220,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Lightning => view.asks(Action::LightByLightning),
             Topic::Transform => view.asks(Action::Appear(Origin::Nature)),
             Topic::Board => any(|set| set.mobs.block_vehicle_entry),
+            Topic::ExitPortal => any(|set| set.mobs.block_enderdragon_portal_creation),
             Topic::Slimes => any(|set| set.mobs.block_above_ground_slimes),
             Topic::DropListed => has(DENY_ITEM_DROPS),
             Topic::PickUpListed => has(DENY_ITEM_PICKUP),
@@ -269,7 +270,7 @@ mod tests {
 
     /// Two that any region wakes, two more that a closed world wakes, and others that only a flag
     /// wakes.
-    const SOME: [Need; 43] = [
+    const SOME: [Need; 44] = [
         Need::Shared(handler::Topic::Break),
         Need::Shared(handler::Topic::Place),
         Need::Shared(handler::Topic::PickUp),
@@ -277,6 +278,7 @@ mod tests {
         Need::Movement(movement::Topic::Step),
         Need::Movement(movement::Topic::Teleport),
         Need::Movement(movement::Topic::Ride),
+        Need::Movement(movement::Topic::Steer),
         Need::Movement(movement::Topic::Moved),
         Need::Movement(movement::Topic::Arrive),
         Need::Movement(movement::Topic::Status),
@@ -347,7 +349,7 @@ mod tests {
 
     #[test]
     fn a_flag_wakes_only_what_reads_it() {
-        assert_eq!(wanted_with("entry", "deny"), "Step Teleport Ride");
+        assert_eq!(wanted_with("entry", "deny"), "Step Teleport Ride Steer");
         assert_eq!(wanted_with("enderpearl", "deny"), "Teleport");
         assert_eq!(wanted_with("greeting", "Hi"), "Teleport Ride Moved Arrive");
         assert_eq!(wanted_with("heal-delay", "1"), "Teleport Ride Moved Arrive");
@@ -370,9 +372,9 @@ mod tests {
         assert_eq!(wanted_with("glide", "force"), more("Glide"));
         assert_eq!(wanted_with("blocked-effects", "speed"), more("Status"));
         for flag in ["entry-permission", "entry-min-level"] {
-            assert_eq!(wanted_with(flag, "5"), "Step Teleport Ride");
+            assert_eq!(wanted_with(flag, "5"), "Step Teleport Ride Steer");
         }
-        let all = "Step Teleport Ride Moved Arrive";
+        let all = "Step Teleport Ride Steer Moved Arrive";
         assert_eq!(wanted_with("player-count-limit", "5"), all);
         assert_eq!(wanted_with("deny-item-drops", "stick"), "DropListed");
         assert_eq!(wanted_with("deny-item-pickup", "stick"), "PickUpListed");
@@ -544,6 +546,7 @@ mod tests {
                 Need::Own(Topic::Joining),
                 Need::Own(Topic::Transform),
                 Need::Own(Topic::Board),
+                Need::Own(Topic::ExitPortal),
             ];
             let wanted = all.into_iter().filter(|need| wants(&view, &needs, *need));
             wanted.collect::<Vec<_>>()
@@ -570,5 +573,7 @@ mod tests {
         assert_eq!(bats, [Need::Shared(Shared::Appear), transform]);
         let boats = needs(|all| all.mobs.block_vehicle_entry = true);
         assert_eq!(boats, [Need::Own(Topic::Board)]);
+        let end = needs(|all| all.mobs.block_enderdragon_portal_creation = true);
+        assert_eq!(end, [Need::Own(Topic::ExitPortal)]);
     }
 }

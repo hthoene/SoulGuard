@@ -21,6 +21,7 @@
 //! - `hover <blocks>`: stays so far above the feet; `glide`: opens the elytra there
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
+//! - `ride <y> <dx> <dz> <steps>`: the same as `walk` with this vehicle, at this height
 //! - `pick <slot>`: a left click on a slot of the open menu, -999 for outside of it
 //! - `close`: closes the menu; the next one is the player's own
 //! - `copy <slot>`: puts the item the server gave last into a slot, as the creative inventory does
@@ -40,7 +41,9 @@ use soulshale_protocol::codec::{Decode as _, DecodeLimited as _, Reader};
 use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::item::ItemStack;
 use soulshale_protocol::packets::handshake::Intent;
-use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags, PlayerAction};
+use soulshale_protocol::packets::play::serverbound::{
+    self as to, DigAction, Hand, MoveFlags, PlayerAction,
+};
 use soulshale_protocol::sets::ClientboundPlay as From;
 use soulshale_protocol::text::Component;
 use soulshale_protocol::types::{BlockPos, Identifier, LpVec3, Vec3};
@@ -66,6 +69,8 @@ struct Player {
 
 /// The steps a player still has to take.
 struct Walk {
+    /// The height of the vehicle, for a player who rides.
+    ridden: Option<f64>,
     step: [f64; 2],
     left: u32,
     next: Instant,
@@ -274,23 +279,23 @@ impl Player {
             }),
             ["walk", dx, dz, steps] => {
                 self.walk = Walk {
+                    ridden: None,
                     step: [number(dx), number(dz)],
                     left: number(steps),
                     next: Instant::now(),
                 };
                 Ok(())
             }
-            ["drive", x, y, z] => {
-                self.client.send(&to::MoveVehicle {
-                    x: number(x),
-                    y: number(y),
-                    z: number(z),
-                    y_rot,
-                    x_rot,
-                    on_ground: true,
-                })?;
-                self.client.send(&to::ClientTickEnd)
+            ["ride", y, dx, dz, steps] => {
+                self.walk = Walk {
+                    ridden: Some(number(y)),
+                    step: [number(dx), number(dz)],
+                    left: number(steps),
+                    next: Instant::now(),
+                };
+                Ok(())
             }
+            ["drive", x, y, z] => self.drive([number(x), number(y), number(z)]),
             ["pick", slot] => self.client.send(&to::ContainerClick {
                 container_id: self.menu,
                 state_id: 0,
@@ -328,6 +333,19 @@ impl Player {
         }
     }
 
+    fn drive(&mut self, [x, y, z]: [f64; 3]) -> Result<(), ClientError> {
+        let [y_rot, x_rot] = self.look;
+        self.client.send(&to::MoveVehicle {
+            x,
+            y,
+            z,
+            y_rot,
+            x_rot,
+            on_ground: true,
+        })?;
+        self.client.send(&to::ClientTickEnd)
+    }
+
     fn walk_on(&mut self) -> Result<(), ClientError> {
         if self.walk.left == 0 || Instant::now() < self.walk.next {
             return Ok(());
@@ -338,16 +356,20 @@ impl Player {
         self.at[0] += dx;
         self.at[2] += dz;
         let [x, y, z] = self.at;
-        self.client.send(&to::MovePlayerPos {
-            x,
-            y,
-            z,
-            flags: MoveFlags {
-                on_ground: true,
-                horizontal_collision: false,
-            },
-        })?;
-        self.client.send(&to::ClientTickEnd)?;
+        if let Some(y) = self.walk.ridden {
+            self.drive([x, y, z])?;
+        } else {
+            self.client.send(&to::MovePlayerPos {
+                x,
+                y,
+                z,
+                flags: MoveFlags {
+                    on_ground: true,
+                    horizontal_collision: false,
+                },
+            })?;
+            self.client.send(&to::ClientTickEnd)?;
+        }
         if self.walk.left == 0 {
             say("walked");
         }
@@ -463,6 +485,7 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
         sequence: 0,
         sneaks: false,
         walk: Walk {
+            ridden: None,
             step: [0.0; 2],
             left: 0,
             next: Instant::now(),

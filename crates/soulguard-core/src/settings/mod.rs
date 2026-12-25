@@ -203,13 +203,15 @@ settings! {
         /// stand at may open containers.
         hoppers_taking_items: bool = false => Switch,
         /// Whether a copper golem carries items like a hopper that stands where the golem was built.
-        /// Does nothing yet: Soulshale does not tell when a golem carries something.
         copper_golems: bool = false => Switch,
         /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
         /// yet: Soulshale does not tell when it does.
         jukeboxes: bool = false => Switch,
-        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region
-        /// takes only what comes from a place that belongs to it.
+        /// Whether a dragon egg somebody has touched jumps only to where the place it lay at may place
+        /// blocks.
+        dragon_eggs: bool = false => Switch,
+        /// Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a
+        /// border: a region takes only what comes from a place that belongs to it.
         spreading: bool = false => Switch,
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch,
@@ -414,13 +416,7 @@ pub fn load(folder: &Path) -> (Settings, Vec<Problem>) {
 /// The settings that are switched on and do nothing yet, because the server does not tell what
 /// they would need.
 pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
-    let strict = &settings.strict;
-    let conduits = settings.gameplay.disable_conduit_effects;
-    let waiting = [
-        (conduits, "gameplay.disable-conduit-effects"),
-        (strict.copper_golems, "strict.copper-golems"),
-        (strict.jukeboxes, "strict.jukeboxes"),
-    ];
+    let waiting = [(settings.strict.jukeboxes, "strict.jukeboxes")];
     waiting
         .into_iter()
         .filter(|(is_on, _)| *is_on)

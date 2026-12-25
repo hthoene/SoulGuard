@@ -72,7 +72,6 @@ class Trial:
             (plugins / "wasm/permissions.toml").write_text("")
         self.start()
         self.saw(r"config\.toml: This server has no effect minecraft:no_such_effect")
-        self.saw(r"gameplay\.disable-conduit-effects does nothing yet")
         if self.wasm:
             self.saw(r"security\.deop-everyone-on-join needs the grant server\.access")
             self.saw(r"security\.block-in-game-op-command needs the grant commands\.watch")
@@ -247,8 +246,7 @@ class Trial:
         server.say("setblock 10 -60 30 conduit[waterlogged=true]")
         ben.go(10.5, -59, 31.5)
         time.sleep(5)
-        # Soulshale says that a beacon gives this effect, so the setting does nothing yet.
-        self.report("   ", self.build, f"{no}a conduit has {'an' if has('conduit_power') else 'no'} effect")
+        self.check(has("conduit_power") != is_on, f"{no}a conduit has no effect")
         ben.go(10.5, Y, 10.5)
         server.say("fill 8 -60 28 12 -59 32 air")
         server.say("fill 9 -61 29 11 -61 31 grass_block")

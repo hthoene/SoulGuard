@@ -113,6 +113,8 @@ pub enum Topic {
     Transform,
     /// Mobs that get into boats and minecarts.
     Board,
+    /// The way out of the End.
+    ExitPortal,
     /// Slimes above the ground.
     Slimes,
     /// Dropping items a list names.

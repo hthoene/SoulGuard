@@ -161,7 +161,7 @@ SoulGuard follows the chain back to the first cause: arrow → bow → player, p
 
 - **TNT in a minecart** belongs to whoever lit it, otherwise to the place where the minecart was put down, not to the place it rolled to [T].
 - **TNT inside a sulfur cube** belongs to whoever lit it. If that is not known, the subject is unknown, wherever the cube comes from [T].
-- **A creeper** keeps the player it hunted when its explosion begins, even if this player dies of it or leaves [RN 7.0.21]. Lit with flint and steel it has no player and counts by its place **[A]**.
+- **A creeper** keeps the player it hunted when its explosion begins, even if this player dies of it or leaves [RN 7.0.21]. Lit with flint and steel it belongs to who lit it: what it breaks and which animals and things it harms are asked for that player **[A]**. Players it hurts are hurt by a mob, as without a lighter.
 - **What was shot, thrown or lit** by a player belongs to them also after they have left; a tame animal acts for its owner. An end crystal belongs to whoever hit it, otherwise to its place.
 - **Whatever comes through a portal** keeps the place it started from. A place in another world is a member of nothing here.
 
@@ -294,7 +294,7 @@ A comma means: one `allow` among these flags is enough, one `deny` refuses. A `+
 | Turn an item in a frame | `item-frame-rotation` |
 | Put an item into a frame or take it out; place or break a frame, painting or leash knot; change, hit or place an armour stand; place or hit an end crystal; place or break a cushion [T]; hit a mannequin **[A]**; give an item to an allay | only `build` |
 | Throw a splash or lingering potion | `potion-splash`, permitted by default; whom it harms is asked as an attack |
-| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity. *For the push of explosions, wind and a mace Soulshale has no event yet.* |
+| Fishing rod, lead, wind, mace or snowball that pulls or pushes an entity | as hurting this entity. The push of explosions, wind and a mace as well, also where it does no harm: whoever may not hurt a being does not move it. |
 | Shoot at a button, a target block or a bell | `interact`, `use` |
 | Shoot down a pot, a chorus flower or dripstone | `block-break` |
 | Set a candle or campfire on fire with a burning arrow; light TNT with one | `block-place`, `lighter`; `interact`, `tnt` |
@@ -336,10 +336,11 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | Water and lava make stone | `lava-harden` at the place of the new block. |
 | Water washes away a block | The settings `disable-water-damage-blocks`; otherwise as a flow into this place. |
 | **Bucket** from outside, aimed inside | The player is the subject, the place of the fluid counts. |
-| **Dispenser** at a border | The dispenser's place is the subject. Asked at the block in front: water, lava and powder snow buckets, fire, bone meal, shulker boxes, boats, minecarts, armour stands, spawn eggs, TNT, wind charges, buckets with beings, and any item whose data (`dispense_behavior`, since 26.4) makes a dispenser place, light, change or create something (Soulshale's dispensers do not know this data yet, so nothing of it happens); shears, saddles and armour ask at the being. Players are dressed without being asked, it takes nothing from anybody. Arrows and potions from it carry its place as the subject. |
+| **Dispenser** at a border | The dispenser's place is the subject. Asked at the block in front: water, lava and powder snow buckets, fire, bone meal, shulker boxes, boats, minecarts, armour stands, spawn eggs, TNT, wind charges, buckets with beings, and any item whose data (`dispense_behavior`, since 26.4) makes a dispenser place, light, change or create something; shears, saddles and armour ask at the being. Players are dressed without being asked, it takes nothing from anybody. Arrows and potions from it carry its place as the subject. |
 | **Hopper** pulls or pushes over a border | The hopper's place is the subject, the container's place is asked with `chest-access`. If refused, nothing moves and the hopper **breaks** (`break-hoppers-on-denied-move`, on by default), so that it does not keep trying; not while the world is closed (2.7). Droppers and crafters that put something into a container count the same, but stay whole. Between two hoppers the one that moves the item is asked. `ignore-hopper-item-move-events` switches this check off. |
 | **Container over a border** (double chest) | Asked at both halves, whichever half the hopper touches [T]. |
 | **Copper golem** carries items | The original does not hold it up: a golem and a chest outside empty a copper chest inside [T]. `strict.copper-golems` closes that (12.14). |
+| **Dragon egg** that jumps when touched | The original asks only for the click **[A]**. `strict.dragon-eggs` asks for the place it jumps to as well (12.14). |
 | **Jukebox** under a chest changes its disc with one from the chest (26.4) | Not held up **[A]**, also over a border. `strict.jukeboxes` closes that (12.14). |
 | Hopper minecart | Takes items out of a container as an **unknown subject:** in a protected region it gets nothing, **not even in its own region** and no matter who placed it, unless `chest-access`, `build` or `passthrough` allow it. Containers outside all regions it may empty, also from inside a region. The minecart never breaks [T]. |
 | Hopper block and hopper minecart | As between two containers: a hopper outside that would pull from a minecart inside or push into it is refused and breaks [T]. |
@@ -355,7 +356,7 @@ The rule behind all rows: the subject is a place or a player, and each **affecte
 | **Sponge** beside a border | Soaks up the water beyond it, too, as in the original [T]. `strict.sponges` closes that (12.14). |
 | **Bone meal** on grass, moss, nylium, coral, sea grass, also from a dispenser | As trees: only what would grow beyond the border is left out [T]. Both halves of a tall plant grow or none, and so does a plant that gets higher, such as kelp or a dripleaf. If nothing may grow, a player keeps the bone meal. For a dispenser the block in front of it is the subject, because Soulshale does not name the dispenser. |
 | Ice under a player or a cold sulfur cube (26.4) | `frosted-ice-form` at the place of the ice; the cube counts by its place. |
-| Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. `strict.spreading` closes that (12.14), except for the fruit of melons and pumpkins, whose stem Soulshale does not name. |
+| Grass, vines, mycelium, sculk spreading over a border | Only the flags of section 7.4 count, not the border. `strict.spreading` closes that (12.14), also for the fruit of melons and pumpkins, which belongs to its stem. |
 | **Vehicles** | A boat or minecart belongs to where it is. A stranger may neither ride, push it by hitting nor break it inside. A moving empty minecart may roll in and out, and walking into it pushes it **[A]** (`strict.pushing-vehicles`, 12.14). A boat that breaks lily pads: the rider is the subject [RN 7.0.1]. |
 | **Player in a vehicle** at a border with `entry deny` | The vehicle stops at the border and the player gets off at the last permitted place. |
 | **Enderman, ravager, wither, zombie at a door** | The mob's place is the subject, plus its own flag or setting. |
@@ -520,8 +521,9 @@ Healing and feeding steps raise but never lower the value of a player who is inv
 - SoulGuard looks when a player reaches another block, not when it turns its head. It compares the regions at the old and new place; if they are the same, nothing happens, except with `entry deny` (next point).
 - **Entry:** if `entry` at the new block is deny, the step is refused, whether the region is new for the player or not [T]. **Exit:** if the player leaves at least one region and `exit` at the old place is deny, it is refused, unless the new place has `exit-override = true`.
 - Refused: the player is set back to the last permitted place, facing the same way, with the message of the flag. A vehicle stops and the player gets off. This also catches mounts and seats that other plugins make.
+- **Riders:** horses, camels, pigs, striders, nautiluses, happy ghasts and boats somebody steers are asked before each step, for every player on them, also for those who sit on somebody else. If one of them may not go on, nobody moves; only who may not gets off, so the others can go on. **Over more than three blocks of air nobody is made to get off:** a happy ghast just stops there, because the fall would kill its rider. Minecarts and boats that drift tell of a step only when it is done, so they are put back to where they were.
 - **Getting on and off:** `entry` is asked at the place of the boat, minecart, animal, cushion or bed before the player gets on it, and where the player lands when getting off. So a seat just behind the border is no way in.
-- **Teleports** are asked at the target before they happen, also those by a command of the console [T]; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition (section 22 on chorus fruit; `entry` stops it all the same). `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
+- **Teleports** are asked at the target before they happen, also those by a command of the console [T]; `exit` counts only if `exit-via-teleport` is deny. Ender pearl and chorus fruit have their own flags in addition. A refused chorus fruit is eaten. `use-player-teleports = false` leaves teleports out. A refused pearl is not given back **[A]**.
 - **Already inside** when `entry` becomes deny, or joining there: the player may stay, but **every step onto another block where `entry` is deny is refused, with the message, also on the way out** [T]. Only from the outermost block can the player step out; a teleport out works. `flushstates` changes nothing about it. The same holds for a step into a neighbouring region with `entry deny`.
 - **Dying** and respawning never fail because of `entry` or `exit`.
 - Players with bypass are not held up, but see greetings.
@@ -603,7 +605,7 @@ Without a parent it is taken away. The sender needs the permission for the paren
 
 > **`/rg flag <id> <flag> [value] [-w] [-g <group>] [-e]`** (`f`) · section 25 · common · world
 
-Without a value: removes the flag and its group. With `-g` and without a value: changes only the group; if the flag has no value yet, the group is kept and holds as soon as it gets one [T]. `-e`: section 7.7. The answer hints at what is often wrong: `build` on a region, a flag that needs `high-frequency-flags`, a group on `__global__`, a flag whose handling waits for Soulshale.
+Without a value: removes the flag and its group. With `-g` and without a value: changes only the group; if the flag has no value yet, the group is kept and holds as soon as it gets one [T]. `-e`: section 7.7. The answer hints at what is often wrong: `build` on a region, a flag that needs `high-frequency-flags`, or a group on `__global__`.
 
 > **`/rg flags [id] [-w] [-p <page>]`** · `soulguard.region.info.<region>` · common · world
 
@@ -753,7 +755,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 |---|---|---|---|
 | `gameplay.block-potions` | empty | These effects cannot be drunk, thrown or shot, except with `soulguard.override.potions`. A dispenser does not put them out either, whoever filled it **[A]**. | common |
 | `gameplay.block-potions-overly-reliably` | false | Whoever holds such a potion in one hand cannot use another one of the same kind (drink, splash or lingering potion, arrow) in the other hand either **[A]**. | rare |
-| `gameplay.disable-conduit-effects` | false | No effect from conduits. *Waits until Soulshale names the conduit as the cause; today it names a beacon.* | rare |
+| `gameplay.disable-conduit-effects` | false | No effect from conduits. | rare |
 | `default.pumpkin-scuba` | false | A carved pumpkin on the head lets breathe under water. | rare |
 | `default.disable-health-regain` | false | No healing by itself. | rare |
 | `physics.no-physics-gravel`, `.no-physics-sand` | false | Gravel; sand and red sand do not fall. | rare |
@@ -778,7 +780,7 @@ With `.other` alone one can also use the command on oneself **[A]**. The console
 | `block-windcharge-explosions` | false | Wind charges. Only in the release notes [RN 7.0.13]. | rare |
 | `block-other-explosions` | false | All other explosions. | common |
 | `block-enderdragon-block-damage` | false | The dragon breaks no blocks. | common |
-| `block-enderdragon-portal-creation` | false | Waits for an event for the End's exit portal. | rare |
+| `block-enderdragon-portal-creation` | false | The way out of the End does not open when the dragon dies. The bedrock around it and the egg come all the same **[A]**. | rare |
 | `anti-wolf-dumbness` | false | Tame wolves are not hurt by lava, fire, suffocation, falling, cactus. | rare |
 | `allow-tamed-spawns` | true | Beings somebody has tamed are spared by the rules about appearing [RN 5.9]. **[A]** | rare |
 | `disable-enderman-griefing`, `disable-snowman-trails` | false | | common |
@@ -883,10 +885,11 @@ By default SoulGuard lets through what the original lets through, also where tha
 | `strict.double-chests` | Placing a chest beside a single one that would join it, and breaking one half of a double chest, are asked at the other half, too; one refusal refuses. | common |
 | `strict.spawn-eggs-on-fluids` | A spawn egg aimed at water or lava is asked like one used on a block, where the being would appear. | common |
 | `strict.sponges` | Water a sponge would soak up is asked block by block with `block-break`; the sponge's place is the subject. What is refused stays. | common |
-| `strict.copper-golems` | A copper golem counts like a hopper that stands where it was built: it neither takes from nor fills a container this place may not reach. *Waits for an event of Soulshale.* | common |
+| `strict.copper-golems` | A copper golem counts like a hopper that stands where it was built: it neither takes from nor fills a container this place may not reach. | common |
+| `strict.dragon-eggs` | A dragon egg somebody touches jumps only to where the place it lay at may place blocks. | rare |
 | `strict.jukeboxes` | A jukebox counts like a hopper for the chest above it. *Waits for an event of Soulshale.* | rare |
 | `strict.hoppers-taking-items` | A hopper or hopper minecart takes up items lying around only where its place may open containers. | rare |
-| `strict.spreading` | Grass, mycelium, vines, mushrooms and sculk do not grow over a border: where they grow from counts like a stranger from there. | rare |
+| `strict.spreading` | Grass, mycelium, vines, mushrooms, sculk, melons and pumpkins do not grow over a border: where they grow from counts like a stranger from there. | rare |
 | `strict.pushing-vehicles` | Walking into a boat or minecart moves it only if one may ride it. | rare |
 | `strict.trading` | Trading with a villager is asked with `interact`. | rare |
 | `strict.lighting-creepers` | Lighting a creeper is asked like lighting a fire. | rare |
@@ -990,7 +993,7 @@ The command
 - changes nothing at all if one of the files is damaged, a world here is closed, or the regions are in a database,
 - refuses if regions exist here already, unless `-f`, which adds the missing ones and never replaces any. A region whose parent is another one here than there is left out: it would get people and flags it never had,
 - writes the settings the old files have changed into `config.toml` and `worlds/<world>/config.toml`, before the regions. A blacklist is copied as it is, except that lines SoulGuard does not understand are commented out; one that is here already stays. What an admin has set here already stays and is named. They count at once; those for the whole server after a restart,
-- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, flags that wait for Soulshale, parents with a higher priority than their children, places in worlds that are not here, and lines of blacklists that are not understood. In the answer the first 15 lines, in `import-report.txt` all of them with all regions.
+- lists at the end: regions per world, unknown flags (kept), settings that do not exist (12.12), names without a UUID, parents with a higher priority than their children, places in worlds that are not here, and lines of blacklists that are not understood. In the answer the first 15 lines, in `import-report.txt` all of them with all regions.
 
 **Regions in MySQL:** the original has deprecated this form and offers `/rg migratedb mysql yaml` [SD]. SoulGuard does not read MySQL. The admin runs that command in WorldGuard first; the import says so when it finds the setting switched on. **Very old data with names** comes over; `/rg migrateuuid` afterwards.
 
@@ -1097,6 +1100,7 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Answers for build permissions are kept for a few seconds** (14), adjustable. | Speed. A change is noticed at once if the plugin for permissions tells Soulshale. |
 | **No `/wg profile`, no upload of reports.** | The server has its own measuring tools; data of a server should not go to a public site. |
 | **Settings without meaning here** (12.12). | Soulshale. |
+| **Nobody has to get off high above the ground** (8.1): a refused mount stops with its rider. | A fall would kill players and cost them what they carry. |
 | **`vine-like-rope-ladders` and `allow-portal-anywhere` work.** With the original they change nothing on Minecraft 26.3 (21, row 30). | They do what its documentation says; both are off by default. |
 | **While `/stoplag` holds, beings still come through portals.** | Refused on the way, a tame animal would be lost. |
 | **`strict`** (12.14): switches that close gaps the original leaves open, all off. | Addition; changes nothing until switched on. |
@@ -1188,10 +1192,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | Flags of other plugins (17.4) | **there** | As planned in section 14 of the architecture. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there** | Needs `may_area`. |
 | `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
-| `block-enderdragon-portal-creation` | **later, as soon as Soulshale has the event** | It has none today. |
-| `gameplay.disable-conduit-effects` | **as soon as Soulshale names the cause** | It reports the effect of a conduit as that of a beacon. The setting is there and off by default. |
-| `chorus-fruit-teleport` | **later, as soon as Soulshale has the event** | Eating chorus fruit reports no teleport today. The flag can be set already; the answer says that it does nothing yet. |
-| `strict.copper-golems`, `strict.jukeboxes` (12.14) | **later, as soon as Soulshale has the event** | Golems and jukeboxes move items without any event. Both are off by default, so nothing the original offers is missing. |
+| `strict.jukeboxes` (12.14) | **later, as soon as Soulshale has the event** | Jukeboxes change discs without any event. It is off by default, so nothing the original offers is missing. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |

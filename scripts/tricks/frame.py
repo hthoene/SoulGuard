@@ -32,6 +32,7 @@ strict.sponges = true
 strict.spreading = true
 strict.hoppers-taking-items = true
 strict.copper-golems = true
+strict.dragon-eggs = true
 strict.pushing-vehicles = true
 strict.trading = true
 strict.lighting-creepers = true
@@ -42,6 +43,7 @@ strict.limit-added-owners = true
 dynamics.snow-fall-blocks = ["stone"]
 mobs.block-zombie-door-destruction = true
 mobs.block-above-ground-slimes = true
+mobs.block-enderdragon-portal-creation = true
 """,
     # As SoulGuard writes them, with pauses between refusals.
     "untouched": "",

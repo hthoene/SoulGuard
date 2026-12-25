@@ -236,6 +236,9 @@ def new_things(t):
 
     t.both("sitting on a cushion", None, act=sit)
     t.both("hitting a cushion", [gone("cushion")], act=lambda s: meet(s, "cushion", t.hit))
+    cushion = ["summon cushion ~2.5 ~ ~0.5"]
+    t.both("an arrow at a cushion", [gone("cushion")], cushion, lambda s: shoot(s, y=0.2))
+    t.both("TNT beside a cushion", [gone("cushion")], cushion, lambda s: s.summon("tnt", -1, 0, 0, "fuse:10"))
     t.both("hitting a mannequin", [gone("mannequin")], act=lambda s: meet(s, "mannequin", t.hit, "Health:0.1f", "netherite_sword"))
     statue = ["setblock ~1 ~ ~ copper_golem_statue[copper_golem_pose=standing]"]
 
@@ -271,7 +274,7 @@ def wind(t):
     lever = ["setblock ~ ~ ~ lever[face=floor]"]
     t.both("wind switches a lever", ["if block ~ ~ ~ lever[powered=true]"], lever, burst)
     cow = f"summon cow ~0.6 ~ ~0.5 {{{STILL}}}"
-    pushed(t, "wind pushes a cow", cow, burst, 0.6, inside=True, why="(known gap: Soulshale has no event for the push)")
+    pushed(t, "wind pushes a cow", cow, burst, 0.6)
 
 
 def pushed(t, what, being, act, x, **options):
@@ -298,7 +301,9 @@ def rods(t):
     pushed(t, "a snowball pushes a cow", cow, throw, 1.5)
 
     def smash(stage):
-        id = stage.summon("cow", -2, 0, 0, STILL + ",Health:1f")
+        # It does not fly at the other one.
+        heavy = STILL.replace("[{", "[{id:'minecraft:knockback_resistance',base:1d},{")
+        id = stage.summon("cow", -2, 0, 0, heavy + ",Health:1f")
         stage.stand(t.ben, -3.5, 0.5)
         stage.hold(t.ben, "mace")
         number = t.seen(t.ben, id)
@@ -306,8 +311,7 @@ def rods(t):
 
     t.mode(t.ben, "survival")
     near = f"summon cow ~0.5 ~ ~0.5 {{{STILL}}}"
-    pushed(t, "a mace pushes a cow beside the one it hits", near, smash, 0.5, inside=True,
-           why="(known gap: Soulshale has no event for the push)")
+    pushed(t, "a mace pushes a cow beside the one it hits", near, smash, 0.5)
     t.mode(t.ben, "creative")
 
 
@@ -317,9 +321,10 @@ def channelling(t):
     # The storm takes a while to gather.
     time.sleep(6)
     trident = "item:{id:'minecraft:trident',count:1,components:{'minecraft:enchantments':{'minecraft:channeling':1}}}"
-    before = ["summon villager ~2.5 ~ ~0.5 {NoAI:1b}"]
     act = lambda s: shoot(s, "trident", trident, y=1)
-    t.both("a trident calls lightning on a villager", ["if entity @e[type=witch,distance=..9]"], before, act)
+    for kind, new in (("villager", "witch"), ("pig", "zombified_piglin")):
+        before = [f"summon {kind} ~2.5 ~ ~0.5 {{NoAI:1b}}"]
+        t.both(f"a trident calls lightning on a {kind}", [f"if entity @e[type={new},distance=..9]"], before, act)
     t.server.say("weather clear")
 
 
@@ -396,6 +401,44 @@ def tnt_beside_tnt(t):
     before = ["setblock ~ ~ ~ tnt"]
     blast = lambda s: s.summon("tnt", -2, 0, 0, "fuse:10")
     t.both("TNT outside lights TNT inside", ["unless block ~ ~ ~ tnt"], before, blast)
+
+
+@case("who lit it")
+def lighters(t):
+    """TNT and creepers count as whoever lit them, also what a chain of TNT lights."""
+    fuses = ["setblock ~-6 ~ ~ tnt", "setblock ~-3 ~ ~ tnt", "setblock ~ ~ ~ glass"]
+    broken = ["unless block ~ ~ ~ glass"]
+    for player, may in ((t.ben, False), (t.anna, True)):
+        name = player.name
+        first = lambda s: s.summon("tnt", -9, 0, 0, f"fuse:10,owner:{as_nbt(offline(name))}")
+        t.both(f"a chain of TNT that {name} lit", broken, fuses, first, inside=may, wait=9)
+
+        def light(stage):
+            id = stage.summon("creeper", -2, 0, 0, STILL)
+            stage.stand(player, -4.5, 0.5)
+            stage.hold(player, "flint_and_steel")
+            t.touch(player, id)
+
+        t.both(f"a creeper outside that {name} lit", broken, fuses[2:], light, inside=may, wait=4)
+        t.home.stand(t.anna, -8.5, 10.5)
+
+    def bring(stage):
+        id = stage.summon("creeper", -2, 0, 0, STILL)
+        stage.stand(t.ben, -4.5, 0.5)
+        stage.hold(t.ben, "flint_and_steel")
+        t.touch(t.ben, id)
+        stage.server.say(f"tp {id} {stage.x + 3.5} {stage.y} {stage.z + 0.5}")
+
+    t.both("a creeper that Ben lit comes in", [BROKEN], [GLASS], bring, wait=4)
+
+
+@case("pushed by TNT")
+def pushed_by_tnt(t):
+    """What the explosion may not hurt it does not push either."""
+    cow = f"summon cow ~1.5 ~ ~0.5 {{{STILL},active_effects:[{{id:'minecraft:resistance',amplifier:4b,duration:-1}}]}}"
+    for owner, may in (("Ben", False), ("Anna", True)):
+        blast = lambda s: s.summon("tnt", -2, 0, 0, f"fuse:10,owner:{as_nbt(offline(owner))}")
+        pushed(t, f"{owner}'s TNT pushes a cow", cow, blast, 1.5, inside=may)
 
 
 @case(47)

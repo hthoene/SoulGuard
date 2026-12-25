@@ -108,6 +108,44 @@ def doors(t):
     server.say("difficulty normal")
 
 
+@case("exit portal")
+def exit_portal(t):
+    leaving_the_end(t, True)
+
+
+@case("exit portal", "world")
+def closed_exit(t):
+    leaving_the_end(t, False)
+
+
+def leaving_the_end(t, inside):
+    """A dragon dies, and the way out of the End opens."""
+    server = t.server
+    end = "execute in minecraft:the_end"
+    server.ask(f"{end} run forceload add -16 -16 16 16", "force loaded|No chunks")
+    server.say("difficulty normal")
+    server.say("effect give Ben resistance 60 4 true")
+    server.say(f"{end} run tp Ben 0.5 90 20.5")
+    has_come = f"{end} positioned 0 80 0 if entity @e[type=ender_dragon,distance=..300]"
+    start = time.monotonic()
+    while "passed" not in server.ask(has_come, "Test (passed|failed)"):
+        if time.monotonic() > start + 60:
+            raise ValueError("no dragon")
+        time.sleep(0.5)
+    server.say(f"{end} run kill @e[type=ender_dragon]")
+    opens = False
+    for _ in range(30):
+        time.sleep(1)
+        for y in range(50, 80):
+            opens |= "passed" in server.ask(f"{end} if block 1 {y} 0 end_portal", "Test (passed|failed)")
+        if opens:
+            break
+    is_gone = "failed" in server.ask(has_come, "Test (passed|failed)")
+    server.say("effect clear Ben")
+    t.home.stand(t.ben, -8.5, 9.5)
+    t.note("the way out of the End opens", opens, None, inside, is_gone and opens == inside, "" if is_gone else "the dragon lives")
+
+
 def slimes(t, inside):
     """A swamp at height 60, at night, with Anna 40 blocks below it so that mobs come. The last case here,
     since it spoils the ground."""

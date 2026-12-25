@@ -533,7 +533,7 @@ regions.
 | `greeting-title` | a text | none | Title on entering. |
 | `farewell-title` | a text | none | Title on leaving. |
 | `enderpearl` | `allow`, `deny` | `allow` | Ender pearls, asked at both ends. |
-| `chorus-fruit-teleport` | `allow`, `deny` | `allow` | Chorus fruit, asked at both ends. **Does nothing yet:** Soulshale does not tell plugins about it. |
+| `chorus-fruit-teleport` | `allow`, `deny` | `allow` | Chorus fruit, asked at both ends. |
 | `teleport` | `here`, or `x,y,z` | none | Where `/rg teleport` leads. |
 | `spawn` | `here`, or `x,y,z` | none | Where players reappear after dying here. Holds for `members` unless `-g` says otherwise. |
 | `teleport-message` | a text | SoulGuard's text | What is said after `/rg teleport`. |
@@ -669,7 +669,7 @@ How a player learns that something was refused. The text itself is in the langua
 |---|---|---|
 | `block-potions` | `[]` | Effects nobody can drink, throw or shoot, such as ["invisibility", "instant_damage"]. Potions and arrows that have one of them do not work. Whoever has soulguard.override.potions may use them all the same. |
 | `block-potions-overly-reliably` | `false` | Whether somebody who holds a potion with such an effect cannot use one of the same kind in the other hand either. |
-| `disable-conduit-effects` | `false` | Whether conduits have no effect. Waits for the server: Soulshale 0.1.0-beta.39 says that a beacon gives it, and beacons are not meant here. |
+| `disable-conduit-effects` | `false` | Whether conduits have no effect. |
 
 ### `[default]`
 
@@ -720,6 +720,7 @@ What mobs do in the whole world. In single regions flags do the same.
 | `block-fireball-explosions` | `false` | Whether the fireballs of ghasts do not explode. |
 | `block-fireball-block-damage` | `false` | Whether they explode without breaking blocks. |
 | `block-enderdragon-block-damage` | `false` | Whether the ender dragon breaks no blocks where it flies. |
+| `block-enderdragon-portal-creation` | `false` | Whether the way out of the End stays closed when the ender dragon dies. |
 | `block-windcharge-explosions` | `false` | Whether wind charges do not burst. |
 | `block-other-explosions` | `false` | Whether nothing else explodes either: beds, respawn anchors, end crystals and what other plugins let explode. |
 | `disable-enderman-griefing` | `false` | Whether endermen neither take blocks nor put them down. |
@@ -898,9 +899,10 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `trading` | `false` | Whether trading with villagers asks the flag interact. |
 | `sponges` | `false` | Whether a sponge soaks up water only where the place it lies at may break blocks. What it may not take stays. |
 | `hoppers-taking-items` | `false` | Whether hoppers and hopper minecarts take up items lying around only where the place they stand at may open containers. |
-| `copper-golems` | `false` | Whether a copper golem carries items like a hopper that stands where the golem was built. Does nothing yet: Soulshale does not tell when a golem carries something. |
+| `copper-golems` | `false` | Whether a copper golem carries items like a hopper that stands where the golem was built. |
 | `jukeboxes` | `false` | Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing yet: Soulshale does not tell when it does. |
-| `spreading` | `false` | Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region takes only what comes from a place that belongs to it. |
+| `dragon-eggs` | `false` | Whether a dragon egg somebody has touched jumps only to where the place it lay at may place blocks. |
+| `spreading` | `false` | Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a border: a region takes only what comes from a place that belongs to it. |
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |
 | `pushing-vehicles` | `false` | Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride. |
 | `limit-added-owners` | `false` | Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number. |
