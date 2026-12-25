@@ -51,6 +51,8 @@ struct Belongs {
     back: Option<String>,
     /// Somebody was told that another world has kept them.
     is_told: bool,
+    /// They were those of this world until the present one kept them.
+    before: Option<u128>,
 }
 
 /// What reading it has shown.
@@ -81,6 +83,7 @@ impl Belongs {
 
     fn parse(text: &str) -> Option<Self> {
         let (mut world, mut aside, mut back, mut is_told) = (None, None, None, false);
+        let mut before = None;
         for line in text.lines().map(str::trim) {
             if line.is_empty() || line.starts_with('#') {
                 continue;
@@ -91,6 +94,7 @@ impl Belongs {
                 "world" => world = Some(uuid::read(value)?),
                 "aside" if is_name(value) => aside = Some(value.to_owned()),
                 "back" if is_name(value) => back = Some(value.to_owned()),
+                "before" => before = Some(uuid::read(value)?),
                 "told" if value == "yes" => is_told = true,
                 _ => return None,
             }
@@ -100,6 +104,7 @@ impl Belongs {
             aside,
             back,
             is_told,
+            before,
         })
     }
 
@@ -111,6 +116,9 @@ impl Belongs {
                 let _ = writeln!(text, "{key}: {name}");
             }
         }
+        if let Some(before) = self.before {
+            let _ = writeln!(text, "before: {}", uuid::write(before));
+        }
         if self.is_told {
             text.push_str("told: yes\n");
         }
@@ -121,7 +129,8 @@ impl Belongs {
 
 /// Sees to it that the files in the folder of a world are those of the world with this identity.
 /// Files of which nothing says whose they are count for it. Those of another world become its own
-/// unless it `starts_empty`. Touches files.
+/// unless it `starts_empty`. If there are none, those come back that were put aside for it. Touches
+/// files.
 pub fn settle(
     folder: &Path,
     world: u128,
@@ -133,36 +142,116 @@ pub fn settle(
         Said::This(known) => known,
         unknown => {
             settled.was_damaged = matches!(unknown, Said::Nonsense);
-            let new = Belongs::to(world);
-            new.write(folder)?;
+            Belongs::to(world).write(folder)?;
+            come_back(folder, world, &mut settled)?;
             return Ok(settled);
         }
     };
     // An exchange nobody wants any more goes back.
     let comes_back = known.world == world || !starts_empty;
     finish(folder, &mut known, comes_back, &mut settled)?;
-    if known.world == world {
-        return Ok(settled);
+    let has_files = has_files(folder)?;
+    if known.world != world {
+        if starts_empty && has_files {
+            known.aside = Some(free_name(folder, known.world, now)?);
+            known.write(folder)?;
+            finish(folder, &mut known, false, &mut settled)?;
+        } else if has_files {
+            settled.is_kept = !known.is_told;
+            known.is_told = true;
+            known.before = Some(known.world);
+            known.world = world;
+            known.write(folder)?;
+        }
     }
-    if !starts_empty {
-        settled.is_kept = !known.is_told && has_files(folder)?;
-        known.is_told |= settled.is_kept;
-        known.world = world;
-        known.write(folder)?;
-        return Ok(settled);
-    }
+    come_back(folder, world, &mut settled)?;
+    Ok(settled)
+}
+
+/// The folder is that of this world now. If it has no files, its own come back that were put aside.
+fn come_back(folder: &Path, world: u128, settled: &mut Settled) -> io::Result<()> {
     if has_files(folder)? {
-        known.aside = Some(free_name(folder, known.world, now)?);
-        known.write(folder)?;
-        finish(folder, &mut known, false, &mut settled)?;
+        return Ok(());
     }
-    known = Belongs {
-        back: newest(folder, world)?,
+    let back = newest(folder, world)?;
+    let is_known = matches!(Belongs::read(folder)?, Said::This(known) if known.world == world);
+    if back.is_none() && is_known {
+        return Ok(());
+    }
+    let mut known = Belongs {
+        back,
         ..Belongs::to(world)
     };
     known.write(folder)?;
+    finish(folder, &mut known, true, settled)
+}
+
+/// The world `gone` has been deleted on purpose, or `next` has taken its place: what is still its own
+/// here goes aside, whoever keeps the files by the name meanwhile, and `next` gets what was put aside
+/// for it. Nothing happens if that is so already. Touches files.
+pub fn part(folder: &Path, gone: u128, next: Option<u128>, now: SystemTime) -> io::Result<Settled> {
+    let mut settled = Settled::default();
+    let mut known = match Belongs::read(folder)? {
+        Said::This(known) => known,
+        Said::Nothing | Said::Nonsense => Belongs::to(gone),
+    };
     finish(folder, &mut known, true, &mut settled)?;
+    if known.world == gone || known.before == Some(gone) {
+        if has_files(folder)? {
+            let holds = std::mem::replace(&mut known.world, gone);
+            known.aside = Some(free_name(folder, gone, now)?);
+            known.write(folder)?;
+            finish(folder, &mut known, false, &mut settled)?;
+            known = Belongs::to(holds);
+            known.write(folder)?;
+        }
+        if let Some(next) = next {
+            come_back(folder, next, &mut settled)?;
+        }
+    }
     Ok(settled)
+}
+
+/// Brings what was put aside for a world last from its former folder into the one of its name now.
+/// Answers whether there was anything. Touches files.
+pub fn bring(from: &Path, to: &Path, world: u128) -> io::Result<bool> {
+    let Some(name) = newest(from, world)?.filter(|_| from != to) else {
+        return Ok(false);
+    };
+    let others = to.join(OTHERS);
+    fs::create_dir_all(&others)?;
+    let to = others.join(&name);
+    if to.try_exists()? {
+        return Ok(false);
+    }
+    fs::rename(from.join(OTHERS).join(name), to)?;
+    Ok(true)
+}
+
+/// Gives a copy of a `world` the same regions, if it has no files yet: those in the folder `from`, or
+/// those that were put aside there if another world has it now. Answers whether it is so. Touches
+/// files.
+pub fn copy(from: &Path, to: &Path, world: Option<u128>) -> io::Result<bool> {
+    let mut place = from.to_owned();
+    if let (Said::This(known), Some(world)) = (Belongs::read(from)?, world)
+        && known.world != world
+    {
+        let Some(aside) = newest(from, world)? else {
+            return Ok(false);
+        };
+        place.extend([OTHERS, &aside]);
+    }
+    let bytes = match fs::read(place.join(REGIONS)) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if has_files(to)? {
+        return Ok(false);
+    }
+    fs::create_dir_all(to)?;
+    files::write(&to.join(REGIONS), &bytes)?;
+    Ok(true)
 }
 
 /// Gives a world the files that were put aside last, or those in the folder `which`, whoever they

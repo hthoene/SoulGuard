@@ -35,6 +35,7 @@ Each world also has an identity, a UUID in its folder that the server makes. Sou
 - **`/rg takeback [folder] [-w <world>]`** takes the regions that were put aside last, or those in the folder you name. What the world has now is put aside in exchange, so you can go back. It works whatever the setting says, and needs the permission `soulguard.region.takeback`.
 - **Switching the setting on or off** moves nothing by itself: it counts from the next other world on. What was put aside stays there until you bring it back.
 - **If `identity.txt` is damaged** the regions count for the world that is there, and the console says so.
+- **With [SoulWorlds](https://github.com/hthoene/SoulWorlds) nobody has to guess,** so this holds whatever the setting says: `/worlds delete` puts the regions aside with the world and `/worlds restore` brings both back, also under another name. A clone gets copies of the regions, unless it has some already. If a restored world takes the place of another one, each has its own regions; new ground for a world, and an earlier state of the same world, leave its regions as they are. The settings of a world and its blacklist stay with the name.
 - **A renamed world** begins without regions: SoulGuard looks for them only under the name. Rename the folder in `worlds/` along with it.
 
 ## The WASM build
