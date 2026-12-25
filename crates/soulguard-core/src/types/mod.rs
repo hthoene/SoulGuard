@@ -3,6 +3,7 @@
 //! A server's types stand once in an [`Index`]. What a list names is found when a region gets it or
 //! its file is read, so a question looks up a bit and compares no names.
 
+mod again;
 mod items;
 pub(crate) mod old;
 
@@ -18,6 +19,7 @@ use crate::flag::{Entries, Kind, OF_TYPES, Value};
 use crate::set::RegionSet;
 use crate::settings::BlockSet;
 
+pub use again::renewed;
 pub(crate) use items::can_be_disabled;
 pub use items::{BENCH_WORDS, Bench, DISABLED, THROWN};
 
@@ -262,6 +264,11 @@ impl Types {
     /// Whether the block stands in water.
     pub fn is_soaked(&self, block: BlockState) -> bool {
         self.index.is_soaked(block)
+    }
+
+    /// Whether both name the same of one server, and miss the same.
+    fn is_same(&self, other: &Self) -> bool {
+        self.bits == other.bits && self.unknown == other.unknown
     }
 
     /// Entries that stand for nothing on this server.

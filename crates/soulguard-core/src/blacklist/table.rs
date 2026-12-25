@@ -40,6 +40,8 @@ pub struct Blacklist {
     of_rows: Box<[u32]>,
     /// The events any section with a known thing does something for, one bit each.
     used: u16,
+    /// What sections name although this server does not know it.
+    unknown: Box<[String]>,
 }
 
 /// A block with all its states, or an item.
@@ -77,13 +79,14 @@ impl Blacklist {
         folder: &str,
     ) -> (Self, Vec<Problem>) {
         let mut finder = Finder::new(&sections, source);
-        let mut notes = Vec::new();
+        let (mut notes, mut unknown) = (Vec::new(), Vec::new());
         let mut rows: BTreeMap<(Thing, Thing), Vec<u32>> = BTreeMap::new();
         let mut used = 0;
         for (section, number) in sections.iter().zip(0..) {
             let mut things = BTreeSet::new();
             for name in &section.things {
                 if !finder.find(name, &mut things) {
+                    unknown.push(name.clone());
                     let what = Message::new("listed.unknown-thing").arg(name.as_str());
                     notes.push(Problem {
                         line: Some(section.line),
@@ -121,8 +124,24 @@ impl Blacklist {
             of_rows: of_rows.into(),
             sections: sections.into(),
             used,
+            unknown: unknown.into(),
         };
         (list, notes)
+    }
+
+    /// The same list with what its tags stand for now; `None` if that is the same as before. The
+    /// problems are only those that are new.
+    pub fn renewed(&self, source: &impl Source, folder: &str) -> Option<(Self, Vec<Problem>)> {
+        let mut names = self.sections.iter().flat_map(|section| &section.things);
+        if !names.any(|name| name.starts_with('#')) {
+            return None;
+        }
+        let sections = self.sections.to_vec();
+        let (new, notes) = Self::new(sections, self.is_whitelist, source, folder);
+        let named = notes.into_iter().zip(&new.unknown);
+        let notes = named.filter(|(_, name)| !self.unknown.contains(name));
+        let notes = notes.map(|(note, _)| note).collect();
+        (new != *self).then_some((new, notes))
     }
 
     /// Whether anything can come of an event. If not, whoever hears of it need not listen.
@@ -319,7 +338,12 @@ mod tests {
         "crafting_table",
     ];
 
-    struct Small;
+    /// Logs are those of oak, unless there are none.
+    struct Small {
+        has_logs: bool,
+    }
+
+    const SMALL: Small = Small { has_logs: true };
 
     impl Source for Small {
         fn states(&self) -> impl Iterator<Item = String> {
@@ -329,7 +353,8 @@ mod tests {
             HAS.into_iter().map(full).collect()
         }
         fn tag(&self, registry: &str, tag: &str) -> Option<Vec<String>> {
-            (tag == "minecraft:logs" && registry == BLOCKS).then(|| vec![full("oak_log")])
+            let is_it = tag == "minecraft:logs" && registry == BLOCKS;
+            (is_it && self.has_logs).then(|| vec![full("oak_log")])
         }
         fn key(&self, name: &str) -> Option<u32> {
             let mut items = HAS.into_iter().map(full);
@@ -345,7 +370,7 @@ mod tests {
     fn list(text: &str, is_whitelist: bool) -> (Blacklist, Vec<Problem>) {
         let (sections, faults) = parse(text);
         assert_eq!(faults, []);
-        Blacklist::new(sections, is_whitelist, &Small, "worlds/world")
+        Blacklist::new(sections, is_whitelist, &SMALL, "worlds/world")
     }
 
     /// The first states and items that are refused.
@@ -424,11 +449,22 @@ mod tests {
     }
 
     #[test]
+    fn a_list_follows_tags_that_go_and_come() {
+        let (list, _) = list("[stone,#logs,#pigs]\non-break=deny", false);
+        assert!(list.renewed(&SMALL, "").is_none());
+        let without = Small { has_logs: false };
+        let (fewer, notes) = list.renewed(&without, "").unwrap();
+        assert_eq!((refused(&fewer, On::Break).0, notes.len()), (vec![0], 1));
+        assert!(fewer.renewed(&without, "").is_none());
+        assert_eq!(fewer.renewed(&SMALL, ""), Some((list, vec![])));
+    }
+
+    #[test]
     fn a_list_without_known_things_asks_nothing() {
         let (list, notes) = list("[nothing]\non-use=deny", false);
         assert_eq!(notes.len(), 1);
         assert!(On::ALL.into_iter().all(|on| !list.asks(on)));
-        let (empty, notes) = Blacklist::new(Vec::new(), false, &Small, "");
+        let (empty, notes) = Blacklist::new(Vec::new(), false, &SMALL, "");
         assert_eq!((empty, notes), (Blacklist::default(), vec![]));
     }
 }

@@ -219,6 +219,8 @@ fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
             plugin.worlds.unloaded(event.world());
             Ok(())
         })?;
+    load.on::<event::ResourcesReloaded>()
+        .handle(|plugin, _, _| plugin.worlds.read_tags())?;
     load.on::<event::HandlersChanged>().handle(|plugin, _, _| {
         plugin.worlds.count_listeners();
         Ok(())

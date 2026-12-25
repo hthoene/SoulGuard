@@ -90,7 +90,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `decide` | which regions count, the decision for a block and for a box, the explanation; the interface of 2.6 for regions |
 | `rule` | one file per topic: which flags each shared action asks and what regions do differently there (`blocks`, `using`, `machines`, `nature`, `explosions`, `fighting`, `spawning`, `vehicles`, `items`, `movement`); the topics only SoulGuard has (`chat`, `world`, `passing`, `entering`) |
 | `blacklist` | `blacklist.txt`: reading and mending it, the table from block, item and event to the sections, how often something is noted, names of log files |
-| `types` | which blocks and beings the names in lists mean: one bit per type, worked out once per list when regions are read or a flag is set; tags, categories of beings, old names |
+| `types` | which blocks and beings the names in lists mean: one bit per type, worked out once per list when regions are read or a flag is set, and for lists with tags again in the background after `/reload`; tags, categories of beings, old names |
 | `permits` | build permissions: which one an action needs, its name, the answers kept per player |
 | `kept` | which chunks stay loaded because of the flag `chunk-unload`, and which regions are too much |
 | `settings` | the list of all settings and their values per world |
