@@ -273,9 +273,11 @@ impl SoulGuard {
         let folder = data_dir()?;
         scheduler::run_async(move || {
             let done = migrate_uuids(&seen);
-            texts.send(Sender::Console, done.lines);
             // Whoever Mojang did not answer for gets another try at the next start.
-            if done.is_complete && !settings::end_uuid_migration(&folder).unwrap_or(false) {
+            let still_set =
+                done.is_complete && !settings::end_uuid_migration(&folder).unwrap_or(false);
+            texts.send(Sender::Console, done.lines);
+            if still_set {
                 worlds.warn(Message::new("region.migrateuuid.still-set"));
             }
         })?;
