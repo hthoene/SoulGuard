@@ -11,7 +11,6 @@ those of server.py. By starting the servers you accept Minecraft's EULA
 (https://aka.ms/MinecraftEULA).
 """
 
-import atexit
 import os
 import pathlib
 import re
@@ -23,7 +22,7 @@ import time
 import java
 from fights import offline
 from project import ROOT
-from server import Player, Server, build_tester, end_servers, report, server_program
+from server import Player, Server, build_tester, report, server_program
 from trial_neighbour import install
 
 ADDS = "rent adds flags: rent-price, rent-allowed"
@@ -538,7 +537,6 @@ def events(server):
 
 
 def main():
-    atexit.register(end_servers)
     pairs = sys.argv[1:] or PAIRS
     if unknown := set(pairs) - set(PAIRS):
         sys.exit(f"{', '.join(unknown)}?\n{__doc__}")

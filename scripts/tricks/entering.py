@@ -98,8 +98,9 @@ def jumping(t):
         stage.stand(ben, -4.5, 0.5, -90, 4)
         stage.hold(ben, "ender_pearl")
         ben.do("use main")
-        # The next one can be thrown only after a second.
-        time.sleep(1.5)
+        # It flies for a moment, on a busy server longer. The next one can be thrown only after a second.
+        time.sleep(1)
+        t.becomes(stage, [BEN], 3)
 
     comes_in(t, "an ender pearl", pearl)
 
@@ -127,6 +128,8 @@ def jumping(t):
     comes_in(t, "walking", walk)
     t.mode(ben, "spectator")
     comes_in(t, "flying as a spectator", lambda s: walk(s, 3))
+    # Straight to creative mode Ben would go on flying, and could not sneak.
+    t.mode(ben, "survival")
     t.mode(ben, "creative")
     t.flag(entry=None)
 
@@ -153,7 +156,10 @@ def chorus(t):
                 return True
         return False
 
-    t.both("a chorus fruit", None, act=fruit)
+    # It never leads into water: so nearly always inside, and there no further than 10 blocks, because
+    # that is open on beta.39 (docs/known-tricks.md, 76).
+    shores = ["fill ~ ~-1 ~6 ~15 ~-1 ~12 water", "fill ~ ~-1 ~-12 ~15 ~-1 ~-6 water", "fill ~-9 ~-1 ~-12 ~-2 ~-1 ~12 water"]
+    t.both("a chorus fruit", None, shores, act=fruit)
     t.mode(ben, "creative")
     t.flag(entry=None)
 

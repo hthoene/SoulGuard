@@ -216,7 +216,8 @@ def bone_meal_outside(t):
     def tree(stage):
         stage.stand(t.ben, -2.5, 0.5, -90, 30)
         stage.hold(t.ben, "bone_meal 64")
-        for _ in range(12):
+        # Not every one works: of 12, one in a hundred times too few did.
+        for _ in range(24):
             t.ben.do("click main 2 0 0")
 
     t.both("a sapling outside", ["unless blocks ~ ~2 ~-3 ~2 ~8 ~3 ~8 ~2 ~-3 all"], sapling[:1], tree)

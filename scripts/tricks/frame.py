@@ -111,6 +111,8 @@ class Stage:
         self.run(
             # A larger one would fall apart into small ones.
             f"execute as @e[type=sulfur_cube,{self.box()}] run data modify entity @s Size set value 0",
+            # A body would push what comes next for a second.
+            f"execute as @e[type=!player,{self.box()}] run data modify entity @s DeathTime set value 19s",
             f"kill @e[type=!player,{self.box()}]",
             f"fill {box(x, 0, z, to_x, to_y, to_z)} air",
             f"fill {box(x, -1, z, to_x, -1, to_z)} grass_block",
@@ -206,6 +208,22 @@ class Trial:
         self.home.stand(self.anna, -8.5, 10.5)
         self.home.stand(self.ben, -8.5, 9.5)
 
+    def tidy_up(self):
+        """The next case can be any: nobody stands in its way, or has something in the hand (a sword
+        breaks no blocks in creative mode) or an effect."""
+        for stage in self.stages:
+            # Now, so that what drops only a tick later is gone before the next case, too.
+            stage.clear()
+        for player, z in ((self.anna, 10.5), (self.ben, 9.5)):
+            self.home.stand(player, -8.5, z)
+            self.home.hold(player, "air")
+            self.server.say(f"effect clear {player.name}")
+
+    def clear_up(self):
+        """Ends rain and storm. It rains on for some seconds, which puts out what burns."""
+        self.server.say("weather clear")
+        time.sleep(6)
+
     def runs(self, around):
         """Waits until machines work there. A chunk that has just been loaded stands still at first."""
         self.server.say(f"{around} run setblock ~ ~1 ~ chest{{Items:[{{Slot:0b,id:'minecraft:stone',count:1}}]}}")
@@ -225,8 +243,7 @@ class Trial:
             except (SystemExit, Exception) as end:
                 self.note(f"{act.__name__} ended early: {end!r}", None, None, None, False)
             self.ben.do("sneak off")
-            # Nobody shall stand in the way of the next case.
-            self.home.stand(self.ben, -8.5, 9.5)
+            self.tidy_up()
             took = time.monotonic() - start
             print(f"    {self.build} {name}: {len(self.results) - before} tried in {took:.1f} s", file=self.log, flush=True)
 

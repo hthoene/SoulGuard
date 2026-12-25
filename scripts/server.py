@@ -15,32 +15,27 @@ usage: server.py run [--wasm]                     starts it with its console; `s
                                                   again after a crash
        server.py measure [--wasm] <command>...    tick time and peak memory after each command
 
-Builds the packages first; SKIP_BUILD=1 uses those in dist/. The server is the release of Soulshale
+Builds the packages first; SKIP_BUILD=1 uses those in dist/. `test` and `tricks` run several servers side
+by side, fewer on a busy machine and SERVERS=<n> at most. The server is the release of Soulshale
 named below, or the program SERVER names. LAYER names a folder with the WebAssembly layer to use
 instead of the one the server brings along; the WASM build needs 0.1.4.
 By starting the server you accept Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs
 Linux.
 """
 
-import atexit
-import fcntl
 import hashlib
 import json
 import os
 import pathlib
 import platform
-import random
 import re
 import shutil
-import signal
-import socket
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 
 import costs
 import fights
@@ -58,6 +53,7 @@ import trial_worlds
 import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
 from project import ID, ROOT, TARGET, VERSION
+from side_by_side import claimed, compiled_once, free_port, launched, share_out, unpacked_once
 from trial_movement import test_movement
 
 RELEASE = "0.1.0-beta.39"
@@ -84,6 +80,9 @@ STOP_SECONDS = 60
 # How long a player waits for what must not come, after a click on a being and after steps, before
 # asking the server whether it is done with them. It says so by itself after a click on a block.
 PATIENCE_SECONDS = 0.25
+# On a loaded machine a server stands still for a while. So much longer than expected is waited for
+# what has to come.
+PATIENCE = 4
 
 
 def server_program():
@@ -111,30 +110,6 @@ def server_program():
     return program
 
 
-STARTED = []
-
-
-def end_servers(*_):
-    """Left behind, one would go on writing to the folder of the next one."""
-    for process in STARTED:
-        process.kill()
-
-
-def end_by_signal(number, _):
-    end_servers()
-    # At once: the other threads would go on with their trials first.
-    os._exit(128 + number)
-
-
-def free_port():
-    """Below the ports the system hands out by itself: the server takes it only seconds later."""
-    while True:
-        port = random.randrange(20000, 32000)
-        with socket.socket() as probe:
-            if probe.connect_ex(("127.0.0.1", port)):
-                return port
-
-
 class Server:
     """A running server; its console output is kept in console.log and in `lines`."""
 
@@ -143,23 +118,23 @@ class Server:
         are a `trial` each. `under` is a program that runs the server, with its arguments. `also` are
         more plugins, each with the folder it belongs into."""
         self.wasm = wasm
+        self.trial = trial
         self.under = under
         kind = ("wasm" if wasm else "native") + trial
         self.folder = TARGET / "server" / kind
-        self.lock()
+        claimed(self.folder).close()
         if again:
             properties = (self.folder / "server.properties").read_text()
             self.port = int(re.search(r"server-port=(\d+)", properties)[1])
             self.start(console)
             return
-        # Minecraft's data stays unpacked for the next start, everything else is new.
-        for entry in self.folder.glob("*"):
-            if entry.name != "cache":
-                shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        # Everything is new but Minecraft's data, which is unpacked once for all servers.
+        shutil.rmtree(self.folder, ignore_errors=True)
+        unpacked_once(self.folder, CACHE, GAME)
         plugins = self.folder / "plugins" / "wasm" if wasm else self.folder / "plugins"
         plugins.mkdir(parents=True)
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
-        self.port = 25565 if console else free_port()
+        self.port = 25565 if console else free_port(CACHE)
         if wasm or any(folder == "plugins/wasm" for folder, _ in also):
             if layer := os.environ.get("LAYER"):
                 shutil.copytree(layer, self.folder / "plugins/wasm", dirs_exist_ok=True)
@@ -178,34 +153,16 @@ class Server:
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
         self.start(console)
 
-    def lock(self):
-        """The folder belongs to one server, which holds the lock as long as it lives."""
-        self.folder.mkdir(parents=True, exist_ok=True)
-        self.locked = open(self.folder.with_suffix(".lock"), "w")
-        try:
-            fcntl.flock(self.locked, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            sys.exit(f"another server runs in {self.folder}: end it first")
-
     def start(self, console):
-        if self.locked.closed:
-            self.lock()
+        with compiled_once(self.folder / "plugins/wasm", TARGET / "server/compiled"):
+            self.launch(console)
+
+    def launch(self, console):
         self.lines = []
         self.news = threading.Condition()
-        self.process = subprocess.Popen(
-            [*self.under, server_program()],
-            cwd=self.folder,
-            stdin=None if console else subprocess.PIPE,
-            stdout=None if console else subprocess.PIPE,
-            stderr=None if console else subprocess.STDOUT,
-            text=True,
-            errors="replace",
-            # The plugin says which handlers wake and rest.
-            env={"SOULSHALE_LOG": "info" if console else "debug", **os.environ},
-            pass_fds=[self.locked.fileno()],
-        )
-        self.locked.close()
-        STARTED.append(self.process)
+        # The plugin says which handlers wake and rest.
+        env = {"SOULSHALE_LOG": "info" if console else "debug", **os.environ}
+        self.process = launched(self.folder, [*self.under, server_program()], console, env=env)
         if not console:
             threading.Thread(target=self.read, daemon=True).start()
             self.wait_for(r"Done \(", START_SECONDS * (5 if self.under else 1))
@@ -218,6 +175,9 @@ class Server:
                 with self.news:
                     self.lines.append(line)
                     self.news.notify_all()
+        self.process.wait()
+        with self.news:
+            self.news.notify_all()
 
     def wait_for(self, pattern, seconds, start=0):
         """The first line from `start` on that matches."""
@@ -226,8 +186,9 @@ class Server:
             return next((l for l in self.lines[start:] if re.search(pattern, l)), None)
 
         with self.news:
-            if self.news.wait_for(find, seconds):
-                return find()
+            self.news.wait_for(lambda: find() or self.process.poll() is not None, seconds * PATIENCE)
+            if found := find():
+                return found
         self.process.kill()
         tail = "\n".join([line for line in self.lines if "/DEBUG]" not in line][-30:])
         sys.exit(f"no line like {pattern!r} within {seconds} s:\n{tail}")
@@ -368,23 +329,17 @@ def report(*words):
 
 def test(builds):
     build_tester()
-    # Side by side: most of the time is the start of the servers.
-    failed = []
 
-    def one(trial, wasm):
-        try:
-            trial(wasm)
-        except (SystemExit, Exception) as end:
-            failed.append(end)
-            report("FAILED", "WASM:" if wasm else "native:", end)
+    def one(kind, _, trials):
+        for _, trial in trials:
+            trial(kind.startswith("WASM"))
 
-    tried = (test_build, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_worlds)
-    trials = [(trial, wasm) for trial in tried for wasm in builds]
-    threads = [threading.Thread(target=one, args=trial) for trial in trials]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+    tried = (test_build, test_moving, test_rights, test_fighting, test_nature, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_worlds)
+    # Each on servers of its own.
+    kinds = {f"{'WASM' if wasm else 'native'} {trial.__name__}": {trial.__name__: trial} for trial in tried for wasm in builds}
+    failed = share_out(kinds, one, TARGET / "server/took-test.json")
+    for kind, _, error in failed:
+        report("FAILED", f"{kind}:", error)
     if failed:
         sys.exit(1)
 
@@ -516,14 +471,12 @@ def test_players(server, worlds, ask, check):
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
-    test_fights(server, worlds, ask, check)
 
 
 def test_fights(server, worlds, ask, check):
-    """Fighting, explosions, mobs and vehicles, with players who have not been there before."""
+    """Fighting, explosions, mobs and vehicles."""
     (worlds / "world/regions.yml").write_text(fights.regions())
     ask("rg load -w world", r"world is loaded\. Regions: 4\.")
-    server.ask("deop Ben", "operator|Nothing changed")
     anna, ben = Player(server, "Anna"), Player(server, "Ben")
     fights.Fights(server, anna, ben, check).all()
     anna.leave()
@@ -806,20 +759,67 @@ def try_teleports(server, ben, ask, check):
     ask("rg remove -w world_nether away", r"away is removed")
 
 
+def checks_of(build):
+    def check(is_right, what):
+        if not is_right:
+            sys.exit(f"{build}: not so: {what}")
+        report("ok ", build, what)
+
+    return check
+
+
+def in_strict_world(wasm, trial):
+    """A server whose world has WORLD_SETTINGS and those of the borders: itself, the folder of the
+    worlds, and how to ask and check there."""
+    build = "WASM" if wasm else "native"
+    server = Server(wasm, trial=trial)
+    config = next((server.folder / "plugins").rglob("config.toml"))
+    server.stop()
+    config.write_text(config.read_text().replace("\nannounce-bypass-status = false\n", "\nannounce-bypass-status = true\n"))
+    worlds = config.parent / "worlds"
+    for world in ("world", "world_nether"):
+        (worlds / world).mkdir(parents=True)
+        (worlds / world / "regions.yml").write_text(regions(1))
+    (worlds / "world/config.toml").write_text(WORLD_SETTINGS + BORDERS)
+    server = Server(wasm, again=True, trial=trial)
+    return server, worlds, lambda command, pattern: report("ok ", build, server.ask(command, pattern)), checks_of(build)
+
+
+def test_moving(wasm):
+    server, worlds, _, check = in_strict_world(wasm, "-moving")
+    test_movement(server, worlds, check, Player)
+
+
+def test_rights(wasm):
+    server, worlds, ask, check = in_strict_world(wasm, "-rights")
+    test_players(server, worlds, ask, check)
+    server.stop()
+
+
+def test_fighting(wasm):
+    server, worlds, ask, check = in_strict_world(wasm, "-fighting")
+    test_fights(server, worlds, ask, check)
+    server.stop()
+
+
+def test_nature(wasm):
+    server, worlds, _, check = in_strict_world(wasm, "-nature")
+    ben = Player(server, "Ben")
+    test_borders(server, worlds / "world/regions.yml", check)
+    light(ben, server, check)
+    ben.leave()
+    server.stop()
+
+
 def test_build(wasm):
     build = "WASM" if wasm else "native"
-    server = Server(wasm)
+    server, check = Server(wasm), checks_of(build)
 
     def ask(command, pattern):
         report("ok ", build, server.ask(command, pattern))
 
     def saw(pattern):
         report("ok ", build, server.wait_for(pattern, 10))
-
-    def check(is_right, what):
-        if not is_right:
-            sys.exit(f"{build}: not so: {what}")
-        report("ok ", build, what)
 
     version = rf"Version {re.escape(VERSION)}, {build} build, on Soulshale \S+ for Minecraft \d"
     ask("soulguard version", version)
@@ -864,13 +864,6 @@ def test_build(wasm):
     nether.write_text(regions(1))
     ask("rg load -w world_nether", r"world_nether is loaded\. Regions: 1\.")
 
-    server = test_movement(server, worlds, check, Player)
-    test_players(server, worlds, ask, check)
-    ben = Player(server, "Ben")
-    server.ask("deop Ben", "operator")
-    test_borders(server, town, check)
-    light(ben, server, check)
-    ben.leave()
     try_import(server, wasm, config, ask, check)
 
     # Killed while it writes a large file.
@@ -888,6 +881,8 @@ def test_build(wasm):
     report("ok ", build, "killed", "with a part of the new file" if part.exists() else "after writing")
     server = Server(wasm, again=True)
     saw(r"world is loaded\. Regions: 20000\.")
+    # The server knows the names of those who have been there.
+    Player(server, "Ben").leave()
     try_regions(ask, check, nether)
     server.stop()
     migrates = "\nperform-on-next-start = {}\n".format
@@ -1043,28 +1038,49 @@ def try_restart(ask):
     ask(info, r"Parents: .*town")
 
 
+class NotAsExpected(SystemExit):
+    """A case is in the results as wrong already."""
+
+
 def try_tricks(builds, names):
-    """All cases or those named, without stopping at a failure. The topics run side by side, each on servers
-    of its own. The results of a build are in target/server/tricks-<build>.json."""
+    """All cases or those named, without stopping at a failure. The servers of a build that have the
+    same settings share them out. The results of a build are in target/server/tricks-<build>.json."""
     build_tester()
-    found = {}
-
-    def one(wasm, topic):
-        results = found[wasm, topic] = []
-        for settings, text in tricks.SETTINGS.items():
-            cases = tricks.chosen(topic, names, settings)
+    found, kinds = {}, {}
+    for wasm in builds:
+        for settings in tricks.SETTINGS:
+            cases = {f"{topic} {name} {act.__name__}": (name, act)
+                     for topic in tricks.TOPICS for name, act in tricks.chosen(topic, names, settings)}
+            # In the order of the files, whatever is tried first.
+            found |= {(wasm, settings, key): [] for key in cases}
             if cases:
-                try:
-                    results += try_topic(wasm, topic, settings, text, cases)
-                except (SystemExit, Exception) as end:
-                    results.append({"case": topic, "what": f"the run itself: {end!r}", "right": False})
+                kinds[f"{'WASM' if wasm else 'native'} {settings}"] = cases
 
-    with ThreadPoolExecutor(int(os.environ.get("SERVERS", "4"))) as pool:
-        list(pool.map(lambda job: one(*job), [(wasm, topic) for topic in tricks.TOPICS for wasm in builds]))
+    def one(kind, number, cases):
+        build, settings = kind.split()
+        trial = trial_of_tricks(build == "WASM", settings, number)
+        for key, case in cases:
+            trial.results = found[build == "WASM", settings, key]
+            trial.run([case])
+            if not all(result["right"] for result in trial.results):
+                trial.server.process.kill()
+                # Its folder is free only then.
+                trial.server.process.wait()
+                # The next server empties the folder.
+                words = re.sub(r"[^a-z0-9]+", "-", f"{kind} {key}".lower())
+                shutil.copy(trial.server.folder / "console.log", TARGET / "server" / f"failed-{words[:60]}.log")
+                raise NotAsExpected
+        trial.server.stop()
+
+    for kind, key, error in share_out(kinds, one, TARGET / "server/took-tricks.json"):
+        if not isinstance(error, NotAsExpected):
+            build, settings = kind.split()
+            result = {"case": key, "what": f"the run itself: {error!r}", "right": False}
+            found[build == "WASM", settings, key].append(result)
     wrong = 0
     for wasm in builds:
         build = "wasm" if wasm else "native"
-        results = [one for topic in tricks.TOPICS for one in found[wasm, topic]]
+        results = [one for (of, *_), some in found.items() if of == wasm for one in some]
         (TARGET / "server" / f"tricks-{build}.json").write_text(json.dumps(results, indent=1))
         for one in results:
             if not one["right"]:
@@ -1080,7 +1096,7 @@ def try_tricks(builds, names):
 def differences(found):
     """How often the two builds decide differently about the same."""
     seen = [{}, {}]
-    for (wasm, _), results in found.items():
+    for (wasm, *_), results in found.items():
         for one in results:
             key = one["case"], one.get("settings"), one["what"]
             seen[wasm][key] = one.get("inside"), one.get("open")
@@ -1090,23 +1106,23 @@ def differences(found):
     return len(apart)
 
 
-def try_topic(wasm, topic, settings, text, cases):
-    server = Server(wasm, trial=f"-{topic}")
+def trial_of_tricks(wasm, settings, number):
+    """A server with these settings and the stages, ready for cases."""
+    name = f"-tricks-{settings}-{number}"
+    server = Server(wasm, trial=name)
     config = next((server.folder / "plugins").rglob("config.toml"))
     server.stop()
     for world in ("world", "world_nether", "world_the_end"):
         folder = config.parent / "worlds" / world
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "config.toml").write_text(text)
+        (folder / "config.toml").write_text(tricks.SETTINGS[settings])
     (config.parent / "worlds/world/regions.yml").write_text(tricks.regions(settings))
     trial_neighbour.install(server.folder / "plugins")
-    server = Server(wasm, again=True, trial=f"-{topic}")
+    server = Server(wasm, again=True, trial=name)
     anna, ben = Player(server, "Anna"), Player(server, "Ben")
     trial = tricks.Trial(server, anna, ben, "WASM" if wasm else "native", settings, sys.stdout)
     trial.ready()
-    trial.run(cases)
-    server.stop()
-    return trial.results
+    return trial
 
 
 def measure(wasm, commands):
@@ -1136,8 +1152,6 @@ def prepare(*only):
 
 
 def main():
-    atexit.register(end_servers)
-    signal.signal(signal.SIGTERM, end_by_signal)
     match sys.argv[1:]:
         case ["tricks", *rest]:
             builds = [False] * ("--wasm" not in rest) + [True] * ("--native" not in rest)
