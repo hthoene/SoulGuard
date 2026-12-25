@@ -101,7 +101,7 @@ def test_movement(server, worlds, check, join):
 
 def on_foot(trial, anna, ben):
     check = trial.check
-    no = "Protected! You may not enter this place."
+    no = "SoulGuard » You may not enter this place."
     heard = trial.walks(ben, 238.5, 3)
     x = trial.x(ben)
     check(x < 240 and no in said(heard), f"Ben walks up to the border: {x}, {said(heard)}")
@@ -122,7 +122,7 @@ def by_teleport(trial, ben):
     server.say("tp Ben 245.5 -60 303.5")
     time.sleep(0.4)
     check(trial.x(ben) < 240, "but not into what is shut")
-    check("Protected! You may not enter this place." in said(ben.heard[-20:]), "and Ben is told")
+    check("SoulGuard » You may not enter this place." in said(ben.heard[-20:]), "and Ben is told")
 
 
     ben.go(325.5, Y, Z)
@@ -132,7 +132,7 @@ def by_teleport(trial, ben):
     ben.do("use main")
     time.sleep(1.5)
     told, x = said(ben.heard[start:]), trial.x(ben)
-    check(told == ["Protected! Ender pearls do not work here."] and x == 325.5, f"a pearl leads nowhere: {x}, {told}")
+    check(told == ["SoulGuard » Ender pearls do not work here."] and x == 325.5, f"a pearl leads nowhere: {x}, {told}")
 
 
 def by_vehicle(trial, ben):
@@ -263,13 +263,13 @@ def chat(trial, anna, ben):
     start = len(anna.heard)
     told = ben.told("say Hello")
     heard = [text for text in anna.heard[start:] if text.startswith("heard")]
-    check(not heard and told == ["Protected! You are not allowed to send messages here."], f"Ben is silent: {told}")
+    check(not heard and told == ["SoulGuard » You are not allowed to send messages here."], f"Ben is silent: {told}")
     start = len(ben.heard)
     heard = anna.do("say Hi Ben")
     check("heard Hi Ben" in heard, f"Anna speaks: {heard}")
     check(not [text for text in ben.heard[start:] if "Hi Ben" in text], "and Ben does not hear it")
     told = ben.told("/list")
-    check(told == ["Protected! You are not allowed to use this command here."], f"no /list: {told}")
+    check(told == ["SoulGuard » You are not allowed to use this command here."], f"no /list: {told}")
     told = ben.told("/minecraft:list")
     check(len(told) == 1, f"/minecraft:list: {told}")
     ben.go(315.5, Y, Z)
@@ -278,7 +278,7 @@ def chat(trial, anna, ben):
     ben.do("say Out again")
     check("heard Out again" in anna.heard[start:], "outside Ben speaks again")
     told = ben.told("/list")
-    check(len(told) == 1 and "Protected!" not in told[0], f"and lists: {told}")
+    check(len(told) == 1 and "SoulGuard »" not in told[0], f"and lists: {told}")
 
 
 def respawn(trial, ben):

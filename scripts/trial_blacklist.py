@@ -155,7 +155,7 @@ class Trial:
         self.saw(r"Ben tried to place TNT in world at 5, -60, 7\. Look there\.")
         time.sleep(0.1)
         heard = [text for text in self.anna.heard[start:] if "tried to place" in text]
-        self.check(heard == ["chat Ben tried to place TNT in world at 5, -60, 7. Look there."], f"staff: {heard}")
+        self.check(heard == ["chat SoulGuard » Ben tried to place TNT in world at 5, -60, 7. Look there."], f"staff: {heard}")
         self.holds("lava_bucket")
         self.refused("use main", "No Lava, Ben!")
         self.check(self.is_so(f"unless block {THERE} lava") and self.has("lava_bucket"), "nor is lava")
@@ -163,19 +163,19 @@ class Trial:
         self.check(ben.told("click main 0 -1 2") == [] and self.is_so(f"if block {THERE} dirt"), "dirt is")
 
         self.put("oak_log")
-        log = "Protected! You may not break this here: Oak Log."
+        log = "SoulGuard » You may not break this here: Oak Log."
         self.holds("netherite_axe[enchantments={efficiency:255}]")
         self.refused("break 0 0 2", log)
         self.check(self.is_so(f"if block {THERE} oak_log"), "a log cannot be broken")
         self.put("stone")
         self.holds("diamond_pickaxe[enchantments={efficiency:255}]")
-        self.refused("break 0 0 2", "Protected! You may not break anything with this here: Diamond Pickaxe.")
+        self.refused("break 0 0 2", "SoulGuard » You may not break anything with this here: Diamond Pickaxe.")
         self.holds("netherite_pickaxe[enchantments={efficiency:255}]")
         ben.do("break 0 0 2")
         self.check(self.is_so(f"if block {THERE} air"), "stone can be broken with another tool")
         self.put("enchanting_table")
         start = len(ben.heard)
-        self.refused("click main 0 0 2", "Protected! You may not use this here: Enchanting Table.")
+        self.refused("click main 0 0 2", "SoulGuard » You may not use this here: Enchanting Table.")
         self.check("screen" not in ben.heard[start:], "an enchanting table stays closed")
         self.put("air")
 
@@ -193,7 +193,7 @@ class Trial:
     def items(self):
         server, ben = self.server, self.ben
         self.holds("ender_pearl")
-        self.refused("use main", "Protected! You may not use this here: Ender Pearl.")
+        self.refused("use main", "SoulGuard » You may not use this here: Ender Pearl.")
         self.check(self.has("ender_pearl"), "a pearl is not thrown")
         # A door is opened, whatever is in the hand.
         self.put("lever[face=floor]")
@@ -201,7 +201,7 @@ class Trial:
         self.check(told == [] and self.is_so(f"if block {THERE} lever[powered=true]"), f"a lever is: {told}")
 
         self.holds("gold_ingot")
-        self.refused("drop", "Protected! You may not drop this here: Gold Ingot.")
+        self.refused("drop", "SoulGuard » You may not drop this here: Gold Ingot.")
         self.check(self.has("gold_ingot"), "gold is not dropped")
         self.holds("air")
         start = len(ben.heard)
@@ -209,7 +209,7 @@ class Trial:
         # Not in the first seconds after the last refusal, and then once in a while.
         time.sleep(4)
         told = [text for text in ben.heard[start:] if "Gold Ingot" in text]
-        is_right = told == ["chat Protected! You may not take this here: Gold Ingot."]
+        is_right = told == ["chat SoulGuard » You may not take this here: Gold Ingot."]
         self.check(is_right and not self.has("gold_ingot"), f"nor picked up, and Ben is told once: {told}")
         server.say("kill @e[type=item]")
         self.put('chest{Items:[{Slot:0b,id:"gold_ingot",count:1},{Slot:1b,id:"coal",count:1}]}')
@@ -233,7 +233,7 @@ class Trial:
     def stand(self):
         """What somebody takes off an armour stand."""
         stands = f"@e[type=armor_stand,x={X},y={Y},z={Z},distance=..9]"
-        refused = "Protected! You may not take this here: Golden Boots."
+        refused = "SoulGuard » You may not take this here: Golden Boots."
         self.holds("air")
         for item, wanted in (("golden_boots", [refused]), ("iron_boots", [])):
             start = len(self.ben.heard)
@@ -250,7 +250,7 @@ class Trial:
     def creative(self):
         """What somebody takes out of the creative inventory: the second slot of the hotbar is 37."""
         self.server.ask("gamemode creative Ben", "game mode")
-        for item, wanted in (("gold_ingot", ["Protected! You may not take this here: Gold Ingot."]), ("coal", [])):
+        for item, wanted in (("gold_ingot", ["SoulGuard » You may not take this here: Gold Ingot."]), ("coal", [])):
             self.holds("air", "hotbar.1")
             self.holds(item)
             # The player has to know the item.
@@ -273,7 +273,7 @@ class Trial:
         self.list.write_text(WHITELIST)
         self.config.write_text(before.replace("use-as-whitelist = false", "use-as-whitelist = true"))
         server.ask("soulguard reload", r"Settings and texts are up to date")
-        self.refused("click main 0 -1 2", "Protected! You may not use this here: TNT.")
+        self.refused("click main 0 -1 2", "SoulGuard » You may not use this here: TNT.")
         self.holds("dirt")
         self.check(self.ben.told("click main 0 -1 2") == [], "dirt is in the whitelist")
         self.check(self.is_so(f"if block {THERE} dirt"), "and can be placed")

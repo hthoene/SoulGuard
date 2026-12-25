@@ -1,12 +1,11 @@
 {
   "soulguard.refused.address": "You cannot join with this address.",
   "soulguard.refused.address.console": "%s was not let in: they did not join with their address from host-keys.",
-  "soulguard.refused.closed": "The regions of this world cannot be read right now, so everything here is protected. Please tell an admin.",
+  "soulguard.refused.closed": "Everything here is protected, because the regions cannot be read right now. Please tell an admin.",
   "soulguard.refused.count": "This place is full: no more than %s players may be here.",
   "soulguard.refused.entry": "You may not enter this place.",
   "soulguard.refused.exit": "You may not leave this place.",
   "soulguard.refused.fruit": "Chorus fruits do not work here.",
-  "soulguard.refused.head": "Protected!",
   "soulguard.refused.here": "You are not allowed to %s here.",
   "soulguard.refused.level.max": "You may enter this place only up to level %1$s, and you have level %2$s.",
   "soulguard.refused.level.min": "You need level %1$s to enter this place, and you have level %2$s.",

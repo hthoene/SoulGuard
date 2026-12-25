@@ -310,18 +310,20 @@ impl Around {
             reply.send(vec![line]);
             return Ok(());
         }
-        let known = self.known.clone();
+        let (known, worlds) = (self.known.clone(), self.worlds.clone());
         let name = self.worlds.with(to.world, |world| Arc::clone(&world.name));
         arrived(player, target, WAY, move |ctx| {
-            let line = match text {
-                None => Some(line),
-                Some(text) => (!text.is_empty()).then(|| {
-                    let world = name.as_deref().unwrap_or_default();
-                    let value = |name: &str| messages::about(&known, ctx, player, world, name);
-                    Message::markup(say::fill(&text, value))
-                }),
+            let Some(text) = text else {
+                reply.send(vec![line]);
+                return;
             };
-            reply.send(line.into_iter().collect());
+            if let Some(texts) = worlds.texts()
+                && !text.is_empty()
+            {
+                let world = name.as_deref().unwrap_or_default();
+                let value = |name: &str| messages::about(&known, ctx, player, world, name);
+                messages::as_written(texts, player, say::fill(&text, value));
+            }
         })
     }
 }

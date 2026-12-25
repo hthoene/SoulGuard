@@ -158,7 +158,7 @@ class Trial:
         self.server.ask("op Ben", "operator")
         for line in ("/op Kim", "/minecraft:op Kim", "/execute run op Kim"):
             told = ben.told(line, answers=True)
-            is_told = told == ["Protected! Operators can only be made in the console here."]
+            is_told = told == ["SoulGuard » Operators can only be made in the console here."]
             self.check(is_told and "Kim" not in self.ops(), f"nobody is made an operator by {line}: {told}")
         told = ben.told("/rg define -g inn", answers=True)
         self.check(len(told) >= 1 and "inn is a" not in told[0], f"an operator has no permissions of ours: {told}")
@@ -205,8 +205,8 @@ class Trial:
         has = lambda effect: effect in self.data("entity Ben active_effects")
 
         def told(line):
-            heard = [text for text in ben.told(line) if "Protected!" in text]
-            wanted = ["Protected! You are not allowed to use this potion in this world."] if is_on else []
+            heard = [text for text in ben.told(line) if "SoulGuard »" in text]
+            wanted = ["SoulGuard » You are not allowed to use this potion in this world."] if is_on else []
             self.check(heard == wanted, f"{no}Ben is told: {heard}")
 
         potion = '{}[potion_contents={{potion:"{}"}}]'.format

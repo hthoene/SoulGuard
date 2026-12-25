@@ -6,7 +6,7 @@ use soulguard_core::rule::movement::At;
 use soulguard_core::settings::Show;
 use soulguard_core::view::World;
 use soulguard_core::{say, store};
-use soulkit::message::{Message, Tone};
+use soulkit::message::{Content, Message, Tone};
 use soulkit::pos::BlockPos;
 use soulkit_protect::{Action, Shot};
 use soulkit_protect_server::Refusal;
@@ -57,13 +57,26 @@ impl Told<'_> {
         }
         let uuid = Uuid::from_u128(self.player);
         let to = Player::new(uuid);
-        let text = self.texts.text(message, Some(uuid));
+        // What an admin has written speaks for itself, without our name in front of it.
+        let is_ours = !matches!(message.content, Content::Markup(_));
+        let text = if show == Show::Chat && is_ours {
+            self.texts.answer(message, Some(uuid))
+        } else {
+            self.texts.text(message, Some(uuid))
+        };
         // Whoever leaves in this moment reads nothing.
         let _ = match show {
             Show::ActionBar => to.action_bar(text),
             Show::Chat | Show::Nowhere => to.send(text),
         };
     }
+}
+
+/// Tells a player what an admin has written, without our name in front of it.
+pub fn as_written(texts: &Texts, player: u128, text: String) {
+    let uuid = Uuid::from_u128(player);
+    // Whoever leaves in this moment reads nothing.
+    let _ = Player::new(uuid).send(texts.text(&Message::markup(text), Some(uuid)));
 }
 
 /// A little smoke where something was refused, for the player alone, if the world wants it.
@@ -129,10 +142,9 @@ pub fn about(
     }
 }
 
-/// Our own texts begin with a word that stands out, and the rest is grey.
+/// Our own text for a refusal.
 pub fn ours(text: Message) -> Message {
-    let head = Message::new("refused.head").tone(Tone::Alert);
-    Message::join([head, Message::text(" "), text.tone(Tone::Quiet)])
+    text.tone(Tone::Error)
 }
 
 /// What was refused, as part of a sentence. Only actions players know of are ever told.

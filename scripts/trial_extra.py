@@ -27,7 +27,7 @@ HANDLERS = ("LightPortal", "Wear", "Safety")
 
 
 def refusal(what):
-    return f"Protected! You are not allowed to {what} here."
+    return f"SoulGuard » You are not allowed to {what} here."
 
 
 class Trial:
@@ -102,7 +102,7 @@ class Trial:
     def told(self, line):
         """What Ben reads, and whether a menu opens."""
         start = len(self.ben.heard)
-        told = [text for text in self.ben.told(line) if "Protected!" in text]
+        told = [text for text in self.ben.told(line) if "SoulGuard »" in text]
         return told, "screen" in self.ben.heard[start:]
 
     def summon(self, what, data=""):
@@ -234,7 +234,7 @@ class Trial:
         start = len(self.ben.heard)
         self.ben.go(HALL + 5.5, Y, 9.5)
         there = self.becomes("in the_nether if entity @a[name=Ben,distance=0..]", 6)
-        told = [text for text in self.ben.heard[start:] if "Protected!" in text]
+        told = [text for text in self.ben.heard[start:] if "SoulGuard »" in text]
         start = len(self.ben.heard)
         self.server.say(f"execute in overworld run tp Ben {OPEN + 5.5} {Y} 5.5")
         self.ben.wait_for("at", start)
@@ -399,7 +399,7 @@ class Ways(Trial):
         start = len(self.ben.heard)
         self.out(HOP + 1.5)
         is_there = self.arrives(HOP + 1.5)
-        told = [text for text in self.ben.heard[start:] if "Protected!" in text]
+        told = [text for text in self.ben.heard[start:] if "SoulGuard »" in text]
         self.check(is_there and len(told) == 1, f"who may not enter the target stays and is told: {self.x()}, {told}")
 
     def lost(self):
@@ -542,7 +542,7 @@ class Doors(Ways):
         player.wait_for("walked", start)
         player.settle()
         time.sleep(0.1)
-        told = dict.fromkeys(text[5:].removeprefix("Protected! ") for text in player.heard[start:] if text.startswith("chat ") and "chat.type" not in text)
+        told = dict.fromkeys(text[5:].removeprefix("SoulGuard » ") for text in player.heard[start:] if text.startswith("chat ") and "chat.type" not in text)
         return list(told), self.x(player)
 
     def comes(self, x):

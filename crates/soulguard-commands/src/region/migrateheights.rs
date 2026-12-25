@@ -12,7 +12,7 @@ use soulkit::message::Message;
 use super::REGION;
 use super::kind::World;
 use crate::seen::refused;
-use crate::{later, Answer, Command, SoulGuard, access, look};
+use crate::{later, Answer, Command, SoulGuard, access};
 
 /// The lowest and the highest block of worlds before Minecraft 1.18.
 const OLD: [i32; 2] = [0, 255];
@@ -44,7 +44,7 @@ fn migrate(caller: &dyn Caller<SoulGuard>, key: WorldKey) -> Answer {
     let world = own.open(key)?;
     let borders = own.server.heights(key);
     let borders = borders.ok_or_else(|| Message::new("region.no-world"))?;
-    let name = || look::said(&*world.name);
+    let name = || &*world.name;
     if !world.regions.iter().any(|(_, region)| is_old(region, borders)) {
         return Ok(Message::new("region.migrateheights.none").arg(name()).into());
     }
@@ -115,7 +115,7 @@ mod tests {
         assert_eq!(town.backups(), 1);
         assert_eq!(
             lines("/rg migrateheights", &town.console()),
-            ["Which world? Name it with -w."]
+            ["No world is named. Name one with -w."]
         );
     }
 }

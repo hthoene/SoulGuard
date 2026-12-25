@@ -78,7 +78,7 @@ pub fn migrate_uuids(seen: &Seen) -> Migrated {
         match replace_in(seen, world, &found) {
             Ok(count) => lines.push(
                 Message::new("region.migrateuuid.done")
-                    .arg(look::said(&*world.name))
+                    .arg(&*world.name)
                     .arg(count),
             ),
             Err(why) => {
@@ -113,13 +113,9 @@ pub fn migrate_uuids(seen: &Seen) -> Migrated {
 
 /// How many names, and the first of them.
 fn told(key: &'static str, names: &[&str]) -> Message {
-    let mut shown: Vec<_> = names.iter().take(SHOWN).map(|&name| look::said(name)).collect();
-    if names.len() > SHOWN {
-        shown.push(Message::text("…"));
-    }
     Message::new(key)
         .arg(names.len())
-        .arg(look::list(shown, "region.nobody"))
+        .arg(look::first(names.iter().copied(), SHOWN))
 }
 
 /// The setting is the same for all worlds.
@@ -204,8 +200,8 @@ mod tests {
             lines("/rg migrateuuid", &town.console()),
             [
                 "Names in regions of world that are UUIDs now: 3.",
-                "No player has these names (1), so they stay as they are: nobody",
-                "Mojang does not say at the moment who these are (1), so they stay as they are. Try again later: mojang",
+                "No player has these names, so they stay as they are: nobody",
+                "Mojang does not say right now who these are, so they stay as they are: mojang. Try again later.",
             ]
         );
         assert_eq!(
@@ -225,7 +221,7 @@ mod tests {
         let answer = lines("/rg migrateuuid", &town.anna());
         assert_eq!(
             answer[1],
-            "No player has these names (1), so they are removed: nobody"
+            "No player has these names, so they are removed: nobody"
         );
         // Without an answer nobody is removed.
         assert_eq!(town.show("mill"), "mill 20,20,20 29,29,29 members [mojang]");

@@ -283,7 +283,7 @@ def light(player, server, check):
         player.go(x + 0.5, Y, 350.5)
         heard = player.do("click main 1 -1 0")
         answer = server.ask(f"execute if block {x + 1} {Y} 350 fire", r"Test (passed|failed)")
-        told = [text for text in heard if "Protected!" in text]
+        told = [text for text in heard if "SoulGuard »" in text]
         check(("passed" in answer) == may and len(told) == (not may), f"{player.name} may {'' if may else 'not '}light a fire: {told}")
 
 

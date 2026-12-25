@@ -13,7 +13,7 @@ use super::REGION;
 use super::kind::{Known, World};
 use crate::access::{self, On};
 use crate::seen::Location;
-use crate::{Command, Effect, SoulGuard, look};
+use crate::{Command, Effect, SoulGuard};
 
 const NODE: &str = "soulguard.region.teleport";
 /// To the middle of a region.
@@ -33,7 +33,7 @@ pub const COMMAND: Command = Command::new(&["teleport", "tp"], NODE, |given, cal
     let player = call.player()?;
     let world = access::world(call, input.world.as_ref())?;
     let on = access::region(call, world, &input.id)?;
-    let name = || look::said(on.id().as_str());
+    let name = || on.id().as_str();
     let to = match (input.spawn, input.center) {
         (true, true) => return Err(Message::new("region.teleport.both").into()),
         (false, true) => {
@@ -125,7 +125,7 @@ mod tests {
         town.region("inn", 0, 9);
         assert_eq!(
             lines("/rg tp inn", &town.anna()),
-            ["inn has no place to go to. Set one with: /rg flag inn teleport here"]
+            ["inn has no place to go to. /rg flag inn teleport here sets one."]
         );
         lines("/rg flag inn teleport 1.5,2,3.5,90,0", &town.anna());
         lines("/rg flag inn spawn 4,5,6", &town.anna());

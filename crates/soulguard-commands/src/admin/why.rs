@@ -120,7 +120,7 @@ pub(super) fn ask(
         None => myself(call)?,
         Some([only]) => only.clone(),
         Some(several) => {
-            let names = several.iter().map(|player| look::said(&*player.name));
+            let names = several.iter().map(|player| &*player.name);
             let names = look::list(names, "player.nobody");
             return Err(Message::new("admin.why.several").arg(names).into());
         }
@@ -153,12 +153,12 @@ pub fn explain(world: &World, player: &str, sight: &Sight, found: &[Found]) -> V
     } in found
     {
         let lack = lacks.as_ref().map(|node| {
-            let line = Message::new("admin.why.lacks").arg(player).arg(look::said(&**node));
-            look::warning(Message::join([Message::text("  "), line]))
+            let line = Message::new("admin.why.lacks").arg(player).arg(&**node);
+            look::warning(line)
         });
-        let label = look::label(asked.name());
+        let label = look::hint(asked.name());
         let Some(decided) = decided else {
-            lines.push(Message::new("admin.why.line").arg(label).arg(Message::new("admin.why.nothing-to-ask")));
+            lines.push(Message::new("admin.why.line").arg(label).arg(look::hint(Message::new("admin.why.nothing-to-ask"))));
             lines.extend(lack);
             continue;
         };
@@ -173,19 +173,17 @@ pub fn explain(world: &World, player: &str, sight: &Sight, found: &[Found]) -> V
             (None, _) => Message::new("admin.why.unset"),
         };
         let answer = match decided.answer {
-            Ok(()) => look::value(Message::new("admin.why.yes")),
+            Ok(()) => Message::new("admin.why.yes"),
             Err(_) => look::warning(Message::new("admin.why.no")),
         };
-        let answer = Message::join([answer, Message::text(" "), last]);
+        let answer = Message::join([answer, Message::text(" "), look::hint(last)]);
         lines.push(Message::new("admin.why.line").arg(label).arg(answer));
         // What was looked at before says why nothing else decided.
-        let before = reasons.into_iter().map(|reason| {
-            look::hint(Message::join([Message::text("  "), reason]))
-        });
+        let before = reasons.into_iter().map(look::hint);
         lines.extend(before);
         if decided.answer.is_err() && decided.is_excepted {
             let line = Message::new("admin.why.excepted").arg(player);
-            lines.push(look::hint(Message::join([Message::text("  "), line])));
+            lines.push(look::hint(line));
         }
         lines.extend(lack);
     }
@@ -199,7 +197,7 @@ fn reason(world: &World, step: Step) -> Option<Message> {
         let id = region.map_or("?", |region| region.id.as_str());
         let priority = region.map_or(0, |region| region.priority);
         Message::new("admin.why.region")
-            .arg(look::said(id))
+            .arg(id)
             .arg(priority)
     };
     Some(match step {
@@ -217,8 +215,8 @@ fn reason(world: &World, step: Step) -> Option<Message> {
         } => {
             let line = |key| {
                 Message::new(key)
-                    .arg(look::said(flag.name()))
-                    .arg(look::value(state.name()))
+                    .arg(flag.name())
+                    .arg(state.name())
                     .arg(region(here))
             };
             if here == from {
@@ -302,23 +300,23 @@ mod tests {
             explained(Action::Break, false),
             [
                 "minecraft:stone at 1, 1, 1 in world, for Ben",
-                "Break: no. Not a member of inn (priority 5).",
+                "Break: no. Not a member of inn with priority 5.",
             ]
         );
         assert_eq!(
             explained(Action::HurtPlayer, false)[1],
-            "Break: no. pvp is deny in inn (priority 5), which has it from town (priority 0)."
+            "Break: no. pvp is deny in inn with priority 5, which has it from town with priority 0."
         );
         assert_eq!(
             explained(Action::Break, true)[2],
-            "  It happens all the same: regions do not hold Ben up here, or a setting makes an exception."
+            "It happens all the same: regions do not hold Ben up here, or a setting makes an exception."
         );
         lines("/rg addmember inn Ben", &town.anna());
-        assert_eq!(explained(Action::Break, false)[1], "Break: yes. A member of inn (priority 5).");
+        assert_eq!(explained(Action::Break, false)[1], "Break: yes. A member of inn with priority 5.");
         lines("/rg flag inn block-break deny", &town.anna());
         assert_eq!(
             explained(Action::Break, false)[1],
-            "Break: no. block-break is deny in inn (priority 5)."
+            "Break: no. block-break is deny in inn with priority 5."
         );
         town.close();
         assert_eq!(

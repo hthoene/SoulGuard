@@ -9,6 +9,7 @@ use soulguard_core::rule::movement::{self, At, How, Said};
 use soulguard_core::rule::{entering, passing};
 use soulguard_core::settings::Settings;
 use soulguard_core::view::{View, World};
+use soulkit::command::Sender;
 use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 use soulkit_protect::effect::Wants;
@@ -111,10 +112,8 @@ impl Movement {
         };
         let message = messages::notice(Message::new(what).arg(online.name()).arg(names.join(", ")));
         for staff in players.all() {
-            let uuid = Uuid::from_u128(staff);
-            let to = Player::new(uuid);
             if self.bypass.may(staff, NOTIFY) {
-                let _ = to.send(self.texts.text(&message, Some(uuid)));
+                self.texts.send(Sender::Player(staff), vec![message.clone()]);
             }
         }
     }

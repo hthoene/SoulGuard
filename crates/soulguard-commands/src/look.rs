@@ -9,7 +9,7 @@ pub fn heading(title: Message) -> Message {
     title.heading()
 }
 
-/// The name of a region or a flag in a list.
+/// A name in a list that can be clicked or typed.
 pub fn name(name: impl Into<Message>) -> Message {
     name.into().tone(Tone::Accent)
 }
@@ -33,29 +33,14 @@ pub fn sets(line: Message, flag: Flag, command: &str) -> Message {
         .hover(explained)
 }
 
-/// A name or a value inside a sentence, which the original does not make stand out.
-pub fn said(part: impl Into<Message>) -> Message {
-    part.into().tone(Tone::Saved)
-}
-
-/// A value in a list: a number, a player, where a corner is, what a flag is set to.
-pub fn value(value: impl Into<Message>) -> Message {
-    value.into().tone(Tone::Value)
-}
-
-/// A parent of a region. The tone is that for places, which nothing else here has.
-pub fn parent(name: impl Into<Message>) -> Message {
-    name.into().tone(Tone::Place)
-}
-
-/// What a value belongs to.
-pub fn label(label: Message) -> Message {
-    label.tone(Tone::Label)
-}
-
-/// What is less important: advice, what holds by default.
+/// What is less important: advice, what a value belongs to, what holds by default.
 pub fn hint(hint: Message) -> Message {
     hint.tone(Tone::Quiet)
+}
+
+/// The word in a refusal that is wrong.
+pub fn faulty(word: impl Into<Message>) -> Message {
+    word.into().tone(Tone::Marked)
 }
 
 /// Something that works, but perhaps not as meant, or is not there.
@@ -64,16 +49,24 @@ pub fn warning(warning: Message) -> Message {
 }
 
 /// Parts in a row with commas between them; `none` if there are none.
-pub fn list(parts: impl IntoIterator<Item = Message>, none: &'static str) -> Message {
+pub fn list<P: Into<Message>>(parts: impl IntoIterator<Item = P>, none: &'static str) -> Message {
     let mut all = Vec::new();
     for part in parts {
         if !all.is_empty() {
             all.push(Message::text(", "));
         }
-        all.push(part);
+        all.push(part.into());
     }
     if all.is_empty() {
-        return warning(Message::new(none));
+        return Message::new(none);
     }
     Message::join(all)
+}
+
+/// The first of some names in a row, and how many more there are.
+pub fn first<P: Into<Message>>(names: impl ExactSizeIterator<Item = P>, most: usize) -> Message {
+    let more = names.len().saturating_sub(most);
+    let names = names.take(most).map(Into::into);
+    let more = (more > 0).then(|| Message::new("region.info.more").arg(more));
+    list(names.chain(more), "region.nobody")
 }

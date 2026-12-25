@@ -2,7 +2,7 @@
 
 use soulguard_core::decide::{Here, Identity, Protection};
 use soulguard_core::view::World;
-use soulkit::message::{Message, Tone};
+use soulkit::message::Message;
 use soulkit::pos::BlockPos;
 
 use super::bypass::bypass_node;
@@ -29,11 +29,10 @@ pub fn ask_block(
         look::shows(look::name(id.as_str()), id.as_str(), info)
     });
     let regions = Message::new("region.info.line")
-        .arg(look::label(Message::new("region.wand.regions")))
-        .arg(look::list(names, "region.wand.none"))
-        .tone(Tone::Neutral);
+        .arg(look::hint(Message::new("region.wand.regions")))
+        .arg(look::list(names, "region.wand.none"));
     let build = if Protection::new(world, identity).may_build(player, at) {
-        Message::new("region.wand.may-build").tone(Tone::Neutral)
+        Message::new("region.wand.may-build")
     } else {
         look::warning(Message::new("region.wand.may-not-build"))
     };

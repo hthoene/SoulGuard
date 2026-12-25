@@ -20,7 +20,7 @@ BEINGS = "@e[distance=..9,type=!player]"
 
 
 def lacks(what, thing):
-    return f"Protected! You have no permission to {what} this: {thing}."
+    return f"SoulGuard » You have no permission to {what} this: {thing}."
 
 
 class Trial:
@@ -186,9 +186,9 @@ class Trial:
         blacklist.parent.mkdir(parents=True, exist_ok=True)
         blacklist.write_text("[gold_block]\non-place=deny,tell\n")
         self.server.ask("soulguard reload", r"Settings and texts are up to date")
-        self.refused(GROUND, "Protected! You may not place this here: Gold Block.")
+        self.refused(GROUND, "SoulGuard » You may not place this here: Gold Block.")
         self.server.ask(f"rg define -w world -b {X - 2},{Y - 4},{Z},{X + 2},{Y + 4},{Z + 4} home", "home is a region now")
-        self.refused(GROUND, "Protected! You are not allowed to place blocks here.")
+        self.refused(GROUND, "SoulGuard » You are not allowed to place blocks here.")
         blacklist.unlink()
         self.server.ask("soulguard reload", r"Settings and texts are up to date")
         self.server.ask("rg addmember -w world home Ben", "Members added")

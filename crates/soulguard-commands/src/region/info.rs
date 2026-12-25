@@ -7,7 +7,7 @@ use soulguard_core::region::{People, Person, RegionId};
 use soulguard_core::view::World as Around;
 use soulkit::arguments;
 use soulkit::command::{Caller, Optional, Sender, Setting, Switch};
-use soulkit::message::{Click, Message, Tone};
+use soulkit::message::{Click, Message};
 
 use super::bypass::bypass_node;
 use super::kind::{Known, World};
@@ -71,7 +71,7 @@ pub const COMMAND: Command = Command::new(&["info", "i"], NODE, |given, call| {
     Ok(later(call.own(), work, move |caller: &dyn Caller<SoulGuard>| {
         let world = caller.own().open(key)?;
         let on = On::find(world, &id);
-        let on = on.ok_or_else(|| Message::new("region.unknown").arg(id.as_str()))?;
+        let on = on.ok_or_else(|| Message::new("region.unknown").arg(look::faulty(id.as_str())))?;
         Ok(lines(caller, &on, Names::LookedUp).into())
     }))
 })
@@ -84,11 +84,10 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
     let (region, regions) = (&on.region, &on.world.regions);
     let line = |label: &'static str, value: Message| {
         Message::new("region.info.line")
-            .arg(look::label(Message::new(label)))
+            .arg(look::hint(Message::new(label)))
             .arg(value)
-            .tone(Tone::Neutral)
     };
-    let title = Message::new("region.info.title").arg(look::value(on.id().as_str()));
+    let title = Message::new("region.info.title").arg(on.id().as_str());
     let mut lines = vec![look::heading(title)];
     let size = area::size(&region.shape);
     lines.push(line(
@@ -104,7 +103,7 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
     ));
     lines.push(line(
         "region.info.priority",
-        look::value(region.priority),
+        region.priority.into(),
     ));
     let parents = on.number.into_iter().flat_map(|number| regions.line(number));
     let mut parents = parents.skip(1).peekable();
@@ -112,7 +111,7 @@ fn lines(caller: &dyn Caller<SoulGuard>, on: &On<'_>, names: Names) -> Vec<Messa
         let parents = parents.map(|(_, parent)| {
             let id = parent.id.as_str();
             let info = access::typed(caller, on.world, &format!("info {id}"));
-            look::shows(look::parent(id), id, info)
+            look::shows(look::name(id), id, info)
         });
         let parents = look::list(parents, "region.nobody");
         lines.push(line("region.info.parents", parents));
@@ -138,7 +137,7 @@ fn list(caller: &dyn Caller<SoulGuard>, people: &People, names: Names) -> Messag
     let mut asked = 0;
     let shown = people.iter().take(SHOWN).map(|person| {
         let Person::Player(player) = person else {
-            return look::value(people::shown(caller, &person));
+            return people::shown(caller, &person).into();
         };
         let id = people::hyphened(player);
         let mut name = None;
@@ -149,7 +148,7 @@ fn list(caller: &dyn Caller<SoulGuard>, people: &People, names: Names) -> Messag
             asked += 1;
             name = server.look_up_name(player);
         }
-        look::value(name.unwrap_or_else(|| id.clone())).click(Click::Copy(id))
+        look::name(name.unwrap_or_else(|| id.clone())).click(Click::Copy(id))
     });
     let mut shown: Vec<_> = shown.collect();
     if let more @ 1.. = people.len().saturating_sub(SHOWN) {
@@ -219,7 +218,7 @@ mod tests {
             "Parents: town",
             "Owners: Kim",
             "Members: Ben, g:staff",
-            "Flags: pvp: deny (from town), greeting: Hi",
+            "Flags: pvp: deny, from town, greeting: Hi",
         ];
         assert_eq!(lines("/rg info inn", &anna), answer);
         let by_id = lines("/rg i inn -u", &anna);
@@ -244,13 +243,13 @@ mod tests {
             }
         }
         let several = lines("/rg info", &town.anna());
-        assert_eq!(several, ["Several regions are here, choose one: inn, moat"]);
+        assert_eq!(several, ["Several regions are here. Choose one: inn, moat"]);
         let anna = town.anna_with(&["soulguard.region.info.moat"]);
         assert_eq!(lines("/rg info", &anna)[0], "Region moat");
         let console = lines("/rg info -w world", &town.console());
         assert_eq!(console, ["You are in no region here. Name one."]);
         let console = lines("/rg info inn", &town.console());
-        assert_eq!(console, ["Which world? Name it with -w."]);
+        assert_eq!(console, ["No world is named. Name one with -w."]);
         assert_eq!(lines("/rg info inn -w world", &town.console())[0], "Region inn");
     }
 

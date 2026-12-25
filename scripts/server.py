@@ -426,7 +426,7 @@ mobs.anti-wolf-dumbness = true
 
 def test_players(server, worlds, ask, check):
     """What strangers and members may, with breaking and placing blocks."""
-    ours = "Protected! You are not allowed to {} here."
+    ours = "SoulGuard » You are not allowed to {} here."
     # Without regions nothing is asked.
     for world in ("world", "world_nether"):
         (worlds / world / "regions.yml").write_text("regions: {}\n")
@@ -547,7 +547,7 @@ def test_using(server, anna, ben, check):
         player.go(207.5, y, 206.5)
         player.do("look 0 45")
         is_down = "passed" in server.ask(f"execute if block 207 {y} 206 stone_pressure_plate[powered=true]", r"Test (passed|failed)")
-        said = [text for text in player.heard[start:] if "Protected!" in text]
+        said = [text for text in player.heard[start:] if "SoulGuard »" in text]
         check(is_down == may, f"{player.name} may {'' if may else 'not '}press a plate")
         check(not said, f"{player.name} reads nothing about it: {said}")
         player.go(x + 0.5, y, z + 0.5)
@@ -570,8 +570,8 @@ def test_using(server, anna, ben, check):
                 is_done = "screen" in player.heard[start:]
             else:
                 is_done = passes(after)
-            ours = [text for text in told if text.startswith("Protected!")]
-            wanted = [] if may else [f"Protected! You are not allowed to {what} here."]
+            ours = [text for text in told if text.startswith("SoulGuard »")]
+            wanted = [] if may else [f"SoulGuard » You are not allowed to {what} here."]
             check(is_done == may and ours == wanted, f"{player.name} may {'' if may else 'not '}{name}: {told}")
 
     click = "click main 0 0 2"
@@ -649,7 +649,7 @@ def test_tricks(server, anna, ben, check):
         told = ben.told(line)
         is_same = passes(f"if block {same}")
         no_item = passes("unless entity @e[type=item,distance=..12]")
-        wanted = [f"Protected! You are not allowed to {what} here."]
+        wanted = [f"SoulGuard » You are not allowed to {what} here."]
         check(is_same and no_item and told == wanted, f"nothing comes of it to {name}: {told}, {is_same}, {no_item}")
 
     for player in (anna, ben):
@@ -702,7 +702,7 @@ def test_tricks(server, anna, ben, check):
         server.ask(f"item replace entity Ben hotbar.0 with {item}", "Replaced")
         told = ben.told("use main")
         is_so = "passed" in server.ask(f"execute if block {place}", r"Test (passed|failed)")
-        wanted = [] if may else [f"Protected! You are not allowed to {what} here."]
+        wanted = [] if may else [f"SoulGuard » You are not allowed to {what} here."]
         check(is_so and told == wanted, f"{name}: {told}")
 
     east, west = -90, 90
@@ -763,11 +763,11 @@ def test_wand(server, ben, check):
     server.ask("item replace entity Ben hotbar.0 with leather", "Replaced")
     start = len(ben.heard)
     told = ben.told("click main 0 0 2")
-    is_right = told[:2] == ["Regions at this block: home", "You cannot build here."] and len(told) == 3
+    is_right = told[:2] == ["SoulGuard » Regions at this block: home", "  You cannot build here."] and len(told) == 3
     check(is_right and "screen" not in ben.heard[start:], f"the wand tells: {told}")
     server.ask("deop Ben", "operator")
     told = ben.told("click main 0 0 2")
-    check(len(told) == 1 and told[0].startswith("Protected!"), "nobody else has the wand")
+    check(len(told) == 1 and told[0].startswith("SoulGuard »"), "nobody else has the wand")
     server.say("setblock 205 -60 205 air")
 
 

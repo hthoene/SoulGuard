@@ -114,7 +114,7 @@ class Trial:
         """What is asked and decided for the block and the player in the crosshairs."""
         self.look(self.anna, "look 0 90")
         title = r"minecraft:grass_block at 4, -61, 2 in world, for {}"
-        place = r"home \(priority 3\)"
+        place = r"home with priority 3"
         no = rf"no\. Not a member of {place}\."
         self.types(
             self.anna, "/soulguard why kima", title.format("KimA"),

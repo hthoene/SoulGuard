@@ -25,7 +25,7 @@ pub const COMMAND: Command = Command::new(&["report"], "soulguard.report", |_, _
         let text = report(own, &caller.about(), &own.server.about());
         own.server.write(&file, &text)?;
         Ok(vec![
-            Message::new("admin.report").arg(look::said(file)),
+            Message::new("admin.report").arg(file),
             look::hint(Message::new("admin.report.private")),
         ]
         .into())

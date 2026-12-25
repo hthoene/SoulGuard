@@ -27,6 +27,9 @@ pub use flag::not_kept;
 pub use migrateuuid::{Migrated, migrate_uuids};
 pub use wand::ask_block;
 
+/// The permission of commands that only show something, so a click may run them.
+pub const SHOWS: &str = info::NODE;
+
 const REGION: Group = Group::new(&["region", "rg"]);
 
 /// The worlds a command is about.

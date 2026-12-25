@@ -47,7 +47,7 @@ pub fn read(flag: Flag, text: &str, world: &str) -> Result<Value, Message> {
     };
     Value::parse(kind, &text, world).map_err(|wrong| match wrong {
         Wrong::Form(kind) => Message::new("region.value.wrong")
-            .arg(look::said(flag.name()))
+            .arg(flag.name())
             .arg(expected(flag, kind)),
         Wrong::TooMany => {
             Message::new("region.value.too-many").arg(soulguard_core::flag::MAX_ENTRIES)
@@ -149,9 +149,9 @@ pub fn shown(value: &Value, world: &str) -> Message {
         return look::hint(Message::new("region.value.empty"));
     }
     if text.chars().count() <= SHOWN {
-        return look::value(text);
+        return text.into();
     }
-    look::value(text.chars().take(SHOWN).chain(['…']).collect::<String>())
+    text.chars().take(SHOWN).chain(['…']).collect::<String>().into()
 }
 
 /// What holds for a flag where nobody has set it.
@@ -202,13 +202,13 @@ impl Told {
             None => look::hint(Message::new("region.value.none")),
         }];
         if let Some(group) = self.group {
-            parts.push(Message::new("region.value.for").arg(look::value(group)));
+            parts.push(Message::new("region.value.for").arg(group));
         }
         if self.region != number
             && let Some(parent) = regions.get(self.region)
         {
             let from = Message::new("region.value.from").arg(look::name(parent.id.as_str()));
-            parts.push(look::hint(from));
+            parts.push(from);
         }
         Message::join(parts)
     }

@@ -13,7 +13,7 @@ use super::area;
 use super::kind::{Corners, New, Somebody, Typed, World};
 use super::people::{self, Named, Role};
 use crate::seen::refused;
-use crate::{Command, Effect, SoulGuard, access, look};
+use crate::{Command, Effect, SoulGuard, access};
 
 arguments! {
     struct Input for SoulGuard {
@@ -50,7 +50,7 @@ pub const COMMAND: Command = Command::new(
                     .map_err(|why| refused(why, id.as_str()))?;
                 Ok(area::overlaps(regions, &id))
             })?;
-            let name = look::said(id.as_str());
+            let name = id.as_str();
             let mut lines = vec![match shape {
                 Shape::Nowhere => Message::new("region.define.template").arg(name),
                 _ => Message::new("region.define.done")
@@ -60,7 +60,7 @@ pub const COMMAND: Command = Command::new(
             if !owners.is_empty() {
                 lines.push(
                     Message::new("region.addowner.done")
-                        .arg(look::said(id.as_str()))
+                        .arg(id.as_str())
                         .arg(people::names(&owners)),
                 );
                 lines.extend(people::advice(caller, &id, &owners, Role::Owner, named));
@@ -105,7 +105,7 @@ mod tests {
         let again = lines("/region create MARKET -b 0,0,0,1,1,1", &town.anna());
         assert_eq!(
             again,
-            ["There is a region Market already. /rg redefine gives it another place."]
+            ["There is a region Market already. /rg redefine Market gives it another place."]
         );
     }
 
@@ -136,7 +136,7 @@ mod tests {
         town.region("a", 0, 9);
         town.region("b", 5, 20);
         let answer = lines("/rg define c -b 8,0,8,30,9,30", &town.anna());
-        assert_eq!(answer[1], "Overlaps with other regions (2): a, b");
+        assert_eq!(answer[1], "Overlaps with other regions: a, b");
         let answer = lines("/rg define base -g", &town.anna());
         assert_eq!(answer.len(), 1, "{answer:?}");
         assert_eq!(town.show("base"), "base nowhere");

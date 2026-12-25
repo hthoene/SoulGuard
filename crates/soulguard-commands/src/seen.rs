@@ -13,7 +13,7 @@ use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit::report::{AboutServer, Troubles};
 
-use crate::Running;
+use crate::{Running, look};
 
 /// What commands need of the server around them. The plugin implements it, and tests do.
 pub trait Server: Identity + Send + Sync {
@@ -217,7 +217,7 @@ impl fmt::Debug for Seen {
 pub fn refused(refused: Refused, id: &str) -> Message {
     match refused {
         Refused::Exists => Message::new("region.exists").arg(id),
-        Refused::Missing => Message::new("region.unknown").arg(id),
+        Refused::Missing => Message::new("region.unknown").arg(look::faulty(id)),
         Refused::TooMany => Message::new("region.too-many").arg(soulguard_core::set::MAX_REGIONS),
         Refused::Global => Message::new("region.global").arg(id),
         Refused::Circle => Message::new("region.circle").arg(id),

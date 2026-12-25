@@ -9,7 +9,7 @@ use soulkit::command::{Caller, Fault, Kind, Offers};
 use soulkit::message::Message;
 use soulkit::pos::{BlockBox, BlockPos};
 
-use crate::{SoulGuard, access, similar, value};
+use crate::{SoulGuard, access, look, similar, value};
 
 /// Region names that are suggested at once.
 const OFFERED: usize = 200;
@@ -225,7 +225,7 @@ impl Kind<SoulGuard> for OneFlag {
 
     fn parse(&self, text: &str, _: Sender<'_>) -> Result<Flag, Fault> {
         Flag::find(text).ok_or_else(|| {
-            let what = Message::new("region.flag.unknown").arg(text);
+            let what = Message::new("region.flag.unknown").arg(look::faulty(text));
             Fault::all(
                 text,
                 similar::unknown(what, text, Flag::all().map(Flag::name)),

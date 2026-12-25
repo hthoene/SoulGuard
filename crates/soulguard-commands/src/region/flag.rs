@@ -71,14 +71,14 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
     };
     if !may_set(call, &on, flag, after) {
         return Err(Message::new("region.flag.no-permission")
-            .arg(look::said(flag.name()))
-            .arg(look::said(id.as_str()))
+            .arg(flag.name())
+            .arg(id.as_str())
             .into());
     }
 
     if group.is_some() && !on.region.flags.clone().set_group(flag, group) {
         return Err(Message::new("region.flag.no-group")
-            .arg(look::said(flag.name()))
+            .arg(flag.name())
             .into());
     }
     let change = |region: &mut Region| match &value {
@@ -100,17 +100,17 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
         Ok((now, regions.clone()))
     })?;
     let now = now.unwrap_or_default();
-    let (name, region) = (look::said(flag.name()), look::said(id.as_str()));
-    let whom = now.own_group(flag).map(|group| look::said(group.name()));
+    let (name, region) = (flag.name(), id.as_str());
+    let whom = now.own_group(flag).map(Group::name);
     let mut lines = vec![match (now.get(flag), whom) {
         (Some(value), None) => Message::new("region.flag.set")
             .arg(name)
             .arg(region)
-            .arg(look::said(value::shown(&value, &world.name))),
+            .arg(value::shown(&value, &world.name)),
         (Some(value), Some(whom)) => Message::new("region.flag.set-for")
             .arg(name)
             .arg(region)
-            .arg(look::said(value::shown(&value, &world.name)))
+            .arg(value::shown(&value, &world.name))
             .arg(whom),
         (None, Some(whom)) => Message::new("region.flag.only-group")
             .arg(name)
@@ -167,7 +167,7 @@ fn wanted(
         && !on.may(call.caller(), OUTSIDE)
     {
         return Err(Message::new("region.flag.outside")
-            .arg(look::said(on.id().as_str()))
+            .arg(on.id().as_str())
             .into());
     }
     Ok(Some(value))
@@ -176,7 +176,7 @@ fn wanted(
 /// Said if somebody wants an empty value where there is none.
 fn no_empty(flag: Flag) -> Failure {
     let what = Message::new("region.flag.not-empty");
-    what.arg(look::said(flag.name())).into()
+    what.arg(flag.name()).into()
 }
 
 #[allow(
@@ -197,7 +197,7 @@ fn here<'a>(call: &Call<'a>, mut world: &'a Around, anywhere: bool) -> Result<Va
     }
     if location.world != world.key {
         return Err(Message::new("region.flag.elsewhere")
-            .arg(look::said(&*world.name))
+            .arg(&*world.name)
             .into());
     }
     let short = |n: f64| (n * 100.0).round() / 100.0;
@@ -295,9 +295,9 @@ fn keeps(world: &Around, regions: &RegionSet, id: &RegionId) -> Vec<Message> {
         let own = region.map_or(0, |region| kept::count(&region.shape));
         lines.push(
             Message::new("region.flag.kept")
-                .arg(look::said(own))
-                .arg(look::said(kept.chunks.len()))
-                .arg(look::said(kept::limit(extra.max_kept_chunks))),
+                .arg(own)
+                .arg(kept.chunks.len())
+                .arg(kept::limit(extra.max_kept_chunks)),
         );
     }
     lines.extend(not_kept(&kept, extra.max_kept_chunks).map(look::warning));
@@ -310,15 +310,13 @@ pub fn not_kept(kept: &Kept, most: u32) -> Option<Message> {
     if kept.refused.is_empty() {
         return None;
     }
-    let named = kept.refused.iter().take(NAMED);
-    let mut names: Vec<_> = named
-        .map(|refused| format!("{} ({})", refused.id, refused.chunks))
-        .collect();
-    if kept.refused.len() > NAMED {
-        names.push("…".to_owned());
-    }
+    let names = kept.refused.iter().map(|refused| {
+        Message::new("region.flag.needs-chunks")
+            .arg(refused.id.as_str())
+            .arg(refused.chunks)
+    });
     let line = Message::new("region.flag.not-kept").arg(kept::limit(most));
-    Some(line.arg(names.join(", ")))
+    Some(line.arg(look::first(names, NAMED)))
 }
 
 #[cfg(test)]
@@ -390,7 +388,7 @@ mod tests {
         assert_eq!(
             answer[..2],
             [
-                "There is no flag pvq. Perhaps you mean: pvp",
+                "There is no flag pvq. Did you mean pvp?",
                 "/region flag inn pvq ← here deny"
             ]
         );
@@ -556,7 +554,7 @@ mod tests {
         assert_eq!(set("mill chunk-unload deny")[1..], [kept(9, 9, 1024)]);
         assert_eq!(set("mill chunk-unload allow").len(), 1);
         town.settings(|settings| settings.extra_flags.max_kept_chunks = 8);
-        let refused = "Not kept loaded, because this world may keep 8 chunks: mill (9). The \
+        let refused = "Not kept loaded, because this world may keep 8 chunks: mill needs 9. The \
                        setting extra-flags.max-kept-chunks allows more.";
         assert_eq!(set("mill chunk-unload deny")[1..], [refused]);
         // It would be the same for everybody, and for the whole world far too much.

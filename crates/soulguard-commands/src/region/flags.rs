@@ -30,7 +30,7 @@ pub const COMMAND: Command = Command::new(&["flags"], NODE, |given, call| {
     let (id, regions) = (on.id(), &on.world.regions);
     let typed = |words: &str| access::typed(call.caller(), on.world, words);
     let flags: Vec<_> = Flag::all().collect();
-    let title = Message::new("region.flags.title").arg(look::said(id.as_str()));
+    let title = Message::new("region.flags.title").arg(id.as_str());
     let again = typed(&format!("flags {id}"));
     let lines = page(title, &flags, input.page, &again, |&flag| {
         let command = typed(&format!("flag {id} {flag}"));
@@ -73,7 +73,7 @@ mod tests {
                 "passthrough: allow",
                 "nonplayer-protection-domains: nothing",
                 "build: like building",
-                "interact: deny, for members (from town)"
+                "interact: deny, for members, from town"
             ]
         );
         assert_eq!(answer.len(), 10);
