@@ -1,6 +1,6 @@
 //! Which world the regions in a folder belong to. The folder has the name of the world, and a new
-//! world can have the name of an old one: then the files of the old one are put aside, and those of
-//! the new one are taken back if they were put aside before.
+//! world can have the name of an old one: then it keeps the files or, if it is to begin empty, those
+//! of the old one are put aside, and its own are taken back if they were put aside before.
 //!
 //! The files of one world never mix with those of another, whenever this stops: what is about to
 //! be moved is written down first, and the next call goes on.
@@ -33,6 +33,9 @@ pub struct Settled {
     pub aside: Option<String>,
     /// Where those of this world have been.
     pub back: Option<String>,
+    /// They were those of another world, and this one keeps them. Said once for a name, so that a
+    /// map that is copied afresh again and again is not told of each time.
+    pub is_kept: bool,
     /// Nobody could say whose they were, because the file about it is damaged. They count for the
     /// world that is there.
     pub was_damaged: bool,
@@ -46,6 +49,8 @@ struct Belongs {
     aside: Option<String>,
     /// They are on their way out of this one.
     back: Option<String>,
+    /// Somebody was told that another world has kept them.
+    is_told: bool,
 }
 
 /// What reading it has shown.
@@ -75,7 +80,7 @@ impl Belongs {
     }
 
     fn parse(text: &str) -> Option<Self> {
-        let (mut world, mut aside, mut back) = (None, None, None);
+        let (mut world, mut aside, mut back, mut is_told) = (None, None, None, false);
         for line in text.lines().map(str::trim) {
             if line.is_empty() || line.starts_with('#') {
                 continue;
@@ -86,6 +91,7 @@ impl Belongs {
                 "world" => world = Some(uuid::read(value)?),
                 "aside" if is_name(value) => aside = Some(value.to_owned()),
                 "back" if is_name(value) => back = Some(value.to_owned()),
+                "told" if value == "yes" => is_told = true,
                 _ => return None,
             }
         }
@@ -93,6 +99,7 @@ impl Belongs {
             world: world?,
             aside,
             back,
+            is_told,
         })
     }
 
@@ -104,14 +111,23 @@ impl Belongs {
                 let _ = writeln!(text, "{key}: {name}");
             }
         }
+        if self.is_told {
+            text.push_str("told: yes\n");
+        }
         fs::create_dir_all(folder)?;
         files::write(&folder.join(IDENTITY), text.as_bytes())
     }
 }
 
 /// Sees to it that the files in the folder of a world are those of the world with this identity.
-/// Files of which nothing says whose they are count for it. Touches files.
-pub fn settle(folder: &Path, world: u128, now: SystemTime) -> io::Result<Settled> {
+/// Files of which nothing says whose they are count for it. Those of another world become its own
+/// unless it `starts_empty`. Touches files.
+pub fn settle(
+    folder: &Path,
+    world: u128,
+    starts_empty: bool,
+    now: SystemTime,
+) -> io::Result<Settled> {
     let mut settled = Settled::default();
     let mut known = match Belongs::read(folder)? {
         Said::This(known) => known,
@@ -122,21 +138,30 @@ pub fn settle(folder: &Path, world: u128, now: SystemTime) -> io::Result<Settled
             return Ok(settled);
         }
     };
-    finish(folder, &mut known, world, &mut settled)?;
+    // An exchange nobody wants any more goes back.
+    let comes_back = known.world == world || !starts_empty;
+    finish(folder, &mut known, comes_back, &mut settled)?;
     if known.world == world {
+        return Ok(settled);
+    }
+    if !starts_empty {
+        settled.is_kept = !known.is_told && has_files(folder)?;
+        known.is_told |= settled.is_kept;
+        known.world = world;
+        known.write(folder)?;
         return Ok(settled);
     }
     if has_files(folder)? {
         known.aside = Some(free_name(folder, known.world, now)?);
         known.write(folder)?;
-        finish(folder, &mut known, world, &mut settled)?;
+        finish(folder, &mut known, false, &mut settled)?;
     }
     known = Belongs {
         back: newest(folder, world)?,
         ..Belongs::to(world)
     };
     known.write(folder)?;
-    finish(folder, &mut known, world, &mut settled)?;
+    finish(folder, &mut known, true, &mut settled)?;
     Ok(settled)
 }
 
@@ -148,7 +173,7 @@ pub fn take_back(
     which: Option<&str>,
     now: SystemTime,
 ) -> io::Result<Option<Settled>> {
-    let mut settled = settle(folder, world, now)?;
+    let mut settled = settle(folder, world, false, now)?;
     let all = aside(folder)?;
     let chosen = match which {
         Some(which) => all.into_iter().find(|name| name == which),
@@ -167,7 +192,7 @@ pub fn take_back(
     }
     known.back = Some(chosen);
     known.write(folder)?;
-    finish(folder, &mut known, world, &mut settled)?;
+    finish(folder, &mut known, true, &mut settled)?;
     Ok(Some(settled))
 }
 
@@ -186,16 +211,15 @@ fn aside(folder: &Path) -> io::Result<Vec<String>> {
     Ok(all)
 }
 
-/// Ends what was begun. If the files were on their way out and `world` is the one they belong to,
-/// they come back instead.
+/// Ends what was begun. Files that were on their way out come back instead if `comes_back`.
 fn finish(
     folder: &Path,
     known: &mut Belongs,
-    world: u128,
+    comes_back: bool,
     settled: &mut Settled,
 ) -> io::Result<()> {
     if let Some(name) = known.aside.take() {
-        if known.world == world {
+        if comes_back {
             known.back = Some(name);
         } else {
             move_all(folder, Some(&name), None)?;
