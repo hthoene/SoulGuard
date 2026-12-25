@@ -23,6 +23,7 @@ use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
 use crate::entering::Entering;
 use crate::handler::Causes;
+use crate::hiding::Hiding;
 use crate::identity::Known;
 use crate::journal::Journal;
 use crate::movement::Movement;
@@ -165,6 +166,7 @@ impl ConcurrentPlugin for SoulGuard {
             events,
             passing: Passing::default(),
             entering: Entering::default(),
+            hiding: Hiding::default(),
         };
         worlds.follow_with(movement.clone());
         worlds.answer_with(contract::contract(movement.clone()));

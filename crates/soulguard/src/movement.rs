@@ -22,6 +22,7 @@ use crate::contract::events::Events;
 use crate::deeds;
 use crate::entering::Entering;
 use crate::handler::gliding;
+use crate::hiding::Hiding;
 use crate::messages::{self, Told as Texted};
 use crate::passing::Passing;
 use crate::plugin::SoulGuard;
@@ -41,6 +42,7 @@ pub struct Movement {
     pub events: Events,
     pub passing: Passing,
     pub entering: Entering,
+    pub hiding: Hiding,
 }
 
 /// A place as the core names it; `None` in a world nobody knows.
@@ -300,6 +302,7 @@ impl Follows for Movement {
             self.take_god(player, &at);
         }
         self.keep_gliding(ctx, player, at.as_ref());
+        self.keep_hidden(ctx, player, at.as_ref());
         self.go_on(ctx, player, at.as_ref());
     }
 

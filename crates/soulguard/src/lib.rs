@@ -12,6 +12,7 @@ mod entering;
 mod foreign;
 mod grants;
 mod handler;
+mod hiding;
 mod identity;
 mod journal;
 mod kept;

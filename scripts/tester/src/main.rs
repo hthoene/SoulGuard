@@ -433,6 +433,22 @@ impl Player {
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
             }
+            Ok(From::RemoveEntities(gone)) => {
+                for id in &gone.ids.0 {
+                    say(&format!("gone {id}"));
+                }
+            }
+            // The list of players.
+            Ok(From::PlayerInfoUpdate(list)) => {
+                for one in list.entries.iter().filter(|one| one.profile.is_some()) {
+                    say(&format!("listed {:032x}", one.id.0));
+                }
+            }
+            Ok(From::PlayerInfoRemove(list)) => {
+                for id in &list.ids {
+                    say(&format!("unlisted {:032x}", id.0));
+                }
+            }
             Ok(From::PlayerChat(message)) => {
                 say(&format!("heard {}", message.content));
                 if let Some(line) = message.unsigned_content {

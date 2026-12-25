@@ -14,8 +14,8 @@ use crate::flag::{
     EXIT_OVERRIDE, EXIT_VIA_TELEPORT, Effect, FAREWELL, FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY,
     FEED_MAX_HUNGER, FEED_MIN_HUNGER, FLY, FLY_SPEED, Flag, FlagSet, GAME_MODE, GIVE_EFFECTS,
     GLIDE, GODMODE, GREETING, GREETING_TITLE, Glide, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH,
-    HEAL_MIN_HEALTH, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, PLAYER_COUNT_LIMIT, State, TIME_LOCK,
-    Value, WALK_SPEED, WEATHER_LOCK,
+    HEAL_MIN_HEALTH, HIDE_PLAYERS, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, PLAYER_COUNT_LIMIT,
+    State, TIME_LOCK, Value, WALK_SPEED, WEATHER_LOCK,
 };
 use crate::region::RegionId;
 use crate::set::RegionNo;
@@ -31,6 +31,7 @@ pub static CHANGES: FlagSet = SAYS
     .union(&HOLDS)
     .union(&passing::ALL)
     .with(PLAYER_COUNT_LIMIT)
+    .with(HIDE_PLAYERS)
     // Whoever comes in stops using such an item.
     .with(DISABLE_COMPLETELY);
 
@@ -326,6 +327,11 @@ pub fn glide(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool
     }
 }
 
+/// Whether nobody else sees a player here. `is_held_up` is asked only where a region says so.
+pub fn hides(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool) -> bool {
+    at.uses(HIDE_PLAYERS) && switch(&at.here(), HIDE_PLAYERS, acting) && is_held_up()
+}
+
 /// Whether anything hurts a player here, by `invincible` and `godmode`: a deny in one of them comes
 /// first, then an allow.
 pub fn safety(here: &Here<'_>, acting: &Acting<'_>) -> Option<State> {
@@ -375,7 +381,7 @@ mod tests {
     use crate::decide::Nobody;
     use crate::flag::PVP;
     use crate::region::{Person, Region, Shape};
-    use crate::settings::{Settings, SwitchedOff};
+    use crate::settings::{ExtraFlags, Settings, SwitchedOff};
     use crate::view::WorldKey;
 
     const ANNA: u128 = 1;
@@ -457,6 +463,30 @@ mod tests {
             let is_for_all = matches!(how, Pearl | Fruit);
             assert!(may_enter(ANNA) || is_for_all, "members may: {case:?}");
         }
+    }
+
+    #[test]
+    fn players_are_hidden_where_regions_say_so_and_the_flag_is_on() {
+        let flags = [
+            ("town", "hide-players", "true"),
+            ("house", "hide-players", "false"),
+        ];
+        let mut world = world(0, &flags);
+        let acting = Acting::player(BEN, &Nobody);
+        let hidden = |world: &World, is_held_up: bool| {
+            [2, 6, 20].map(|x| hides(&at(world, x), &acting, || is_held_up))
+        };
+        // Switched off unless an admin wants it.
+        assert_eq!(hidden(&world, true), [false; 3]);
+        world.settings = Arc::new(Settings {
+            extra_flags: ExtraFlags {
+                switched_off: SwitchedOff::new([]),
+                ..ExtraFlags::default()
+            },
+            ..Settings::default()
+        });
+        assert_eq!(hidden(&world, true), [true, false, false]);
+        assert_eq!(hidden(&world, false), [false; 3]);
     }
 
     #[test]

@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use soulguard_core::flag::{
     CHAT_PREFIX, CHAT_SUFFIX, DENY_ITEM_DROPS, DENY_ITEM_PICKUP, DISABLE_COMPLETELY, DISABLE_THROW,
-    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GLIDE, GODMODE, INVENTORY_CRAFT, INVINCIBLE,
-    ITEM_DURABILITY, JOIN_LOCATION, KEEP_EXP, KEEP_INVENTORY, LIGHTNING_DAMAGE,
+    EXP_DROPS, FALL_DAMAGE, Flag, FlagSet, GLIDE, GODMODE, HIDE_PLAYERS, INVENTORY_CRAFT,
+    INVINCIBLE, ITEM_DURABILITY, JOIN_LOCATION, KEEP_EXP, KEEP_INVENTORY, LIGHTNING_DAMAGE,
     NATURAL_HEALTH_REGEN, NATURAL_HUNGER_DRAIN, PERMIT_WORKBENCHES, RECEIVE_CHAT, RESPAWN_LOCATION,
     SEND_CHAT, SPAWN,
 };
@@ -179,6 +179,7 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
             Topic::Respawn => has(SPAWN) || has(RESPAWN_LOCATION),
             Topic::Appear => has(JOIN_LOCATION),
             Topic::Glide => has(GLIDE),
+            Topic::Hide => has(HIDE_PLAYERS),
             Topic::Regenerate => {
                 has(NATURAL_HEALTH_REGEN) || any(|set| set.default.disable_health_regain)
             }
@@ -388,6 +389,7 @@ mod tests {
         assert_eq!(wanted_with("chambered-enderpearl", "deny"), follows);
         // Switched off by default.
         assert_eq!(wanted_with("console-command-repeat", "5 say a"), "");
+        assert_eq!(wanted_with("hide-players", "true"), "");
     }
 
     #[test]
