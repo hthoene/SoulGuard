@@ -115,6 +115,14 @@ pub enum Effect {
     Clear(Vec<Message>),
     /// Puts equal items of this player together, as [`join`] does.
     Stack(u128),
+    /// Points a player's compass to where another one is now, or to the spawn of the world they
+    /// are in. It stays there until they die or change the world.
+    Point {
+        /// Whose compass.
+        who: u128,
+        /// To whom, or to the spawn.
+        to: Option<u128>,
+    },
     /// Explains what would happen, with [`explain`].
     Why(Question),
 }

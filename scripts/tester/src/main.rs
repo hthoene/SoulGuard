@@ -422,6 +422,10 @@ impl Player {
                 let BlockPos { x, y, z } = one.pos;
                 say(&format!("block {x} {y} {z} {}", one.state));
             }
+            Ok(From::SetDefaultSpawnPosition(to)) => {
+                let BlockPos { x, y, z } = to.pos.pos;
+                say(&format!("compass {} {x} {y} {z}", to.pos.dimension));
+            }
             Ok(From::BlockChangedAck(_)) => say("done"),
             Ok(From::AwardStats(_)) => say("settled"),
             Ok(From::ContainerSetSlot(new)) => self.given = new.item,

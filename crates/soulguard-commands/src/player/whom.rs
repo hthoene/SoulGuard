@@ -37,7 +37,8 @@ impl Kind<SoulGuard> for Whom {
             keep(&mut players, caller, |at| at.world == world);
             "player.nobody-there"
         } else if let Some(name) = text.strip_prefix('@') {
-            players.retain(|player| player.name == name);
+            let name = name.to_lowercase();
+            players.retain(|player| player.name.to_lowercase() == name);
             "player.no-such-name"
         } else {
             let text = text.to_lowercase();
@@ -51,14 +52,7 @@ impl Kind<SoulGuard> for Whom {
     }
 
     fn suggest(&self, caller: Sender<'_>, offers: &mut Offers<'_>) {
-        let is_exact = offers.typed.starts_with('@');
-        for player in caller.players() {
-            if is_exact {
-                offers.add(&format!("@{}", player.name));
-            } else {
-                offers.add(&player.name);
-            }
-        }
+        suggest_names(caller, offers);
         offers.add("*");
         offers.add(HERE);
         for world in caller.own().view.worlds() {
@@ -68,6 +62,41 @@ impl Kind<SoulGuard> for Whom {
 
     fn explain(&self) -> Message {
         Message::new("player.whom")
+    }
+}
+
+/// A single player in the game, named like [`Whom`].
+#[derive(Clone, Copy, Debug)]
+pub struct One;
+
+impl Kind<SoulGuard> for One {
+    type Value = OnlinePlayer;
+
+    fn parse(&self, text: &str, caller: Sender<'_>) -> Result<Self::Value, Fault> {
+        let mut players = Whom.parse(text, caller)?;
+        match players.pop() {
+            Some(player) if players.is_empty() => Ok(player),
+            _ => Err(Fault::all(text, Message::new("player.several"))),
+        }
+    }
+
+    fn suggest(&self, caller: Sender<'_>, offers: &mut Offers<'_>) {
+        suggest_names(caller, offers);
+    }
+
+    fn explain(&self) -> Message {
+        Message::new("player.who")
+    }
+}
+
+fn suggest_names(caller: Sender<'_>, offers: &mut Offers<'_>) {
+    let is_exact = offers.typed.starts_with('@');
+    for player in caller.players() {
+        if is_exact {
+            offers.add(&format!("@{}", player.name));
+        } else {
+            offers.add(&player.name);
+        }
     }
 }
 

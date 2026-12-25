@@ -37,6 +37,7 @@ class Trial:
         self.gods()
         self.healing()
         self.stack()
+        self.compass()
         self.fire()
         self.about_the_server()
         self.slaying()
@@ -144,7 +145,7 @@ class Trial:
         self.types(self.anna, "/soulguard ungod @KimB -s", r"They can be hurt again: KimB\.")
         self.reads(self.other, "is told nothing", start)
         self.check(self.hurt("KimB") > 0 and self.hurt("KimA") == 0, "one of them can be hurt again")
-        self.types(self.anna, "/god @kima", r"Nobody here has exactly this name.*", ".*", "Usage: .*")
+        self.types(self.anna, "/god @kim", r"Nobody here has exactly this name\.", ".*", "Usage: .*")
         self.says("god", r"Name a player\.")
         self.kim.leave()
         self.server.wait_for("KimA lost connection", 10)
@@ -190,6 +191,41 @@ class Trial:
         head = self.server.ask("execute if items entity Anna armor.head dirt[count=5]", r"Test (passed|failed)")
         self.check("passed" in head, "what is worn stays")
         self.types(self.anna, "/stack", r"There is nothing to put together\.")
+
+    def compass(self):
+        """Where the game shows it: each target is a packet to this player alone."""
+        def points(player, line, answer, *places):
+            start, others = len(player.heard), len(self.kim.heard)
+            self.types(player, line, answer)
+            found = [text[8:] for text in player.heard[start:] if text.startswith("compass ")]
+            self.check(found == list(places), f"{player.name}: {line} points to {found}")
+            if player is not self.kim:
+                told = [text for text in self.kim.heard[others:] if text.startswith("compass ")]
+                self.check(not told, "and nobody else's compass moves")
+
+        self.server.ask("setworldspawn 3 -60 7", "spawn point")
+        self.other.go(200.5, Y, -300.5)
+        # The server tells where somebody is as of the last tick.
+        time.sleep(0.5)
+        spawn = "minecraft:overworld 3 -60 7"
+        there = r"Your compass points to where KimB is now\."
+        points(self.anna, "/locate kimb", there, "minecraft:overworld 200 -60 -301")
+        points(self.anna, "/locate", r"Your compass points to the spawn\.", spawn)
+        self.types(self.anna, "/locate kim", r"Several players fit\..*", ".*", "Usage: .*")
+        points(self.anna, "/soulguard locate @KIMB", there, "minecraft:overworld 200 -60 -301")
+        start = len(self.anna.heard)
+        self.other.go(X, Y, Z + 6)
+        self.check(not any(text.startswith("compass ") for text in self.anna.heard[start:]), "it does not follow KimB")
+        self.server.ask(f"execute in the_nether run tp Anna {X} 100 {Z}", "Teleported")
+        self.anna.wait_for("compass", start)
+        self.check(self.anna.wait_for("compass", start) == spawn, "in another world it points to the spawn again")
+        self.types(self.anna, "/locate", r"Your compass points to the spawn\.")
+        last = [text for text in self.anna.heard if text.startswith("compass ")][-1]
+        self.check(last.startswith("compass minecraft:the_nether "), f"in the Nether /locate means the spawn there: {last}")
+        self.anna.go(X, Y, Z)
+        self.server.ask(f"execute in overworld run tp Anna {X} {Y} {Z}", "Teleported")
+        self.types(self.kim, "/locate Anna", r"command\.unknown\.command", ".*")
+        self.says("locate Anna", "Only players|player")
 
     def fire(self):
         def burn(seconds):

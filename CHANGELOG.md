@@ -15,6 +15,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.
 - `strict.copper-golems` keeps copper golems from outside away from chests inside, `strict.spreading` also holds for melons and pumpkins, and the new `strict.dragon-eggs` keeps dragon eggs from jumping over a border.
 - Items whose data say what a dispenser does with them (`dispense_behavior`) are asked about like any other.
+- **`/locate [player]`** points your compass to where a player is at that moment, and without a name back to the spawn, until you die or change the world. Permission: `soulguard.locate`. The game's own command stays reachable as `/minecraft:locate`.
+- `@name` in `/god`, `/ungod`, `/heal` and `/slay` no longer minds upper and lower case, as in WorldGuard.
 - Members put out their own fire in a cauldron of their region.
 - **Tags of data packs follow `/reload`,** in lists of flags and in blacklists, without `/soulguard reload` or a restart. The console names a tag that is gone once.
 - Fire charges from a dispenser outside no longer hit what is inside.

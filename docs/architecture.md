@@ -685,7 +685,8 @@ plugins/soulguard/
 | Placing a cushion | ENTITY_PLACE |
 | Hitting a cushion | HANGING_BREAK, after ENTITY_DAMAGE, which is asked first |
 | Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names the being |
-| The compass of one player; playing out an event | missing; small or rare |
+| The compass of one player | there (`set_compass_target`, `soulshale.players` 1.31), after beta.39 |
+| Playing out an event | missing; rare |
 | Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
 | Resting handlers and asking for listeners in the SDK | there (`Subscription::set_armed`, `has_handlers`) |
 
@@ -742,6 +743,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Several worlds | one call at a time for all worlds. The alternative, one instance per world, would need the regions several times and players between instances; no |
 | Falling blocks through a portal | as native, since the interface has the `uid` of a world |
 | Host keys | work: PLAYER_LOGIN names the address (N3) |
+| The compass of one player | missing, up to `814bd40e` as well. A build with the SDK that has it loads only on a layer with `soulshale.players` 1.31, and `/locate` works there without a change here; if that layer withholds the call from the sandbox, `/locate` says so |
 | The End's exit portal | not heard yet: the server tells only plugins that asked for events 1.77 themselves, and for a WASM plugin the layer asks. Until then `mobs.block-enderdragon-portal-creation` does nothing in this build |
 | Tables of functions | not there; that is why 7.2 avoids them |
 | Reading 50,000 regions | 2 seconds of the 10 that `load` may take. A file of 16 MB with owners, members and two flags each needs 58 MiB, 94 MiB after reading it again; 128 MiB are requested. For more regions an admin raises `memory` below `[limits.soulguard]` in `permissions.toml` **[measured, trial build]** |
@@ -977,7 +979,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L6** The End's exit portal and the dragon's blocks (done) | nothing any more; the portal needs the version after beta.39 |
 | **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | nothing any more, works on beta.39 |
 | **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done; L8j waits for Soulshale |
-| **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
+| **L9** `/locate`, `/stoplag`, `vine-like-rope-ladders`, `allow-portal-anywhere` (done) | nothing any more; `/locate` needs the version after beta.39 |
 
 ### 10.6 Dependencies
 
