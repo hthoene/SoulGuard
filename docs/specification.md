@@ -641,6 +641,10 @@ Switches the own bypass until logout, in all worlds at once; without a word it c
 
 Without `-w` the player's world, from the console all worlds [RN 5.9]. Both work in the background. `load` first asks for `/rg load -f` if changes are not yet saved (difference, section 20).
 
+> **`/rg takeback [folder] [-w]`** · `soulguard.region.takeback` · rare · any
+
+Brings back regions that were put aside because another world came under the same name (16.1): those put aside last, or those in the named folder of `other-worlds`. The present ones are put aside in exchange. Our own addition.
+
 > **`/rg migrateheights [-w]`** · `soulguard.region.migrateheights` · rare · world
 
 Regions from height 0 or lower up to 255 or higher (the borders before Minecraft 1.18) are stretched to the full height of the world. In the background, after the regions were saved and the file was copied to the backups; if that fails, nothing changes.
@@ -968,6 +972,7 @@ With `build-permission-nodes.enable`, everything needs a permission, independent
 - Changes are saved in the background shortly after they happen (after 10 seconds at the latest **[A]**), on `/rg save` and on stopping. Several changes are one write.
 - **Written safely:** first a new file next to it, then swapped. A crash leaves the old or the new file, never half of one. The five last versions stay as backups, at most one per hour.
 - A file that cannot be read stays untouched (2.7).
+- **Regions belong to the identity of a world** (its UUID), which `identity.txt` holds, not to its name. If a world with another identity is loaded under the name, `regions.yml`, `regions.conflict.yml` and the backups go to `other-worlds/<time>-<uuid>/`, and those of this identity come back if there are any. The settings of the world and its blacklist stay with the name. Nothing is deleted. Without `identity.txt`, or with a damaged one, the regions count for the world that is there (difference, section 20).
 - What SoulGuard does not know in the file (flags, keys) is kept and written back. If the group of a flag is unknown, `deny` holds for everybody and any other value for nobody.
 - If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20). `/rg load -f` then takes the edited file over.
 
@@ -1091,6 +1096,7 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Settings in TOML** instead of YAML, with the same sections and keys. The import converts. | All our plugins share one way to read settings; TOML names the wrong line. Regions and blacklist keep their format, because people have much data in them. |
 | **No MySQL**, neither for regions nor for the log of the blacklist; no `/rg migratedb`. | The original itself advises against it because of major issues and will remove it; loss of data. |
 | **A damaged region file is never written over**, five backups, an edit from outside is noticed. The original's file header warns that a mistake resets the contents. | Loss of data. |
+| **A new world under an old name begins without regions**, and the old world gets its own back (16.1). In the original regions go by the name of the world. | Regions of a deleted world would forbid or permit things in a new one; giving them away for good would be loss of data. |
 | **`/rg load` asks first** if changes are not yet saved. | Loss of data. |
 | **The earlier game mode is stored on disk.** | A crash would leave players in creative mode and thus lead to duplicated items. |
 | **Handlers only run while something needs them.** Setting `high-frequency-flags` and similar switches keep their meaning, but cost nothing when no region uses the flags. | Speed. |
@@ -1247,6 +1253,7 @@ The original was tried on a test server; section 21 has the results.
 | `/rg teleport` | `tp` | `soulguard.region.teleport.<region>`, `…teleportcenter.<region>` | common | player | 1 |
 | `/rg bypass` | `toggle-bypass` | `soulguard.region.toggle-bypass` | common | player | 1 |
 | `/rg load`, `/rg save` | `reload`; `write` | `soulguard.region.load`, `soulguard.region.save` | common | any | 1 |
+| `/rg takeback` | | `soulguard.region.takeback` | rare | any | 1 |
 | `/rg migrateheights` | | `soulguard.region.migrateheights` | rare | world | 1 |
 | `/rg migrateuuid` | | `soulguard.region.migrateuuid` | rare | any | 1 |
 | `/rg migratedb` | | *gone* | rare | | never |
