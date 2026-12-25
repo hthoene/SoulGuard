@@ -812,6 +812,57 @@ fn regions_stay_with_the_name_unless_a_world_starts_empty() {
 }
 
 #[test]
+fn regions_go_and_come_back_with_a_world_that_was_deleted_on_purpose() {
+    let place = Home::new("regions-of-a-deleted-world");
+    let part = |gone, next| part(&place.0, gone, next, UNIX_EPOCH).unwrap();
+    place.put("first");
+    place.keep(1);
+    let gone = part(1, None).aside;
+    assert!(gone.is_some() && place.has().is_empty());
+    // Told once more after a crash.
+    assert_eq!(part(1, None), Settled::default());
+    // A new world of the name begins empty, and the old one gets its own again.
+    assert_eq!(place.keep(2), Settled::default());
+    place.put("second");
+    assert_eq!(place.keep(2), Settled::default());
+    // The next one was there before the news were: it has kept them already.
+    assert!(place.keep(3).is_kept);
+    let settled = part(2, Some(1));
+    assert_eq!((settled.back, place.has()), (gone, "first".to_owned()));
+    assert_eq!(place.keep(1), Settled::default());
+    assert_eq!(part(2, Some(1)), Settled::default());
+    assert_eq!(place.has(), "first");
+
+    // Where a new world starts empty, that has happened before the news.
+    let aside = place.settle(2);
+    assert!(aside.aside.is_some() && place.has() == "second");
+    assert_eq!(part(1, Some(2)), Settled::default());
+    // Restored under another name.
+    let other = Home::new("regions-of-another-name");
+    assert!(bring(&place.0, &other.0, 1).unwrap());
+    assert!(!bring(&place.0, &other.0, 1).unwrap());
+    other.keep(1);
+    assert_eq!(
+        (other.has(), place.has()),
+        ("first".to_owned(), "second".to_owned())
+    );
+
+    // A copy gets the same ones, and keeps its own if it has some.
+    let twin = Home::new("regions-of-a-copy");
+    twin.keep(9);
+    assert!(copy(&other.0, &twin.0, Some(1)).unwrap());
+    assert!(!copy(&place.0, &twin.0, None).unwrap());
+    let third = Home::new("regions-of-a-later-copy");
+    other.settle(4);
+    assert!(!copy(&other.0, &third.0, Some(7)).unwrap());
+    assert!(copy(&other.0, &third.0, Some(1)).unwrap() && third.has() == "first");
+    assert_eq!(
+        (twin.keep(9), twin.has()),
+        (Settled::default(), "first".to_owned())
+    );
+}
+
+#[test]
 fn regions_put_aside_come_back_for_whoever_asks() {
     let place = Home::new("regions-taken-back");
     place.put("moved");

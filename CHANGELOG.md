@@ -6,6 +6,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 - **A new world under an old name can begin without regions.** With `regions.new-world-starts-empty = true`, for all worlds or for one, another world that is loaded under a known name no longer has the regions of the old one, such as after deleting a world and making it anew. They are put aside in `worlds/<world>/other-worlds/` and are back once the old world is. Nothing is deleted. By default regions stay with the name of the world, as before; the console says once that it is another world.
 - **`/rg takeback`** brings back regions that were put aside, such as when it was the same world after all. It needs the permission `soulguard.region.takeback`.
+- **Regions follow what [SoulWorlds](https://github.com/hthoene/SoulWorlds) does with a world.** A copy gets copies of the regions. A world that is deleted takes its regions with it, whatever `regions.new-world-starts-empty` says, and has them again once it is restored, also under another name.
 - Nothing has to be converted.
 
 For authors of plugins. What other plugins use already stays as it is.
