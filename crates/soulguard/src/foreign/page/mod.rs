@@ -214,10 +214,11 @@ impl<G: Ground> Regions<G> {
             .unwrap_or_default()
     }
 
-    /// Whether somebody may change regions at all; the player, or `None` for the console.
+    /// Whether somebody may change regions at all; the player, or `None` for who needs no
+    /// permission here: the console, and an agent, whose rights the plugin that lets it in has checked.
     fn changer(&self, who: &Asker) -> Result<Option<u128>, Refused> {
         match (&who.person.kind, who.person.player) {
-            (Asks::Console, _) => Ok(None),
+            (Asks::Console | Asks::Agent, _) => Ok(None),
             (Asks::Player, Some(player)) if self.ground.is_online(player.to_u128()) => {
                 Ok(Some(player.to_u128()))
             }
@@ -227,7 +228,8 @@ impl<G: Ground> Regions<G> {
                 Err(Refused::new(Reason::Offline, text))
             }
             _ => {
-                let text = "regions are changed by players in the game and by the console";
+                let text =
+                    "regions are changed by players in the game, by agents and by the console";
                 Err(Refused::new(Reason::NotAllowed, text))
             }
         }

@@ -240,12 +240,14 @@ fn whoever_changes_regions_needs_the_permissions_of_the_commands() {
         rank("3", "r1", &console),
         Ok(Outcome::Done { .. })
     ));
-    let agent = reader(&pages, Who::new(Asks::Agent));
-    let refused = refusal(rank("4", "r2", &agent));
+    let guest = reader(&pages, Who::new(Asks::Guest));
+    let refused = refusal(rank("4", "r2", &guest));
     assert_eq!(refused.reason, Reason::NotAllowed);
     let gone = Who::player(Uuid::from_u128(5), "Ann");
     let refused = refusal(rank("5", "r2", &reader(&pages, gone)));
     assert_eq!(refused.reason, Reason::Offline);
+    let agent = reader(&pages, Who::new(Asks::Agent));
+    assert!(matches!(rank("6", "r2", &agent), Ok(Outcome::Done { .. })));
 }
 
 #[test]
@@ -331,7 +333,7 @@ fn costs() {
     let list = |search: &str, sort: &str| {
         let mut list = List::new(REGIONS_PAGE);
         list.search = Some(search.to_owned());
-        list.sort = Some(Sort::by(sort));
+        list.sort = vec![Sort::by(sort)];
         list
     };
     for (what, search, sort) in [

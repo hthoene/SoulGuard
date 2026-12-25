@@ -3,7 +3,7 @@
 use soulguard_commands::value::offered;
 use soulguard_core::flag::{self, Default, Entries, Flag, FlagSet, Group, Kind, MAX_ENTRIES, Note};
 use soulguard_core::region::MAX_PEOPLE;
-use soulkit_api::panel::{Block, Choice, Mark, Noun, Shape};
+use soulkit_api::panel::{Block, Choice, LEGACY, Mark, Noun, Shape};
 use soulkit_server::sdk::calls::Data;
 
 /// Every panel takes so many blocks of a page.
@@ -158,7 +158,7 @@ fn shape(kind: Kind) -> Shape {
         Kind::Whole => Shape::whole(i32::MIN.into(), i32::MAX.into()),
         Kind::Count => Shape::whole(0, i32::MAX.into()),
         Kind::Decimal => Shape::new("decimal"),
-        Kind::Text => Shape::text(0, None),
+        Kind::Text => Shape::text(0, None).markup(LEGACY),
         Kind::Time | Kind::Level | Kind::Permission | Kind::Place => Shape::checked(),
         Kind::List(entries) => {
             let of = match entries {
