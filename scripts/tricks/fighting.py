@@ -286,11 +286,16 @@ def wind_at_doors(t):
     lever = ["setblock ~ ~ ~ lever[face=floor]"]
     is_on = ["if block ~ ~ ~ lever[powered=true]"]
 
-    def moves(what, may, act, **flags):
+    def moves(what, may, act, lies=("a lever", is_on, lever), **flags):
         t.flag(**flags)
         named = ", ".join(f"{flag} {value}" for flag, value in flags.items())
-        t.both(f"{what} at a lever {named}".rstrip(), is_on, lever, act, inside=may)
+        name, then, before = lies
+        t.both(f"{what} at {name} {named}".rstrip(), then, before, act, inside=may)
         t.flag(**dict.fromkeys(flags))
+
+    def puts_out(what, may, act, **flags):
+        candle = ["if block ~ ~ ~ candle[lit=false]"], ["setblock ~ ~ ~ candle[lit=true]"]
+        moves(what, may, act, ("a candle", *candle), **flags)
 
     def burst(name=None, x=-1):
         kind = "wind_charge" if name else "breeze_wind_charge"
@@ -306,6 +311,11 @@ def wind_at_doors(t):
     moves("a breeze", not is_strict, burst())
     moves("a breeze", False, burst(), breeze_charge_explosion="deny")
     moves("a breeze", False, burst(), use="deny")
+    puts_out("Anna's wind", True, burst("Anna"), use="deny")
+    puts_out("Ben's wind", False, burst("Ben"), use="allow")
+    puts_out("Ben's wind", True, burst("Ben"), wind_charge_burst="allow", interact="deny")
+    puts_out("a breeze", not is_strict, burst(), use="deny")
+    puts_out("a breeze", False, burst(), breeze_charge_explosion="deny")
 
     def smash(stage):
         id = stage.summon("cow", -2, 0, 0, STILL + ",Health:1f")

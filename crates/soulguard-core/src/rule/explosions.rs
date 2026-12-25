@@ -12,6 +12,8 @@ use crate::settings::Settings;
 const BREAKS: Question = Question::build(&[BLOCK_BREAK]);
 /// Wind breaks nothing, it opens doors. This is asked with `strict.explosions`.
 const OPERATES: Question = Question::build(&[INTERACT, USE]);
+/// The same for candles: whoever builds may put them out.
+const PUTS_OUT: Question = Question::build(&[]);
 
 /// What kinds of explosions ask: where the flag refuses at the centre or at one of the blocks, all
 /// blocks stay. The second rule is about hurting beings.
@@ -47,19 +49,22 @@ static TNTS_STRICTLY: [Rule; 2] = [
 
 const BLOWS: Question = Question::flags(&[BREEZE_CHARGE_EXPLOSION]);
 static BREEZES: [Rule; 2] = [
-    Rule::new(&[Question::flags(&[BREEZE_CHARGE_EXPLOSION, INTERACT, USE])]),
+    Rule::new(&[Question::flags(&[BREEZE_CHARGE_EXPLOSION, INTERACT, USE])]).at_candles(&[BLOWS]),
     Rule::new(&[BLOWS]),
 ];
-static BREEZES_STRICTLY: Rule = Rule::with_source(&[BLOWS, OPERATES], &[BLOWS]);
+static BREEZES_STRICTLY: Rule =
+    Rule::with_source(&[BLOWS, OPERATES], &[BLOWS]).at_candles(&[BLOWS, PUTS_OUT]);
 
 const BURSTS: Question = Question::build(&[WIND_CHARGE_BURST]);
 /// One of these flags is enough for strangers, and one keeps the doors shut for everybody.
 const MOVES: Question = Question::build(&[INTERACT, USE, WIND_CHARGE_BURST]);
-static WIND: Rule = Rule::new(&[MOVES]);
-static WIND_STRICTLY: Rule = Rule::with_source(&[MOVES], &[BURSTS]).stopping();
+static WIND: Rule = Rule::new(&[MOVES]).at_candles(&[BURSTS]);
+static WIND_STRICTLY: Rule = Rule::with_source(&[MOVES], &[BURSTS])
+    .stopping()
+    .at_candles(&[BURSTS]);
 /// As in the original, the gust of a mace is an explosion like others, whoever is behind it.
 static GUSTS: Rule = Rule::new(&[Question::flags(&[BLOCK_BREAK, OTHER_EXPLOSION])]);
-static GUSTS_STRICTLY: Rule = Rule::new(&[OPERATES]);
+static GUSTS_STRICTLY: Rule = Rule::new(&[OPERATES]).at_candles(&[PUTS_OUT]);
 
 /// What an explosion asks for the blocks around it.
 pub(super) const fn explode(blast: Blast, settings: &Settings) -> &'static Rule {

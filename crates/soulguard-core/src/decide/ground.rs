@@ -92,6 +92,11 @@ impl<'a> Protection<'a> {
     ) -> Result<(), Why> {
         match rule.lists {
             Lists::Nothing => here.decide(rule.questions, acting, note),
+            Lists::Candles(questions) => {
+                let is_candle = matches!(case.what, What::Block(_));
+                let questions = if is_candle { questions } else { rule.questions };
+                here.decide(questions, acting, note)
+            }
             Lists::Beings(lists) => {
                 here.decide(rule.questions, acting, note)?;
                 self.no_being(lists, here, case.what, note)

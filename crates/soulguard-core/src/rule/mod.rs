@@ -63,6 +63,8 @@ pub(crate) enum Lists {
     Nothing,
     /// Each refuses the beings it names, whoever is behind them.
     Beings(&'static [Flag]),
+    /// None, but candles that wind blows out have questions of their own.
+    Candles(&'static [Question]),
     /// They decide about the blocks they name before any question, only for players.
     Blocks {
         /// Permits them.
@@ -73,7 +75,7 @@ pub(crate) enum Lists {
 }
 
 /// One deny among its flags refuses. Otherwise one allow permits.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Question {
     /// Its flags.
     pub flags: &'static [Flag],
@@ -326,6 +328,12 @@ impl Rule {
     /// Where the source refuses, it neither hurts nor pushes anybody.
     const fn stopping(mut self) -> Self {
         self.stops = true;
+        self
+    }
+
+    /// The same, but asks this at candles; none of it needs a flag the others do without.
+    const fn at_candles(mut self, questions: &'static [Question]) -> Self {
+        self.lists = Lists::Candles(questions);
         self
     }
 
