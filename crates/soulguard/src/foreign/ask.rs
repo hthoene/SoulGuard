@@ -57,7 +57,7 @@ pub fn flags_at(world: &World, identity: &dyn Identity, asked: &Flags) -> Result
     })
 }
 
-fn find(name: &str) -> Result<Flag, Refused> {
+pub fn find(name: &str) -> Result<Flag, Refused> {
     let flag = Flag::find(name).or_else(|| Flag::renamed(name));
     flag.ok_or_else(|| Refused::not_found(&format!("flag {name}")))
 }

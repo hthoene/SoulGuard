@@ -1,6 +1,7 @@
 //! What other plugins can do with `SoulGuard`: the functions that `soulguard-api` describes, which
 //! rest until one of them is called, and flags of their own.
 
+mod agents;
 mod ask;
 mod change;
 mod flags;
@@ -80,6 +81,7 @@ pub fn register(
             saved::are_saved(now, plugin.worlds.written(&world.name), &asked.regions)
         })
         .register()?;
+    agents::register(load, &gate)?;
     flags::listen(load, worlds, &gate)
 }
 
