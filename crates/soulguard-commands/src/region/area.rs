@@ -103,7 +103,7 @@ pub fn overlaps(regions: &RegionSet, id: &RegionId) -> Option<Message> {
     }
     let count = others.len();
     others.sort_unstable();
-    let named = others.iter().map(|id| look::name(id.as_str()));
+    let named = others.iter().map(|id| id.as_str());
     let line = Message::new("region.area.overlaps")
         .arg(count)
         .arg(look::first(named, NAMED));

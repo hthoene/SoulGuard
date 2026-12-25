@@ -53,7 +53,7 @@ class Trial:
         known = self.config.parent / "known-flags.txt"
         known.write_text(known.read_text().replace("godmode\n", ""))
         self.server = self.new_server(self.wasm, again=True, trial="-extra")
-        begun = [line for line in self.server.lines if "did not know before" in line]
+        begun = [line for line in self.server.lines if "obeys these flags" in line]
         is_named = len(begun) == 1 and "worlds/world/regions.yml" in begun[0] and "from now on: godmode." in begun[0]
         self.check(is_named, f"a flag that begins to work is named once: {begun}")
         self.check("godmode\n" in known.read_text(), "and is known from then on")
@@ -408,7 +408,7 @@ class Ways(Trial):
             self.out()
             self.out(LOST + 5.5)
 
-        done = self.says(twice, "leads to the world gone")
+        done = self.says(twice, "there is no world gone")
         self.check(done == [1] and self.arrives(LOST + 5.5), f"a world that is gone is named once: {done}")
 
     def sounds(self):

@@ -7,7 +7,7 @@ use soulkit::command::kind::Choice;
 use soulkit::command::{Optional, Outcome, Sender, Switch};
 use soulkit::message::Message;
 
-use crate::{Answer, Call, Command, Effect, SoulGuard, look};
+use crate::{Answer, Call, Command, Effect, SoulGuard};
 
 const NODE: &str = "soulguard.halt-activity";
 
@@ -74,7 +74,7 @@ fn ask(is_silent: bool) -> Vec<Message> {
         "/soulguard stoplag confirm"
     };
     vec![
-        look::warning(Message::new("admin.stoplag.ask")),
+        Message::new("admin.stoplag.ask"),
         Message::new("admin.stoplag.agree").arg(line),
     ]
 }

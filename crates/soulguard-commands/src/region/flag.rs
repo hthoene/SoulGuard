@@ -279,7 +279,19 @@ fn advice(world: &Around, id: &RegionId, flag: Flag, value: &Value, group: Group
                 .arg(format!("/{without}"))
         }));
     }
-    lines.into_iter().map(look::warning).collect()
+    let is_hint = |line: &Message| {
+        ["region.flag.build", "region.flag.global-group"]
+            .iter()
+            .any(|&key| *line == Message::new(key))
+    };
+    let shown = lines.into_iter().map(|line| {
+        if is_hint(&line) {
+            look::hint(line)
+        } else {
+            look::warning(line)
+        }
+    });
+    shown.collect()
 }
 
 /// How many chunks stay loaded now, and which regions are too much.

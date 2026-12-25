@@ -814,7 +814,7 @@ def test_build(wasm):
             sys.exit(f"{build}: not so: {what}")
         report("ok ", build, what)
 
-    version = rf"SoulGuard {re.escape(VERSION)} \({build}\) on Soulshale \S+ for Minecraft \d"
+    version = rf"Version {re.escape(VERSION)}, {build} build, on Soulshale \S+ for Minecraft \d"
     ask("soulguard version", version)
     config = next((server.folder / "plugins").rglob("config.toml"))
     settings = config.read_text()
@@ -846,7 +846,7 @@ def test_build(wasm):
     check([backup.read_text() for backup in backups] == [regions(3)], "the file from before is a backup")
     edited = text.replace("    p2:", "    p3: {type: global}\n    p2:")
     town.write_text(edited)
-    ask("rg save -w world", r"world: the file was changed by somebody else")
+    ask("rg save -w world", r"world: the file was Somebody else has changed the file")
     check(town.read_text() == edited, "the edit by hand is still there")
     check((town.parent / "regions.conflict.yml").read_text() == text, "the regions are beside it")
     ask("rg load -w world", r"world is loaded\. Regions: 4\.")

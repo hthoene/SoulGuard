@@ -167,12 +167,13 @@ fn flags(caller: &dyn Caller<SoulGuard>, on: &On<'_>) -> Message {
         let line = Message::new("region.flags.line")
             .arg(look::name(flag.name()))
             .arg(told.shown(on.world, number));
-        Some(look::sets(line, flag, &command))
+        Some(look::sets(look::hint(line), flag, &command))
     };
     let unread = on.region.flags.unread().iter().map(|unread| {
-        Message::new("region.flags.line")
+        let line = Message::new("region.flags.line")
             .arg(look::name(&*unread.key))
-            .arg(look::warning(Message::new("region.info.unread")))
+            .arg(look::warning(Message::new("region.info.unread")));
+        look::hint(line)
     });
     look::list(
         Flag::all().filter_map(told).chain(unread),

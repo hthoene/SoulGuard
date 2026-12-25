@@ -202,13 +202,13 @@ impl Told {
             None => look::hint(Message::new("region.value.none")),
         }];
         if let Some(group) = self.group {
-            parts.push(Message::new("region.value.for").arg(group));
+            parts.push(look::hint(Message::new("region.value.for").arg(group)));
         }
         if self.region != number
             && let Some(parent) = regions.get(self.region)
         {
-            let from = Message::new("region.value.from").arg(look::name(parent.id.as_str()));
-            parts.push(from);
+            let from = Message::new("region.value.from").arg(parent.id.as_str());
+            parts.push(look::hint(from));
         }
         Message::join(parts)
     }

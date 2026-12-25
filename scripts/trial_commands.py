@@ -55,7 +55,10 @@ class Trial:
         while True:
             told = [text[5:] for text in player.heard[start:] if text.startswith("chat ")]
             told = [text for text in told if "chat.type.admin" not in text]
-            is_right = len(told) == len(patterns) and all(map(re.fullmatch, patterns, told))
+            # An answer begins with the plugin's name, and its other lines are indented.
+            is_ours = all(text.startswith(("SoulGuard » ", "  ")) for text in told)
+            told = [text.removeprefix("SoulGuard » ").strip() for text in told]
+            is_right = is_ours and len(told) == len(patterns) and all(map(re.fullmatch, patterns, told))
             if is_right or time.monotonic() > until:
                 return self.check(is_right, f"{player.name}: {what}: {told}")
             time.sleep(0.05)
