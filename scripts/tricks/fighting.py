@@ -315,6 +315,115 @@ def rods(t):
     t.mode(t.ben, "creative")
 
 
+@case(53)
+def spears(t):
+    """It hits everything in a row, and pushes and unseats also whom it does not hurt."""
+    def jab(stage):
+        stage.stand(t.ben, -2.5, 0.5, -90, 20)
+        stage.hold(t.ben, "iron_spear")
+        # It has to be drawn back first.
+        time.sleep(1.5)
+        return len(t.ben.told("jab"))
+
+    def charge(stage, pitch=20):
+        stage.stand(t.ben, -10.5, 0.5, -90, pitch)
+        stage.hold(t.ben, "iron_spear")
+        t.ben.do("use main")
+        # It is lowered, but not for so long that it unseats nobody any more.
+        time.sleep(0.8)
+        t.ben.do("walk 0.8 0 10")
+        time.sleep(1)
+        t.ben.do("release")
+
+    def words(told):
+        t.note("each refused target is told of once", told[t.home] == 1, told[t.open] == 0, True, told[t.home] == 1 and told[t.open] == 0, str(told))
+
+    def empty():
+        """What has been killed stands there for another second and pushes what is new."""
+        for stage in t.stages:
+            stage.clear()
+        time.sleep(1.2)
+
+    unhurt = "positioned ~1 ~ ~0.5 unless entity @e[type=cow,distance=..0.3,nbt={Health:10f}]"
+    cow = f"summon cow ~1 ~ ~0.5 {{{STILL}}}"
+    for name, attack in (("jab", jab), ("charge", charge)):
+        told = {}
+
+        def act(stage):
+            told[stage] = attack(stage)
+
+        empty()
+        t.both(f"the {name} of a spear at a cow", [unhurt], [cow], act)
+        if name == "jab":
+            words(told)
+    wall = "fill ~1 ~ ~-1 ~1 ~2 ~1 stone"
+    for kind, before in (
+        ("armor_stand", ["summon armor_stand ~1 ~ ~0.5"]),
+        ("oak_boat", ["summon oak_boat ~1 ~ ~0.5"]),
+        ("minecart", ["summon minecart ~1 ~ ~0.5"]),
+        ("item_frame", [wall, "summon item_frame ~ ~ ~ {Facing:4b}"]),
+        ("painting", [wall, "summon painting ~ ~ ~ {facing:1b,variant:'minecraft:kebab'}"]),
+        ("cushion", ["summon cushion ~1 ~ ~0.5"]),
+        ("end_crystal", ["summon end_crystal ~1 ~ ~0.5"]),
+    ):
+        told = {}
+
+        def act(stage):
+            told[stage] = jab(stage)
+
+        t.both(f"the jab of a spear at {kind}", [gone(kind)], before, act, items=True)
+        words(told)
+    # One stands before the border, one behind it.
+    heavy = STILL.replace("[{", "[{id:'minecraft:knockback_resistance',base:1d},{")
+    row = [f"summon cow ~-0.45 ~ ~0.5 {{{heavy},Tags:[near]}}", cow]
+    empty()
+    for stage in t.stages:
+        stage.run(*row)
+        jab(stage)
+    hurt = [stage.is_so("unless entity @e[tag=near,distance=..9,nbt={Health:10f}]") for stage in t.stages]
+    inside, is_open = (stage.is_so(unhurt) for stage in t.stages)
+    t.note("one jab at two cows, one of them inside", inside, is_open, False, all(hurt) and is_open and not inside, f"outside: {hurt}")
+    t.mode(t.anna, "survival")
+    told = {}
+
+    def at_anna(stage):
+        t.heal(t.anna)
+        stage.stand(t.anna, 1, 0.5)
+        before = t.health(t.anna)
+        told[stage] = jab(stage)
+        return t.health(t.anna) < before
+
+    t.both("the jab of a spear at a player", None, act=at_anna)
+    words(told)
+
+    def unseats(stage):
+        def sits():
+            t.server.say("tag Anna remove sits")
+            t.server.say(f"execute as {cart} on passengers run tag @s add sits")
+            return stage.is_so("if entity @a[name=Anna,tag=sits]")
+
+        cart = stage.summon("minecart", 1.0, 0, 0.5, "Invulnerable:1b")
+        t.heal(t.anna)
+        stage.stand(t.anna, 1, 1.5)
+        t.server.ask(f"ride Anna mount {cart}", "started riding")
+        before = sits()
+        # Over the rim of the minecart.
+        charge(stage, 8)
+        return before and not sits()
+
+    # She shall live on.
+    t.server.say("effect give Anna resistance 60 4 true")
+    t.flag(pvp="allow")
+    t.both("a charge unseats a player, pvp allowed", None, act=unseats, inside=True)
+    t.flag(invincible="allow")
+    t.both("a charge unseats an invincible player", None, act=unseats)
+    t.flag(pvp=None, invincible=None)
+    t.server.say("ride Anna dismount")
+    t.server.say("effect clear Anna")
+    t.mode(t.anna, "creative")
+    t.home.stand(t.anna, -8.5, 10.5)
+
+
 @case(30)
 def channelling(t):
     t.server.say("weather thunder")

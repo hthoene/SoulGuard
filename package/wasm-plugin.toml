@@ -44,6 +44,7 @@ cancel-on-crash = [
     "LECTERN_TAKE",
     "LIGHTNING_STRIKE",
     "MOISTURE_CHANGE",
+    "PLAYER_ATTACK_ENTITY",
     "PLAYER_BUCKET",
     "PLAYER_DROP_ITEM",
     "PLAYER_FISH",

@@ -318,7 +318,7 @@ These rows were seen on the original [T], except the following, which come from 
 ### 5.1 Players against players
 
 - The attacker is the subject, the victim's place the affected place. In addition, a `pvp` value of deny at the **attacker's** place refuses, so nobody shoots out of a safe zone.
-- Counts as attack: hitting, arrows, tridents, snowballs and eggs, fireworks, harmful potions and clouds, TNT lit or an end crystal struck by a player, tamed wolves, lightning from a channelling trident, thorns, wind charges, fishing rods. Lava and fire do not: they are blocks, decided when they are placed.
+- Counts as attack: hitting, each target of a spear, arrows, tridents, snowballs and eggs, fireworks, harmful potions and clouds, TNT lit or an end crystal struck by a player, tamed wolves, lightning from a channelling trident, thorns, wind charges, fishing rods. Lava and fire do not: they are blocks, decided when they are placed.
 - Hurting oneself is always permitted.
 - If the `pvp` flag is not set, `build` decides, as for every protection flag [F]. In a region without flags that means [T]: **a member may hit everybody there, strangers too; a stranger may hit nobody, not even another stranger.** Only the attacker's membership at the victim's place counts: a stranger standing inside may hit somebody outside.
 - Before SoulGuard refuses, it asks other plugins through an event; one of them may permit the hit after all (17.3).
