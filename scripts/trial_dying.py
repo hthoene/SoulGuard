@@ -48,7 +48,7 @@ class Dying(Trial):
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(REGIONS)
         self.begin()
-        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "from now on" not in line]
         self.check(not wrong, f"all values are read: {wrong}")
         self.server.say(f"forceload add 0 0 {END} 19")
         while not self.is_so(f"if loaded {END} 0 19"):

@@ -6,7 +6,7 @@ import uuid
 
 from tricks.frame import case
 
-REFUSED = "Protected! You are not allowed to use this command here."
+REFUSED = "SoulGuard » You are not allowed to use this command here."
 
 
 @case(40)

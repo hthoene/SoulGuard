@@ -57,7 +57,7 @@ impl Deed {
             [] => look::warning(Message::new("player.nobody")),
             [only] if sender == Sender::Player(only.id) => Message::new(texts.own),
             all => {
-                let names = all.iter().map(|player| look::said(&*player.name));
+                let names = all.iter().map(|player| &*player.name);
                 Message::new(texts.done).arg(look::list(names, "player.nobody"))
             }
         }
@@ -65,7 +65,7 @@ impl Deed {
 
     /// What a player reads to whom somebody else has done it.
     pub fn told(self, by: Option<&str>) -> Message {
-        let by = by.map_or_else(|| Message::new("player.console"), look::said);
+        let by = by.map_or_else(|| Message::new("player.console"), Message::from);
         Message::new(self.texts().told).arg(by)
     }
 }

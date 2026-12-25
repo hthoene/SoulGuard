@@ -93,7 +93,7 @@ class Trial:
 
     def told(self, player, start):
         told = [text[5:] for text in player.heard[start:] if text.startswith("chat ")]
-        return [text for text in told if "chat.type.admin" not in text]
+        return [text.removeprefix("SoulGuard » ").strip() for text in told if "chat.type.admin" not in text]
 
     def types(self, line, *patterns):
         """Anna types it and reads these lines. Answers can come later. Answers what Ben reads."""
@@ -173,7 +173,7 @@ class Trial:
         for _ in range(12):
             self.summon("herd", "sheep", 8.5)
 
-        ask = ("This removes ALL .*", r"Type /soulguard stoplag confirm if you want that\.")
+        ask = ("This removes all .*", r"Type /soulguard stoplag confirm to do it\.")
         self.types("/stoplag", *ask)
         self.types("/stoplag -i", r"Everything on this server goes on as usual\.")
         self.check(len(self.left("", DOOMED)) == len(DOOMED), "nothing happens before the confirmation")

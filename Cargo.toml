@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,15 +15,15 @@ soulguard-core = { path = "crates/soulguard-core" }
 soulguard-commands = { path = "crates/soulguard-commands" }
 soulguard-api = { path = "crates/soulguard-api" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "83cdf6051821315169a80b1baf625e8250f658ce", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "83cdf6051821315169a80b1baf625e8250f658ce" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "f4838bf2de69fc8ee873f436ba35ed2072be6075", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "f4838bf2de69fc8ee873f436ba35ed2072be6075" }
 # What plugins send each other.
-soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "83cdf6051821315169a80b1baf625e8250f658ce" }
+soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "f4838bf2de69fc8ee873f436ba35ed2072be6075" }
 # Protecting places, shared with SoulPlots.
-soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "83cdf6051821315169a80b1baf625e8250f658ce" }
-soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "83cdf6051821315169a80b1baf625e8250f658ce" }
+soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "f4838bf2de69fc8ee873f436ba35ed2072be6075" }
+soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "f4838bf2de69fc8ee873f436ba35ed2072be6075" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "83cdf6051821315169a80b1baf625e8250f658ce" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "f4838bf2de69fc8ee873f436ba35ed2072be6075" }
 # The local time in log files.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Reads the profiles of players.

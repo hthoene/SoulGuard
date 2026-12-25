@@ -186,7 +186,7 @@ pub fn no_permission(id: &RegionId) -> Failure {
 fn unknown(call: &Call<'_>, world: &World, id: &RegionId) -> Failure {
     let names = world.regions.iter().map(|(_, region)| region.id.as_str());
     let what = similar::unknown(
-        Message::new("region.unknown").arg(id.as_str()),
+        Message::new("region.unknown").arg(look::faulty(id.as_str())),
         id.as_str(),
         names,
     );
@@ -241,8 +241,13 @@ pub fn region_or_here<'a>(
     let allowed = found.iter().filter(|on| on.may(call.caller(), node));
     let shown = allowed.take(SHOWN).map(|on| {
         let id = on.id().as_str();
-        let click = Click::Run(typed(call.caller(), world, &format!("{command} {id}")));
-        look::name(id).click(click)
+        let line = typed(call.caller(), world, &format!("{command} {id}"));
+        // Only what shows something runs at once.
+        look::name(id).click(if node == crate::region::SHOWS {
+            Click::Run(line)
+        } else {
+            Click::Suggest(line)
+        })
     });
     let all = look::list(shown, "region.nobody");
     Err(Message::new("region.several-here").arg(all).into())

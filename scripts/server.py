@@ -427,7 +427,7 @@ mobs.anti-wolf-dumbness = true
 
 def test_players(server, worlds, ask, check):
     """What strangers and members may, with breaking and placing blocks."""
-    ours = "Protected! You are not allowed to {} here."
+    ours = "SoulGuard » You are not allowed to {} here."
     # Without regions nothing is asked.
     for world in ("world", "world_nether"):
         (worlds / world / "regions.yml").write_text("regions: {}\n")
@@ -497,7 +497,7 @@ def test_players(server, worlds, ask, check):
     ben.do("/rg bypass off")
     ben.leave()
     ben = Player(server, "Ben")
-    said = ben.wait_for("chat Regions")
+    said = ben.wait_for("chat SoulGuard » Regions")
     check(said.startswith("do not hold you up"), "Ben is told on joining that the bypass is on again")
     try_teleports(server, ben, ask, check)
     ask("rg save -w world", r"world is saved")
@@ -548,7 +548,7 @@ def test_using(server, anna, ben, check):
         player.go(207.5, y, 206.5)
         player.do("look 0 45")
         is_down = "passed" in server.ask(f"execute if block 207 {y} 206 stone_pressure_plate[powered=true]", r"Test (passed|failed)")
-        said = [text for text in player.heard[start:] if "Protected!" in text]
+        said = [text for text in player.heard[start:] if "SoulGuard »" in text]
         check(is_down == may, f"{player.name} may {'' if may else 'not '}press a plate")
         check(not said, f"{player.name} reads nothing about it: {said}")
         player.go(x + 0.5, y, z + 0.5)
@@ -571,8 +571,8 @@ def test_using(server, anna, ben, check):
                 is_done = "screen" in player.heard[start:]
             else:
                 is_done = passes(after)
-            ours = [text for text in told if text.startswith("Protected!")]
-            wanted = [] if may else [f"Protected! You are not allowed to {what} here."]
+            ours = [text for text in told if text.startswith("SoulGuard »")]
+            wanted = [] if may else [f"SoulGuard » You are not allowed to {what} here."]
             check(is_done == may and ours == wanted, f"{player.name} may {'' if may else 'not '}{name}: {told}")
 
     click = "click main 0 0 2"
@@ -650,7 +650,7 @@ def test_tricks(server, anna, ben, check):
         told = ben.told(line)
         is_same = passes(f"if block {same}")
         no_item = passes("unless entity @e[type=item,distance=..12]")
-        wanted = [f"Protected! You are not allowed to {what} here."]
+        wanted = [f"SoulGuard » You are not allowed to {what} here."]
         check(is_same and no_item and told == wanted, f"nothing comes of it to {name}: {told}, {is_same}, {no_item}")
 
     for player in (anna, ben):
@@ -703,7 +703,7 @@ def test_tricks(server, anna, ben, check):
         server.ask(f"item replace entity Ben hotbar.0 with {item}", "Replaced")
         told = ben.told("use main")
         is_so = "passed" in server.ask(f"execute if block {place}", r"Test (passed|failed)")
-        wanted = [] if may else [f"Protected! You are not allowed to {what} here."]
+        wanted = [] if may else [f"SoulGuard » You are not allowed to {what} here."]
         check(is_so and told == wanted, f"{name}: {told}")
 
     east, west = -90, 90
@@ -765,11 +765,11 @@ def test_wand(server, ben, check):
     server.ask("item replace entity Ben hotbar.0 with leather", "Replaced")
     start = len(ben.heard)
     told = ben.told("click main 0 0 2")
-    is_right = told[:2] == ["Regions at this block: home", "You cannot build here."] and len(told) == 3
+    is_right = told[:2] == ["SoulGuard » Regions at this block: home", "  You cannot build here."] and len(told) == 3
     check(is_right and "screen" not in ben.heard[start:], f"the wand tells: {told}")
     server.ask("deop Ben", "operator")
     told = ben.told("click main 0 0 2")
-    check(len(told) == 1 and told[0].startswith("Protected!"), "nobody else has the wand")
+    check(len(told) == 1 and told[0].startswith("SoulGuard »"), "nobody else has the wand")
     server.say("setblock 205 -60 205 air")
 
 
@@ -788,14 +788,14 @@ def try_teleports(server, ben, ask, check):
 
     ask("rg flag -w world home teleport 205.5,-60,205.5,90,0", r"teleport of home is now")
     ask("rg flag -w world home spawn 201.5,-60,201.5", r"spawn of home is now")
-    goes("/rg tp home", (205.5, -60, 205.5), "You are at home now.")
+    goes("/rg tp home", (205.5, -60, 205.5), "SoulGuard » You are at home now.")
     ask("rg flag -w world home teleport-message Hi %name%", r"teleport-message of home is now")
     goes("/rg teleport home -s", (201.5, -60, 201.5), "Hi Ben")
     ask("rg define -w world_nether -b 40,40,40,60,99,60 away", r"away is a region now")
     ask("rg flag -w world_nether away teleport 50.5,90,50.5", r"teleport of away is now")
-    goes("/rg tp -w world_nether away", (50.5, 90, 50.5), "You are at away now.", "the_nether")
+    goes("/rg tp -w world_nether away", (50.5, 90, 50.5), "SoulGuard » You are at away now.", "the_nether")
     told = ben.do("/rg tp -w world home -c")
-    check("chat Only spectators can go to the middle of a region." in told, "the middle is for spectators")
+    check("chat SoulGuard » Only spectators can go to the middle of a region." in told, "the middle is for spectators")
     server.ask("gamemode spectator Ben", "game mode")
     goes("/rg tp -w world home -c", (205, 18, 205), "Hi Ben")
     ask("rg remove -w world_nether away", r"away is removed")
@@ -816,7 +816,7 @@ def test_build(wasm):
             sys.exit(f"{build}: not so: {what}")
         report("ok ", build, what)
 
-    version = rf"SoulGuard {re.escape(VERSION)} \({build}\) on Soulshale \S+ for Minecraft \d"
+    version = rf"Version {re.escape(VERSION)}, {build} build, on Soulshale \S+ for Minecraft \d"
     ask("soulguard version", version)
     config = next((server.folder / "plugins").rglob("config.toml"))
     settings = config.read_text()
@@ -839,7 +839,7 @@ def test_build(wasm):
     saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
     saw(r"worlds/world/config\.toml: strict\.jukeboxes does nothing yet")
     saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
-    saw(r"worlds/world_nether/regions\.yml: Until this is repaired")
+    saw(r"worlds/world_nether/regions\.yml: Everything regions can forbid is refused")
 
     ask("rg save -w world", r"world is saved\. Regions: 3\.")
     text = town.read_text()
@@ -848,7 +848,7 @@ def test_build(wasm):
     check([backup.read_text() for backup in backups] == [regions(3)], "the file from before is a backup")
     edited = text.replace("    p2:", "    p3: {type: global}\n    p2:")
     town.write_text(edited)
-    ask("rg save -w world", r"world: the file was changed by somebody else")
+    ask("rg save -w world", r"Somebody else has changed the file of world")
     check(town.read_text() == edited, "the edit by hand is still there")
     check((town.parent / "regions.conflict.yml").read_text() == text, "the regions are beside it")
     ask("rg load -w world", r"world is loaded\. Regions: 4\.")

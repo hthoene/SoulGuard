@@ -74,7 +74,7 @@ impl ConcurrentPlugin for SoulGuard {
         let events = Events::new()?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let running = Running::default();
-        let palette = settings.colors.palette();
+        let (palette, name) = (settings.colors.palette(), settings.messages.prefix.clone());
         let worlds = Worlds::new(
             folder,
             settings,
@@ -153,6 +153,7 @@ impl ConcurrentPlugin for SoulGuard {
             },
         );
         kit.texts().use_palette(palette);
+        kit.texts().use_name(&name);
         kit.log(&problems);
         kit.load(load)?;
         nodes::register(load, &worlds.settings())?;

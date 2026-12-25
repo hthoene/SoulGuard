@@ -43,8 +43,8 @@ mod tests {
             assert_eq!(effect(line, &anna), Some(Effect::Point { who: 1, to }), "{line}");
         }
         for (line, answer) in [
-            ("/locate kim", "Several players fit. @ and the exact name means one."),
-            ("/locate *", "Several players fit. @ and the exact name means one."),
+            ("/locate kim", "Several players fit. Type @ and the exact name."),
+            ("/locate *", "Several players fit. Type @ and the exact name."),
             ("/locate max", "Nobody here has a name that begins like this."),
         ] {
             assert_eq!(lines(line, &anna)[0], answer, "{line}");

@@ -110,7 +110,7 @@ fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
         .worlds
         .iter()
         .filter(|world| !world.before.is_empty() && !world.after.is_nothing())
-        .map(|world| look::said(&*world.name))
+        .map(|world| &*world.name)
         .collect();
     let is_refused = !input.force && !taken.is_empty();
     if is_refused && !input.only_shows {
@@ -213,7 +213,7 @@ fn settings_entry(file: &str, key: &str, what: Message) -> Message {
     Message::new("admin.import.entry")
         .arg(file)
         .arg(key)
-        .arg(what)
+        .arg(look::hint(what))
 }
 
 /// Puts the regions into force and into the files. Answers what went wrong.
@@ -242,7 +242,7 @@ fn put_regions(seen: &Seen, worlds: &[PlannedWorld]) -> Vec<Message> {
 
 /// How many regions of a world come over.
 fn about(world: &str, after: &Merged) -> Message {
-    let line = |key: &'static str| Message::new(key).arg(look::said(world));
+    let line = |key: &'static str| Message::new(key).arg(world);
     if after.is_nothing() {
         line("admin.import.no-regions")
     } else if after.same == 0 {
@@ -258,13 +258,13 @@ fn settings_line(new: &NewSettings) -> Message {
     let values = new.values.iter();
     let values: Vec<_> = values.map(|(key, value)| format!("{key} = {value}")).collect();
     Message::new("admin.import.settings")
-        .arg(look::said(new.file.as_str()))
+        .arg(new.file.as_str())
         .arg(values.join(", "))
 }
 
 fn blacklist_line(new: &NewBlacklist) -> Message {
     Message::new("admin.import.blacklist")
-        .arg(look::said(&*new.world))
+        .arg(&*new.world)
         .arg(new.sections)
 }
 
@@ -286,24 +286,20 @@ impl Loss {
 
     fn of_regions(world: &str, lost: &Lost) -> Self {
         let line = |most: usize| {
-            let names: Vec<_> = lost.regions.iter().take(most).map(RegionId::as_str).collect();
-            let mut names = names.join(", ");
-            if lost.regions.len() > most {
-                names.push_str(", …");
-            }
+            let names = lost.regions.iter().map(RegionId::as_str);
             let what = if lost.what.is_empty() {
-                lost.why.clone()
+                look::hint(lost.why.clone())
             } else {
                 Message::join([
                     Message::text(format!("{}: ", lost.what)),
-                    lost.why.clone(),
+                    look::hint(lost.why.clone()),
                 ])
             };
             Message::new("admin.import.in-regions")
                 .arg(world)
                 .arg(what)
                 .arg(lost.regions.len())
-                .arg(names)
+                .arg(look::first(names, most))
         };
         Self {
             short: line(REGIONS),
@@ -411,8 +407,8 @@ regions:
             [
                 "world: regions taken over: 2.",
                 "config.toml: regions.high-frequency-flags = true",
-                "Not taken over, or without effect here (2):",
-                "world: worth: SoulGuard does not know this flag. It stays in the file. Regions (1): town",
+                "Not taken over, or without effect here: 2",
+                "world: worth: SoulGuard does not know this flag. It stays in the file. Regions: town",
                 "WorldGuard/config.yml:3: summary-on-start: SoulGuard says one line on the console and sends no statistics.",
                 "The whole list is in import-report.txt.",
                 "Permissions begin with soulguard. now instead of worldguard., otherwise they have the same names.",
@@ -430,7 +426,7 @@ regions:
         let refused = lines("/soulguard import -w old=world", &town.console());
         assert_eq!(
             refused,
-            ["There are regions already: world. Nothing has changed. -f adds the missing ones and never replaces one."]
+            ["There are regions already: world. Nothing has changed; -f adds the missing ones and never replaces one."]
         );
         let again = lines("/soulguard import -f -w old=world", &town.console());
         assert_eq!(again[1], "world: regions taken over: 0, here already: 2.");

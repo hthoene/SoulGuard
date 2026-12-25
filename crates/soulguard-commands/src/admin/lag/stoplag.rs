@@ -5,9 +5,9 @@ use soulkit::arguments;
 use soulkit::command::args::Reader;
 use soulkit::command::kind::Choice;
 use soulkit::command::{Optional, Outcome, Sender, Switch};
-use soulkit::message::{Click, Message, Tone};
+use soulkit::message::Message;
 
-use crate::{Answer, Call, Command, Effect, SoulGuard, look};
+use crate::{Answer, Call, Command, Effect, SoulGuard};
 
 const NODE: &str = "soulguard.halt-activity";
 
@@ -42,7 +42,7 @@ fn run(given: &mut Reader<'_, SoulGuard>, call: &Call<'_>) -> Answer {
         return Ok(Outcome::Reply(ask(input.silent)));
     }
     let who = match call.sender() {
-        Sender::Player(player) => own.server.player_name(player).map(look::said),
+        Sender::Player(player) => own.server.player_name(player).map(Message::from),
         _ => None,
     };
     let who = who.unwrap_or_else(|| Message::new("player.console"));
@@ -73,13 +73,9 @@ fn ask(is_silent: bool) -> Vec<Message> {
     } else {
         "/soulguard stoplag confirm"
     };
-    let agree = Message::text(line)
-        .tone(Tone::Command)
-        .click(Click::Run(line.to_owned()))
-        .hover(Message::new("admin.stoplag.click"));
     vec![
-        look::warning(Message::new("admin.stoplag.ask")),
-        Message::new("admin.stoplag.agree").arg(agree),
+        Message::new("admin.stoplag.ask"),
+        Message::new("admin.stoplag.agree").arg(line),
     ]
 }
 
@@ -87,7 +83,7 @@ fn ask(is_silent: bool) -> Vec<Message> {
 pub fn cleared(world: &str, count: usize) -> Option<Message> {
     const FEW: usize = 10;
     let line = Message::new("admin.stoplag.removed");
-    (count > FEW).then(|| line.arg(look::said(world)).arg(count))
+    (count > FEW).then(|| line.arg(world).arg(count))
 }
 
 #[cfg(test)]
@@ -101,7 +97,7 @@ mod tests {
         let asked = lines("/stoplag", &town.anna());
         assert_eq!(
             asked[1],
-            "Type /soulguard stoplag confirm if you want that."
+            "Type /soulguard stoplag confirm to do it."
         );
         assert_eq!(effect("/stoplag -s", &town.anna()), None);
         assert_eq!(

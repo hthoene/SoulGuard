@@ -10,7 +10,7 @@ use soulkit::message::Message;
 use super::REGION;
 use super::kind::{Known, World};
 use crate::access::{self, On};
-use crate::{Command, Effect, SoulGuard, look};
+use crate::{Command, Effect, SoulGuard};
 
 /// Also what `/rg info -s` needs.
 pub const NODE: &str = "soulguard.region.select";
@@ -26,7 +26,7 @@ pub const COMMAND: Command = Command::new(&["select", "sel", "s"], NODE, |given,
     let input = Input::read(given)?;
     call.player()?;
     let on = access::region_or_here(call, input.world.as_ref(), input.id.as_ref())?;
-    let name = look::said(on.id().as_str());
+    let name = on.id().as_str();
     selecting(&on, vec![Message::new("region.select.done").arg(name)])
 })
 .within(&REGION)
@@ -37,7 +37,7 @@ pub const COMMAND: Command = Command::new(&["select", "sel", "s"], NODE, |given,
 /// Selects the region, then answers with these lines.
 pub fn selecting(on: &On<'_>, lines: Vec<Message>) -> Result<Outcome<SoulGuard>, Failure> {
     if on.region.shape == Shape::Nowhere {
-        let name = look::said(on.id().as_str());
+        let name = on.id().as_str();
         return Err(Message::new("region.select.no-place").arg(name).into());
     }
     Ok(Outcome::Own(Effect::Select {
