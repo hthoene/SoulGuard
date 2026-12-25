@@ -609,6 +609,7 @@ regions.
 | `inventory-craft` | `allow`, `deny` | `allow` | Crafting in the inventory. |
 | `chambered-enderpearl` | `allow`, `deny` | `allow` | Deny: ender pearls thrown before entering vanish on entering. |
 | `worldedit` | `allow`, `deny` | `allow` | Deny: SoulEdit and other editing tools change nothing here, for members either. |
+| `hide-players` | `true`, `false` | none | True: nobody else sees whoever is inside, not even in the list of players. |
 
 ## Settings
 

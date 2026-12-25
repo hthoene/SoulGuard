@@ -53,6 +53,8 @@ pub enum Topic {
     Appear,
     /// Gliding with elytra or without.
     Glide,
+    /// Players who join while somebody is hidden, or where they are hidden themselves.
+    Hide,
     /// Healing by itself.
     Regenerate,
     /// Getting hungry.
@@ -150,6 +152,7 @@ pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
     dying::register(handlers)?;
     respawn::register(handlers)?;
     gliding::register(handlers)?;
+    crate::hiding::register(handlers)?;
     health::register(handlers)?;
     experience::register(handlers)?;
     players::register(handlers)?;
@@ -167,7 +170,7 @@ pub fn add_all(handlers: &mut Handlers<'_>) -> Result<()> {
 }
 
 /// Where the topics register their handlers.
-type Handlers<'a> = soulkit_protect_server::Handlers<'a, SoulGuard, Need>;
+pub type Handlers<'a> = soulkit_protect_server::Handlers<'a, SoulGuard, Need>;
 
 impl SoulGuard {
     /// Runs `ask` on the place of a player.

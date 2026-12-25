@@ -398,9 +398,10 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
 | Vehicles | VEHICLE_ENTITY_COLLISION, VEHICLE_MOVE for empty ones | `strict.pushing-vehicles`; never in SoulGuard, whose minecarts may roll | G9 | placing and mounting belong to "Using", hitting to "Fighting" |
 | Portals | PORTAL_CREATE; BLOCK_IGNITE right before it for one lit by hand; ENTITY_PORTAL_ENTER | a protecting region with `nether-portal-protection`, `nether-portals`; the last one only with `extra-flags.nether-portals-also-using` | G9 | PORTAL_CREATE names the traveller, but nobody for a portal lit by hand, so whoever has just lit the fire counts; the End's exit portal is one of the kind `END` with blocks `end_portal`, asked only with `block-enderdragon-portal-creation`; ENTITY_PORTAL_ENTER comes in every tick |
-| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `disable-completely` and `chambered-enderpearl` | G10 | riders come with PLAYERS_CARRIED |
+| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `hide-players`, `disable-completely` and `chambered-enderpearl` | G10 | riders come with PLAYERS_CARRIED |
 | Effects | ENTITY_POTION_EFFECT | `give-effects`, `blocked-effects` | G10 | milk that finds no effect is not told |
 | Gliding **(own)** | ENTITY_TOGGLE, PLAYERS_MOVED | `glide` | G10 | with `force` one event per tick for whoever glides without elytra |
+| Hiding **(own)** | PLAYER_JOIN | `hide-players` | G10 | before others hear of whoever joins; everything else comes with "Movement" |
 | Appearing **(own)** | PLAYER_SPAWN_LOCATION; PLAYER_RESPAWN_LOCATION | `join-location`; `spawn`, `respawn-location` | G10 | the first comes before the player is online, so the groups come from the login |
 | Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_STEER, PLAYERS_CARRIED, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; PLAYERS_CARRIED comes after the step and cannot be refused, VEHICLE_STEER before it |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, BLOCK_EXP, ENTITY_SPAWN, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | BLOCK_EXP names the block for grindstones, broken furnaces and results a number key takes; experience from breeding, trading and blocks broken without a player: the orb is refused at ENTITY_SPAWN by its `XP_ORB_REASON`; without `reward_exp` of PLAYER_TRADE a villager would never reach the next level |
@@ -976,7 +977,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of all mounts (done) | nothing any more; needs the version after beta.39 |
 | **L6** The End's exit portal and the dragon's blocks (done) | nothing any more; the portal needs the version after beta.39 |
 | **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | nothing any more, works on beta.39 |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done; L8j waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8j except for `disable-collision`, which waits for Soulshale |
 | **L9** `/locate`; `/stoplag`, `vine-like-rope-ladders` and `allow-portal-anywhere` are there | a call for the compass of one player |
 
 ### 10.6 Dependencies

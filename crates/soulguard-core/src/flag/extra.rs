@@ -112,6 +112,8 @@ flags! {
     CHAMBERED_ENDERPEARL = About::allow("chambered-enderpearl");
     /// Deny: SoulEdit and other editing tools change nothing here, for members either.
     WORLDEDIT = About::allow("worldedit");
+    /// True: nobody else sees whoever is inside, not even in the list of players.
+    HIDE_PLAYERS = About::new("hide-players", Kind::Switch, Default::Nothing);
 }
 
 const LINES: Kind = Kind::List(Entries::Lines);
@@ -146,7 +148,7 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
 
 /// Those this version does not have yet. Settings take them already. Whoever adds one above takes
 /// it out here.
-const LATER: &[&str] = &["disable-collision", "hide-players"];
+const LATER: &[&str] = &["disable-collision"];
 
 /// Names a flag had before, the old one first. Files with them are written back with the new one.
 const RENAMED: &[(&str, Flag)] = &[("permit-completely", DISABLE_COMPLETELY)];

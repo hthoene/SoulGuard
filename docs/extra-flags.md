@@ -2,9 +2,9 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a to L8i (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a to L8i and all of L8j but `disable-collision` (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, hidden players, and everything that holds for all of them. `disable-collision` is still an unknown flag: it stays in `regions.yml` and does nothing.
 
-"The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. SoulGuard needs beta.39, which has all of it.
+"The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. SoulGuard needs beta.39, which has all of it except what `hide-players` and the jab of a spear need: they came after it.
 
 **Marks:** **[T]** was observed on the add-on; where its pages say something else, the observation counts. **[A]** is an assumption: the public pages are silent or unclear, and it was not tried. **Waits** means that Soulshale lacks something (section 7). All costs are estimates **[A]** that follow from measurements in section 9 of the plan.
 
@@ -215,10 +215,19 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 
 | Flag | Value | Bypass | What it does |
 |---|---|---|---|
-| `hide-players` | true/false | B | Players inside are invisible to all others, also in the list of players. **Switched off by default; waits** (section 7). |
+| `hide-players` | true/false | B | Players inside are invisible to all others, also in the list of players. **Switched off by default** (section 4). |
 | `disable-collision` | true/false | B | Players inside do not push each other. **Waits** (section 7). |
 
-Both can be set already; `/rg flag` and the console say that they do nothing yet.
+`disable-collision` can be set already; `/rg flag` and the console say that it does nothing yet.
+
+**`hide-players`:**
+
+- **All others** are the players of all worlds: those outside, those who are inside themselves, members and admins **[A]**. Players inside do not see each other either. Everybody goes on seeing themselves.
+- **It follows the player:** entering and leaving by any means, joining, dying and coming back to life, changing worlds. Whoever joins inside is hidden before others in the same world hear of them; players in other worlds are told right after it, so the name could be in their list for a moment.
+- **It counts at once** for those who stand inside when the flag, the region or the setting changes, as in section 1.
+- **Other plugins:** the server keeps apart what each plugin hides. Whoever is hidden by another plugin, such as an admin who has vanished, stays hidden on leaving the region, and is hidden inside even if that plugin shows them again. One gap is left (section 7, X8).
+- **Only sight:** messages about joining, leaving and dying, chat, sounds and commands name them as ever.
+- **Without SoulGuard,** such as when it is switched off or reloaded, everybody is seen, until it runs again.
 
 ## 3. What Soulshale has, and what each flag costs
 
@@ -258,7 +267,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `deny-mobspawn` | `PRE_CREATURE_SPAWN`, `ENTITY_SPAWN`, have handlers | yes | one bit per list |
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
 | `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
-| `hide-players` | hiding exists, but only one switch for all plugins | waits | on entering |
+| `hide-players` | `set_entity_hidden`, since players 1.30 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
 | `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's | waits | on entering |
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
@@ -358,10 +367,11 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 |---|---|---|---|
 | **X1 Jab of a spear** | Up to beta.39 the jab reached the game without any event that could be refused. | `disable-completely` | Solved after beta.39 with `PIERCING_ATTACK` for the whole jab and `PLAYER_ATTACK_ENTITY` for each target; `scripts/trial_extra.py` tries it. |
 | **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | The flag waits. |
-| **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
+| **X3 Hiding per plugin** | Up to beta.39 one switch per pair of players that all plugins shared: whoever showed a player again also showed one an admin plugin hides. | `hide-players` | Solved after beta.39 with `soulshale.players` 1.30; `scripts/trial_hiding.py` tries it. A server without it does not start this version. |
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
 | **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
 | **X7 Quitting while dead** | Up to beta.38 the file of a player kept what an earlier death chose, and it counted for whoever quit while they were dead and came back. | `keep-inventory`, `keep-exp` | Fixed in beta.39; `scripts/trial_dying.py` tries it. |
+| **X8 Hiding whom another plugin hides from everybody** | A plugin can hide a player from everybody with `VISIBLE_BY_DEFAULT`. What others say about the same player meanwhile is not kept. | `hide-players` | Whoever enters while hidden that way and is shown again inside is seen until they leave and come back. Nobody is uncovered whom that plugin still hides. |
 
 None of them blocks a package.
 
@@ -386,13 +396,13 @@ E1 to E13 on 2026-12-24 with the published build 4.4.7 on Paper 26.3, WorldGuard
 | E13 | `respawn-location` together with `spawn` | `spawn` wins for whom it holds, by default members. |
 | E14 | `glide force` on Soulshale | Setting `GLIDING` in the air and refusing `ENTITY_TOGGLE` keeps a player without elytra gliding: the state held for 6 seconds in the air, the client was told that it glides, and nobody was thrown out, while the same way through the air without it ended after 4 seconds with a kick for flying. The refused event comes once per tick. A player who stands on the ground does not glide. Not seen, because the player was a script: how it looks and steers on a real client. |
 
-**Not tried:** what comes through a portal from the nether into a region with `nether-portals deny`; `waterlogged-check` with `host` and `liquid`; the flags of L8h and L8j.
+**Not tried:** what comes through a portal from the nether into a region with `nether-portals deny`; `waterlogged-check` with `host` and `liquid`; the flags of L8h and L8j. So for `hide-players` it is assumed that bypass counts and that no viewer is an exception.
 
 ## 9. Work packages
 
 Each can be built, tested and landed on its own and brings its flags, texts, reference, tests and lines in the import with it. A flag that is not built yet stays an unknown flag and is kept.
 
-**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_dying.py` those for dying and chat, `scripts/trial_chunks.py` this one. "Shared" names what goes to SoulKit.
+**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_dying.py` those for dying and chat, `scripts/trial_chunks.py` this one, `scripts/trial_hiding.py` `hide-players`. "Shared" names what goes to SoulKit.
 
 | Package | Flags | Goal | Needs |
 |---|---|---|---|
@@ -406,7 +416,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools (done) | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a, a Soulshale with services 1.2 |
-| **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2); the jab of a spear (done) | | L8a, L8g; X2, X3 |
+| **L8j** Seeing and pushing | `hide-players` (done), `disable-collision` (2); the jab of a spear (done) | Hidden from the first moment on, and never shown against the will of another plugin | L8a, L8g; X2 for `disable-collision` |
 
 ```mermaid
 flowchart LR
@@ -463,7 +473,7 @@ flowchart LR
 | Tags in lists of blocks and items | Addition. |
 | `TORCH` in a list also means the torch at a wall, and so with every block that has a form for walls | Whoever forbids torches means both; the item has only the one name. |
 | A list with an unknown name is refused when it is typed | A slip would leave the region open without a word. |
-| `disable-collision`, `hide-players` | Wait for Soulshale (section 7). |
+| `disable-collision` | Waits for Soulshale (section 7). |
 
 ## 11. Licence and sources
 

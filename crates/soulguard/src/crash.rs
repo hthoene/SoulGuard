@@ -64,6 +64,7 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Operator
             | Topic::Respawn
             | Topic::Glide
+            | Topic::Hide
             | Topic::Regenerate
             | Topic::Hunger
             | Topic::Experience

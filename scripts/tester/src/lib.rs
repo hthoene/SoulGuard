@@ -20,6 +20,9 @@
 //! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
 //!   regions do, and hands over the earlier one as they do
 //! - `/neighbour create <world>`, `unload <world>`: a flat world beside the others
+//! - `/neighbour hide <viewer> <player>`, `show …`: hides players itself, as vanish plugins do;
+//!   `default <player> <true|false>`: whether those nobody has told otherwise see the player;
+//!   `sees <viewer> <player>` answers `true`
 //! - `/neighbour grant <player> <permission>`, `deny …`; it ends when the player leaves
 
 use std::sync::{Arc, Mutex};
@@ -268,6 +271,25 @@ fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
         "unload" => {
             World(raw::worlds::find(rest)?).unload(true)?;
             "unloaded".to_owned()
+        }
+        "hide" | "show" => {
+            let (viewer, player) = (Player::find(first)?.uuid(), Player::find(second)?.uuid());
+            let is_hidden = what == "hide";
+            scheduler::run_on(Owner::of_entity(viewer), 0, move |ctx| {
+                raw::players::set_entity_hidden(ctx, viewer, player, is_hidden)
+            })?;
+            rest.to_owned()
+        }
+        "default" => {
+            let (player, is_seen) = (Player::find(first)?.uuid(), second == "true");
+            scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
+                ctx.entity(player).set_visible_by_default(is_seen)
+            })?;
+            rest.to_owned()
+        }
+        "sees" => {
+            let seen = Player::find(second)?.uuid();
+            Player::find(first)?.can_see(seen)?.to_string()
         }
         "grant" | "deny" => {
             let is_granted = what == "grant";
