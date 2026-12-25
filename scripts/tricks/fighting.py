@@ -602,6 +602,9 @@ def pushed_players(t):
     push("a creeper where it is off", t.ben, bang("creeper"), not is_strict, creeper_explosion="deny")
     push("a creeper where it is off", t.ben, bang("creeper"), False, "survival", creeper_explosion="deny")
     push("a breeze where it is off", t.ben, bang("breeze_wind_charge"), False, breeze_charge_explosion="deny")
+    # Out of the way of what flies there next.
+    t.home.stand(t.anna, -8.5, 10.5)
+    t.home.stand(t.ben, -8.5, 9.5)
 
 
 @case(47)
