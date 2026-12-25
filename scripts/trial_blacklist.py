@@ -93,7 +93,7 @@ class Trial:
         self.start()
         self.saw(r"worlds/world/blacklist\.txt:41: This server has no block, item or tag no_such_block")
         if self.wasm:
-            self.saw(r"kick does nothing, because the WASM build needs the grant players\.kick")
+            self.saw(r"kick needs the grant players\.kick")
             self.server.stop()
             self.allow("players.kick", "server.access")
             self.start()
