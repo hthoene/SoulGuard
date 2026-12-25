@@ -36,7 +36,7 @@
   "soulguard.admin.import.title": "Import from %s",
   "soulguard.admin.import.twice": "Two old worlds would become %s. `-w <old>=` leaves one out.",
   "soulguard.admin.import.worlds": "old=new, several with commas; old= leaves a world out",
-  "soulguard.admin.needs-grant": "%s does nothing, because the WASM build needs the grant %s for it. `/wasm info soulguard` shows the grants.",
+  "soulguard.admin.needs-grant": "%s needs the grant %s in the WASM build and does nothing without it. `/wasm info soulguard` shows the grants.",
   "soulguard.admin.reload.help": "Reads settings, blacklists, texts and regions again.",
   "soulguard.admin.report": "The report is in %s in SoulGuard's folder.",
   "soulguard.admin.report.help": "Writes a file with versions, plugins, settings and numbers of regions for whoever helps you.",
