@@ -955,7 +955,7 @@ class Lists(Trial):
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(LISTS)
         self.server = self.new_server(self.wasm, again=True, trial="-lists")
-        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "from now on" not in line]
         self.check(len(wrong) == 1 and wrong[0].endswith("do nothing: NO_SUCH_BLOCK"), f"unknown names are named once: {wrong}")
         self.server.ask(f"forceload add 0 0 {MEADOW + 19} 19", "force loaded")
         while not self.is_so(f"if loaded {MEADOW + 19} 0 19"):
@@ -1122,7 +1122,7 @@ class Items(Trial):
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(ITEMS)
         self.server = self.new_server(self.wasm, again=True, trial="-items")
-        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "from now on" not in line]
         self.check(not wrong, f"everything is read, the old name of a flag, too: {wrong}")
         self.server.ask(f"forceload add 0 0 {PEARL + 19} 19", "force loaded")
         while not self.is_so(f"if loaded {PEARL + 19} 0 19"):
