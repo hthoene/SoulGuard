@@ -905,7 +905,7 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `spreading` | `false` | Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a border: a region takes only what comes from a place that belongs to it. |
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |
 | `pushing-vehicles` | `false` | Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride. |
-| `explosions` | `false` | Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from hurting and pushing anybody, and the flags of other explosions from pushing players in creative mode. Otherwise they are about blocks alone. |
+| `explosions` | `false` | Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from hurting and pushing anybody, and the flags of other explosions from pushing players in creative mode. Otherwise they are about blocks alone. Also whether the wind of breezes and the gust of a mace open doors and pull levers only for those who may use them. |
 | `limit-added-owners` | `false` | Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number. |
 
 ### `[extra-flags]`

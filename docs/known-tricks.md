@@ -110,7 +110,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | # | Trick | Seen | Answer |
 |---|---|---|---|
 | 62 | Shoot buttons, plates, target blocks, frames, armour stands, chorus flowers, pots | [R 1257], 2025; [GP 1471], 2021; [PS 1417], 2016 | Stopped, §6 |
-| 63 | Wind charge outside opens doors and pushes players inside | [WG 2097], 2024; [R 1481], 2026 | Stopped, §6: players by `pvp`, whatever `wind-charge-burst` says |
+| 63 | Wind charge outside opens doors and pushes players inside | [WG 2097], 2024; [R 1481], 2026 | Stopped, §6: players by `pvp`, whatever `wind-charge-burst` says. The wind of a breeze and the gust of a mace do open doors, as in the original; `strict.explosions` stops that, too |
 | 64 | Pull animals, minecarts or players out with a fishing rod | [WG 1218], 2017; [WG 2152], 2024 | Stopped, §5 |
 | 65 | Channelling trident: villager becomes a witch, lightning lights fire | [GP 1125], 2020; [GP 639], 2019 | Stopped, §6 |
 | 66 | Shoot out of a safe zone | [R 1481], 2026 | Stopped, §5.1 |
@@ -225,6 +225,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 52 | 90, 91 | The test plugin breaks a block inside as S; S runs `//set` over the border with SoulEdit | refused; only the outer part changes |
 | 53 | 93 | S outside charges at a cow and jabs at a cow, an armour stand, a boat, a minecart, a frame, a painting, a cushion, an end crystal and M inside; jabs at two cows, one on each side of the border; charges at M in a minecart, `invincible allow` | nothing inside is hurt, moved or unseated, one message for each; the cow outside is hurt |
 | 54 | 63, 69 | S and nobody blow up TNT, a creeper, wind and a breeze two blocks from M or S inside, in survival and in creative mode, also with the flag on deny | S pushes only themself; creative players are pushed also by what a flag keeps from breaking blocks, except by a breeze; with `strict.explosions` not |
+| 55 | 63 | Wind of M, of S and of a breeze and the gust of S's mace beside a lever just inside, with `wind-charge-burst`, `use`, `breeze-charge-explosion` and `other-explosion` | M's moves it, S's only where a flag is allow; breeze and mace move it unless a flag is deny, with `strict.explosions` not |
 
 **`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
 

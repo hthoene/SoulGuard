@@ -10,7 +10,7 @@ use crate::flag::{
 use crate::settings::Settings;
 
 const BREAKS: Question = Question::build(&[BLOCK_BREAK]);
-/// Wind breaks nothing, it opens doors.
+/// Wind breaks nothing, it opens doors. This is asked with `strict.explosions`.
 const OPERATES: Question = Question::build(&[INTERACT, USE]);
 
 /// What kinds of explosions ask: where the flag refuses at the centre or at one of the blocks, all
@@ -47,14 +47,19 @@ static TNTS_STRICTLY: [Rule; 2] = [
 
 const BLOWS: Question = Question::flags(&[BREEZE_CHARGE_EXPLOSION]);
 static BREEZES: [Rule; 2] = [
-    Rule::with_source(&[BLOWS, OPERATES], &[BLOWS]),
+    Rule::new(&[Question::flags(&[BREEZE_CHARGE_EXPLOSION, INTERACT, USE])]),
     Rule::new(&[BLOWS]),
 ];
+static BREEZES_STRICTLY: Rule = Rule::with_source(&[BLOWS, OPERATES], &[BLOWS]);
 
 const BURSTS: Question = Question::build(&[WIND_CHARGE_BURST]);
-static WIND: Rule = Rule::with_source(&[OPERATES], &[BURSTS]);
-static WIND_STRICTLY: Rule = Rule::with_source(&[OPERATES], &[BURSTS]).stopping();
-static GUSTS: Rule = Rule::new(&[OPERATES]);
+/// One of these flags is enough for strangers, and one keeps the doors shut for everybody.
+const MOVES: Question = Question::build(&[INTERACT, USE, WIND_CHARGE_BURST]);
+static WIND: Rule = Rule::new(&[MOVES]);
+static WIND_STRICTLY: Rule = Rule::with_source(&[MOVES], &[BURSTS]).stopping();
+/// As in the original, the gust of a mace is an explosion like others, whoever is behind it.
+static GUSTS: Rule = Rule::new(&[Question::flags(&[BLOCK_BREAK, OTHER_EXPLOSION])]);
+static GUSTS_STRICTLY: Rule = Rule::new(&[OPERATES]);
 
 /// What an explosion asks for the blocks around it.
 pub(super) const fn explode(blast: Blast, settings: &Settings) -> &'static Rule {
@@ -66,9 +71,11 @@ pub(super) const fn explode(blast: Blast, settings: &Settings) -> &'static Rule 
         Blast::Fireball | Blast::WitherSkull => &GHASTS[0],
         Blast::Wither => &WITHERS[0],
         Blast::Dragon => &DRAGONS[0],
+        Blast::Breeze if is_strict => &BREEZES_STRICTLY,
         Blast::Breeze => &BREEZES[0],
         Blast::WindCharge if is_strict => &WIND_STRICTLY,
         Blast::WindCharge => &WIND,
+        Blast::Gust if is_strict => &GUSTS_STRICTLY,
         Blast::Gust => &GUSTS,
         Blast::Crystal | Blast::Other => &OTHERS[0],
     }

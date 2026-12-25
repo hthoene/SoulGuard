@@ -220,7 +220,8 @@ settings! {
         pushing_vehicles: bool = false => Switch,
         /// Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from
         /// hurting and pushing anybody, and the flags of other explosions from pushing players in
-        /// creative mode. Otherwise they are about blocks alone.
+        /// creative mode. Otherwise they are about blocks alone. Also whether the wind of breezes and
+        /// the gust of a mace open doors and pull levers only for those who may use them.
         explosions: bool = false => Switch,
         /// Whether /rg addowner refuses players who own as many regions as they could claim with
         /// regions.max-region-count-per-player. Otherwise others can give them any number.

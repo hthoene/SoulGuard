@@ -22,6 +22,8 @@ use crate::types::{
 };
 use crate::view::WorldKey;
 
+mod wind;
+
 const KIM: u128 = 3;
 const LEE: u128 = 4;
 

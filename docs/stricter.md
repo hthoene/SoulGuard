@@ -39,7 +39,7 @@ These are our own. All are off; each can be switched on for one world, and costs
 | `pushing-vehicles` | only those push boats and minecarts who may ride them |
 | `trading` | trading with villagers asks the flag `interact` |
 | `lighting-creepers` | lighting a creeper asks the flag `lighter` |
-| `explosions` | the flags `tnt` and `wind-charge-burst` also keep explosions from hurting and pushing, and the flags of other explosions keep players in creative mode from being pushed |
+| `explosions` | the flags `tnt` and `wind-charge-burst` also keep explosions from hurting and pushing, and the flags of other explosions keep players in creative mode from being pushed; the wind of breezes and the gust of a mace open doors and pull levers only for those who may use them |
 | `limit-added-owners` | nobody is made owner of more regions than they could claim |
 | `spreading` | grass, mycelium, vines, mushrooms, sculk, melons and pumpkins do not grow over a border |
 | `copper-golems` | a copper golem from outside neither empties nor fills copper chests inside |
