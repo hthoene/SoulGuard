@@ -277,6 +277,48 @@ def wind(t):
     pushed(t, "wind pushes a cow", cow, burst, 0.6)
 
 
+@case(55)
+@case(55, "strict")
+def wind_at_doors(t):
+    """Wind bursts just outside, in the region or beside it; what it moves lies just inside."""
+    is_strict = t.settings == "strict"
+    owner = {name: f",Owner:{as_nbt(offline(name))}" for name in ("Anna", "Ben")}
+    lever = ["setblock ~ ~ ~ lever[face=floor]"]
+    is_on = ["if block ~ ~ ~ lever[powered=true]"]
+
+    def moves(what, may, act, **flags):
+        t.flag(**flags)
+        named = ", ".join(f"{flag} {value}" for flag, value in flags.items())
+        t.both(f"{what} at a lever {named}".rstrip(), is_on, lever, act, inside=may)
+        t.flag(**dict.fromkeys(flags))
+
+    def burst(name=None, x=-1):
+        kind = "wind_charge" if name else "breeze_wind_charge"
+        return lambda s: s.summon(kind, x, 1.2, 0, "Motion:[0d,-1d,0d]" + owner.get(name, ""))
+
+    moves("Anna's wind", True, burst("Anna"))
+    moves("Anna's wind inside", True, burst("Anna", 1))
+    moves("Anna's wind", False, burst("Anna"), wind_charge_burst="deny")
+    moves("Anna's wind", False, burst("Anna"), use="deny")
+    moves("Ben's wind", True, burst("Ben"), wind_charge_burst="allow")
+    moves("Ben's wind", True, burst("Ben"), use="allow")
+    moves("Ben's wind", False, burst("Ben"), wind_charge_burst="deny", use="allow")
+    moves("a breeze", not is_strict, burst())
+    moves("a breeze", False, burst(), breeze_charge_explosion="deny")
+    moves("a breeze", False, burst(), use="deny")
+
+    def smash(stage):
+        id = stage.summon("cow", -2, 0, 0, STILL + ",Health:1f")
+        stage.stand(t.ben, -3.5, 0.5)
+        stage.hold(t.ben, "mace[enchantments={wind_burst:1}]")
+        t.ben.do(f"smash 6 {t.seen(t.ben, id)}")
+
+    t.mode(t.ben, "survival")
+    moves("the gust of Ben's mace", not is_strict, smash)
+    moves("the gust of Ben's mace", False, smash, other_explosion="deny")
+    t.mode(t.ben, "creative")
+
+
 def pushed(t, what, being, act, x, **options):
     """Whether what `being` summons at x is somewhere else afterwards."""
     here = f"unless entity @e[type={being.split()[1]},distance=..0.3]"

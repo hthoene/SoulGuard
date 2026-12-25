@@ -585,9 +585,13 @@ mod tests {
             ),
             (
                 Action::Explode(Blast::Breeze),
-                "breeze-charge-explosion + interact, use",
+                "breeze-charge-explosion, interact, use",
             ),
-            (Action::Explode(Blast::WindCharge), "interact, use"),
+            (
+                Action::Explode(Blast::WindCharge),
+                "interact, use, wind-charge-burst",
+            ),
+            (Action::Explode(Blast::Gust), "block-break, other-explosion"),
             (
                 Action::Explode(Blast::Crystal),
                 "other-explosion + block-break",
