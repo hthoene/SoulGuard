@@ -225,11 +225,11 @@ class Questions(Walkers):
 
     def work(self):
         self.join()
-        self.run(f"tp P0 64.5 {Y} 64.5")
         self.ask(100)
         self.counted(lambda: self.ask(self.TIMES))
+        start = len(self.server.lines)
         self.players.kill()
-        self.server.ask("data get entity P0 Pos", "No entity", 60)
+        self.server.wait_for("P0 lost connection", 60, start)
 
     def ask(self, times):
         self.server.ask(f"neighbour ask-often P0 {self.WHAT} {times}", "neighbour: .*yes", 300)
