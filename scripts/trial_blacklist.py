@@ -153,6 +153,8 @@ class Trial:
         self.refused("click main 0 -1 2", "No TNT, Ben!")
         self.check(self.is_so(f"if block {THERE} air"), "TNT is not placed")
         self.saw(r"Ben tried to place TNT in world at 5, -60, 7\. Look there\.")
+        self.anna.wait_for("chat SoulGuard » Ben tried to place", start)
+        # Once is enough.
         time.sleep(0.1)
         heard = [text for text in self.anna.heard[start:] if "tried to place" in text]
         self.check(heard == ["chat SoulGuard » Ben tried to place TNT in world at 5, -60, 7. Look there."], f"staff: {heard}")
@@ -236,9 +238,11 @@ class Trial:
         refused = "SoulGuard » You may not take this here: Golden Boots."
         self.holds("air")
         for item, wanted in (("golden_boots", [refused]), ("iron_boots", [])):
-            start = len(self.ben.heard)
-            self.server.say(f'summon armor_stand {X}.5 {Y} {Z + 2}.5 {{equipment:{{feet:{{id:"{item}",count:1}}}}}}')
-            stand = self.ben.wait_for("being", start).split()[0]
+            command = (
+                f'summon armor_stand {X}.5 {Y} {Z + 2}.5 {{equipment:{{feet:{{id:"{item}",count:1}}}}}}'
+            )
+            self.server.ask(command, "Summoned")
+            stand = self.ben.sees(f"positioned {X}.5 {Y} {Z + 2}.5", [command])
             time.sleep(ACQUIRE_SECONDS)
             told = self.ben.told(f"touch main {stand}")
             is_worn = self.is_so(f"if items entity {stands} armor.feet {item}")
