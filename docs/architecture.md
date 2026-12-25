@@ -736,7 +736,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.4 (`c3a0a66`, for Soulshale `ecba325fc`) |
+| | WASM layer after 0.1.4 (`e100d22`, for Soulshale `ecba325fc`) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -745,7 +745,7 @@ Both from the same code, the shared protection included; the only difference is 
 | Falling blocks through a portal | as native, since the interface has the `uid` of a world |
 | Host keys | work: PLAYER_LOGIN names the address (N3) |
 | The compass of one player | **there** (`soulshale.players` 1.31, granted without asking the admin) |
-| The End's exit portal | not heard yet: the server tells only plugins that asked for events 1.77 themselves, and for a WASM plugin the layer asks. Until then `mobs.block-enderdragon-portal-creation` does nothing in this build |
+| The End's exit portal | **there**, since the layer asks for events in the name of each plugin (`e100d22`) |
 | Tables of functions | not there; that is why 7.2 avoids them |
 | Reading 50,000 regions | 2 seconds of the 10 that `load` may take. A file of 16 MB with owners, members and two flags each needs 58 MiB, 94 MiB after reading it again; 128 MiB are requested. For more regions an admin raises `memory` below `[limits.soulguard]` in `permissions.toml` **[measured, trial build]** |
 | **A crash** | the layer starts the plugin again after 10 seconds, a minute and five minutes, after the fourth crash not at all, and keeps the events in `cancel-on-crash` cancelled until it runs |

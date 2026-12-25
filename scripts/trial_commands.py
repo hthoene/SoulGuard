@@ -229,7 +229,9 @@ class Trial:
         self.check(last.startswith("compass minecraft:the_nether "), f"in the Nether /locate means the spawn there: {last}")
         self.anna.go(X, Y, Z)
         self.server.ask(f"execute in overworld run tp Anna {X} {Y} {Z}", "Teleported")
-        self.types(self.kim, f"/{locate} Anna", r"command\.unknown\.command", ".*")
+        start = len(self.kim.heard)
+        self.kim.do(f"/{locate} Anna")
+        self.kim.wait_for("chat command.unknown.command", start)
         self.says(f"{locate} Anna", "Only players|player")
 
     def fire(self):
