@@ -32,7 +32,7 @@ use crate::passing::Passing;
 use crate::permits::{self, Gate, Permits};
 use crate::wand;
 use crate::worlds::Worlds;
-use crate::{deeds, foreign, nodes, why};
+use crate::{compass, deeds, foreign, nodes, why};
 
 /// Below the plugin's folder: the earlier game modes of players a region has given another one.
 const PLAYERS: &str = "players";
@@ -139,6 +139,7 @@ impl ConcurrentPlugin for SoulGuard {
                     }
                     Effect::Clear(lines) => asked.clear(lines, ask.later())?,
                     Effect::Stack(player) => deeds::stack(player, ask.later())?,
+                    Effect::Point { who, to } => compass::point(who, to, ask.later())?,
                     Effect::Why(question) => {
                         why::answer((&asked.bypass, &explains), question, ask.later())?;
                     }

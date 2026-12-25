@@ -77,7 +77,7 @@ Commands look like this:
 - Owners and members are given as player names, UUIDs or `g:<permission group>`; several at once, separated by spaces. A comma does not separate: `Kim,Lee` counts as one name [T].
 - Names are turned into UUIDs in the background: online players first, then the server's list of known players, then Mojang's profile service. Nothing waits for that: the answer comes as soon as the names are known. An unknown name is an error and changes nothing.
 - `-n` stores the name itself instead of a UUID [ST]. It exists for servers without online mode; the answer warns that names can change owners.
-- `/god`, `/heal`, `/slay` and `/locate` take a player as the original does [C]: the beginning of a name, `@name` for exactly this name, `*` for everybody, `#<world>` for everybody in a world, `#near` for players near the sender (30 blocks [T]). Upper and lower case do not matter, except after `@`. **If a beginning fits several players, all of them are meant:** `/god kim` reaches KimA and KimB [T]. The answer therefore names everybody it reached.
+- `/god`, `/heal`, `/slay` and `/locate` take a player as the original does [C]: the beginning of a name, `@name` for exactly this name, `*` for everybody, `#<world>` for everybody in a world, `#near` for players near the sender (30 blocks [T]). Upper and lower case do not matter, after `@` neither [T]. **If a beginning fits several players, all of them are meant:** `/god kim` reaches KimA and KimB [T]. The answer therefore names everybody it reached. Only `/locate` refuses then, for a compass points to one place.
 
 ### 2.5 Bypass
 
@@ -680,8 +680,10 @@ Turns names of owners and members in all worlds into UUIDs, in the background an
 | `/god [player] [-s]`, `/ungod [player] [-s]` | `soulguard.god`, `soulguard.god.other` | common | Invincible on, off. `-s`: without a message to the other player. |
 | `/heal [player] [-s]` | `soulguard.heal`, `.other` | common | Health, food and saturation full [RN 6.2.1]. |
 | `/slay [player] [-s]` | `soulguard.slay`, `.other` | common | Kills, also invincible players. Whoever is dead already is not named in the answer. |
-| `/locate [player]` | `soulguard.locate` | rare | Compass points to this player, without a name to the spawn. *Later, waits for a call that sets one player's compass.* |
+| `/locate [player]` | `soulguard.locate` | rare | Compass points to this player, without a name to the spawn. More below [T]. |
 | `/stack` (`/;`) | `soulguard.stack` | common | Joins equal stacks in the inventory up to their normal size. Items with other data stay apart. Nothing is lost if the inventory changes meanwhile. |
+
+**`/locate`** sets only the sender's compass, to the block the player stands on at that moment; it does not follow them. It may be oneself, and somebody in another world: there the compass spins, as the game does it. Without a name it points to the spawn of the world the sender is in. It lasts until the sender dies, changes the world or leaves, or until `/setworldspawn`. The console cannot use it. All of this [T]. A Soulshale without the calls for it does not load this version at all and says so in the console; where only a WebAssembly layer withholds them, the answer says so and nothing changes.
 
 With `.other` alone one can also use the command on oneself **[A]**. The console must name a player. With `-s` only the others read nothing, the sender still gets the answer. `/stack` leaves armour and the other hand alone.
 
@@ -1195,6 +1197,13 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | 39 | Breezes outside that shoot at a player at the border and inside, also with `build deny`. | Everything moves, unless `breeze-charge-explosion`, `use` or `interact` is deny. | only what the breeze's own region holds |
 | 40 | The gust of a mace with "wind burst", of the owner and of a stranger, with these flags. | It moves everything for both, unless `other-explosion` or `block-break` is deny; `use`, `interact` and `build` change nothing. | asked like using them |
 
+**Tried for `/locate`,** 2026-12-25, the same server and versions
+
+| # | Setup and action | What happened | Assumed before |
+|---|---|---|---|
+| 41 | `/locate` with the beginning of a name that fits one or two players, `@name` in other case, `*`, `#near`, `#world`, a player in the Nether, oneself, two names, a switch; by an operator, a player without the permission and the console. | One player: the compass gets their block. Several: refused. `@name` ignores case, also for `/god`, `/ungod`, `/heal` and `/slay`. The player in the Nether is found. The console is refused. | `@name` minds case |
+| 42 | The player found walks on; the sender dies, changes the world; `/locate` alone in the Overworld, the Nether and the End, and after `/setworldspawn`. | It stays where it was. After death and in another world it points to the server's spawn again. Alone it means the spawn of the world the sender is in. | nothing |
+
 **Not seen,** so these stay as written: the rows named below the tables in section 5; whether `interact deny` also keeps members from mounting; explosions other than creepers and TNT at a border; everything still marked **[A]** elsewhere, none of which holds up a package.
 
 ## 22. The first version and what can come later
@@ -1209,7 +1218,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | Functions for plugins (17.4) | **there** | As planned in section 14 of the architecture. |
 | Flags of other plugins (17.4) | **there** | As planned in section 14 of the architecture. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there** | Needs `may_area`. |
-| `/locate` | **later** | Rare; waits for a call that sets, reads and resets the compass of one player. Soulshale can only move the spawn of a whole world, which every compass there follows. |
+| `/locate` | **there, in the version after 0.2.0** | Needs a Soulshale with the calls for the compass of one player (`soulshale.players` 1.31). |
 | `strict.jukeboxes` (12.14) | **later, as soon as Soulshale has the event** | Jukeboxes change discs without any event. It is off by default, so nothing the original offers is missing. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
@@ -1270,7 +1279,7 @@ The original was tried on a test server; section 21 has the results.
 | `/heal` | | `soulguard.heal`, `soulguard.heal.other` | common | any | 1 |
 | `/slay` | | `soulguard.slay`, `soulguard.slay.other` | common | any | 1 |
 | `/stack` | `/;` | `soulguard.stack` | common | player | 1 |
-| `/locate` | | `soulguard.locate` | rare | player | later |
+| `/locate` | | `soulguard.locate` | rare | player | there, in the version after 0.2.0 |
 | `/stopfire`, `/allowfire` | | `soulguard.fire-toggle.stop` | common | any | 1 |
 | `/stoplag` | `/halt-activity`, `/haltactivity` | `soulguard.halt-activity` | rare | any | there, in the version after the first |
 | `/soulguard version` | | everybody with one of the nodes | common | any | 1 |

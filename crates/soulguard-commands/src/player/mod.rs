@@ -14,7 +14,7 @@ use crate::{Answer, Call, Effect, SoulGuard, access, look};
 
 mod whom;
 
-crate::both_ways! { god, ungod, heal, slay, stack }
+crate::both_ways! { god, ungod, heal, slay, stack, locate }
 
 /// What can be done to a player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -146,10 +146,8 @@ mod tests {
             ("kim", "KimA, kimB"),
             ("KIMB", "kimB"),
             ("@KimA", "KimA"),
-            (
-                "@kima",
-                "Nobody here has exactly this name; upper and lower case matter behind @.",
-            ),
+            ("@kima", "KimA"),
+            ("@kim", "Nobody here has exactly this name."),
             ("*", "Anna, KimA, kimB, Ben, Lee"),
             ("#world_nether", "Lee"),
             ("#WORLD_NETHER", "Lee"),

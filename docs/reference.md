@@ -268,6 +268,14 @@ Puts equal items in your inventory together.
 - Permission: `soulguard.stack`
 - Only for players in the game
 
+### `/locate [player]`
+
+Points your compass to where a player is now, without a name to the spawn.
+
+- `player` – a player: the beginning of a name or @ and the exact name
+- Permission: `soulguard.locate`
+- Only for players in the game
+
 ## Fire
 
 These, too, exist below `/soulguard`.
@@ -409,6 +417,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.heal` | operators | `/heal`, `/soulguard heal` |
 | `soulguard.heal.other` | operators | `/heal` for other players. |
 | `soulguard.import` | operators | `/soulguard import` |
+| `soulguard.locate` | operators | `/locate`, `/soulguard locate` |
 | `soulguard.notify` | operators | Hearing who enters and leaves regions with `notify-enter` and `notify-leave`, and what blacklists note with `notify`. |
 | `soulguard.override.lighter` | operators | Lighting fires in spite of `ignition.block-lighter`. |
 | `soulguard.override.potions` | operators | The potions of `gameplay.block-potions`. |
