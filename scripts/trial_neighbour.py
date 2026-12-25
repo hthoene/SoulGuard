@@ -18,6 +18,7 @@ REGIONS = f"""regions:
   home: {{{BOX.format(10, 29)}, priority: 2, owners: {{players: [anna]}}, flags: {{greeting: 'Hi', pvp: deny, entry: allow}}}}
   shut: {{{BOX.format(40, 49)}, members: {{players: [anna]}}, flags: {{entry: deny}}}}
   open: {{{BOX.format(60, 69)}, flags: {{passthrough: allow}}}}
+  yard: {{{BOX.format(50, 59)}, flags: {{use: allow, ride: allow, damage-animals: allow}}}}
 """
 Y, Z = -60, 3.5
 TEST = r"Test (passed|failed)"
@@ -62,7 +63,7 @@ class Trial:
         server.ask("forceload add 0 0 79 15", "force loaded")
         while "failed" in server.ask("execute if loaded 79 0 15", TEST):
             time.sleep(0.1)
-        self.loads(REGIONS, 3)
+        self.loads(REGIONS, 4)
         self.is_asked(True)
         self.anna, self.ben = self.new_player(server, "Anna"), self.new_player(server, "Ben")
         self.answers()
@@ -119,6 +120,23 @@ class Trial:
             ("Ben", "enter", 42, False),
             ("Anna", "enter", 42, True),
             ("Ben", "enter", 12, True),
+            # What is named counts for itself.
+            ("Ben", "interact", 52, True),
+            ("Ben", "interact@lever", 52, True),
+            ("Ben", "interact@chest", 52, False),
+            ("Ben", "interact@chest", 5, True),
+            ("Anna", "interact@chest", 12, True),
+            ("Ben", "interact:horse", 52, True),
+            ("Ben", "interact:chest_minecart", 52, False),
+            ("Ben", "interact:item_frame", 52, False),
+            ("Ben", "damage:cow", 52, True),
+            ("Ben", "damage:cow", 12, False),
+            ("Ben", "damage:zombie", 12, True),
+            ("Ben", "damage:minecart", 52, False),
+            ("Ben", "damage:item_frame", 52, False),
+            # The other half of a bed lies behind the border.
+            ("Ben", "interact@red_bed[part=foot,facing=east]", 9, False),
+            ("Ben", "interact@red_bed[part=foot,facing=west]", 9, True),
         ):
             answer = self.ask(f"may {who} {what} {x} -61 3")
             self.check(answer == str(may).lower(), f"{who} may {what} at {x}: {answer}")

@@ -79,17 +79,6 @@ class Trial(Server):
             rf"(?i){plugin}.* (is )?({word})",
         )
 
-    def finds(self, what, start):
-        """SoulGuard finds the flags of Rent when it is switched on after Rent."""
-        with self.news:
-            line = self.news.wait_for(lambda: next((l for l in self.lines[start:] if re.search("rent adds flags|WrongPhase", l)), None), 10)
-        if line and "WrongPhase" in line:
-            # Until the WebAssembly layer lets a plugin call others in its `enable`.
-            report("WAITS ", f"{self.pair}: for Soulshale: a WASM build asks other plugins in its `enable`")
-            start = len(self.lines)
-            self.say("soulguard reload")
-        self.expect(what, ADDS, start)
-
     def settings(self, section, *changes):
         """Changes settings of SoulGuard and has it read them."""
         file = self.data / "config.toml"
@@ -231,9 +220,8 @@ def flags(server):
     turn("soulguard", False)
     start = len(server.lines)
     turn("soulguard", True)
-    server.finds("SoulGuard is back", start)
-    if not server.ours_wasm:
-        server.expect_not("flags are known before the regions", "Unknown flag", start)
+    server.expect("SoulGuard is back", ADDS, start)
+    server.expect_not("flags are known before the regions", "Unknown flag", start)
     try_it("with the same values", *price)
 
     turn("rent", False)

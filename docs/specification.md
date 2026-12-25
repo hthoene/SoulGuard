@@ -1010,8 +1010,8 @@ SoulGuard registers as a provider. Whoever asks (SoulEdit, others) needs no know
 | Question | SoulGuard's answer |
 |---|---|
 | `may` BREAK, PLACE | as `block-break`, `block-place` for this player (section 4) |
-| `may` INTERACT | as `use` with `interact`. The question does not say what the block is, so contents are protected only by our own handling |
-| `may` DAMAGE | as an attack on this being; SoulGuard knows players, everything else counts as a peaceful being, because the question does not say more |
+| `may` INTERACT | as using the block or being that is named, with an empty hand: `chest-access`, `use`, `sleep`, `ride` and so on, as in section 5. Without a name as `use` with `interact` |
+| `may` DAMAGE | as an attack on this being: `pvp` for players, and for the kind that is named `damage-animals`, `vehicle-destroy` or building; monsters are free. Without a name as for an animal |
 | `may` ENTER | the flag `entry`; `exit` is not part of it, because the question does not say where the player comes from |
 | `may_area` | for a box and BREAK or PLACE: allowed, denied or mixed, if wanted with one bit per block. It comes from editing tools, which may be allowed less than hands; section 18 |
 

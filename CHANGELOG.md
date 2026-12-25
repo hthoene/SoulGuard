@@ -9,6 +9,8 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - The push of explosions, wind charges and maces no longer moves players and animals whoever caused it may not hurt.
 - **Spears** no longer push anybody or throw them off their mount where the player may not hurt them, and `disable-completely` refuses the jab of a spear as well, with the leap of its enchantment.
 - **Flags about explosions do what they do in WorldGuard:** where one is deny at the centre of an explosion, no block breaks, but it still hurts and pushes those who stand where nothing forbids it. `tnt` and `wind-charge-burst` are about blocks alone, and players in creative mode are pushed whatever these flags say, except `breeze-charge-explosion`. The new setting `strict.explosions` brings back what SoulGuard did before.
+- **Other plugins get exact answers** if they name the block or the kind of being when they ask whether a player may use or hurt something: `chest-access` holds for chests apart from `use` for doors, `ride` for mounts, and monsters are no animals. [For developers](docs/for-developers.md#asking-whether-something-may-be) shows how.
+- The WASM build has the flags of other plugins right after `/wasm reload soulguard`; `/soulguard reload` is not needed any more.
 - TNT belongs to who lit it, also through other TNT, by arrow or inside a sulfur cube, and a creeper to who lit it, for the blocks it breaks and the animals it hurts. Lightning called with a trident turns nobody into something else in a region of others.
 - The flag `chorus-fruit-teleport` and the setting `gameplay.disable-conduit-effects` work.
 - `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.

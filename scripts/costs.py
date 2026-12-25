@@ -18,6 +18,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
+import trial_neighbour
 from project import TARGET
 
 # The machines stand in this square, on the ground at y -61.
@@ -167,12 +168,7 @@ class Walkers(Machines):
     WALK = "walk"
 
     def work(self):
-        port = str(self.server.port)
-        self.players = subprocess.Popen(
-            [TARGET / "tester/debug/player", port, "P", "localhost", str(self.COUNT)],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-        )
-        self.wait("ready")
+        self.join()
         for one in range(self.COUNT):
             self.run(f"tp P{one} {3000 + one % 8 * 4}.5 {Y} {3000 + one // 8 * 4}.5")
         self.server.ask("tick unfreeze", "running normally|unfrozen|[Tt]ick", 60)
@@ -188,6 +184,13 @@ class Walkers(Machines):
         self.counted(act)
         self.players.kill()
         self.server.ask("tick freeze", "frozen|[Tt]ick", 60)
+
+    def join(self):
+        self.players = subprocess.Popen(
+            [TARGET / "tester/debug/player", str(self.server.port), "P", "localhost", str(self.COUNT)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        )
+        self.wait("ready")
 
     def get_on(self):
         pass
@@ -213,9 +216,41 @@ class Riders(Walkers):
         time.sleep(1)
 
 
+class Questions(Walkers):
+    """A player for whom another plugin asks whether something may be, at each block of the machines in turn."""
+
+    COUNT, TIMES = 1, 20_000
+    HAS_PLAYERS = False
+    WHAT = "interact"
+
+    def work(self):
+        self.join()
+        self.run(f"tp P0 64.5 {Y} 64.5")
+        self.ask(100)
+        self.counted(lambda: self.ask(self.TIMES))
+        self.players.kill()
+        self.server.ask("data get entity P0 Pos", "No entity", 60)
+
+    def ask(self, times):
+        self.server.ask(f"neighbour ask-often P0 {self.WHAT} {times}", "neighbour: .*yes", 300)
+
+
+class Chests(Questions):
+    WHAT = "interact@chest"
+
+
+class Beds(Questions):
+    WHAT = "interact@red_bed"
+
+
+class Cows(Questions):
+    WHAT = "damage:cow"
+
+
 KINDS = {
     "hoppers": Hoppers, "pistons": Pistons, "fluids": Fluids, "spreading": Spreading, "explosions": Explosions,
     "pushed": Pushed, "walkers": Walkers, "riders": Riders,
+    "questions": Questions, "chests": Chests, "beds": Beds, "cows": Cows,
 }
 
 
@@ -259,6 +294,8 @@ class Trial:
         (world / "config.toml").write_text(SETTINGS)
         self.file, self.text = world / "regions.yml", regions()
         self.file.write_text("regions: {}\n")
+        if any(issubclass(KINDS[kind], Questions) for kind in kinds):
+            trial_neighbour.install(server.folder / "plugins")
         with open(server.folder / "server.properties", "a") as properties:
             properties.write("max-players=1000\nview-distance=3\nsimulation-distance=3\nmax-tick-time=-1\n")
         self.server = server = new_server(wasm, again=True, trial=trial, under=under)
@@ -323,6 +360,8 @@ def show(build, counts):
             before, awake, after = found
             more = awake.total - (before.total + after.total) // 2
             print(f"{build} {kind}: {before.total:,} and {after.total:,} at rest, {more:+,} with regions")
+            if issubclass(KINDS[kind], Questions):
+                print(f"    {more // KINDS[kind].TIMES:,} for each question")
         for event, (calls, instructions) in awake.handlers.items():
             print(f"    {event}: {calls:,} events, {instructions // max(calls, 1):,} each in the handler")
 

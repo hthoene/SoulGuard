@@ -725,7 +725,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 ### 7.3 Other plugins
 
-- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). New actions, once `may` can tell containers from doors, are one line each. For `may_area` the contract asks `Answers::edit`, which here is `Protection::area` (3.4).
+- **Contract:** the shared `contract` registers while something is protected and translates `may` into a `Case`; SoulGuard abstains where no region decides (`Spot::answer`). A question that names a block or a kind of being gets the same rule as our own events: `chest-access` for a chest, `ride` for a horse. For `may_area` the contract asks `Answers::edit`, which here is `Protection::area` (3.4).
 - **Placeholders:** a list like the flags (`outside::placeholder` in the core); answers come from the `View` and the player table, from any thread, without waiting.
 - **Events:** region made, changed, removed; entering and leaving; PvP refused, which a listener may permit. Data as short text in lines `key=value`, described for authors of plugins in [for-developers.md](for-developers.md).
 - **Functions and flags of other plugins** (L7), for native, WASM and Java plugins alike: section 14. Flags have numbers only in memory and names in files, and about 110 of 256 places are free for those of others.
@@ -734,7 +734,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.4 (`f3a8e59`, for Soulshale `97f726290`) |
+| | WASM layer after 0.1.4 (`814bd40`, for Soulshale `9f2a426fb`) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -1232,7 +1232,6 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | Fields that mean nothing for a `do`, such as `priority` with `remove`, are a mistake of the caller | passing over them would hide it |
 | If nothing is different after a call, nothing is swapped or saved, no event comes, and `changed` is 0 | plugins that make sure of their regions at each start would write all files |
 | An answer about many places that would be larger than 512 KiB is refused with `limit`, the number of places that fit | Soulshale lets no larger ones through than 1 MiB |
-| SoulGuard's WASM build finds flags at the start of the server only after it has read the regions, so the console may name them as unknown first; after `/wasm reload soulguard` it finds them with `/soulguard reload` | Soulshale lets no WASM plugin call others in its `enable` yet ([SoulKit](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#1314-gaps-in-soulshale), gap 8) |
 | No test that `false` stays silent (SG5) | the setting `region-events` it was about is gone (14.4) |
 | The placeholder `%soulguard_flag_…%` asks flags of nature, such as `leaf-decay`, for nobody, as the handlers do | it shares the code with `flags.at` |
 
