@@ -8,7 +8,7 @@ use soulkit::command::{Optional, Outcome, Sender};
 use soulkit::message::Message;
 
 use crate::region::kind::World;
-use crate::{Answer, Call, SoulGuard, access, look};
+use crate::{Answer, Call, SoulGuard, access};
 
 crate::both_ways! { stopfire, allowfire }
 
@@ -33,7 +33,7 @@ fn run(is_stopped: bool, given: &mut Reader<'_, SoulGuard>, call: &Call<'_>) -> 
         own.view.world(here)
     };
     let world = world.ok_or_else(|| Message::new("region.no-world"))?;
-    let name = look::said(&*world.name);
+    let name = &*world.name;
     if !own.server.stop_fire(world.key, is_stopped) {
         let key = if is_stopped {
             "admin.fire.stopped-already"
@@ -43,7 +43,7 @@ fn run(is_stopped: bool, given: &mut Reader<'_, SoulGuard>, call: &Call<'_>) -> 
         return Ok(Message::new(key).arg(name).into());
     }
     let who = match call.sender() {
-        Sender::Player(player) => own.server.player_name(player).map(look::said),
+        Sender::Player(player) => own.server.player_name(player).map(Message::from),
         _ => None,
     };
     let key = if is_stopped {

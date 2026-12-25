@@ -27,7 +27,7 @@ HANDLERS = ("LightPortal", "Wear", "Safety")
 
 
 def refusal(what):
-    return f"Protected! You are not allowed to {what} here."
+    return f"SoulGuard » You are not allowed to {what} here."
 
 
 class Trial:
@@ -53,7 +53,7 @@ class Trial:
         known = self.config.parent / "known-flags.txt"
         known.write_text(known.read_text().replace("godmode\n", ""))
         self.server = self.new_server(self.wasm, again=True, trial="-extra")
-        begun = [line for line in self.server.lines if "did not know before" in line]
+        begun = [line for line in self.server.lines if "obeys these flags" in line]
         is_named = len(begun) == 1 and "worlds/world/regions.yml" in begun[0] and "from now on: godmode." in begun[0]
         self.check(is_named, f"a flag that begins to work is named once: {begun}")
         self.check("godmode\n" in known.read_text(), "and is known from then on")
@@ -102,7 +102,7 @@ class Trial:
     def told(self, line):
         """What Ben reads, and whether a menu opens."""
         start = len(self.ben.heard)
-        told = [text for text in self.ben.told(line) if "Protected!" in text]
+        told = [text for text in self.ben.told(line) if "SoulGuard »" in text]
         return told, "screen" in self.ben.heard[start:]
 
     def summon(self, what, data=""):
@@ -234,7 +234,7 @@ class Trial:
         start = len(self.ben.heard)
         self.ben.go(HALL + 5.5, Y, 9.5)
         there = self.becomes("in the_nether if entity @a[name=Ben,distance=0..]", 6)
-        told = [text for text in self.ben.heard[start:] if "Protected!" in text]
+        told = [text for text in self.ben.heard[start:] if "SoulGuard »" in text]
         start = len(self.ben.heard)
         self.server.say(f"execute in overworld run tp Ben {OPEN + 5.5} {Y} 5.5")
         self.ben.wait_for("at", start)
@@ -399,7 +399,7 @@ class Ways(Trial):
         start = len(self.ben.heard)
         self.out(HOP + 1.5)
         is_there = self.arrives(HOP + 1.5)
-        told = [text for text in self.ben.heard[start:] if "Protected!" in text]
+        told = [text for text in self.ben.heard[start:] if "SoulGuard »" in text]
         self.check(is_there and len(told) == 1, f"who may not enter the target stays and is told: {self.x()}, {told}")
 
     def lost(self):
@@ -408,7 +408,7 @@ class Ways(Trial):
             self.out()
             self.out(LOST + 5.5)
 
-        done = self.says(twice, "leads to the world gone")
+        done = self.says(twice, "there is no world gone")
         self.check(done == [1] and self.arrives(LOST + 5.5), f"a world that is gone is named once: {done}")
 
     def sounds(self):
@@ -542,7 +542,7 @@ class Doors(Ways):
         player.wait_for("walked", start)
         player.settle()
         time.sleep(0.1)
-        told = dict.fromkeys(text[5:].removeprefix("Protected! ") for text in player.heard[start:] if text.startswith("chat ") and "chat.type" not in text)
+        told = dict.fromkeys(text[5:].removeprefix("SoulGuard » ") for text in player.heard[start:] if text.startswith("chat ") and "chat.type" not in text)
         return list(told), self.x(player)
 
     def comes(self, x):
@@ -955,7 +955,7 @@ class Lists(Trial):
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(LISTS)
         self.server = self.new_server(self.wasm, again=True, trial="-lists")
-        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "from now on" not in line]
         self.check(len(wrong) == 1 and wrong[0].endswith("do nothing: NO_SUCH_BLOCK"), f"unknown names are named once: {wrong}")
         self.server.ask(f"forceload add 0 0 {MEADOW + 19} 19", "force loaded")
         while not self.is_so(f"if loaded {MEADOW + 19} 0 19"):
@@ -1122,7 +1122,7 @@ class Items(Trial):
         world.mkdir(parents=True, exist_ok=True)
         (world / "regions.yml").write_text(ITEMS)
         self.server = self.new_server(self.wasm, again=True, trial="-items")
-        wrong = [line for line in self.server.lines if "regions.yml:" in line and "work from now on" not in line]
+        wrong = [line for line in self.server.lines if "regions.yml:" in line and "from now on" not in line]
         self.check(not wrong, f"everything is read, the old name of a flag, too: {wrong}")
         self.server.ask(f"forceload add 0 0 {PEARL + 19} 19", "force loaded")
         while not self.is_so(f"if loaded {PEARL + 19} 0 19"):

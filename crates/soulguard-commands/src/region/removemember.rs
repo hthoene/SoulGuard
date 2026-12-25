@@ -59,6 +59,6 @@ mod tests {
         assert_eq!(lines("/rg remmem inn -a", &town.anna()), ["inn has no members any more."]);
         assert_eq!(town.show("inn"), "inn 0,0,0 9,9,9");
         let none = lines("/rg remmember inn", &town.anna());
-        assert_eq!(none, ["Who? Name players or permission groups (g:<group>), or -a for all."]);
+        assert_eq!(none, ["Nobody is named. Name players, or permission groups as g:<group>, or type -a for all."]);
     }
 }

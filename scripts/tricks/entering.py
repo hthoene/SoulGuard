@@ -165,7 +165,7 @@ def pauses(t):
     ben, stage = t.ben, t.home
 
     def told(start):
-        return len([text for text in ben.heard[start:] if text.startswith("chat Protected!")])
+        return len([text for text in ben.heard[start:] if text.startswith("chat SoulGuard »")])
 
     stage.clear()
     stage.stand(ben, -1.5, 0.5)

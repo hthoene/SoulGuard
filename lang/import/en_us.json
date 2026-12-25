@@ -4,7 +4,7 @@
   "soulguard.import.region.differs": "There is another region with this name here, which stays as it is.",
   "soulguard.import.region.entry": "SoulGuard does not understand this. It stays in the file.",
   "soulguard.import.region.flag-value": "This is no value SoulGuard understands. It stays in the file.",
-  "soulguard.import.region.names": "There are names instead of UUIDs. They count; /rg migrateuuid replaces them.",
+  "soulguard.import.region.names": "There are names instead of UUIDs. They count; `/rg migrateuuid` replaces them.",
   "soulguard.import.region.no-parent": "There is no such region, or it would make a circle, so it has no parent.",
   "soulguard.import.region.no-world": "No world here has the name in this place.",
   "soulguard.import.region.other-parent": "Its parent is another region here than there, so it would get other people and flags.",

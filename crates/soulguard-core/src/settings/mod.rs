@@ -20,11 +20,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::{fs, io};
 
-use soulkit::config::{self, ChatStyle, Choice, Id, Section as _, Switch, Table, Text, Whole};
+use soulkit::config::{self, Choice, Former, Id, Section as _, Switch, Table, Text, Whole};
 use soulkit::files::{self, Problem};
-use soulkit::message::Tone;
-use soulkit::palette::{Color, Palette, Style};
-use soulkit::settings;
+use soulkit::{color_settings, message_settings, settings};
 
 use crate::flag::Standing;
 
@@ -70,18 +68,15 @@ pub const ONLY_SERVER: &[&str] = &[
     "api.max-open-orders",
     "api.log-changes",
     "api.commands-from-sandbox",
-    "colors.result",
-    "colors.error",
-    "colors.hint",
-    "colors.heading",
-    "colors.heading-line",
+    "messages.prefix",
     "colors.text",
-    "colors.label",
+    "colors.hint",
     "colors.value",
+    "colors.heading",
     "colors.name",
-    "colors.in-answers",
     "colors.command",
-    "colors.parent",
+    "colors.separator",
+    "colors.error",
 ];
 
 settings! {
@@ -138,10 +133,14 @@ settings! {
         strict: Strict,
         extra_flags: ExtraFlags,
         api: Api,
+        messages: Messages,
         colors: Colors,
     }
     gone {
         "commands.familiar-names" => "SoulGuard answers only to its own name, /soulguard.",
+    }
+    renewed 2 {
+        "colors" => COLORS_BEFORE,
     }
 }
 
@@ -324,61 +323,32 @@ settings! {
     }
 }
 
-settings! {
-    /// Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green,
-    /// dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple,
-    /// yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it. With
-    /// " bold" behind it the text is bold, such as "red bold".
-    pub struct Colors {
-        /// What a command has done or found.
-        result: Style = Style::of(Color::LightPurple) => ChatStyle,
-        /// What went wrong, warnings, and "none" and "nobody" in /rg info.
-        error: Style = Style::of(Color::Red) => ChatStyle,
-        /// The word in front of a refusal.
-        refusal: Style = Style::of(Color::Red).bold() => ChatStyle,
-        /// Hints and explanations.
-        hint: Style = Style::of(Color::Gray) => ChatStyle,
-        /// Titles of lists.
-        heading: Style = Style::of(Color::White) => ChatStyle,
-        /// The lines on both sides of a title and of the page number. "none" leaves them out.
-        heading_line: Style = Style::of(Color::Yellow) => ChatStyle,
-        /// What stands between the values in lists and in /rg info, and descriptions in the help.
-        text: Style = Style::of(Color::White) => ChatStyle,
-        /// What a value belongs to, such as "Owners" in /rg info.
-        label: Style = Style::of(Color::Blue) => ChatStyle,
-        /// Values in lists and in /rg info: players, corners, numbers, what a flag is set to.
-        value: Style = Style::of(Color::Yellow) => ChatStyle,
-        /// Names of regions, flags and commands in lists, most of them to click on.
-        name: Style = Style::of(Color::Gold) => ChatStyle,
-        /// Names and values in the answer of a command, such as the region that was made.
-        in_answers: Style = Style::NONE => ChatStyle,
-        /// Commands a message offers to type or click.
-        command: Style = Style::of(Color::Aqua) => ChatStyle,
-        /// The parents of a region in /rg info.
-        parent: Style = Style::of(Color::Green) => ChatStyle,
-    }
+message_settings! {
+    /// Only here, not for single worlds.
+    pub struct Messages for "SoulGuard" {}
 }
 
-impl Colors {
-    /// Which tone has which colour.
-    pub const fn palette(&self) -> Palette {
-        Palette::new()
-            .with_style(Tone::Plain, self.result)
-            .with_style(Tone::Error, self.error)
-            .with_style(Tone::Alert, self.refusal)
-            .with_style(Tone::Marked, self.error)
-            .with_style(Tone::Quiet, self.hint)
-            .with_style(Tone::Heading, self.heading)
-            .with_style(Tone::Line, self.heading_line)
-            .with_style(Tone::Neutral, self.text)
-            .with_style(Tone::Label, self.label)
-            .with_style(Tone::Value, self.value)
-            .with_style(Tone::Accent, self.name)
-            .with_style(Tone::Saved, self.in_answers)
-            .with_style(Tone::Command, self.command)
-            .with_style(Tone::Place, self.parent)
-    }
+color_settings! {
+    /// Only here, not for single worlds. The colours of messages.
+    pub struct Colors {}
 }
+
+/// The colours until 0.2.0, which were those of the original: name, default, and the name now.
+const COLORS_BEFORE: &[Former] = &[
+    ("result", "\"light_purple\"", "text"),
+    ("error", "\"red\"", "error"),
+    ("refusal", "\"red bold\"", ""),
+    ("hint", "\"gray\"", "hint"),
+    ("heading", "\"white\"", "heading"),
+    ("heading-line", "\"yellow\"", ""),
+    ("text", "\"white\"", "text"),
+    ("label", "\"blue\"", ""),
+    ("value", "\"yellow\"", "value"),
+    ("name", "\"gold\"", "name"),
+    ("in-answers", "\"none\"", ""),
+    ("command", "\"aqua\"", "command"),
+    ("parent", "\"green\"", ""),
+];
 
 /// Settings that count from the next start on: the server asks for commands and their permissions
 /// only then.
@@ -467,6 +437,7 @@ pub fn end_uuid_migration(folder: &Path) -> io::Result<bool> {
 
 #[cfg(test)]
 mod tests {
+    use soulkit::palette::Style;
     use soulkit::testing::{check_settings, folder};
 
     use super::*;
@@ -577,6 +548,26 @@ mod tests {
         assert!(problems[0].is_notice() && problems[0].line.is_some());
         assert_eq!(problems[0].key, "commands.familiar-names");
         assert_eq!(fs::read_to_string(folder.join(FILE)).unwrap(), old);
+    }
+
+    #[test]
+    fn colours_of_the_original_give_way_and_own_ones_stay() {
+        let folder = folder("settings-colours");
+        let text = Settings::default().text();
+        let start = text.find("[colors]").unwrap();
+        let colors = COLORS_BEFORE.iter().map(|&(name, default, _)| {
+            let value = if name == "value" { "\"aqua\"" } else { default };
+            format!("{name} = {value}\n")
+        });
+        let old = text[..start].replace("config-version = 2", "config-version = 1");
+        let old = format!("{old}[colors]\n{}", colors.collect::<String>());
+        fs::write(folder.join(FILE), old).unwrap();
+        let (settings, problems) = load(&folder);
+        assert!(problems.iter().all(Problem::is_notice), "{problems:?}");
+        let mut expected = Settings::default();
+        expected.colors.value = "aqua".parse().map(Style::of).unwrap();
+        assert_eq!(settings, expected);
+        assert_eq!(load(&folder), (settings, vec![]));
     }
 
     #[test]

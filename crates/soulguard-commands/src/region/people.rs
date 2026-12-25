@@ -116,7 +116,7 @@ fn looked_up(caller: &dyn Caller<SoulGuard>, typed: Vec<Typed>) -> Result<Meant,
                     let name = server.player_name(uuid).unwrap_or(name);
                     meant.push((Person::Player(uuid), name));
                 }
-                Err(NoPlayer::Unknown) => unknown.push(look::said(name)),
+                Err(NoPlayer::Unknown) => unknown.push(look::faulty(name)),
                 Err(NoPlayer::NoAnswer) => {
                     return Err(Message::new("region.people.no-answer").arg(name).into());
                 }
@@ -150,7 +150,7 @@ pub fn hyphened(uuid: u128) -> String {
 
 /// Everybody in a row.
 pub fn names(people: &[(Person, String)]) -> Message {
-    let names = people.iter().map(|(_, name)| look::said(name.as_str()));
+    let names = people.iter().map(|(_, name)| name.as_str());
     look::list(names, "region.nobody")
 }
 
@@ -236,7 +236,7 @@ impl<'a> Limit<'a> {
             return Ok(());
         }
         let what = Message::new("region.addowner.too-many");
-        Err(what.arg(look::said(self.name)).arg(self.most))
+        Err(what.arg(self.name).arg(self.most))
     }
 }
 
@@ -273,7 +273,7 @@ pub fn put_in(call: &Call<'_>, role: Role, given: Given) -> Answer {
                 .map_err(|why| refused(why, id.as_str()))
         })?;
         let done = role.pick("region.addowner.done", "region.addmember.done");
-        let mut lines = vec![done.arg(look::said(id.as_str())).arg(names(&meant))];
+        let mut lines = vec![done.arg(id.as_str()).arg(names(&meant))];
         lines.extend(advice(caller, &id, &meant, role, named));
         Ok(lines.into())
     })
@@ -292,7 +292,7 @@ pub fn take_out(call: &Call<'_>, role: Role, given: Given, all: bool) -> Answer 
                 .map_err(|why| refused(why, id.as_str()))
         })?;
         let line = role.pick("region.removeowner.all", "region.removemember.all");
-        return Ok(line.arg(look::said(id.as_str())).into());
+        return Ok(line.arg(id.as_str()).into());
     }
     if given.who.is_empty() {
         return Err(Message::new("region.people.missing-or-all").into());
@@ -324,7 +324,7 @@ pub fn take_out(call: &Call<'_>, role: Role, given: Given, all: bool) -> Answer 
                 Ok(split)
             })?;
             let mut lines = Vec::new();
-            let name = || look::said(id.as_str());
+            let name = || id.as_str();
             if !gone.is_empty() {
                 let done = role.pick("region.removeowner.done", "region.removemember.done");
                 lines.push(done.arg(name()).arg(names(&gone)));

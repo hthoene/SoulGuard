@@ -11,7 +11,7 @@ use soulkit::message::Message;
 use super::REGION;
 use super::kind::{Known, World};
 use crate::seen::{find, refused};
-use crate::{Command, SoulGuard, access, look};
+use crate::{Command, SoulGuard, access};
 
 const NODE: &str = "soulguard.region.remove";
 
@@ -42,13 +42,13 @@ pub const COMMAND: Command =
                 .remove(number, children)
                 .map_err(|why| refused(why, id.as_str()))
         })?;
-        let name = look::said(id.as_str());
+        let name = id.as_str();
         Ok(if id.is_global() {
             Message::new("region.remove.global").arg(name)
         } else if gone > 1 {
             Message::new("region.remove.children")
                 .arg(name)
-                .arg(look::said(gone - 1))
+                .arg(gone - 1)
         } else {
             Message::new("region.remove.done").arg(name)
         }
@@ -81,7 +81,7 @@ mod tests {
         assert_eq!(lines("/rg del town -u", &town.anna()), ["town is removed."]);
         assert_eq!(town.show("a"), "a 0,0,0 9,9,9");
         let answer = lines("/rg rem a -f", &town.anna());
-        assert_eq!(answer, ["a is removed, and so are the regions below it (1)."]);
+        assert_eq!(answer, ["a is removed. Regions below it that are gone as well: 1."]);
         assert_eq!(town.show("b"), "none");
     }
 

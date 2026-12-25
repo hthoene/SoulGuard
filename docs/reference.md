@@ -935,25 +935,28 @@ Only here, not for single worlds. What other plugins may do through the function
 | `log-changes` | `false` | Whether each change another plugin makes is a line in the log. |
 | `commands-from-sandbox` | `false` | Whether plugins in the sandbox (WASM) may give regions the flags that run commands, such as console-command-on-entry. Allowed to change regions, they could type anything on the console that way. |
 
-### `[colors]`
+### `[messages]`
 
-Only here, not for single worlds. The colours of messages: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as "#ffaa00", or "none" for the colour of the message around it. With " bold" behind it the text is bold, such as "red bold".
+Only here, not for single worlds.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `result` | `"light_purple"` | What a command has done or found. |
-| `error` | `"red"` | What went wrong, warnings, and "none" and "nobody" in /rg info. |
-| `refusal` | `"red bold"` | The word in front of a refusal. |
-| `hint` | `"gray"` | Hints and explanations. |
+| `prefix` | `"SoulGuard"` | The name in front of messages to players; its colours are in the section "colors". Or a whole beginning with colours of its own, such as "\<gold>Name\</gold> \<gray>:". "": none. |
+
+### `[colors]`
+
+Only here, not for single worlds. The colours of messages. Each is black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow, white, any other as "#ffaa00", or "none" for the colour of the text around it. With " bold" behind it the text is bold.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `text` | `"gray"` | Texts. |
+| `hint` | `"gray"` | Hints, and the way out behind a refusal. |
+| `value` | `"white"` | Values in texts: numbers, names, places. |
 | `heading` | `"white"` | Titles of lists. |
-| `heading-line` | `"yellow"` | The lines on both sides of a title and of the page number. "none" leaves them out. |
-| `text` | `"white"` | What stands between the values in lists and in /rg info, and descriptions in the help. |
-| `label` | `"blue"` | What a value belongs to, such as "Owners" in /rg info. |
-| `value` | `"yellow"` | Values in lists and in /rg info: players, corners, numbers, what a flag is set to. |
-| `name` | `"gold"` | Names of regions, flags and commands in lists, most of them to click on. |
-| `in-answers` | `"none"` | Names and values in the answer of a command, such as the region that was made. |
-| `command` | `"aqua"` | Commands a message offers to type or click. |
-| `parent` | `"green"` | The parents of a region in /rg info. |
+| `name` | `"#e6b04a"` | The name in front of messages, and entries of lists that can be clicked. |
+| `command` | `"#e6b04a"` | Commands and words to type or click. |
+| `separator` | `"dark_gray"` | What separates parts: the sign behind the name, dots, arrows beside pages. |
+| `error` | `"red"` | Refusals and mistakes. The faulty word is underlined as well. |
 
 ---
 

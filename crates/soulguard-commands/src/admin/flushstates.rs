@@ -23,7 +23,7 @@ pub const COMMAND: Command = Command::new(
         let players = input.player.unwrap_or_else(|| call.caller().players());
         let ids: Vec<_> = players.iter().map(|player| player.id).collect();
         call.own().server.flush(&ids);
-        let names = players.iter().map(|player| look::said(&*player.name));
+        let names = players.iter().map(|player| &*player.name);
         let names = look::list(names, "player.nobody-online");
         Ok(Message::new("admin.flushstates").arg(names).into())
     },

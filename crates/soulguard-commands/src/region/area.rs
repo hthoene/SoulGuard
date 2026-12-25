@@ -67,7 +67,7 @@ fn selection(call: &Call<'_>, world: WorldKey, or_corners: bool) -> Result<Shape
 
 /// A block as it is typed.
 pub fn block(at: BlockPos) -> Message {
-    look::value(format!("{},{},{}", at.x, at.y, at.z))
+    format!("{},{},{}", at.x, at.y, at.z).into()
 }
 
 /// How large a region is, in one part of a line.
@@ -78,13 +78,13 @@ pub fn size(shape: &Shape) -> Message {
     let [x, y, z] = bounds.size();
     match shape {
         Shape::Prism(prism) => Message::new("region.size.polygon")
-            .arg(look::value(prism.outline().corners().len()))
-            .arg(look::value(y)),
+            .arg(prism.outline().corners().len())
+            .arg(y),
         _ => Message::new("region.size.box")
-            .arg(look::value(x))
-            .arg(look::value(y))
-            .arg(look::value(z))
-            .arg(look::value(bounds.volume())),
+            .arg(x)
+            .arg(y)
+            .arg(z)
+            .arg(bounds.volume()),
     }
 }
 
@@ -103,13 +103,9 @@ pub fn overlaps(regions: &RegionSet, id: &RegionId) -> Option<Message> {
     }
     let count = others.len();
     others.sort_unstable();
-    let named = others.iter().take(NAMED);
-    let mut named: Vec<_> = named.map(|id| look::name(id.as_str())).collect();
-    if count > NAMED {
-        named.push(Message::text("…"));
-    }
+    let named = others.iter().map(|id| id.as_str());
     let line = Message::new("region.area.overlaps")
-        .arg(look::value(count))
-        .arg(look::list(named, "region.nobody"));
+        .arg(count)
+        .arg(look::first(named, NAMED));
     Some(look::hint(line))
 }

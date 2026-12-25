@@ -17,7 +17,7 @@ pub fn unknown<'a>(what: Message, typed: &str, names: impl Iterator<Item = &'a s
         return what;
     }
     let found = look::list(found.into_iter().map(look::name), "region.nobody");
-    let perhaps = Message::new("region.similar").arg(found);
+    let perhaps = look::hint(Message::new("region.similar").arg(found));
     Message::join([what, Message::text(" "), perhaps])
 }
 

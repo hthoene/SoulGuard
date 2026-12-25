@@ -12,7 +12,7 @@ use super::REGION;
 use super::kind::{Known, World};
 use super::setpriority::covered;
 use crate::seen::{find, refused};
-use crate::{Command, SoulGuard, access, look};
+use crate::{Command, SoulGuard, access};
 
 const NODE: &str = "soulguard.region.setparent";
 
@@ -48,11 +48,11 @@ pub const COMMAND: Command = Command::new(&["setparent", "parent", "par"], NODE,
             .map_err(|why| refused(why, named))?;
         Ok(covered(regions, number))
     })?;
-    let name = look::said(id.as_str());
+    let name = id.as_str();
     let mut lines = vec![match parent {
         Some(parent) => Message::new("region.setparent.done")
             .arg(name)
-            .arg(look::said(parent.as_str())),
+            .arg(parent.as_str()),
         None => Message::new("region.setparent.none").arg(name),
     }];
     lines.extend(covered);

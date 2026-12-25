@@ -18,7 +18,7 @@ REGIONS = f"""regions:
   large: {{{BOX.format(LARGE, LARGE + 511, 511)}, {DENY}}}
 """
 FIELDS = f"regions:\n  field: {{{BOX.format(FIELD, FIELD + 15, 15)}, {DENY}}}\n"
-LIMIT = r"regions\.yml: .*this world may keep 1024 chunks: large \(1024\)"
+LIMIT = r"regions\.yml: .*this world may keep 1024 chunks: large needs 1024"
 EXTRA = "minecraft:extra"
 
 
@@ -93,7 +93,7 @@ class Trial:
         self.flag("farm", "deny", r"of this region that stay loaded: 2\. In this world: 2 of at most 1024\.")
         self.server.ask("rg setparent -w world barn kept", "kept is the parent of barn")
         self.become("both again", [FARM, FARM + 31, BARN])
-        self.flag("large", "deny", r"Not kept loaded, because this world may keep 1024 chunks: large \(1024\)")
+        self.flag("large", "deny", r"Not kept loaded, because this world may keep 1024 chunks: large needs 1024")
         self.server.ask(f"rg redefine -w world -b {MOVED},0,0,{MOVED + 15},9,15 farm", "farm has another place")
         self.become("a region that moves", [MOVED, BARN], [FARM, FARM + 31])
         self.server.ask("rg remove -w world farm", "farm is removed")

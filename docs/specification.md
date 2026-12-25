@@ -92,8 +92,8 @@ Commands look like this:
 - When an action is refused, the player gets one message and, if `use-particle-effects` is on, a small particle effect at the block or entity. Actions the player does not start knowingly (walking over a pressure plate or crops, picking up items) are refused silently [RN 7.0.3].
 - The same refusal message is sent at most once every half second per player [T]. `refusals.repeat-after-ms` changes that, `refusals.show` puts the message above the hotbar or switches it off.
 - The messages of `entry` and `exit` come at most every 2 seconds while somebody keeps walking against the border [T]; `refusals.repeat-entry-after-ms` changes that.
-- Colours are those of the original, seen in 7.0.22: results light purple, mistakes and warnings red, hints gray, titles white between yellow lines, names in lists gold, values yellow, labels blue, parents green, the first word of a refusal red and bold. Section `colors` of the settings changes them (12.13).
-- Whoever points at something clickable reads what a click does: names of regions and flags, UUIDs, the arrows of pages, commands a message offers.
+- Messages follow the [chat design](https://github.com/hthoene/SoulKit/blob/main/docs/chat-design.md) all our plugins share, not the original's colours (20): the name in front, grey text with white values, gold for what can be clicked or typed, one red sentence for a refusal and the way out behind it in grey. Further lines of an answer are indented, titles have no lines beside them. What people have written, such as greetings and `deny-message`, stays as it is and has no name in front. Name and colours are settings (12.13).
+- Whoever points at something clickable reads what a click does: names of regions and flags, UUIDs, the arrows of pages, commands a message offers. A click runs only what shows something; everything else it puts into the chat field.
 - `deny-message` of the region replaces the text; `%what%` in it names the refused action **[A]**. An empty text means silence.
 - Texts in flags accept the colour codes the original documents (`&a`, `` `r ``), `\n`, and `%name%`, `%world%`, `%online%`, `%id%`, `%health%` [F]. They also accept placeholders of other plugins through Soulshale's placeholder service.
 
@@ -857,9 +857,9 @@ An import names each of them if it was changed, with the reason.
 | `blacklist.logging.file.open-files` | A file is open only while something is written into it. |
 | `simulation.sponge.*`, `chest-protection.*` | Section 22; the original is about to remove both. |
 
-### 12.13 `colors` **S**
+### 12.13 `messages` and `colors` **S**
 
-Ours: `result`, `error`, `refusal`, `hint`, `heading`, `heading-line`, `text`, `label`, `value`, `name`, `in-answers`, `command`, `parent`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the message around it, with ` bold` behind it for bold text (`"red bold"`). The defaults are the original's colours (2.6); there `in-answers` is `"none"`, because it does not make names stand out in answers.
+Ours, and the same in all our plugins. `messages.prefix` is the name in front of messages, `"SoulGuard"` by default and `""` for none. `colors` has `text`, `hint`, `value`, `heading`, `name`, `command`, `separator` and `error`, each a colour of chat, `"#ffaa00"` or `"none"` for that of the text around it, with ` bold` behind it for bold text. The defaults are those of the [chat design](https://github.com/hthoene/SoulKit/blob/main/docs/chat-design.md) (2.6). A file of 0.2.0 or earlier gets them once: what still had an old default changes, what an admin has set stays, and the file as it was is kept as `config.before-2.toml`.
 
 ### 12.14 `strict`: stricter than the original
 
@@ -1085,6 +1085,7 @@ Everything not listed here follows the original. What is only missing so far is 
 |---|---|
 | **No `/worldguard` or `/wg`** (2.1): the plugin's own command is `/soulguard`. | The plugins go by their own names. |
 | **Own names for permissions** (`soulguard.*`) with a table for changing over (section 25). | SoulGuard is a plugin of its own; the same rule as in SoulEdit. |
+| **Our own look of messages** (2.6): colours, the name in front and lists without lines, where the original has light purple, yellow and blue. | All our plugins and Soulshale's own commands look the same. |
 | **Settings in TOML** instead of YAML, with the same sections and keys. The import converts. | All our plugins share one way to read settings; TOML names the wrong line. Regions and blacklist keep their format, because people have much data in them. |
 | **No MySQL**, neither for regions nor for the log of the blacklist; no `/rg migratedb`. | The original itself advises against it because of major issues and will remove it; loss of data. |
 | **A damaged region file is never written over**, five backups, an edit from outside is noticed. The original's file header warns that a mistake resets the contents. | Loss of data. |

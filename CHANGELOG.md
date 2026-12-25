@@ -2,6 +2,26 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
+## 0.3.0
+
+One look for all messages, the same as in our other plugins and in Soulshale's own commands. Regions, flags and commands work as in 0.2.0, on the same Soulshale 0.1.0-beta.39.
+
+### Before you update
+
+- **All messages look different:** `SoulGuard »` in front, grey text with white values, gold for what can be clicked or typed, and red only for refusals and mistakes. A refusal is one red sentence; the bold `Protected!` in front of it is gone.
+- **`config.toml` changes once at the first start:** the section `colors` has other names now (`text`, `hint`, `value`, `heading`, `name`, `command`, `separator`, `error`), and what still had an old default gets the new one. Colours you have set stay where they still have a place; the console names the others. The file as it was is kept beside it as `config.before-2.toml`.
+- Texts you have changed in `lang/` stay as they are. Two are gone, `soulguard.refused.head` and `soulguard.admin.stoplag.click`; the console names them if your files still have them.
+- What you have written yourself, such as greetings, `deny-message` and the messages of blacklists, looks as before and has no name in front.
+
+### Messages
+
+- `messages.prefix` is the name in front, `""` for none.
+- Shorter sentences, without brackets, capitals and lines of dashes. Longer answers have one title, and what belongs to it is indented.
+- Commands a message names can be clicked, such as `/rg load -f`. They are put into the chat field and wait there for you. `/stoplag` no longer runs from a click on its question either.
+- A name that does not exist is underlined, and what you may have meant stands behind it.
+- `/rg info`: names of owners and members that copy their UUID at a click are gold. "nobody" and "none" are no longer red, because nothing is wrong with them.
+- Long lists of names end with how many more there are.
+
 ## 0.2.0
 
 Blacklists, build permissions, 47 extra flags and functions for other plugins. The files of 0.1.0 (`config.toml`, `regions.yml`) go on working.

@@ -55,7 +55,10 @@ class Trial:
         while True:
             told = [text[5:] for text in player.heard[start:] if text.startswith("chat ")]
             told = [text for text in told if "chat.type.admin" not in text]
-            is_right = len(told) == len(patterns) and all(map(re.fullmatch, patterns, told))
+            # An answer begins with the plugin's name, and its other lines are indented.
+            is_ours = all(text.startswith(("SoulGuard » ", "  ", "death.")) for text in told)
+            told = [text.removeprefix("SoulGuard » ").strip() for text in told]
+            is_right = is_ours and len(told) == len(patterns) and all(map(re.fullmatch, patterns, told))
             if is_right or time.monotonic() > until:
                 return self.check(is_right, f"{player.name}: {what}: {told}")
             time.sleep(0.05)
@@ -114,7 +117,7 @@ class Trial:
         """What is asked and decided for the block and the player in the crosshairs."""
         self.look(self.anna, "look 0 90")
         title = r"minecraft:grass_block at 4, -61, 2 in world, for {}"
-        place = r"home \(priority 3\)"
+        place = r"home with priority 3"
         no = rf"no\. Not a member of {place}\."
         self.types(
             self.anna, "/soulguard why kima", title.format("KimA"),
@@ -232,6 +235,6 @@ class Trial:
         until = time.monotonic() + 5
         while time.monotonic() < until and not any("has killed you." in text for text in self.kim.heard[start:]):
             time.sleep(0.05)
-        self.check(any(text == "chat Anna has killed you." for text in self.kim.heard[start:]), "KimA is told")
+        self.check(any(text == "chat SoulGuard » Anna has killed you." for text in self.kim.heard[start:]), "KimA is told")
         self.check(self.number("KimA", "Health") in (0, None), "KimA is dead, although invincible")
         self.types(self.anna, "/slay kima", r"Nobody was reached\. They have died or left\.")

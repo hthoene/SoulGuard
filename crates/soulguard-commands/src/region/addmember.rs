@@ -81,7 +81,7 @@ mod tests {
             ]
         );
         let none = lines("/rg addmember inn", &town.anna());
-        assert_eq!(none, ["Who? Name players or permission groups (g:<group>)."]);
+        assert_eq!(none, ["Nobody is named. Name players, or permission groups as g:<group>."]);
     }
 
     #[test]

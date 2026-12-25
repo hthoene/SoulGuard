@@ -17,7 +17,7 @@ use super::area;
 use super::kind::New;
 use super::people;
 use crate::seen::refused;
-use crate::{Command, Effect, SoulGuard, access, look};
+use crate::{Command, Effect, SoulGuard, access};
 
 /// Claims of any size and number.
 pub(super) const UNLIMITED: &str = "soulguard.region.unlimited";
@@ -72,7 +72,7 @@ pub const COMMAND: Command = Command::new(&["claim"], "soulguard.region.claim", 
             }
         })?;
     let line = Message::new("region.claim.done")
-        .arg(look::said(id.as_str()))
+        .arg(id.as_str())
         .arg(area::size(&shape));
     let lines = vec![line];
     Ok(match shape.bounds() {
@@ -107,7 +107,7 @@ impl Claim<'_> {
     /// Whether the player may have this region. Asks nobody but the regions.
     fn check(&self, regions: &RegionSet, wanted: &Region) -> Result<(), Message> {
         if let Some(taken) = regions.find(&wanted.id).and_then(|n| regions.get(n)) {
-            return Err(Message::new("region.claim.exists").arg(look::said(taken.id.as_str())));
+            return Err(Message::new("region.claim.exists").arg(taken.id.as_str()));
         }
         let acting = Acting::player(self.player, &self.known);
         let owns = |number: RegionNo| acting.standing(regions, number) == Standing::Owner;
@@ -296,7 +296,7 @@ mod tests {
         assert!(claim(&town, &anna(&town), "a", 5, 15).starts_with("a is your region"));
 
         town.settings(|settings| settings.regions.set_parent_on_claim = "claims".to_owned());
-        let missing = "Nobody can claim here at the moment, because something is wrong with the settings. Tell an admin.";
+        let missing = "Nobody can claim here right now, because the settings are wrong. Please tell an admin.";
         assert_eq!(claim(&town, &anna(&town), "b", 0, 3), missing);
         assert_eq!(town.show("b"), "none");
         assert_eq!(

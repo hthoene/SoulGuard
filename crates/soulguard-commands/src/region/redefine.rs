@@ -12,7 +12,7 @@ use super::REGION;
 use super::area;
 use super::kind::{Corners, Known, World};
 use crate::seen::{find, refused};
-use crate::{Command, Effect, SoulGuard, access, look};
+use crate::{Command, Effect, SoulGuard, access};
 
 const NODE: &str = "soulguard.region.redefine";
 
@@ -41,7 +41,7 @@ pub const COMMAND: Command = Command::new(&["redefine", "update", "move"], NODE,
             .map_err(|why| refused(why, id.as_str()))?;
         Ok(area::overlaps(regions, id))
     })?;
-    let name = look::said(id.as_str());
+    let name = id.as_str();
     let mut lines = vec![match shape {
         Shape::Nowhere => Message::new("region.redefine.template").arg(name),
         _ => Message::new("region.redefine.done")
@@ -89,7 +89,7 @@ mod tests {
         assert_eq!(
             answer[..2],
             [
-                "There is no region inm here. Perhaps you mean: inn",
+                "There is no region inm here. Did you mean inn?",
                 "/region redefine inm ← here -g"
             ]
         );
