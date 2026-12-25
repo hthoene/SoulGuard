@@ -54,12 +54,13 @@ This works from any thread. It asks whichever protection plugins there are, and 
 
 ## Regions and flags: the functions
 
-SoulGuard offers the interface `soulguard` with six functions. [Its reference](api.md) lists every field.
+SoulGuard offers the interface `soulguard` with seven functions. [Its reference](api.md) lists every field.
 
 | Function | For | Consent of the operator, for a WASM plugin |
 |---|---|---|
 | `regions.at` | which regions are at a block, or at each of up to 1,000 | not needed |
 | `flags.at` | what flags come to there, for a player or a stranger, defaults included | not needed |
+| `flags.test` | whether flags let somebody do something there: a player, a stranger, a member, an owner, or a block that acts | not needed |
 | `player.bypass` | whether regions hold a player up | needed |
 | `region.get`, `regions.list` | regions with everything they have; all of a world, those of a player, those in an area | needed |
 | `regions.change` | make, change and remove regions, up to 1,000 changes that all count or none | needed |
@@ -80,9 +81,23 @@ change(ctx, "minecraft:overworld", vec![room])?;
 let fights = flag_at(ctx, "pvp", "minecraft:overworld", at, Some(player))?;
 ```
 
-`examples/rent` in this repository is a whole plugin that lets the rooms of a hotel. **In another language** call the functions as [Soulshale's guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins.md) says, with the fields of the reference.
+`examples/rent` in this repository is a whole plugin that lets the rooms of a hotel. **In Java** use the library [Open Bukkit Plugin APIs](https://central.sonatype.com/artifact/org.openbukkit/openbukkit-plugin-apis), with the fields of the reference. `examples/rent/java` is a whole plugin.
+
+```java
+PluginApi soulGuard = PluginApis.of(this).find("soulguard", 1, 1);
+
+// May members open chests here?
+boolean may = soulGuard.call("flags.test", new Data()
+        .with("flags", List.of("chest-access"))
+        .with("world", "minecraft:overworld")
+        .with("at", List.of(x, y, z))
+        .with("standing", "member")).bool("allowed");
+```
+
+**In another language** call the functions as [Soulshale's guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins.md) says.
 
 - **Whether a player may build, use, hit or enter** is no question for `flags.at`: `services::may` above knows members, bypass, blacklist and build permissions as well, and asks the other protection plugins too.
+- **`flags.at` or `flags.test`?** The first gives the value of a flag. The second decides with one or several flags, as SoulGuard does for its own protection: one that denies refuses, otherwise one that allows permits, and where none says anything counts whether they may build there, or what `otherwise` says. The flag `build` in the list stands for the right to build. Bypass, blacklist and the settings of SoulGuard are not part of it.
 - **Ask when it matters, not in each tick.** `flags.at` takes about 3 µs between native plugins and 4 to 7 µs with a WASM build. Whoever wants to know for each step listens to `soulguard:crossed` and keeps the answer. Many places go into one call with `places`.
 - **Change only what you mean.** `set` with `add-members` leaves everything else as it is, also what an admin has changed a moment ago. Reading a region and writing all of it back does not.
 - **The rules are those of the commands,** except for those about the player who types: how many regions somebody may own, how large a claim may be and `location-flags-only-inside-regions` are up to your plugin.
@@ -149,7 +164,25 @@ They are empty where there is nothing to say: no region here, a player who is of
 
 ## Events
 
-Events of a plugin have a name and some bytes. SoulGuard's bytes are UTF-8, a line `key=value` for each value. In a value `\n` stands for the end of a line and `\\` for `\`. Skip keys you do not know, since later versions can add some.
+Each event has two names. `soulguard:crossed` has lines of text, and `soulguard:crossed-fields` says the same with fields, as functions answer. **Listen to one of the two,** or you hear everything twice.
+
+| You write in | Listen to |
+|---|---|
+| Rust | the crate's `REGION`, `CROSS`, `CROSSED` and `PVP`, which read either one: `CROSSED.listen(load, …)` |
+| Java | the names with `-fields`. The library passes on no others |
+| another language | either one; [the reference](api.md#events) lists the fields |
+
+```java
+PluginApis.of(this).on("soulguard:cross-fields", event -> {
+    if (event.data().list("entered").contains("vault")) {
+        event.setCancelled(true);
+    }
+});
+```
+
+Only SoulGuard can publish these names. If somebody cancels `soulguard:cross` or `soulguard:pvp`, that is decided, and the listeners of `-fields`, who come second, are not told.
+
+The bytes of the names without `-fields` are UTF-8, a line `key=value` for each value. In a value `\n` stands for the end of a line and `\\` for `\`. Skip keys you do not know, since later versions can add some.
 
 ```rust
 load.on_custom("soulguard:crossed")?.handle(|_, _, event| {
@@ -171,7 +204,9 @@ load.on_custom("soulguard:crossed")?.handle(|_, _, event| {
 | `soulguard:crossed` | a player has come into a region or out of one | changes nothing |
 | `soulguard:pvp` | a region refuses that a player hurts another one | **permits** it |
 
-**SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` only while a plugin listens to one of them.** There is nothing to switch on.
+**SoulGuard follows players for `soulguard:cross` and `soulguard:crossed` only while a plugin listens to one of them, with fields or without.** There is nothing to switch on.
+
+The tables below are about the lines. The fields have the same names and hold numbers, lists and records instead of text.
 
 ### `soulguard:region`
 

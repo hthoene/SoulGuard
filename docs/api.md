@@ -4,7 +4,7 @@
 
 What other plugins can do with SoulGuard, for authors in any language. Plugins in Rust use the crate `soulguard-api`, whose documentation has an example; `examples/rent` is a whole plugin. What works without these functions, such as asking whether a player may build, is in [SoulGuard for other plugins](for-developers.md).
 
-Version 1.0. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls between plugins describes it.
+Version 1.1. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls between plugins describes it.
 
 - **Everything answers at once,** from any thread, and what was changed is seen by the next call.
 - **A refusal** is an answer with the fields `refused` (a word), `text` (one sentence for a log) and sometimes more. Nothing has changed then. `not-loaded`: the world is not loaded. `closed`: the file with its regions is not read yet or has a mistake, and everything is refused there. `not-found`: there is no such region or flag, as `what` says. `limit`: more than `limit` allows. `off`: the operator does not want it, or there are no regions in this world to change. `offline`: the player is not in the game. For changes also `exists`: the name is taken; `unreadable`: `field` names the text that cannot be read; `global`: that is not possible with `__global__`; `circle`: a region would be its own parent; `has-children`: say in `children` what happens to them.
@@ -54,6 +54,42 @@ Answer:
 |---|---|---|---|
 | `flags` | fields with names of any kind, each a text |  | With `at`: each flag by its name, with its value as players type it; `null` if no region sets it and it has no default. |
 | `places` | a list, each fields with names of any kind, each a text |  | With `places`: the same for each of the blocks. |
+
+### `flags.test`
+
+Whether somebody may do what asks these flags, decided as SoulGuard itself does for its own flags. `not-found` if there is no such flag. Open: every plugin may call it.
+
+Request:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `flags` | a list, each a text | `[]` | The flags the deed asks, such as `chest-access`, all of the kind `state`. One deny refuses it, otherwise one allow permits it. Without any the right to build decides, and `build` among them means the same. |
+| `world` | a text | not allowed | The id of the world. |
+| `at` | a block as `[x, y, z]` |  | One block. |
+| `places` | a list, each a block as `[x, y, z]` |  | Up to 1000 blocks. |
+| `player` | a UUID as text |  | A player, in the game or not. That they may pass regions does not count, see `player.bypass`. |
+| `standing` | a word |  | Somebody who is this in all regions. |
+| `from` | a block as `[x, y, z]` |  | Something at this block of the same world does it, such as a piston or a machine: it belongs to the regions there. |
+| `otherwise` | a word |  | What decides where no region sets one of the flags. Missing: as their defaults say, the right to build for most. |
+
+Words of `standing`; later versions may have more:
+
+- `stranger`: Neither owner nor member.
+- `member`: A member of all regions, but owner of none.
+- `owner`: An owner of all regions.
+
+Words of `otherwise`; later versions may have more:
+
+- `build`: Whether they may build there, which members may: as for breaking, placing and using.
+- `allow`: It is allowed.
+- `deny`: It is not.
+
+Answer:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `allowed` | `true` or `false` |  | With `at`: whether they may there. |
+| `places` | a list, each `true` or `false` |  | With `places`: the same for each of the blocks. |
 
 ### `player.bypass`
 
@@ -226,11 +262,103 @@ Words of `flags[].kind`; later versions may have more:
 
 ## Events
 
-SoulGuard tells `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` as lines of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.
+Each event has two names, and a plugin listens to one of them. `soulguard:region-fields`, `soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` have the fields below, for every language. `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` say the same as lines of `key=value`; [SoulGuard for other plugins](for-developers.md#events) describes them. The crate `soulguard-api` reads the lines and hands over the same fields.
 
-- **Only SoulGuard can publish them.** A plugin can still fire an event with such a name, so look at the source the server names, or subscribe with the flag `GENUINE`. The crate `soulguard-api` does it.
+- **Only SoulGuard can publish them.** A plugin can still fire an event with such a name, so look at the source the server names, or subscribe with the flag `GENUINE`. The crate `soulguard-api` does it, and so does the library for Java.
 - **SoulGuard tells them only while somebody listens,** also what it would have to follow players for.
+- **Who listens to the lines comes first.** If one of them cancels an event, it is decided, and those who listen to the fields do not hear of it.
 - **`regions.change` in a handler** answers `Busy`; call it later. A plugin hears of its own changes, too.
+- **The interface has the names with fields since 1.1.** An older SoulGuard never tells them.
+
+### `soulguard:region-fields`
+
+Regions of a world have changed. The same as `soulguard:region`, which has lines.
+
+Fields:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `change` | a word | not allowed | What has become of it. |
+| `world` | a text | not allowed | The id of the world. |
+| `by` | a text |  | The id of the plugin that did it through this interface. `None` for commands and files. |
+| `region` | fields |  | The region, unless it is about all of them. |
+| `region.name` | a text | not allowed | Its name. Upper and lower case make no difference between two names. |
+| `region.area` | an area as text: `cuboid <world> x,y,z x,y,z` or `poly2d <world> min-y max-y x,z x,z x,z …` |  | Its blocks. Missing for a template and for `__global__`, the region for the whole world. |
+| `region.priority` | a whole number | `0` | Its rank: the higher one decides. |
+| `region.parent` | a text |  | The name of its parent. |
+| `region.owners` | a list, each somebody as text: a UUID, `n:<name>` or `g:<permission group>` | `[]` | Its owners. |
+| `region.members` | a list, each somebody as text: a UUID, `n:<name>` or `g:<permission group>` | `[]` | Its members who are no owners. |
+| `region.flags` | fields with names of any kind, each a text | `{ }` | The flags it sets itself, without those of its parents: each by its name, with the value as players type it. |
+| `region.groups` | fields with names of any kind, each a text | `{ }` | For whom flags hold, where that is not as usual for the flag: `all`, `members`, `owners`, `nonmembers` or `nonowners`. |
+
+Words of `change`; later versions may have more:
+
+- `made`: It is new.
+- `changed`: Something about it is different.
+- `removed`: It is gone; what is told of it is the last there was.
+- `all`: Regions were read from the file, or more than a hundred have changed at once. No region is named: ask for those that matter.
+
+### `soulguard:cross-fields`
+
+A player is about to come into a region or out of one. Cancelling keeps them back. The same as `soulguard:cross`, which has lines.
+
+Fields:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `player` | a UUID as text | not allowed | Who. |
+| `way` | a word | not allowed | How. |
+| `from-world` | a text |  | The id of the world they come from, if that is known. |
+| `from` | a block as `[x, y, z]` |  | The block they come from, if that is known. |
+| `world` | a text | not allowed | The id of the world they go to. |
+| `to` | a block as `[x, y, z]` | not allowed | The block they go to. |
+| `left` | a list, each a text | not allowed | The regions they leave. |
+| `entered` | a list, each a text | not allowed | The regions they enter. |
+
+Words of `way`; later versions may have more:
+
+- `walk`: On foot, swimming, flying.
+- `ride`: On or in something.
+- `teleport`: By a teleport or a portal.
+- `respawn`: After dying.
+
+### `soulguard:crossed-fields`
+
+A player has come into a region or out of one. The same as `soulguard:crossed`, which has lines.
+
+Fields:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `player` | a UUID as text | not allowed | Who. |
+| `way` | a word | not allowed | How. |
+| `from-world` | a text |  | The id of the world they come from, if that is known. |
+| `from` | a block as `[x, y, z]` |  | The block they come from, if that is known. |
+| `world` | a text | not allowed | The id of the world they go to. |
+| `to` | a block as `[x, y, z]` | not allowed | The block they go to. |
+| `left` | a list, each a text | not allowed | The regions they leave. |
+| `entered` | a list, each a text | not allowed | The regions they enter. |
+
+Words of `way`; later versions may have more:
+
+- `walk`: On foot, swimming, flying.
+- `ride`: On or in something.
+- `teleport`: By a teleport or a portal.
+- `respawn`: After dying.
+
+### `soulguard:pvp-fields`
+
+A region refuses that a player hurts another one. Cancelling permits it. The same as `soulguard:pvp`, which has lines.
+
+Fields:
+
+| Field | Form | If missing | What it says |
+|---|---|---|---|
+| `attacker` | a UUID as text | not allowed | Who hurts. |
+| `victim` | a UUID as text | not allowed | Who is hurt. |
+| `world` | a text | not allowed | The id of the world. |
+| `at` | a block as `[x, y, z]` | not allowed | The place that refuses: that of the victim or, where nobody may hit from, of the attacker. |
+| `region` | a text |  | The region that decides, if it is one. |
 
 ---
 

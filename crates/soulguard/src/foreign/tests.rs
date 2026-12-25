@@ -1,6 +1,6 @@
 use soulguard_api::{
-    At, Change, Children, Flag, Flags, IfExists, List, NewFlags, Part, Person, Region, Shape,
-    State, Which,
+    At, Change, Children, Flag, Flags, IfExists, List, NewFlags, Otherwise, Part, Person, Region,
+    Shape, Standing, State, Test, Which,
 };
 use soulguard_core::decide::Nobody;
 use soulguard_core::view::{View, World, WorldKey};
@@ -333,6 +333,76 @@ fn a_place_has_regions_and_flags() {
         no(flags(&["pvpp"], None)).get::<String>("what").unwrap(),
         "flag pvpp"
     );
+}
+
+#[test]
+fn flags_are_tested_for_somebody() {
+    let mut town = Town::new();
+    let chest = |region: Change| region.flag("chest-access", "allow");
+    let shop = chest(Change::make("shop").area(area(0, 9)));
+    let shop = shop.group("chest-access", "members");
+    let shop = shop.add_member(Uuid::from_u128(1)).flag("tnt", "deny");
+    town.change(vec![shop]).unwrap();
+
+    let test = |flag: &str| Test {
+        flags: vec![flag.to_owned()],
+        world: ID.to_owned(),
+        at: None,
+        places: Some(vec![block(5), block(50)]),
+        player: None,
+        standing: None,
+        from: None,
+        otherwise: None,
+    };
+    let answer = |asked: &Test| ask::flags_test(town.world(), &Nobody, asked);
+    let places = |asked: Test| answer(&asked).unwrap().places.unwrap();
+    let chest = || test("chest-access");
+    assert_eq!(places(chest()), [false, true]);
+    for (player, inside) in [(1, true), (2, false)] {
+        let player = Some(Uuid::from_u128(player));
+        assert_eq!(places(Test { player, ..chest() }), [inside, true]);
+    }
+    let standing = Some(Standing::Member);
+    assert_eq!(
+        places(Test {
+            standing,
+            ..chest()
+        }),
+        [true, true]
+    );
+    for (from, inside) in [(6, true), (51, false)] {
+        let from = Some(block(from));
+        assert_eq!(places(Test { from, ..chest() }), [inside, true]);
+    }
+    assert_eq!(places(test("tnt")), [false, true]);
+    let otherwise = Some(Otherwise::Deny);
+    assert_eq!(
+        places(Test {
+            otherwise,
+            ..test("tnt")
+        }),
+        [false, false]
+    );
+    let one = Test {
+        at: Some(block(5)),
+        places: None,
+        ..chest()
+    };
+    assert_eq!(answer(&one).unwrap().allowed, Some(false));
+
+    assert_eq!(reason(&no(answer(&test("pvpp"))), "limit").0, "not-found");
+    let many = Test {
+        places: Some(vec![block(0); 1001]),
+        ..chest()
+    };
+    assert_eq!(reason(&no(answer(&many)), "limit").0, "limit");
+    is_wrong(answer(&test("greeting")), "flags[0]");
+    let two = Test {
+        player: Some(Uuid::from_u128(1)),
+        from: Some(block(1)),
+        ..chest()
+    };
+    is_wrong(answer(&two), "from");
 }
 
 #[test]

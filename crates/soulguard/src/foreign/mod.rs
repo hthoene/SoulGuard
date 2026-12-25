@@ -46,6 +46,10 @@ pub fn register(
             let seen = Seen::of(&plugin.worlds, &asked.world)?;
             ask::flags_at(seen.world()?, &plugin.known, &asked)
         })
+        .function(&api::FLAGS_TEST, |plugin, _, _, asked| {
+            let seen = Seen::of(&plugin.worlds, &asked.world)?;
+            ask::flags_test(seen.world()?, &plugin.known, &asked)
+        })
         .function(&api::BYPASS, |plugin, _, _, asked| bypass(plugin, &asked))
         .function(&api::GET, |plugin, _, _, which| {
             let seen = Seen::of(&plugin.worlds, &which.world)?;

@@ -46,6 +46,7 @@
 //! |---|---|
 //! | [`regions_at`], [`REGIONS_AT`] | which regions are at a block, or at each of many |
 //! | [`flag_at`], [`FLAGS_AT`] | what flags come to there, for a player or a stranger |
+//! | [`is_allowed`], [`FLAGS_TEST`] | whether flags let somebody do something there: a player, a stranger, a member, an owner, a block elsewhere |
 //! | [`Flag`], [`add_flags`] | flags of your own, which admins set like all others |
 //! | [`region()`], [`regions`], [`List`] | regions with everything they have |
 //! | [`change()`], [`Change`] | making, changing and removing regions, many as one |
@@ -62,9 +63,9 @@
 //! unless the error [is unclear](Fault::is_unclear): then make the same changes again, with
 //! [`IfExists::Replace`] instead of `Refuse`.
 //!
-//! **A WASM plugin** needs the consent of the operator for everything but [`REGIONS_AT`] and
-//! [`FLAGS_AT`]: `/wasm grant <plugin> plugins.call.soulguard`. If `SoulGuard` itself is the WASM build,
-//! for those two as well.
+//! **A WASM plugin** needs the consent of the operator for everything but [`REGIONS_AT`],
+//! [`FLAGS_AT`] and [`FLAGS_TEST`]: `/wasm grant <plugin> plugins.call.soulguard`. If `SoulGuard` itself is the WASM build,
+//! for those three as well.
 //!
 //! The crate has no logic: `SoulGuard` uses the same descriptions. `docs/api.md` in its repository is
 //! made from them, for authors who use another language.
@@ -83,14 +84,14 @@ pub use change::{Act, CHANGE, Change, Changed, Changes, Children, IfExists, MOST
 pub use events::{CROSS, CROSSED, Crossing, Fight, PVP, REGION, RegionChanged, Way, What};
 pub use flag::{FLAGS_VERSION, Flag, FlagValue, Kind, NewFlag, NewFlags, Place, State, add_flags};
 pub use here::{
-    At, BYPASS, Bypass, FLAGS_AT, Flags, MOST_PLACES, Names, Passing, REGIONS_AT, Values, Worth,
-    flag_at, regions_at,
+    At, BYPASS, Bypass, FLAGS_AT, FLAGS_TEST, Flags, MOST_PLACES, Names, Otherwise, Passing,
+    REGIONS_AT, Standing, Test, Tested, Values, Worth, flag_at, is_allowed, regions_at,
 };
 pub use region::{GET, LIST, List, Part, Person, Region, Which, region, regions};
 pub use soulkit_api::{Fault, Page, Reason, Refused, Shape, sdk, world_id};
 
 /// The version of the interface, not that of the plugin.
-pub const VERSION: (u32, u32) = (1, 0);
+pub const VERSION: (u32, u32) = (1, 1);
 
 /// The functions of `SoulGuard`.
 pub static SOULGUARD: Api = Api::new("soulguard", VERSION);
@@ -112,7 +113,7 @@ What other plugins can do with SoulGuard, for authors in any language. Plugins i
 without these functions, such as asking whether a player may build, is in \
 [SoulGuard for other plugins](for-developers.md).
 
-Version 1.0. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls \
+Version 1.1. A plugin calls the functions of the interface `soulguard` as Soulshale's guide for calls \
 between plugins describes it.
 
 - **Everything answers at once,** from any thread, and what was changed is seen by the next call.
@@ -152,13 +153,20 @@ asks once each time. In Rust `add_flags` does that.
   `/wasm grant soulguard plugins.call.<plugin>`, and then `/soulguard reload`.";
 
     const EVENTS: &str = "\
-SoulGuard tells `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` as lines \
-of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describes them.
+Each event has two names, and a plugin listens to one of them. `soulguard:region-fields`, \
+`soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` have the fields below, for \
+every language. `soulguard:region`, `soulguard:cross`, `soulguard:crossed` and `soulguard:pvp` say the same \
+as lines of `key=value`; [SoulGuard for other plugins](for-developers.md#events) describes them. The \
+crate `soulguard-api` reads the lines and hands over the same fields.
 
 - **Only SoulGuard can publish them.** A plugin can still fire an event with such a name, so look at \
-  the source the server names, or subscribe with the flag `GENUINE`. The crate `soulguard-api` does it.
+  the source the server names, or subscribe with the flag `GENUINE`. The crate `soulguard-api` does it, \
+  and so does the library for Java.
 - **SoulGuard tells them only while somebody listens,** also what it would have to follow players for.
-- **`regions.change` in a handler** answers `Busy`; call it later. A plugin hears of its own changes, too.";
+- **Who listens to the lines comes first.** If one of them cancels an event, it is decided, and those \
+  who listen to the fields do not hear of it.
+- **`regions.change` in a handler** answers `Busy`; call it later. A plugin hears of its own changes, too.
+- **The interface has the names with fields since 1.1.** An older SoulGuard never tells them.";
 
     #[test]
     fn the_reference_is_up_to_date() {
@@ -166,6 +174,7 @@ of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describe
         page.section("Questions about a place", "");
         page.function(&REGIONS_AT);
         page.function(&FLAGS_AT);
+        page.function(&FLAGS_TEST);
         page.function(&BYPASS);
         page.section("Regions", "");
         page.function(&GET);
@@ -174,6 +183,10 @@ of `key=value`. [SoulGuard for other plugins](for-developers.md#events) describe
         page.section("Flags of your own", ADDING);
         page.function(&describe::<NewFlags>());
         page.section("Events", EVENTS);
+        page.event(&REGION);
+        page.event(&CROSS);
+        page.event(&CROSSED);
+        page.event(&PVP);
         page.check(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/api.md"));
     }
 

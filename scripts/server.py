@@ -165,7 +165,10 @@ class Server:
                 shutil.copytree(layer, self.folder / "plugins/wasm", dirs_exist_ok=True)
         for folder, package in also:
             (self.folder / folder).mkdir(parents=True, exist_ok=True)
-            shutil.copy(package, self.folder / folder)
+            if package.is_dir():
+                shutil.copytree(package, self.folder / folder / package.name)
+            else:
+                shutil.copy(package, self.folder / folder)
         if wasm:
             # Without them nobody asks the plugin about commands, other plugins get no answers, and
             # regions run no commands.
@@ -295,13 +298,17 @@ class Player:
         answer = self.server.ask(f"execute {around} run data get entity {one} UUID", r"entity data:|No entity")
         parts = re.findall(r"-?\d+", answer.split("data:")[1])
         uuid = "".join(f"{int(part) % 2**32:08x}" for part in parts)
+        return self.wait_for_being(uuid, seconds)
+
+    def wait_for_being(self, id, seconds=20):
+        """The number under which the player knows the being with this UUID, as soon as it is in sight."""
         until = time.monotonic() + seconds
         while time.monotonic() < until:
-            for line in reversed(self.heard):
-                if line.startswith("being ") and line.endswith(uuid):
-                    return line.split()[1]
+            seen = [line.split()[1] for line in self.heard if line.startswith("being ") and line.endswith(id)]
+            if seen:
+                return seen[-1]
             time.sleep(0.02)
-        sys.exit(f"{self.name} does not see the being {uuid}")
+        sys.exit(f"{self.name} does not see the being {id}")
 
     def send(self, line):
         self.process.stdin.write(line + "\n")

@@ -1,0 +1,8 @@
+name: Doorman
+version: 1.0.0
+main: soulguard.example.Doorman
+api-version: '1.21'
+description: Uses SoulGuard from Java, for scripts/interface.py.
+commands:
+  doorman:
+    description: Uses the interface of SoulGuard.

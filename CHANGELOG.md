@@ -2,6 +2,14 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
+## Unreleased
+
+For authors of plugins. Regions, flags and commands work as in 0.3.0, and what other plugins use already stays as it is.
+
+- **Events with fields:** `soulguard:region-fields`, `soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` say the same as the events without `-fields`, which have lines of text. Plugins in Java hear only these: the library they use passes on no events with lines.
+- **The function `flags.test`** says whether flags permit something, for a player, for strangers, members or owners in general, or for a block that acts, such as a piston, at up to 1,000 places in one call. SoulGuard decides it exactly as it does for its own protection.
+- `examples/rent/java` is a plugin in Java that hears the events, permits a fight, keeps players out of a region and calls the functions. The interface `soulguard` has version 1.1.
+
 ## 0.3.0
 
 One look for all messages, the same as in our other plugins. Regions, flags and commands work as in 0.2.0, on the same Soulshale 0.1.0-beta.39.
