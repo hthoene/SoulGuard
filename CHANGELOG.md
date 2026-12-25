@@ -22,6 +22,10 @@ One look for all messages, the same as in our other plugins and in Soulshale's o
 - `/rg info`: names of owners and members that copy their UUID at a click are gold. "nobody" and "none" are no longer red, because nothing is wrong with them.
 - Long lists of names end with how many more there are.
 
+### Known limit
+
+- On Soulshale 0.1.0-beta.39 a chorus fruit can lead into a region with `entry deny` if it takes the player further than 10 blocks, which is rare. That is as in 0.2.0: this version of Soulshale does not tell plugins about these teleports beforehand.
+
 ## 0.2.0
 
 Blacklists, build permissions, 47 extra flags and functions for other plugins. The files of 0.1.0 (`config.toml`, `regions.yml`) go on working.
