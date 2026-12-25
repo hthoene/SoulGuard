@@ -4,7 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## 0.3.0
 
-One look for all messages, the same as in our other plugins and in Soulshale's own commands. Regions, flags and commands work as in 0.2.0, on the same Soulshale 0.1.0-beta.39.
+One look for all messages, the same as in our other plugins. Regions, flags and commands work as in 0.2.0, on the same Soulshale 0.1.0-beta.39.
 
 ### Before you update
 
