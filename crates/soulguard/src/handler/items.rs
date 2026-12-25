@@ -19,6 +19,7 @@ use soulkit_server::drops;
 use soulkit_server::sdk::abi::entities::item_use_end;
 use soulkit_server::sdk::abi::events::{interact, menu_flag};
 use soulkit_server::sdk::abi::hand;
+use soulkit_server::sdk::event::action::PiercingAttack;
 use soulkit_server::sdk::event::{
     BlockPlace, EntityPickupItem, EntityResurrect, Event as _, InventoryClick, InventoryOpen,
     ItemRef, PlayerAttackEntity, PlayerDropItem, PlayerInteract, PlayerLaunchProjectile,
@@ -127,7 +128,7 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
 }
 
 /// All ways to use an item, for `disable-completely`, and throwing. Boosting oneself with a rocket
-/// begins with a click as well. The jab of a spear has no event.
+/// begins with a click as well.
 fn using(handlers: &mut Handlers<'_>) -> Result<()> {
     const USE: Option<&str> = Some("refused.what.use");
     handlers.add::<PlayerInteract>(Topic::UseDisabled, |plugin, ctx, event| {
@@ -138,6 +139,12 @@ fn using(handlers: &mut Handlers<'_>) -> Result<()> {
             && !uses_block(&plugin.known.kept().catalog(), ctx, event)
             && plugin.forbids(ctx, event.player(), DISABLE_COMPLETELY, event.item(), USE)
         {
+            event.cancel();
+        }
+    })?;
+    // The whole jab of a spear, with the leap of the enchantment. Its targets are not asked then.
+    handlers.add::<PiercingAttack>(Topic::UseDisabled, |plugin, ctx, event| {
+        if plugin.forbids(ctx, event.entity(), DISABLE_COMPLETELY, event.item(), USE) {
             event.cancel();
         }
     })?;

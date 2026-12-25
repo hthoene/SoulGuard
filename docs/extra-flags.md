@@ -163,7 +163,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `allow-block-place`, `allow-block-break` | list of blocks | B | These blocks may be placed or broken, even if `build`, `block-place` or `block-break` say no. |
 | `deny-block-place`, `deny-block-break` | list of blocks | B | These may not, for members either. |
 | `deny-item-drops`, `deny-item-pickup` | list of items | B | These cannot be dropped or picked up. Beside them `item-drop` and `item-pickup` count. Tags such as `#minecraft:swords` and old names count, too. |
-| `disable-completely` | list of `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` (all) or a single one such as `IRON_SPEAR` | B | These items do nothing: no use, no hit, no throw, no boost, no saving from death. *The jab of a spear still works (section 7).* |
+| `disable-completely` | list of `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` (all) or a single one such as `IRON_SPEAR` | B | These items do nothing: no use, no hit, no throw, no boost, no saving from death. |
 | `disable-throw` | list of `EGG`, `SNOWBALL`, `ENDER_PEARL`, `EXPERIENCE_BOTTLE` | B | These cannot be thrown. The item stays. |
 | `permit-workbenches` | list of `ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER` | B | **Forbids** these, in spite of its name. `ALL` leaves out ender chests, unless `extra-flags.permit-all-includes-enderchest = true`. |
 
@@ -174,7 +174,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **A name the server does not know** is refused when it is typed, and all of them are named. In a file it stays, does nothing, and the console names it at loading. Both also hold for the lists of beings, `deny-spawn` included.
 - **Whom:** players only. A piston moves a block that `deny-block-…` names **[T]**. Water, mobs and explosions go by the flags they always went by, too **[A]**. Editing tools do not count either: their question names no block (specification, section 20).
 - **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well. If a block opens the menu, its region counts, otherwise that of the player. Menus other plugins open are theirs.
-- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide neither wears nor launches its owner.
+- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide neither wears nor launches its owner. A refused jab of a spear hits nobody, the leap of its enchantment stays out, and the spear does not wear; the player still sees their own swing.
 - **Nothing is lost or doubled:** dropping, picking up, throwing and crafting are refused before the game moves an item. Two drops cannot be held back by any plugin: what has no room any more, such as an item at the cursor above a full inventory, falls to the ground; and so does what somebody has on them when they die.
 - **`deny-item-pickup`** says nothing, because it would do so in every tick for whoever stands on the item.
 - `permit-completely`, an old name of `disable-completely`, is read and written back under the new one. Version 4.4.7 does not know it and leaves it in the file unread **[T]**.
@@ -252,7 +252,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `inventory-craft` | `INVENTORY_CLICK` on the slot for the result, because the events about crafting do not name the menu | yes | an answer per click there |
 | `allow-…`, `deny-block-…` | `BLOCK_BREAK`, `BLOCK_PLACE`, `PLAYER_BUCKET`, have handlers | yes | one bit looked up per list and place, some ns |
 | `deny-item-drops`, `-pickup` | `PLAYER_DROP_ITEM`, `ENTITY_PICKUP_ITEM`, `PLAYER_PICKUP_ARROW` with the item, as for the blacklist | yes | one bit per list |
-| `disable-completely` | `PLAYER_INTERACT`, with which every use begins, a boost with a rocket as well; `PLAYER_ATTACK_ENTITY`, `PLAYER_LAUNCH_PROJECTILE`, `ENTITY_RESURRECT`; `ITEM_USE_END` on entering | yes; spear's jab: section 7 | one bit per list, and one look at the player on entering |
+| `disable-completely` | `PLAYER_INTERACT`, with which every use begins, a boost with a rocket as well; `PIERCING_ATTACK` for the whole jab of a spear, `PLAYER_ATTACK_ENTITY`, `PLAYER_LAUNCH_PROJECTILE`, `ENTITY_RESURRECT`; `ITEM_USE_END` on entering | yes | one bit per list, and one look at the player on entering |
 | `disable-throw` | `PLAYER_LAUNCH_PROJECTILE` | yes | per throw |
 | `permit-workbenches` | `INVENTORY_OPEN` with the kind of menu; ender chests as above | yes | per opened menu |
 | `deny-mobspawn` | `PRE_CREATURE_SPAWN`, `ENTITY_SPAWN`, have handlers | yes | one bit per list |
@@ -356,7 +356,7 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 
 | | Today | Needed for | Until then |
 |---|---|---|---|
-| **X1 Jab of a spear** | The jab reaches the game without any event that can be refused; only the damage to each being can. The lunge of the enchantment moves the player all the same. | `disable-completely` | Throwing, charging and hits with the other items do not work; the jab does, with its harm and its lunge (L8j). |
+| **X1 Jab of a spear** | Up to beta.39 the jab reached the game without any event that could be refused. | `disable-completely` | Solved after beta.39 with `PIERCING_ATTACK` for the whole jab and `PLAYER_ATTACK_ENTITY` for each target; `scripts/trial_extra.py` tries it. |
 | **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | The flag waits. |
 | **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
 | **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
@@ -406,7 +406,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools (done) | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a, a Soulshale with services 1.2 |
-| **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2), the jab of a spear | | L8a, L8g; X1, X2, X3 |
+| **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2); the jab of a spear (done) | | L8a, L8g; X2, X3 |
 
 ```mermaid
 flowchart LR
@@ -463,7 +463,7 @@ flowchart LR
 | Tags in lists of blocks and items | Addition. |
 | `TORCH` in a list also means the torch at a wall, and so with every block that has a form for walls | Whoever forbids torches means both; the item has only the one name. |
 | A list with an unknown name is refused when it is typed | A slip would leave the region open without a word. |
-| `disable-collision`, `hide-players`, the lunge of spears | Wait for Soulshale (section 7). |
+| `disable-collision`, `hide-players` | Wait for Soulshale (section 7). |
 
 ## 11. Licence and sources
 

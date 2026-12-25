@@ -11,6 +11,7 @@
 //!   3 south, 4 west, 5 east
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
+//! - `jab`: a left click with a spear, at whatever is in its reach
 //! - `take <slot>`: a shift click in the menu that was opened last
 //! - `swap <slot> <0-8>`: a number key over a slot of the open menu
 //! - `sneak on|off`
@@ -182,6 +183,12 @@ impl Player {
             }),
             ["hit", id] => self.client.send(&to::Attack {
                 entity_id: number(id),
+            }),
+            ["jab"] => self.client.send(&to::PlayerActionPacket {
+                action: DigAction::Stab,
+                pos: BlockPos { x: 0, y: 0, z: 0 },
+                direction: 0,
+                sequence,
             }),
             ["take", slot] => self.client.send(&to::ContainerClick {
                 container_id: self.menu,

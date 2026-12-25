@@ -117,6 +117,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 67 | Fire charges break minecarts and frames | [WG 922], 2014 | Stopped, §6 |
 | 68 | Potions or arrows of harming from a dispenser at the border | [WG 1020], 2014 | Stopped, §6; snowballs, eggs and charges as well |
 | 69 | Push with a mace or, since 26.4, with snowballs | [Wiki 26.4] | Stopped, §5, also for those who stand beside the being the mace hits |
+| 93 | Jab or charge with a spear over the border: it hits all in a row, pushes them and throws them off their mount, also whom it does not hurt | No report known, found by us | Stopped, §5: each target is asked before the hit |
 
 ### Growing and spreading
 
@@ -222,6 +223,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 50 | 19, 51, 52, 53 | Creeper, wither, enderman, snow golem led in from outside, with their flags on deny; the first three again without flags and with `use-entity-origin` | none |
 | 51 | 88 | A second account with a member's former name, other UUID | is a stranger |
 | 52 | 90, 91 | The test plugin breaks a block inside as S; S runs `//set` over the border with SoulEdit | refused; only the outer part changes |
+| 53 | 93 | S outside charges at a cow and jabs at a cow, an armour stand, a boat, a minecart, a frame, a painting, a cushion, an end crystal and M inside; jabs at two cows, one on each side of the border; charges at M in a minecart, `invincible allow` | nothing inside is hurt, moved or unseated, one message for each; the cow outside is hurt |
 
 **`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
 
