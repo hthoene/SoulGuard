@@ -406,12 +406,14 @@ def tnt_beside_tnt(t):
 @case("who lit it")
 def lighters(t):
     """TNT and creepers count as whoever lit them, also what a chain of TNT lights."""
-    fuses = ["setblock ~-6 ~ ~ tnt", "setblock ~-3 ~ ~ tnt", "setblock ~ ~ ~ glass"]
+    # On a floor that stays, or the next one falls into the hole and reaches nothing.
+    floor = "fill ~-9 ~-1 ~-2 ~ ~-1 ~2 bedrock"
+    fuses = [floor, "setblock ~-6 ~ ~ tnt", "setblock ~-3 ~ ~ tnt", "setblock ~ ~ ~ glass"]
     broken = ["unless block ~ ~ ~ glass"]
     for player, may in ((t.ben, False), (t.anna, True)):
         name = player.name
         first = lambda s: s.summon("tnt", -9, 0, 0, f"fuse:10,owner:{as_nbt(offline(name))}")
-        t.both(f"a chain of TNT that {name} lit", broken, fuses, first, inside=may, wait=9)
+        t.both(f"a chain of TNT that {name} lit", broken, fuses, first, inside=may, wait=9, after=2.5)
 
         def light(stage):
             id = stage.summon("creeper", -2, 0, 0, STILL)
@@ -419,7 +421,7 @@ def lighters(t):
             stage.hold(player, "flint_and_steel")
             t.touch(player, id)
 
-        t.both(f"a creeper outside that {name} lit", broken, fuses[2:], light, inside=may, wait=4)
+        t.both(f"a creeper outside that {name} lit", broken, fuses[3:], light, inside=may, wait=4)
         t.home.stand(t.anna, -8.5, 10.5)
 
     def bring(stage):

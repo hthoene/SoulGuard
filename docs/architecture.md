@@ -393,7 +393,6 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Explosions | ENTITY_EXPLODE | a protecting region, an explosion flag or setting | G9 | comes before the damage and before the blocks break, so the shared part remembers the last 64 explosions with whoever is behind them, for the damage that follows; a creeper destroys nothing if one of its blocks lies under `creeper-explosion deny`; fires of an explosion come one by one as BLOCK_IGNITE afterwards and are asked with what is remembered; the dragon comes as an explosion without a radius and is not remembered |
 | Fighting | ENTITY_DAMAGE, VEHICLE_DAMAGE, ENTITY_COMBUST, PLAYER_FISH, POTION_SPLASH, AREA_EFFECT_CLOUD_APPLY, GAMEPLAY_ACTION for frames and lingering potions | a protecting region, a flag about fighting, `disable-mob-damage` | G9 | attacker asked at the victim's place and at their own |
 | Pushing | KNOCKBACK of explosions and maces; ENTITY_TRANSFORM by lightning | a protecting region | G9 | asked as hurting the being, for whoever is behind it; what a hit pushes is asked with the hit |
-| Lit creepers | CREEPER_IGNITE | a protecting region | G9 | the explosion does not name who lit it, so the last 32 are remembered |
 | Shooting at blocks | PROJECTILE_HIT, GAMEPLAY_ACTION for arrows on plates | a protecting region | G9 | TNT is asked for here and not at TNT_PRIME, which does not name an arrow without a shooter |
 | What does not hurt players **(own)** | ENTITY_DAMAGE, ENTITY_COMBUST, PLAYER_DEATH, PLAYER_JOIN | `invincible`, `godmode`, `fall-damage`, `lightning-damage`, a setting of `player-damage`, `anti-wolf-dumbness`, `auto-invincible` | G9 | |
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
@@ -674,7 +673,7 @@ plugins/soulguard/
 | Snowballs, eggs and charges from dispensers | PROJECTILE_LAUNCH and `ORIGIN` since beta.39: the dispenser is the subject |
 | Falling block refused to land | disappears without an item; the handler drops it |
 | Who lit a TNT that explodes, also through other TNT or inside a sulfur cube | `OWNER` of the TNT and of projectiles |
-| Who lit a creeper | only CREEPER_IGNITE says it, the creeper does not; the handler remembers it, and a creeper lit before the plugin was loaded counts by its place |
+| Who lit a creeper | a property of the creeper, read with `get`, since the SDK has no method for it; not saved, so after a restart the creeper counts by its place |
 | The End's exit portal | PORTAL_CREATE (L6) |
 | Beings pushed by an explosion, by wind or by a mace | KNOCKBACK, before the push |
 | Who threw the trident that called a bolt | ENTITY_TRANSFORM names the bolt, whose cause is the player |

@@ -293,7 +293,7 @@ class Trial:
         else:
             is_open = self.becomes(self.open, happens, wait)
             if inside:
-                is_inside = self.becomes(self.home, happens, 1)
+                is_inside = self.becomes(self.home, happens, wait)
             else:
                 time.sleep(after)
                 is_inside = any(self.home.is_so(condition) for condition in happens)
