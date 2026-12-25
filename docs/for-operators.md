@@ -2,6 +2,7 @@
 
 - [Settings and files](#settings-and-files)
 - [A new world under an old name](#a-new-world-under-an-old-name)
+- [AI agents](#ai-agents)
 - [The WASM build](#the-wasm-build)
 - [What it costs](#what-it-costs)
 
@@ -36,6 +37,14 @@ Each world also has an identity, a UUID in its folder that the server makes. Sou
 - **Switching the setting on or off** moves nothing by itself: it counts from the next other world on. What was put aside stays there until you bring it back.
 - **If `identity.txt` is damaged** the regions count for the world that is there, and the console says so.
 - **A renamed world** begins without regions: SoulGuard looks for them only under the name. Rename the folder in `worlds/` along with it.
+
+## AI agents
+
+A plugin that lets AI agents onto the server, such as [SoulMCP](https://github.com/hthoene/SoulMCP), finds functions of SoulGuard with which they look things up: which regions are at a place and whose they are, which flag counts there and why, whether a player may do something, and what flags mean. They change nothing. Without such a plugin nothing runs.
+
+- **Who may:** that plugin decides which agents may ask.
+- **For a player** an agent learns only what the player could: whether they themselves may do something, and regions they may look at with `/rg info`.
+- **To switch it off:** `denied-plugins = ["soulmcp"]` in the section `[api]` of `config.toml`. The other functions of SoulGuard are closed to that plugin then as well.
 
 ## The WASM build
 

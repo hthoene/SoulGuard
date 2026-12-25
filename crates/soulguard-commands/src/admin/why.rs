@@ -191,7 +191,7 @@ pub fn explain(world: &World, player: &str, sight: &Sight, found: &[Found]) -> V
 }
 
 /// What a step says; `None` for a flag nobody has set.
-fn reason(world: &World, step: Step) -> Option<Message> {
+pub fn reason(world: &World, step: Step) -> Option<Message> {
     let region = |number: RegionNo| {
         let region = world.regions.get(number);
         let id = region.map_or("?", |region| region.id.as_str());

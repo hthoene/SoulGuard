@@ -156,6 +156,14 @@ impl<'a> Here<'a> {
         self.ranked.permits(flag, acting)
     }
 
+    /// The value of a state flag with the region that was asked and the one that has it, maybe a parent
+    /// of the other.
+    pub fn state_source(&self, flag: Flag, acting: &Acting<'_>) -> Option<(State, [RegionNo; 2])> {
+        let is_used = self.ranked.used.has(flag);
+        let (state, holder) = is_used.then(|| self.ranked.find_state(flag, acting))??;
+        Some((state, [holder.region, holder.from]))
+    }
+
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
     /// priority the first one in the alphabet counts.
     pub fn value(&self, flag: Flag, acting: &Acting<'_>) -> Option<&'a Value> {
