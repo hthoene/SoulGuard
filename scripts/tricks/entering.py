@@ -156,9 +156,9 @@ def chorus(t):
                 return True
         return False
 
-    # It leads nowhere into water, so nowhere further than 10 blocks inside: that is open on beta.39
-    # (docs/known-tricks.md, 76).
-    shores = ["fill ~ ~-1 ~6 ~15 ~-1 ~12 water", "fill ~ ~-1 ~-12 ~15 ~-1 ~-6 water"]
+    # It never leads into water: so nearly always inside, and there no further than 10 blocks, because
+    # that is open on beta.39 (docs/known-tricks.md, 76).
+    shores = ["fill ~ ~-1 ~6 ~15 ~-1 ~12 water", "fill ~ ~-1 ~-12 ~15 ~-1 ~-6 water", "fill ~-9 ~-1 ~-12 ~-2 ~-1 ~12 water"]
     t.both("a chorus fruit", None, shores, act=fruit)
     t.mode(ben, "creative")
     t.flag(entry=None)
