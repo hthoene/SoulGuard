@@ -15,7 +15,7 @@ use soulkit_protect::effect::Wants;
 use soulkit_protect_server::movement::{Cause, Place, Step, Walks, Way};
 use soulkit_protect_server::{Follows, Kept, Told};
 use soulkit_server::Texts;
-use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle, packets};
+use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle};
 
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
@@ -90,8 +90,7 @@ impl Movement {
                 let (fade_in, stay, fade_out) = TITLE;
                 return to.title(&title, &subtitle, fade_in, stay, fade_out);
             }
-            packets::subtitle(&subtitle)?.send(uuid)?;
-            packets::title(&title)?.send(uuid)
+            to.title_keeping_times(&title, &subtitle)
         };
         let all = || -> Result<()> {
             said.farewell.map_or(Ok(()), |line| to.send(text(line)))?;

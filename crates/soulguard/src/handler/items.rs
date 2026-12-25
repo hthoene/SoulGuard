@@ -21,9 +21,8 @@ use soulkit_server::sdk::abi::events::{interact, menu_flag};
 use soulkit_server::sdk::abi::hand;
 use soulkit_server::sdk::event::action::PiercingAttack;
 use soulkit_server::sdk::event::{
-    BlockPlace, EntityPickupItem, EntityResurrect, Event as _, InventoryClick, InventoryOpen,
-    ItemRef, PlayerAttackEntity, PlayerDropItem, PlayerInteract, PlayerLaunchProjectile,
-    PlayerPickupArrow,
+    BlockPlace, CraftItem, EntityPickupItem, EntityResurrect, Event as _, InventoryOpen, ItemRef,
+    PlayerAttackEntity, PlayerDropItem, PlayerInteract, PlayerLaunchProjectile, PlayerPickupArrow,
 };
 use soulkit_server::sdk::{Ctx, ItemStack, Location, Player, Result, Uuid, Vec3, debug};
 
@@ -40,8 +39,6 @@ const ENDER_CHEST: &str = "\"container.enderchest\"";
 const SAVES: &str = "minecraft:death_protection";
 /// The flags that stop using an item on the way.
 const USES: FlagSet = FlagSet::of(&[DISABLE_COMPLETELY]);
-/// The slot of the own menu for what is crafted there.
-const RESULT: i32 = 0;
 
 pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<PlayerDropItem>(Topic::DropListed, |plugin, ctx, event| {
@@ -112,9 +109,8 @@ pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
             event.cancel();
         }
     })?;
-    // The events about crafting do not say in which menu.
-    handlers.add::<InventoryClick>(Topic::CraftInHand, |plugin, ctx, event| {
-        if event.slot() != RESULT || event.menu_type() != OWN_MENU || event.item().is_empty() {
+    handlers.add::<CraftItem>(Topic::CraftInHand, |plugin, ctx, event| {
+        if event.menu_type() != OWN_MENU {
             return;
         }
         let player = event.player().to_u128();

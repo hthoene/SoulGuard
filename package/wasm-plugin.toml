@@ -26,6 +26,7 @@ cancel-on-crash = [
     "BLOCK_SPREAD",
     "CAULDRON_LEVEL_CHANGE",
     "CRAFTER_CRAFT",
+    "CRAFT_ITEM",
     "ENTITY_BLOCK_FORM",
     "ENTITY_COMBUST",
     "ENTITY_DAMAGE",
