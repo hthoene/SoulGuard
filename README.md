@@ -34,6 +34,8 @@
 > [!WARNING]
 > **SoulGuard is still very untested.** It is actively developed to give Soulshale servers a full replacement for WorldGuard. If something does not work as you expect, please [open an issue](https://github.com/hthoene/SoulGuard/issues).
 
+> **Built with AI.** SoulGuard is developed with AI. A person decides what is built and what is released, and every change has to pass the automatic checks first.
+
 ## What it does
 
 You mark a place and say who may build there; everybody else can only look. SoulGuard replaces WorldGuard, but is not connected to it or to EngineHub. After `/rg define shop Anna`, this is what others read when they break a block in the shop:
