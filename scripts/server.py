@@ -781,7 +781,7 @@ def in_strict_world(wasm, trial):
     config.write_text(config.read_text().replace("\nannounce-bypass-status = false\n", "\nannounce-bypass-status = true\n"))
     worlds = config.parent / "worlds"
     for world in ("world", "world_nether"):
-        (worlds / world).mkdir(parents=True)
+        (worlds / world).mkdir(parents=True, exist_ok=True)
         (worlds / world / "regions.yml").write_text(regions(1))
     (worlds / "world/config.toml").write_text(WORLD_SETTINGS + BORDERS)
     server = Server(wasm, again=True, trial=trial)
@@ -833,12 +833,12 @@ def test_build(wasm):
     server.stop()
     config.write_text(settings.replace("\nannounce-bypass-status = false\n", "\nannounce-bypass-status = true\n"))
     worlds = config.parent / "worlds"
-    check(not worlds.exists(), "without regions there are no files")
+    check(not list(worlds.rglob("regions.yml")), "without regions there are no files of regions")
 
     # Written by hand before the start: one world is right, one is broken.
     town, nether = worlds / "world/regions.yml", worlds / "world_nether/regions.yml"
     for file, text in ((town, regions(3)), (nether, BROKEN)):
-        file.parent.mkdir(parents=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text)
     (town.parent / "config.toml").write_text("commands.familiar-names = false\n" + WORLD_SETTINGS + BORDERS)
     server = Server(wasm, again=True)

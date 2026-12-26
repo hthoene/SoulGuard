@@ -82,7 +82,7 @@ class Trial:
         nether = config.parent / "worlds/world_nether"
         for name in ("world", "world_nether"):
             folder = config.parent / "worlds" / name
-            folder.mkdir(parents=True)
+            folder.mkdir(parents=True, exist_ok=True)
             (folder / "regions.yml").write_text(HOME)
         (nether / "config.toml").write_text("regions.enable = false\n")
         config.write_text(SETTINGS)
