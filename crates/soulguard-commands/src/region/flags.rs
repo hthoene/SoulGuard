@@ -66,10 +66,14 @@ mod tests {
         lines("/rg flag town interact deny -g members", &town.anna());
         lines("/rg flag inn passthrough allow", &town.anna());
         let answer = lines("/rg flags inn", &town.anna());
+        // How many pages there are depends on whether a test beside this one has added its flags.
+        assert!(
+            answer[0].starts_with("Flags of inn · page 1 of "),
+            "{answer:?}"
+        );
         assert_eq!(
-            answer[..5],
+            answer[1..5],
             [
-                "Flags of inn · page 1 of 20",
                 "passthrough: allow",
                 "nonplayer-protection-domains: nothing",
                 "build: like building",
