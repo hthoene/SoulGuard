@@ -1,3 +1,5 @@
+use std::sync::Mutex;
+
 use soulguard_api::{
     At, Change, Children, Flag, Flags, IfExists, List, NewFlags, Otherwise, Part, Person, Region,
     Seen, Shape, Standing, State, Stored, Test, Version, Versions, Which,
@@ -591,10 +593,14 @@ fn a_place_is_told_as_it_is_read() {
     assert_eq!(town.change(vec![again]).unwrap(), 0);
 }
 
+/// All tests share the flags. Whoever adds some while others look at all of them holds this.
+pub static ADDS_FLAGS: Mutex<()> = Mutex::new(());
+
 #[test]
 fn flags_of_two_plugins_come_and_come_back() {
     const TAX: Flag<i32> = Flag::new("town-tax", "What one pays here.").default("5");
     const DUEL: Flag<State> = Flag::new("town-duel", "Whether one may fight for money.");
+    let _alone = ADDS_FLAGS.lock();
     let taxes = NewFlags {
         flags: vec![TAX.describe(), DUEL.describe()],
     };
