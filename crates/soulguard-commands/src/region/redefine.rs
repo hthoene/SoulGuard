@@ -14,7 +14,7 @@ use super::kind::{Corners, Known, World};
 use crate::seen::{find, refused};
 use crate::{Command, Effect, SoulGuard, access};
 
-const NODE: &str = "soulguard.region.redefine";
+pub(super) const NODE: &str = "soulguard.region.redefine";
 
 arguments! {
     struct Input for SoulGuard {

@@ -628,7 +628,7 @@ SoulGuard's settings. A wrong value is reported with its line, and its default s
 
 | Setting | Default | What it does |
 |---|---|---|
-| `op-permissions` | `true` | Whether operators have all permissions of SoulGuard as long as a plugin for permissions says nothing about them. Only here, not for single worlds. Takes effect after a restart. |
+| `op-permissions` | `true` | Whether operators have all permissions of SoulGuard as long as a plugin for permissions says nothing about them. Only here, not for single worlds. **Counts after a restart.** |
 | `use-particle-effects` | `true` | Whether a player sees a little smoke at the block or being that was refused to them. |
 | `auto-invincible` | `false` | Only here, not for single worlds. Whether everybody with the permission soulguard.auto-invincible has god mode from joining on. |
 | `auto-invincible-group` | `false` | Only here, not for single worlds. The same for everybody in the group wg-invincible. |
@@ -653,8 +653,8 @@ How a player learns that something was refused. The text itself is in the langua
 | Setting | Default | What it does |
 |---|---|---|
 | `show` | `"chat"` | Where the text stands: "chat", "action-bar" (above the hotbar) or "nowhere". |
-| `repeat-after-ms` | `500` | After how many thousandths of a second a player is told again at the earliest. 0: every time. |
-| `repeat-entry-after-ms` | `2000` | The same for whoever keeps walking against a region they may not enter or leave. |
+| `repeat-after-ms` | `500` | After how many thousandths of a second a player is told again at the earliest. 0: every time. Unit: ms. |
+| `repeat-entry-after-ms` | `2000` | The same for whoever keeps walking against a region they may not enter or leave. Unit: ms. |
 
 ### `[protection]`
 
@@ -838,7 +838,7 @@ The file blacklist.txt in worlds/\<world> names blocks and items nobody may use 
 | Setting | Default | What it does |
 |---|---|---|
 | `use-as-whitelist` | `false` | Whether the file is a whitelist: whatever has no action "allow" there is refused. |
-| `repeat-after-ms` | `3000` | After how many thousandths of a second the actions log and notify name the same deed of a player again at the earliest. What happens in between is counted. 0: every time. |
+| `repeat-after-ms` | `3000` | After how many thousandths of a second the actions log and notify name the same deed of a player again at the earliest. What happens in between is counted. 0: every time. Unit: ms. |
 
 ### `[blacklist.logging.console]`
 
@@ -852,7 +852,7 @@ The file blacklist.txt in worlds/\<world> names blocks and items nobody may use 
 |---|---|---|
 | `enable` | `false` | Whether to files. |
 | `path` | `"logs/%Y-%m-%d.log"` | Which file, from this folder on. %Y is the year, %m the month, %d the day, %W the week, %H the hour, %h the same up to 12, %i the minute, %s the second, %u the player and %% the sign %. |
-| `max-size-mb` | `100` | How large a file can get, in MB. A full one is kept as \<file>.old in place of an earlier one. 0: any size. |
+| `max-size-mb` | `100` | How large a file can get, in MB. A full one is kept as \<file>.old in place of an earlier one. 0: any size. Unit: MB. |
 
 ### `[build-permission-nodes]`
 
@@ -862,7 +862,7 @@ Permissions for everything players place, break, use and hurt, whether a region 
 |---|---|---|
 | `enable` | `false` | Whether players need them. Operators have all of them. |
 | `deny-message` | `""` | What somebody reads who lacks one. It can have colours such as &e, and %what%, %name% and %world%. "": SoulGuard's own text, which names the block, being or item. |
-| `keep-answers-ms` | `3000` | For how many thousandths of a second the answer for a player is kept. A change in a plugin for permissions counts at once if the plugin tells of it, otherwise after this at the latest. 0: it is asked for every time. |
+| `keep-answers-ms` | `3000` | For how many thousandths of a second the answer for a player is kept. A change in a plugin for permissions counts at once if the plugin tells of it, otherwise after this at the latest. 0: it is asked for every time. Unit: ms. |
 
 ### `[regions]`
 
@@ -882,7 +882,7 @@ Permissions for everything players place, break, use and hurt, whether a region 
 | `location-flags-only-inside-regions` | `false` | Whether the places of the flags spawn and teleport must lie in their region. Whoever has soulguard.region.locationoverride may set others all the same. |
 | `cancel-chat-without-recipients` | `true` | Whether a chat message that nobody is left to receive, because of the flag receive-chat, is not sent at all. Otherwise the console and other plugins still get it. |
 | `titles-always-use-default-times` | `true` | Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they keep the times another plugin has set last. |
-| `max-claim-volume` | `30000` | How many blocks a region can have that a player makes with /rg claim. Whoever has soulguard.region.unlimited needs to heed neither this nor the number of regions. |
+| `max-claim-volume` | `30000` | How many blocks a region can have that a player makes with /rg claim. Whoever has soulguard.region.unlimited needs to heed neither this nor the number of regions. Unit: blocks. |
 | `claim-only-inside-existing-regions` | `false` | Whether /rg claim works only where it touches a region the player owns already. |
 | `max-region-count-per-player` | `{ default = 7 }` | How many regions a player can own in a world and still claim another one, by permission group. Of several groups the largest number counts, "default" for those in none of them. |
 | `set-parent-on-claim` | `""` | The region that becomes the parent of each claimed one, "" for none. If it does not exist, nobody can claim. |
@@ -930,7 +930,7 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 | `permit-workbenches-also-placing` | `false` | Whether the workstations permit-workbenches forbids cannot be placed there either. |
 | `permit-all-includes-enderchest` | `false` | Whether ALL in permit-workbenches means ender chests as well. |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
-| `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. |
+| `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. Unit: chunks. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 
 ### `[api]`

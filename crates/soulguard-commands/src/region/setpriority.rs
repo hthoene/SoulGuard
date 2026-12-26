@@ -14,7 +14,7 @@ use super::kind::{Known, World};
 use crate::seen::{find_or_global, refused};
 use crate::{Command, SoulGuard, access, look};
 
-const NODE: &str = "soulguard.region.setpriority";
+pub const NODE: &str = "soulguard.region.setpriority";
 
 arguments! {
     struct Input for SoulGuard {

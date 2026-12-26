@@ -6,6 +6,7 @@ mod ask;
 mod change;
 mod flags;
 mod list;
+mod page;
 mod saved;
 #[cfg(test)]
 mod tests;
@@ -20,24 +21,30 @@ use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 use soulkit_api::{Fault, Reason, Refused};
 use soulkit_server::api::{Extensions, Gate, offer};
+use soulkit_server::panel::Panel;
 use soulkit_server::sdk::Concurrent;
 use soulkit_server::sdk::calls::PluginKind;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::worlds;
 
+use crate::bypass::Bypass;
 use crate::changers::Changer;
 use crate::plugin::SoulGuard;
 use crate::worlds::{Unchanged, Worlds, key};
 use change::{Reader, Stopped};
+pub use page::REGIONS_PAGE;
+use page::Server;
+pub use page::settings::{SETTINGS_PAGE, WORLDS_PAGE};
 pub use values::Field;
 use values::Values;
 
 /// Offers the functions and listens for plugins that add flags, which are the answer. Belongs into
-/// `load`.
+/// `load`. `who` knows the worlds and what players may do.
 pub fn register(
     load: &mut Load<SoulGuard, Concurrent>,
-    worlds: &Worlds,
+    who: &Bypass,
 ) -> Result<Extensions<api::NewFlags>> {
+    let worlds = &who.worlds;
     let asked = worlds.clone();
     let gate = Gate::new(
         move || asked.settings(),
@@ -81,8 +88,26 @@ pub fn register(
             saved::are_saved(now, plugin.worlds.written(&world.name), &asked.regions)
         })
         .register()?;
+    let flags = flags::listen(load, worlds, &gate)?;
+    let (changed, new_flags) = (worlds.clone(), flags.clone());
+    let settings = page::settings::server(worlds, move || {
+        changed.follow_settings();
+        // The operator may let other plugins in now.
+        new_flags.look_soon();
+    });
+    let pages = Panel::new("soulguard")
+        .table(page::regions(Server(who.clone())))
+        .settings(settings)
+        .table(page::settings::worlds(worlds.clone()))
+        .pages();
+    pages.offer(load, &gate)?;
+    let named = worlds.clone();
+    worlds.changers().show_with(pages, move |world, region| {
+        let id = named.with(world, |world| named.id(&world.name)).flatten()?;
+        Some(page::name(&id, region))
+    });
     agents::register(load, &gate)?;
-    flags::listen(load, worlds, &gate)
+    Ok(flags)
 }
 
 /// Remembers from now on who changes what, if somebody gets versions. Before the regions are read.

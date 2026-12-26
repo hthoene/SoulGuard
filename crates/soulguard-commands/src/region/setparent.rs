@@ -14,7 +14,7 @@ use super::setpriority::covered;
 use crate::seen::{find, refused};
 use crate::{Command, SoulGuard, access};
 
-const NODE: &str = "soulguard.region.setparent";
+pub const NODE: &str = "soulguard.region.setparent";
 
 arguments! {
     struct Input for SoulGuard {

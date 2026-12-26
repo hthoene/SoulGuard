@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 
+use soulkit::config::Own;
 use soulkit_protect::Action;
 
 use crate::blacklist::{Blacklist, Deed, On};
@@ -54,6 +55,8 @@ pub struct World {
     pub is_open: bool,
     /// Its settings; worlds without a difference share those of the server.
     pub settings: Arc<Settings>,
+    /// What its own file says of them; `None` without one.
+    pub own: Option<Arc<Own>>,
     /// The blocks the settings name.
     pub blocks: Arc<Blocks>,
     /// What its blacklist says; `None`: it has none.
@@ -93,6 +96,7 @@ impl World {
             regions: RegionSet::default(),
             is_open: false,
             settings: Arc::default(),
+            own: None,
             blocks: Arc::default(),
             blacklist: None,
             is_fire_stopped: false,

@@ -9,6 +9,7 @@ use soulguard_core::flag::FlagSet;
 use soulguard_core::settings::Settings;
 use soulguard_core::{settings, store};
 use soulkit::command::{Caller, Sender};
+use soulkit::config::Current;
 use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit_protect_server::movement::Walks;
@@ -75,7 +76,10 @@ impl ConcurrentPlugin for SoulGuard {
         let events = Events::new()?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let running = Running::default();
-        let (palette, name) = (settings.colors.palette(), settings.messages.prefix.clone());
+        let (palette, name) = {
+            let settings = settings.get();
+            (settings.colors.palette(), settings.messages.prefix.clone())
+        };
         let worlds = Worlds::new(
             folder,
             settings,
@@ -94,7 +98,7 @@ impl ConcurrentPlugin for SoulGuard {
             worlds: worlds.clone(),
             known: known.clone(),
             bypass: bypass.clone(),
-            flags: foreign::register(load, &worlds)?,
+            flags: foreign::register(load, &bypass)?,
             sender: Sender::Console,
         };
         let permits = Permits::new(worlds.clone(), known.clone(), gate);
@@ -261,7 +265,7 @@ fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
 }
 
 /// The settings, the flags that are new since the last start, and what is wrong with the files.
-fn read(folder: &Path) -> (Settings, FlagSet, Vec<Problem>) {
+fn read(folder: &Path) -> (Current<Settings>, FlagSet, Vec<Problem>) {
     let (settings, mut problems) = settings::load(folder);
     let (begun, problem) = store::begun(folder);
     problems.extend(problem);
@@ -279,12 +283,11 @@ impl SoulGuard {
             server: Arc::new(self.around.clone()),
             running: Running::default(),
         };
-        let folder = data_dir()?;
         scheduler::run_async(move || {
             let done = migrate_uuids(&seen);
             texts.send(Sender::Console, done.lines);
             // Whoever Mojang did not answer for gets another try at the next start.
-            if done.is_complete && !settings::end_uuid_migration(&folder).unwrap_or(false) {
+            if done.is_complete && !settings::end_uuid_migration(worlds.current()) {
                 worlds.warn(Message::new("region.migrateuuid.still-set"));
             }
         })?;

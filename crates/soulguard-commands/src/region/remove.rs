@@ -13,7 +13,7 @@ use super::kind::{Known, World};
 use crate::seen::{find, refused};
 use crate::{Command, SoulGuard, access};
 
-const NODE: &str = "soulguard.region.remove";
+pub const NODE: &str = "soulguard.region.remove";
 
 arguments! {
     struct Input for SoulGuard {
