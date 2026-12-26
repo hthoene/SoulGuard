@@ -133,6 +133,8 @@ pub struct Written {
     pub regions: RegionSet,
     /// Why the last attempt to write it has failed.
     pub problem: Option<Arc<str>>,
+    /// The same for whoever speaks another language.
+    pub why: Option<Message>,
 }
 
 #[derive(Clone, Debug)]
@@ -977,6 +979,7 @@ impl Shared {
         *lock(&files.written) = Written {
             regions,
             problem: None,
+            why: None,
         };
         Ok((count, loaded.problems))
     }
@@ -1106,10 +1109,12 @@ impl Shared {
             Ok(_) => None,
             Err(error) => Some(self.failed(name, error)),
         };
+        let why = problem.as_ref().map(Problem::message);
         let problem = problem.map(|problem| Arc::<str>::from(self.plain(&problem)));
         let mut written = lock(&files.written);
         let is_known = problem.is_some() && written.problem == problem;
         written.problem.clone_from(&problem);
+        written.why = why;
         if problem.is_none() {
             written.regions = regions.clone();
         }
