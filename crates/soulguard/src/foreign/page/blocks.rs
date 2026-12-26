@@ -34,6 +34,11 @@ pub fn all(worlds: &[(String, Arc<str>)]) -> Vec<Block> {
     let groups: Vec<_> = groups.take(room).map(group).collect();
     let worlds = worlds.iter();
     let worlds = worlds.map(|(id, name)| Choice::new(&**id).title(&**name));
+    // At the start panels ask before a world is open, and one of no words is no shape.
+    let worlds = match worlds.len() {
+        0 => Shape::text(1, None),
+        _ => Shape::word(worlds),
+    };
     let names = Shape::word(Flag::all().map(|flag| Choice::new(flag.name())));
     let names = Shape::list(names, Flag::all().len());
     vec![
@@ -81,7 +86,7 @@ pub fn all(worlds: &[(String, Arc<str>)]) -> Vec<Block> {
             "place",
             "Place",
             [
-                Block::field("world", "World", Shape::word(worlds)).mark(Mark::Locked),
+                Block::field("world", "World", worlds).mark(Mark::Locked),
                 Block::field("area", "Area", Shape::area())
                     .help("What is protected, in the world of the region. Without it, nothing is.")
                     .optional()
