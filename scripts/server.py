@@ -30,6 +30,8 @@ import pathlib
 import platform
 import re
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -54,7 +56,7 @@ import trial_settings
 import trial_worlds
 import tricks
 from borders import SETTINGS as BORDERS, light, test_borders
-from project import ID, ROOT, TARGET, VERSION
+from project import ID, ROOT, TARGET, VERSION, WASM_WAITS
 from side_by_side import claimed, compiled_once, free_port, launched, share_out, unpacked_once
 from trial_movement import test_movement
 
@@ -128,6 +130,7 @@ class Server:
         if again:
             properties = (self.folder / "server.properties").read_text()
             self.port = int(re.search(r"server-port=(\d+)", properties)[1])
+            self.rcon_port = int(re.search(r"rcon\.port=(\d+)", properties)[1])
             self.start(console)
             return
         # Everything is new but Minecraft's data, which is unpacked once for all servers.
@@ -136,7 +139,8 @@ class Server:
         plugins = self.folder / "plugins" / "wasm" if wasm else self.folder / "plugins"
         plugins.mkdir(parents=True)
         shutil.copy(ROOT / "dist" / f"{ID}.{'wasm' if wasm else 'soul'}", plugins)
-        self.port = 25565 if console else free_port(CACHE)
+        self.port, self.rcon_port = 25565 if console else free_port(CACHE), free_port(CACHE)
+        rcon = "" if console else f"enable-rcon=true\nrcon.port={self.rcon_port}\nrcon.password=trial-trial\n"
         if wasm or any(folder == "plugins/wasm" for folder, _ in also):
             if layer := os.environ.get("LAYER"):
                 shutil.copytree(layer, self.folder / "plugins/wasm", dirs_exist_ok=True)
@@ -152,7 +156,7 @@ class Server:
             grants = ["commands.watch", "services.provide", "commands.run", "commands.console"]
             (plugins / "permissions.toml").write_text(f"[grants]\n{ID} = {json.dumps(grants)}\n")
         (self.folder / "eula.txt").write_text("eula=true\n")
-        (self.folder / "server.properties").write_text(f"server-port={self.port}\n{SETTINGS}")
+        (self.folder / "server.properties").write_text(f"server-port={self.port}\n{rcon}{SETTINGS}")
         self.start(console)
 
     def start(self, console):
@@ -203,6 +207,20 @@ class Server:
         start = len(self.lines)
         self.say(command)
         return self.wait_for(pattern, seconds, start)
+
+    def from_afar(self, *commands):
+        """What an RCON client reads after each command, and after how many seconds."""
+        with socket.create_connection(("127.0.0.1", self.rcon_port), 10) as line, line.makefile("rb") as answers:
+
+            def say(kind, text):
+                body = struct.pack("<ii", 1, kind) + text.encode() + b"\0\0"
+                line.sendall(struct.pack("<i", len(body)) + body)
+                return answers.read(struct.unpack("<i", answers.read(4))[0])[8:-2].decode()
+
+            say(3, "trial-trial")
+            for command in commands:
+                start = time.monotonic()
+                yield say(2, command), time.monotonic() - start
 
     def stop(self):
         self.process.stdin.write("stop\n")
@@ -875,7 +893,6 @@ def test_build(wasm):
     saw(r"world is loaded\. Regions: 3\.")
     saw(r"worlds/world/regions\.yml:2: worth: Unknown flag")
     saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
-    saw(r"worlds/world/config\.toml: strict\.jukeboxes does nothing yet")
     saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
     saw(r"worlds/world_nether/regions\.yml: Everything regions can forbid is refused")
 
@@ -917,6 +934,8 @@ def test_build(wasm):
     # The server knows the names of those who have been there.
     Player(server, "Ben").leave()
     try_regions(ask, check, nether)
+    if not wasm:
+        try_afar(server, check)
     server.stop()
     migrates = "\nperform-on-next-start = {}\n".format
     settings = config.read_text()
@@ -1067,6 +1086,28 @@ def try_regions(ask, check, file):
     check("priority: 7" in text and "shape" not in text, "changes are saved by themselves")
 
 
+def try_afar(server, check):
+    """An RCON client reads the answers of commands, also of those that work beside the tick."""
+    wanted = {
+        "rg info -w world_nether market": "Place: 5",
+        "rg list -w world_nether": "market",
+        "rg save -w world_nether": "world_nether is saved",
+        "rg load -f -w world_nether": "world_nether is loaded",
+        "soulguard reload": "up to date",
+        "rg addowner -w world_nether market Cleo": "Cleo",
+        "rg define -w world_nether -b 0,0,0,9,9,9 afar": "afar is a region now",
+        "rg remove -w world_nether afar": "afar is removed",
+        "soulguard report": "The report is in",
+        "heal Nobody": "Nobody",
+        "stopfire world": "has stopped fire in world",
+        "allowfire world": "lets fire spread in world",
+        "stoplag confirm": "has stopped all activity",
+        "stoplag -c": "lets activity on the server go on",
+    }
+    for (command, text), (said, seconds) in zip(wanted.items(), server.from_afar(*wanted)):
+        check(text in said and seconds < 4, f"over RCON, {command}: {said.strip()!r} after {seconds:.1f} s")
+
+
 def try_restart(ask):
     """What try_regions made is still there."""
     info = "rg info -w world_nether market"
@@ -1192,23 +1233,28 @@ def prepare(*only):
         subprocess.run([ROOT / "scripts/package.sh", *only], check=True)
 
 
+def builds_of(rest):
+    """Whether each build to try is the one for WASM."""
+    return [False] * ("--wasm" not in rest) + [True] * ("--native" not in rest and not WASM_WAITS)
+
+
 def main():
     match sys.argv[1:]:
         case ["tricks", *rest]:
-            builds = [False] * ("--wasm" not in rest) + [True] * ("--native" not in rest)
+            builds = builds_of(rest)
             names = [a for a in rest if not a.startswith("--")]
             prepare()
             try_tricks(builds, names)
             return
         case ["costs", *rest]:
-            builds = [False] * ("--wasm" not in rest) + [True] * ("--native" not in rest)
+            builds = builds_of(rest)
             prepare()
             build_tester()
             costs.measure(builds, [a for a in rest if not a.startswith("--")], Server)
             return
         case ["test", *rest]:
             prepare(*rest)
-            test([False] * ("--wasm" not in rest) + [True] * ("--native" not in rest))
+            test(builds_of(rest))
             return
         case ["crash"]:
             mode, wasm = "crash", True

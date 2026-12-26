@@ -19,7 +19,6 @@ strict.sponges = true
 strict.spreading = true
 strict.hoppers-taking-items = true
 strict.copper-golems = true
-strict.jukeboxes = true
 """
 
 DENIED = ("water-flow", "lava-flow", "fire-spread", "lava-fire", "leaf-decay", "crop-growth", "vine-growth",

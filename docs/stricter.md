@@ -44,7 +44,7 @@ These are our own. All are off; each can be switched on for one world, and costs
 | `spreading` | grass, mycelium, vines, mushrooms, sculk, melons and pumpkins do not grow over a border |
 | `copper-golems` | a copper golem from outside neither empties nor fills copper chests inside |
 | `dragon-eggs` | a dragon egg somebody touches does not jump over a border |
-| `jukeboxes` | **nothing yet:** it waits for Soulshale |
+| `jukeboxes` | a jukebox outside below a chest inside neither takes a disc from it nor puts one in |
 
 ## Soulshale's own switches
 
@@ -69,7 +69,6 @@ These are open today.
 | Gap | What helps until then |
 |---|---|
 | **The WASM build is gone for at least 10 seconds after a crash,** after the fourth one until `/wasm reload soulguard`. Breaking, placing, clicking and fighting stay refused for everybody meanwhile; steps, teleports, commands and chat are not checked | the native build |
-| A jukebox outside below a chest inside changes its disc; Soulshale does not tell plugins about it | no chest with discs right at the border |
 
 **Plugins that change blocks directly,** such as many tree cutters, drills and vein miners, are not seen by any protection plugin, unless they ask first. What their authors can do: [for other plugins](for-developers.md#what-regions-protect-by-themselves).
 

@@ -248,6 +248,7 @@ const fn what(action: Action) -> &'static str {
         | Action::MoveItem
         | Action::TakeItem
         | Action::CarryItem
+        | Action::SwapDisc
         | Action::SoakUp
         | Action::Land
         | Action::BurstWind

@@ -8,7 +8,7 @@ use soulkit::command::{Optional, Outcome, Sender};
 use soulkit::message::Message;
 
 use crate::region::kind::World;
-use crate::{Answer, Call, SoulGuard, access};
+use crate::{Answer, Call, SoulGuard, access, reads_only_answers};
 
 crate::both_ways! { stopfire, allowfire }
 
@@ -52,8 +52,10 @@ fn run(is_stopped: bool, given: &mut Reader<'_, SoulGuard>, call: &Call<'_>) -> 
         "admin.fire.allowed"
     };
     let who = who.unwrap_or_else(|| Message::new("player.console"));
-    own.server.announce(Message::new(key).arg(who).arg(name));
-    Ok(Outcome::Reply(Vec::new()))
+    let line = Message::new(key).arg(who).arg(name);
+    own.server.announce(line.clone());
+    let answer = reads_only_answers(call.caller()).then_some(line);
+    Ok(Outcome::Reply(answer.into_iter().collect()))
 }
 
 #[cfg(test)]
@@ -82,6 +84,11 @@ mod tests {
             "The console lets fire spread in world again."
         );
         assert!(!town.look(|world| world.is_fire_stopped));
+        let mut afar = town.console();
+        afar.attended = Some(false);
+        let answer = lines("/stopfire world", &afar);
+        assert_eq!(answer, town.announced()[2..]);
+        assert_eq!(answer.len(), 1);
     }
 
     #[test]

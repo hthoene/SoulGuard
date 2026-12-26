@@ -35,7 +35,6 @@
   "soulguard.store.unknown-flag": "Unbekannte Flag. Sie bleibt in der Datei, bewirkt aber nichts. Regionen damit: %s.",
   "soulguard.store.unknown-part": "Hier darf nur regions: stehen.",
   "soulguard.store.unknown-types": "Diese Namen in Listen von Blöcken oder Wesen kennt dieser Server nicht, deshalb bewirken sie nichts: %s",
-  "soulguard.store.waits": "%s bewirkt noch nichts, weil Soulshale nicht sagt, was es dafür braucht.",
   "soulguard.store.whose": "Die Datei ist beschädigt, deshalb lässt sich nicht sagen, zu welcher Welt die Regionen gehören. Sie zählen für die, die jetzt da ist.",
   "soulguard.store.wrong-name": "So kann keine Region heißen: Erlaubt sind Buchstaben, Ziffern und _ , ' - + /.",
   "soulguard.store.wrong-value": "Dieser Wert ist falsch. Er bleibt in der Datei, bewirkt aber nichts."

@@ -155,6 +155,35 @@ def carrying_strict(t):
     carrying(t, False)
 
 
+def discs(t, inside):
+    """A jukebox outside below a chest inside, empty and with a disc whose song ends."""
+    disc = "{{id:'minecraft:music_disc_{}',count:1}}".format
+    chest = f"setblock ~-17 ~4 ~ chest{{Items:[{{Slot:0b,{disc('cat')[1:]}]}}"
+    has = "if data block ~-17 ~3 ~ RecordItem{{id:'minecraft:music_disc_{}'}}".format
+    before = ["setblock ~-17 ~3 ~ jukebox"]
+    t.both("a jukebox takes a disc", [has("cat")], before, lambda s: s.run(chest), inside=inside, after=1)
+
+    def end(stage):
+        # Only now, since time passes for the other stage as well. The shortest song: 71 seconds.
+        stage.run(playing, chest)
+        t.sprint(stage, 2400, has("cat"))
+        # Later it swaps again.
+        return stage.is_so(has("cat"))
+
+    playing = f"setblock ~-17 ~3 ~ jukebox{{RecordItem:{disc('11')},ticks_since_song_started:1L}}"
+    t.both("a jukebox swaps its disc", None, act=end, inside=inside)
+
+
+@case(38)
+def playing_open(t):
+    discs(t, True)
+
+
+@case(38, "strict")
+def playing_strict(t):
+    discs(t, False)
+
+
 @case(4, "strict")
 def flowing_strict(t):
     flowing(t, False)

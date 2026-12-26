@@ -920,7 +920,7 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `sponges` | `false` | Whether a sponge soaks up water only where the place it lies at may break blocks. What it may not take stays. |
 | `hoppers-taking-items` | `false` | Whether hoppers and hopper minecarts take up items lying around only where the place they stand at may open containers. |
 | `copper-golems` | `false` | Whether a copper golem carries items like a hopper that stands where the golem was built. |
-| `jukeboxes` | `false` | Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing yet: Soulshale does not tell when it does. |
+| `jukeboxes` | `false` | Whether a jukebox swaps its disc with the chest above it only where the place it stands at may open containers. |
 | `dragon-eggs` | `false` | Whether a dragon egg somebody has touched jumps only to where the place it lay at may place blocks. |
 | `spreading` | `false` | Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a border: a region takes only what comes from a place that belongs to it. |
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |

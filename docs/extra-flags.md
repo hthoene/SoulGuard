@@ -268,7 +268,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
 | `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
 | `hide-players` | `set_entity_hidden` and `clear_entity_hidden`, since players 1.33 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
-| `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's | waits | on entering |
+| `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's; still so in `f9ba0d650` | waits | on entering |
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
 

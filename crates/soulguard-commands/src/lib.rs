@@ -25,7 +25,7 @@ use std::sync::Arc;
 use soulguard_core::region::Shape;
 use soulguard_core::view::WorldKey;
 use soulkit::command::caller::OnlinePlayer;
-use soulkit::command::{self, App, Caller, Outcome, run};
+use soulkit::command::{self, App, Caller, Outcome, Sender, run};
 use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
@@ -155,6 +155,12 @@ fn later(
         let _work = work;
         job(caller)
     })
+}
+
+/// Whether the sender counts as the console but does not sit there, such as an RCON client: what
+/// everybody and the console are told, they read only as an answer.
+fn reads_only_answers(caller: &dyn Caller<SoulGuard>) -> bool {
+    caller.sender() == Sender::Console && caller.attended() == Some(false)
 }
 
 /// Commands that share a first word.

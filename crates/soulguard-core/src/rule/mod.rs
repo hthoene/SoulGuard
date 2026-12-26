@@ -166,6 +166,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
         Action::TakeItem if settings.strict.hoppers_taking_items => &machines::MOVE_ITEM,
         Action::CarryItem if settings.strict.copper_golems => &machines::MOVE_ITEM,
+        Action::SwapDisc if settings.strict.jukeboxes => &machines::MOVE_ITEM,
         Action::SoakUp if settings.strict.sponges => &blocks::GO,
         Action::JumpEgg if settings.strict.dragon_eggs => &machines::COME,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
@@ -178,6 +179,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::SpawnInFluid
         | Action::TakeItem
         | Action::CarryItem
+        | Action::SwapDisc
         | Action::SoakUp
         | Action::JumpEgg
         | Action::LightCreeper
@@ -460,6 +462,7 @@ mod tests {
         strict.strict.sponges = true;
         strict.strict.hoppers_taking_items = true;
         strict.strict.copper_golems = true;
+        strict.strict.jukeboxes = true;
         strict.strict.dragon_eggs = true;
         for (action, like) in [
             (Action::JoinChest, Action::Place),
@@ -469,6 +472,7 @@ mod tests {
             (Action::PushVehicle, Action::Mount),
             (Action::TakeItem, Action::MoveItem),
             (Action::CarryItem, Action::MoveItem),
+            (Action::SwapDisc, Action::MoveItem),
             (Action::JumpEgg, Action::Land),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");

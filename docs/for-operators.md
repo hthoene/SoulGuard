@@ -74,7 +74,7 @@ A plugin that lets AI agents onto the server, such as [SoulMCP](https://github.c
 **Take the native build** unless you want the plugin in a sandbox. Both decide the same, but the WASM build
 
 - is slower,
-- needs a WebAssembly layer newer than 0.1.4, which a Soulshale newer than 0.1.0-beta.39 brings along; layer 0.1.4 does not load it,
+- needs a WebAssembly layer newer than 0.1.4, which a Soulshale newer than 0.1.0-beta.40 brings along; layer 0.1.4 does not load it,
 - leaves `/locate` to the game; SoulGuard's is `/soulguard locate` there,
 - is gone for at least 10 seconds after a crash. Breaking, placing, clicking and fighting stay refused until it runs again; everything else is not protected meanwhile.
 

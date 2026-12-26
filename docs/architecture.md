@@ -383,6 +383,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Hoppers, droppers and crafters at containers | INVENTORY_MOVE_ITEM, CRAFTER_CRAFT | a protecting region, not with `ignore-hopper-item-move-events` | G8 | a hopper minecart that pulls is an unknown subject **[O11]**; the event says whether the source pushes or the target pulls, and the one that acts is asked; refused, it comes again every 8 ticks unless the hopper breaks |
 | Hoppers taking up items | INVENTORY_PICKUP_ITEM | a protecting region with `strict.hoppers-taking-items` | G8 | an item that has fallen into the hopper lies at the hopper's own place |
 | Copper golems | INVENTORY_MOVE_ITEM | a protecting region with `strict.copper-golems` | G8 | the golem's `ORIGIN` is the subject; refused, it goes on to the next chest |
+| Jukeboxes under a chest | INVENTORY_MOVE_ITEM | a protecting region with `strict.jukeboxes` | G8 | the jukebox is the subject, for both discs; without the setting it is told apart from a hopper only where a hopper would be refused |
 | Dragon eggs that jump | BLOCK_FLUID_FLOW | a protecting region with `strict.dragon-eggs` | G8 | the place it lay at is the subject |
 | Sponges | SPONGE_ABSORB | a protecting region with `strict.sponges` | G8 | |
 | Dispensers, falling blocks | BLOCK_DISPENSE, BLOCK_DISPENSE_ARMOR, BLOCK_SHEAR_ENTITY, ENTITY_CHANGE_BLOCK | a protecting region; for blocks that shall not fall `no-physics-gravel`, `no-physics-sand` | G8 | what a dispenser does to the block in front of it is asked at BLOCK_DISPENSE, what it does to a being at the other two; a refused landing needs the item dropped by the handler |
@@ -675,7 +676,7 @@ plugins/soulguard/
 | Movement of riders | VEHICLE_STEER, PLAYERS_CARRIED (L5) |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | read from the item at BLOCK_DISPENSE, which does not say which of its steps will run, so all of them are asked |
 | Teleport by chorus fruit | PLAYER_TELEPORT with the cause `CONSUMABLE`, after beta.39 |
-| The container if it is a minecart; the cost of the item | missing in INVENTORY_MOVE_ITEM |
+| The container if it is a minecart; the cost of the item | there since events 1.76 and 1.85; not needed, since the place of the container is asked |
 | Experience of breeding turtles, frogs and sniffers | neither ENTITY_BREED nor a reason at the orb (seen in beta.38 and `dev` `7a8447e8f`); `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | Snowballs, eggs and charges from dispensers | PROJECTILE_LAUNCH and `ORIGIN` since beta.39: the dispenser is the subject |
 | Falling block refused to land | disappears without an item; the handler drops it |
@@ -687,7 +688,7 @@ plugins/soulguard/
 | Where a melon or pumpkin grows from | BLOCK_GROW names the stem |
 | `may` telling containers, doors, animals, monsters and players apart | there (`soulshale.services` 1.3), after beta.39: whoever asks can name the block or the kind of being |
 | A copper golem moving items between chests | INVENTORY_MOVE_ITEM with the golem |
-| A jukebox changing its disc with the chest above it (26.4) | no event at all; `strict.jukeboxes` waits for it |
+| A jukebox changing its disc with the chest above it (26.4) | INVENTORY_MOVE_ITEM, after beta.40 (`soulshale.events` 1.102): one event for each disc. Nothing in it names the jukebox, so the block is looked at |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
 | Placing a cushion | ENTITY_PLACE |
 | Hitting a cushion | HANGING_BREAK, after ENTITY_DAMAGE, which is asked first |
@@ -696,8 +697,6 @@ plugins/soulguard/
 | Playing out an event | missing; rare |
 | Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
 | Resting handlers and asking for listeners in the SDK | there (`Subscription::set_armed`, `has_handlers`) |
-
-What waits can be set, and the console says that it does nothing yet.
 
 **Three more things were missing.** N1 and N2 are there by now; none blocks the first version.
 
@@ -742,7 +741,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.4 (`f1852fd`, for Soulshale `d18f2a9cf`) |
+| | WASM layer after 0.1.4 (`f1852fd`, for Soulshale `d18f2a9cf`; the SDK of this branch is newer and has no layer yet) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -954,7 +953,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Goal | Needs | Results of T1 |
 |---|---|---|---|
 | **G7** Blocks and using | rows "Blocks by players" and "Using" of 4.1, both halves of doors and chests, `interaction-whitelist`, wand, `strict` for double chests, spawn eggs, trading and creepers | M1, G2 | O4 |
-| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading (golems and jukeboxes wait for Soulshale) | M1, G2 | O6, O11, O15 |
+| **G8** Machines and nature | pistons, hoppers, dispensers, falling blocks, fluids, fire, growth, trees as a whole, with the settings `fire`, `ignition`, `physics`, `dynamics`, and `strict` for sponges, hoppers, golems, jukeboxes and spreading | M1, G2 | O6, O11, O15 |
 | **G9** Fighting, explosions, mobs, vehicles | the rows of 4.1, chain back to the first cause, `sift` for many blocks, with the settings `mobs`, `player-damage`, and `strict.pushing-vehicles` | M1, G2 | O1, O2, O12 |
 | **G10** Movement, effects, chat | sections 5 and 8 of plan and specification | M1, G2 | O3, O7, O8, O9 |
 
