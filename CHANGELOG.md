@@ -16,7 +16,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - The WASM build has the flags of other plugins right after `/wasm reload soulguard`; `/soulguard reload` is not needed any more.
 - **Wind at doors, levers and buttons does what it does in WorldGuard:** `wind-charge-burst` allow lets the wind of strangers move them, deny keeps them shut also where the charge bursts beside the region. Breezes move them unless `breeze-charge-explosion`, `use` or `interact` is deny, and the gust of a mace unless `other-explosion` or `block-break` is. With `strict.explosions` breezes and maces need the right to use them, as before. `use` and `interact` say nothing about candles that wind blows out.
 - TNT belongs to who lit it, also through other TNT, by arrow or inside a sulfur cube, and a creeper to who lit it, for the blocks it breaks and the animals it hurts. Lightning called with a trident turns nobody into something else in a region of others.
-- The flag `chorus-fruit-teleport` and the setting `gameplay.disable-conduit-effects` work.
+- The flag `chorus-fruit-teleport` and the setting `gameplay.disable-conduit-effects` work. A chorus fruit no longer leads into a region with `entry deny`, however far it takes the player.
 - `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.
 - `strict.copper-golems` keeps copper golems from outside away from chests inside, `strict.spreading` also holds for melons and pumpkins, and the new `strict.dragon-eggs` keeps dragon eggs from jumping over a border.
 - Items whose data say what a dispenser does with them (`dispense_behavior`) are asked about like any other.

@@ -115,11 +115,11 @@ impl Movement {
             PlayerView::of(Uuid::from_u128(viewer)),
             Uuid::from_u128(player),
         );
-        // Showing somebody would uncover whom another plugin hides from everybody by default.
-        if self.hiding.has(player) || PlayerView::hidden_by_default()?.contains(&uuid) {
+        if self.hiding.has(player) {
             view.hide_entity(ctx, uuid)
         } else {
-            view.show_entity(ctx, uuid)
+            // Not shown: that would uncover whom another plugin hides from everybody by default.
+            view.clear_entity(ctx, uuid)
         }
     }
 }

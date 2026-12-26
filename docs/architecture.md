@@ -532,7 +532,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 |---|---|---|---|
 | PLAYER_MOVE | each packet on foot, also turning | last and next | refusing puts the player back |
 | PLAYERS_MOVED | once per tick and world | first and last of the tick | not while riding |
-| PLAYER_TELEPORT | before command, ender pearl, both portals, getting off (`DISMOUNT`) | both | refusing works. **Chorus fruit gives none:** before it only PLAYER_ITEM_CONSUME, after it a PLAYER_MOVE to the new place |
+| PLAYER_TELEPORT | before command, ender pearl, both portals, getting off (`DISMOUNT`) and, after beta.39, chorus fruit (`CONSUMABLE`) | both | refusing works |
 | PLAYER_CHANGE_WORLD | after the teleport | new place | death: PLAYER_RESPAWN and no teleport |
 | ENTITY_PORTAL_ENTER → ENTITY_PORTAL_READY → ENTITY_PORTAL → PORTAL_CREATE → PLAYER_TELEPORT | through a portal, the first each tick | portal block; the target from ENTITY_PORTAL on | PORTAL_CREATE names the traveller. A portal lit by hand: BLOCK_IGNITE and BLOCK_PLACE with the player, then PORTAL_CREATE with nobody |
 | VEHICLE_ENTER, VEHICLE_EXIT | getting on, all mounts | mount | refusing to get on works |
@@ -674,7 +674,7 @@ plugins/soulguard/
 | The dispenser whose bone meal grows something | GROWTH_BLOCKS names only the block in front; that one is the subject |
 | Movement of riders | VEHICLE_STEER, PLAYERS_CARRIED (L5) |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | read from the item at BLOCK_DISPENSE, which does not say which of its steps will run, so all of them are asked |
-| Teleport by chorus fruit | PLAYER_TELEPORT with the cause `CHORUS_FRUIT` |
+| Teleport by chorus fruit | PLAYER_TELEPORT with the cause `CONSUMABLE`, after beta.39 |
 | The container if it is a minecart; the cost of the item | missing in INVENTORY_MOVE_ITEM |
 | Experience of breeding turtles, frogs and sniffers | neither ENTITY_BREED nor a reason at the orb (seen in beta.38 and `dev` `7a8447e8f`); `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | Snowballs, eggs and charges from dispensers | PROJECTILE_LAUNCH and `ORIGIN` since beta.39: the dispenser is the subject |
@@ -742,7 +742,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.4 (`e100d22`, for Soulshale `ecba325fc`) |
+| | WASM layer after 0.1.4 (`f1852fd`, for Soulshale `d18f2a9cf`) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |

@@ -225,7 +225,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **All others** are the players of all worlds: those outside, those who are inside themselves, members and admins **[A]**. Players inside do not see each other either. Everybody goes on seeing themselves.
 - **It follows the player:** entering and leaving by any means, joining, dying and coming back to life, changing worlds. Whoever joins inside is hidden before others in the same world hear of them; players in other worlds are told right after it, so the name could be in their list for a moment.
 - **It counts at once** for those who stand inside when the flag, the region or the setting changes, as in section 1.
-- **Other plugins:** the server keeps apart what each plugin hides. Whoever is hidden by another plugin, such as an admin who has vanished, stays hidden on leaving the region, and is hidden inside even if that plugin shows them again. One gap is left (section 7, X8).
+- **Other plugins:** the server keeps apart what each plugin hides. Whoever is hidden by another plugin, such as an admin who has vanished, stays hidden on leaving the region, and is hidden inside even if that plugin shows them again.
 - **Only sight:** messages about joining, leaving and dying, chat, sounds and commands name them as ever.
 - **Without SoulGuard,** such as when it is switched off or reloaded, everybody is seen, until it runs again.
 
@@ -267,7 +267,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `deny-mobspawn` | `PRE_CREATURE_SPAWN`, `ENTITY_SPAWN`, have handlers | yes | one bit per list |
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
 | `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
-| `hide-players` | `set_entity_hidden`, since players 1.30 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
+| `hide-players` | `set_entity_hidden` and `clear_entity_hidden`, since players 1.33 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
 | `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's | waits | on entering |
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
@@ -371,7 +371,7 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | **X4 Reading the effects of a player** | Up to beta.39 only from the NBT of the whole player, 3 to 7 µs on entering. | `give-effects`, `blocked-effects` | Solved after beta.39 with `effects` (`soulshale.entities` 1.34). |
 | **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
 | **X7 Quitting while dead** | Up to beta.38 the file of a player kept what an earlier death chose, and it counted for whoever quit while they were dead and came back. | `keep-inventory`, `keep-exp` | Fixed in beta.39; `scripts/trial_dying.py` tries it. |
-| **X8 Hiding whom another plugin hides from everybody** | A plugin can hide a player from everybody with `VISIBLE_BY_DEFAULT`. When it changes that, the server forgets what all plugins have said about the player, and what they say while it is so is not kept either. | `hide-players` | Whoever is shown again that way inside is seen until they leave and come back. Nobody is uncovered whom that plugin still hides. |
+| **X8 Hiding whom another plugin hides from everybody** | Up to beta.39 the server forgot what all plugins had said about a player when one of them changed `VISIBLE_BY_DEFAULT`, and ending our own say could only show the player. | `hide-players` | Solved after beta.39 with `clear_entity_hidden` (`soulshale.players` 1.33); `scripts/trial_hiding.py` tries it. |
 
 None of them blocks a package.
 
