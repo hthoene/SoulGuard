@@ -13,8 +13,8 @@ use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_api::Fault;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
-    Apply, Asked, Change, Changed, Counts, End, List, Order, Origin, Outcome, Owner as _,
-    Person as Who, Reader, Sort,
+    Apply, Asked, Change, Changed, Counts, End, Limits, List, Order, Origin, Outcome, Owner as _,
+    PageText, Person as Who, Reader, Sort, verify_page,
 };
 use soulkit_server::Wait;
 use soulkit_server::api::version;
@@ -161,6 +161,12 @@ fn refusal(answer: Result<Outcome<Vec<Changed>>, Fault>) -> Refused {
         Err(Fault::Refused(refused)) => refused,
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn the_page_can_be_described_before_a_world_is_open() {
+    let page = PageText::new(super::blocks::all(&[]));
+    verify_page(&page, &Limits::new()).unwrap();
 }
 
 #[test]
