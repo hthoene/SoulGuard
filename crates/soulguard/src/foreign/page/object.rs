@@ -15,17 +15,11 @@ use soulkit_server::sdk::calls::Data;
 
 use crate::foreign::change::shape;
 
+/// What follows from the rest of a region, and nobody changes.
+pub const DERIVED: [&str; 4] = ["world", "size", "flag-count", "set-flags"];
+
 /// What every region has or can have, besides its flags.
-const PATHS: [&str; 8] = [
-    "world",
-    "area",
-    "size",
-    "flag-count",
-    "priority",
-    "parent",
-    "owners",
-    "members",
-];
+const PATHS: [&str; 5] = ["area", "priority", "parent", "owners", "members"];
 
 /// The values of a region by their paths, each as `SoulGuard` itself writes it.
 #[derive(Clone, Debug, PartialEq)]
@@ -201,6 +195,10 @@ impl Spot<'_> {
             "flag-count" => {
                 let count = region.flags.all().iter().count();
                 Some(Data::Int(i64::try_from(count).unwrap_or(i64::MAX)))
+            }
+            "set-flags" => {
+                let flags = region.flags.all().iter();
+                Some(Data::List(flags.map(|flag| flag.name().into()).collect()))
             }
             "priority" => Some(region.priority.into()),
             "parent" => {

@@ -10,7 +10,9 @@ use soulkit::message::Message;
 
 use super::claim::UNLIMITED;
 use super::people::{Limit, hyphened};
-use super::{addmember, addowner, flag as flags, redefine, remove, removemember, removeowner};
+use super::{
+    addmember, addowner, define, flag as flags, redefine, remove, removemember, removeowner,
+};
 use super::{setparent, setpriority};
 use crate::access::{self, On};
 
@@ -83,10 +85,17 @@ impl Rights<'_> {
     }
 
     /// Refuses what a command would refuse because of a permission or a setting. Whether the
-    /// regions allow the change is another question. New regions are not looked at.
+    /// regions allow the change is another question.
     pub fn check(&self, change: &RegionChange) -> Result<(), Forbidden> {
-        let Some(on) = On::find(self.world, &change.id) else {
-            return Ok(());
+        let make = match &change.act {
+            Act::Make(_, wanted) => Some(wanted),
+            Act::Set(_) | Act::Remove(_) => None,
+        };
+        let on = match (On::find(self.world, &change.id), make) {
+            (Some(on), _) => on,
+            // Its place and its first owners belong to making it, as with the command.
+            (None, Some(_)) => On::new(self.world, change.id.clone()),
+            (None, None) => return Ok(()),
         };
         let need = |part, id: &On<'_>, node: &str| {
             let why = || Message::new("region.no-permission").arg(id.id().as_str());
@@ -94,11 +103,15 @@ impl Rights<'_> {
             may.then_some(()).ok_or_else(|| Forbidden::new(part, why()))
         };
         let wanted = match &change.act {
-            Act::Make(..) => return Ok(()),
+            Act::Make(_, wanted) if self.has(define::NODE) => wanted,
+            Act::Make(..) => {
+                let why = Message::new("region.no-permission").arg(change.id.as_str());
+                return Err(Forbidden::new(Part::Region, why));
+            }
             Act::Remove(_) => return need(Part::Region, &on, remove::NODE),
             Act::Set(wanted) => wanted,
         };
-        if wanted.shape.is_some() {
+        if wanted.shape.is_some() && make.is_none() {
             need(Part::Area, &on, redefine::NODE)?;
         }
         if wanted.priority.is_some() {
@@ -125,14 +138,17 @@ impl Rights<'_> {
                 removemember::NODE,
             ),
         ] {
-            if !people.add.is_empty() {
+            let is_first = make.is_some() && part == Part::Owners;
+            if !people.add.is_empty() && !is_first {
                 need(part, &on, add)?;
             }
             if !people.remove.is_empty() {
                 need(part, &on, take)?;
             }
         }
-        self.owners(&on, &wanted.owners.add)?;
+        if make.is_none() {
+            self.owners(&on, &wanted.owners.add)?;
+        }
         self.flags(&on, wanted)
     }
 

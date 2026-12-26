@@ -1,9 +1,10 @@
-//! The regions as a page of a panel. Whoever changes them there needs the permissions of the
+//! The regions, and the [settings], as pages of a panel. Whoever changes them there needs the permissions of the
 //! commands, and has to be in the game or at the console.
 
 mod blocks;
 mod object;
 mod server;
+pub mod settings;
 #[cfg(test)]
 mod tests;
 
@@ -17,19 +18,21 @@ use soulguard_commands::value;
 use soulguard_core::decide::Identity;
 use soulguard_core::flag::{Flag, Group, Value};
 use soulguard_core::region::{People, Region, RegionId, Shape};
-use soulguard_core::set::{Act, Children, Failed, RegionChange, RegionNo, Wanted, WantedPeople};
+use soulguard_core::set::{
+    Act, Children, Failed, IfExists, RegionChange, RegionNo, Wanted, WantedPeople,
+};
 use soulguard_core::view::{View, World};
 use soulkit::message::Message;
-use soulkit_api::panel::{Asks, Choice, MOST_PATH, Mark, Noun, Options};
+use soulkit_api::panel::{Asks, Choice, MOST_PATH, Making, Mark, Noun, Options};
 use soulkit_api::{Reason, Refused, Unknown, Value as _, Wrong};
 use soulkit_server::Soon;
-use soulkit_server::panel::{Ask, Asker, Found, No, Objects, Pages, Panel, Ready, Step, Table};
+use soulkit_server::panel::{Ask, Asker, Beside, Found, No, Objects, Ready, Step, Table};
 use soulkit_server::sdk::Uuid;
 use soulkit_server::sdk::calls::{Data, PluginKind};
 
 use super::change::{refused, shape};
 use crate::worlds::Exchange;
-use object::{Object, Spot, persons, read, text};
+use object::{DERIVED, Object, Spot, persons, read, text};
 pub use server::Server;
 
 /// What the page is called, for ever.
@@ -40,6 +43,9 @@ const TO_SEE: [&str; 2] = ["soulguard.region.list", "soulguard.region.info"];
 
 /// So often it is tried again if somebody else changes regions at the same moment.
 const TRIES: usize = 5;
+
+/// So many children are named before a region is removed.
+const NAMED: usize = 5;
 
 /// So many proposals an answer has.
 const PROPOSED: usize = 50;
@@ -73,29 +79,31 @@ pub trait Ground: Send + Sync + 'static {
 }
 
 /// The page, for a panel.
-pub fn pages(ground: impl Ground) -> Pages {
+pub fn regions<G: Ground>(ground: G) -> Table<Regions<G>> {
     let regions = Arc::new(Regions {
         ground,
         whole: Region::new(RegionId::global(), Shape::Nowhere),
     });
+    let (shown, listed) = (Arc::clone(&regions), Arc::clone(&regions));
+    let help = "Letters, digits and _,'-+/ without spaces. The world is that of the area. For a region \
+                without an area write the world in front: minecraft:overworld town.";
     let mut table = Table::new(REGIONS_PAGE, "Regions", Arc::clone(&regions))
         .info(|info| {
-            let help = "Protected places. New ones are made in the game: select two corners and \
-                        type /rg define.";
+            let help = "Protected places. In the game /rg define makes one of the selected area.";
             info.help = Some(help.to_owned());
-            info.mark = Mark::Careful;
         })
-        .object(|| Flag::all().len() as u64, blocks::all)
+        .object(move || shown.state(), move || blocks::all(&listed.homes()))
         .noun(Noun::new("region", "regions"), "No regions yet.")
         .columns(["world", "owners", "size", "flag-count", "priority"])
-        .filters(["world", "owners", "members"])
+        .filters(["world", "owners", "members", "set-flags"])
+        .can_make(Mark::Careful)
+        .making(Making::new(help))
         .can_remove("The place is not protected any more, at once. Blocks stay as they are.");
     for path in ["owners", "members"] {
         let asked = Arc::clone(&regions);
         table = table.options(path, move |options| asked.people(options));
     }
-    let table = table.options("parent", move |options| regions.parents(options));
-    Panel::new("soulguard").table(table).pages()
+    table.options("parent", move |options| regions.parents(options))
 }
 
 /// What a region of the world with this id is called on the page.
@@ -110,7 +118,12 @@ pub fn name(world: &str, region: &RegionId) -> String {
     format!("{world} #{:x}", hasher.finish())
 }
 
-struct Regions<G> {
+/// The regions of all worlds, as objects.
+#[allow(
+    missing_debug_implementations,
+    reason = "it holds what asks the server"
+)]
+pub struct Regions<G> {
     ground: G,
     /// Stands for the region of a whole world as long as nobody has set anything there.
     whole: Region,
@@ -131,6 +144,22 @@ impl<G: Ground> Regions<G> {
         let worlds = worlds.filter(|world| world.is_open && world.settings.regions.enable);
         let worlds = worlds.filter_map(|world| Some((self.ground.id(&world.name)?, world)));
         worlds.collect()
+    }
+
+    /// The ids and names of those worlds.
+    fn homes(&self) -> Vec<(String, Arc<str>)> {
+        let view = self.ground.view();
+        let worlds = self.worlds(&view).into_iter();
+        worlds
+            .map(|(id, world)| (id, Arc::clone(&world.name)))
+            .collect()
+    }
+
+    /// Another number once the page is another one, because of worlds or flags that have come.
+    fn state(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        (Flag::all().len(), self.homes()).hash(&mut hasher);
+        hasher.finish()
     }
 
     /// All regions of a world, the one for the whole world as well.
@@ -168,6 +197,41 @@ impl<G: Ground> Regions<G> {
             number: Some(number),
         };
         Some(ask(&spot))
+    }
+
+    /// The same for one that is to be made, or taken out if it is there by now.
+    fn with_new<R>(
+        &self,
+        view: &View,
+        name: &str,
+        ask: impl FnOnce(&Spot<'_>) -> R,
+    ) -> Result<R, Refused> {
+        let invalid = |text: &str| Refused::new(Reason::Invalid, text);
+        let (id, region) = name.split_once(' ').ok_or_else(|| {
+            invalid(
+                "without an area it does not say in which world it shall be: write its id in front, \
+                 such as minecraft:overworld town",
+            )
+        })?;
+        let mut worlds = self.worlds(view).into_iter();
+        let world = worlds.find(|(known, _)| known == id);
+        let (id, world) =
+            world.ok_or_else(|| invalid(&format!("there is no world {id} with regions")))?;
+        let region = RegionId::parse(region)
+            .map_err(|_| invalid(&format!("a region cannot be called {region}")))?;
+        if region.is_global() {
+            return Err(Refused::new(
+                Reason::Exists,
+                format!("{region} is there in each world"),
+            ));
+        }
+        let region = Region::new(region, Shape::Nowhere);
+        Ok(ask(&Spot {
+            id: &id,
+            world,
+            region: &region,
+            number: None,
+        }))
     }
 
     /// Players in the game and whoever else has the name that was typed.
@@ -236,16 +300,21 @@ impl<G: Ground> Regions<G> {
     }
 
     /// The worlds as they shall be, unless something forbids it.
-    fn plan(&self, view: &View, step: &Step<Object>) -> Result<Vec<Exchange>, Refused> {
+    fn plan(&self, view: &View, step: &Step<Object>) -> Result<Vec<Exchange>, No> {
         let mut plans: BTreeMap<&Arc<str>, Plan<'_>> = BTreeMap::new();
         let changer = self.changer(step.who())?;
         let worlds = self.worlds(view);
         for (index, ready) in step.wanted().iter().enumerate() {
             let missing = || Refused::not_found("region");
-            let change = self.with(view, &ready.name, |spot| {
-                Ok::<_, Refused>((spot.id.to_owned(), self.change(spot, ready, step)?))
-            });
-            let (id, change) = change.ok_or_else(missing)??;
+            let change = |spot: &Spot<'_>| {
+                Ok::<_, No>((spot.id.to_owned(), self.change(spot, ready, step)?))
+            };
+            let (id, change) = if ready.before.is_none() {
+                self.with_new(view, &ready.name, change)??
+            } else {
+                let change = self.with(view, &ready.name, change);
+                change.ok_or_else(missing)??
+            };
             let world = worlds.iter().find(|(known, _)| *known == id);
             let (_, world) = world.ok_or_else(missing)?;
             if !step.is_back() {
@@ -269,6 +338,11 @@ impl<G: Ground> Regions<G> {
                     step.forbid(ready, &path, self.ground.say(&no.why))
                 })?;
             }
+            if ready.after.is_none() {
+                let removable = |spot: &Spot<'_>| removable(spot, ready, step);
+                self.with(view, &ready.name, removable)
+                    .ok_or_else(missing)??;
+            }
             let plan = plans.entry(&world.name).or_insert_with(|| Plan {
                 world,
                 from: Vec::new(),
@@ -288,7 +362,8 @@ impl<G: Ground> Regions<G> {
                 new,
             })
         };
-        plans.into_values().map(exchange).collect()
+        let all: Result<_, Refused> = plans.into_values().map(exchange).collect();
+        Ok(all?)
     }
 
     /// The change that makes a region what it shall be.
@@ -297,19 +372,17 @@ impl<G: Ground> Regions<G> {
         spot: &Spot<'_>,
         ready: &Ready<Object>,
         step: &Step<Object>,
-    ) -> Result<RegionChange, Refused> {
+    ) -> Result<RegionChange, No> {
         let id = spot.region.id.clone();
+        let nothing = BTreeMap::new();
         let (before, after) = match (&ready.before, &ready.after) {
             (Some(before), Some(after)) => (&before.0, &after.0),
             (_, None) => {
-                removable(spot, ready, step)?;
-                let act = Act::Remove(Children::Refuse);
+                // Whether it may go is asked before anything about its children.
+                let act = Act::Remove(Children::Release);
                 return Ok(RegionChange { id, act });
             }
-            (None, Some(_)) => {
-                let text = "a region that is gone does not come back here: /rg define makes it";
-                return Err(Refused::new(Reason::Closed, text));
-            }
+            (None, Some(after)) => (&nothing, &after.0),
         };
         let mut wanted = Wanted::default();
         let refuse = |path: &str, what: String| step.refuse(ready, path, what);
@@ -363,7 +436,11 @@ impl<G: Ground> Regions<G> {
                 _ => {}
             }
         }
-        let act = Act::Set(Box::new(wanted));
+        let wanted = Box::new(wanted);
+        let act = match ready.before {
+            Some(_) => Act::Set(wanted),
+            None => Act::Make(IfExists::Refuse, wanted),
+        };
         Ok(RegionChange { id, act })
     }
 
@@ -383,22 +460,29 @@ impl<G: Ground> Regions<G> {
     }
 }
 
-/// Refuses to remove what others depend on.
-fn removable(spot: &Spot<'_>, ready: &Ready<Object>, step: &Step<Object>) -> Result<(), Refused> {
+/// Asks before a region goes that has children, which lose their parent.
+fn removable(spot: &Spot<'_>, ready: &Ready<Object>, step: &Step<Object>) -> Result<(), No> {
     let Some(number) = spot.number else {
         let text = "nothing is set for the whole world, so there is nothing to remove";
-        return Err(step.refuse(ready, "", text));
+        return Err(step.refuse(ready, "", text).into());
     };
     let regions = &spot.world.regions;
-    let child = regions.children(number).into_iter().next();
-    let Some(child) = child.and_then(|child| regions.get(child)) else {
+    let children = regions.children(number);
+    if children.is_empty() || step.is_agreed() {
         return Ok(());
+    }
+    let named = children.iter().filter_map(|child| regions.get(*child));
+    let named: Vec<_> = named.map(|child| child.id.as_str()).take(NAMED).collect();
+    let names = named.join(", ");
+    let more = children.len() - named.len();
+    let names = match more {
+        0 => names,
+        more => format!("{names} and {more} more"),
     };
-    let text = format!(
-        "it is the parent of other regions, such as {}: give them another one first",
-        child.id
-    );
-    Err(step.refuse(ready, "", text))
+    Err(No::Ask(format!(
+        "{} is the parent of {names}. They stay, without a parent and without what they have from it.",
+        spot.region.id
+    )))
 }
 
 /// Why a flag does not get a value.
@@ -461,18 +545,16 @@ impl<G: Ground> Objects for Regions<G> {
     type Object = Object;
 
     fn list(&self, ask: &Ask) -> Found<Object> {
-        // The name on the page has that of the world in it, which nobody searches for.
-        let mut ask = ask.clone();
-        let search = ask.list.search.take().unwrap_or_default();
-        let search = Search {
-            player: self.ground.player(search.trim()),
-            text: search.trim().to_lowercase(),
-        };
+        let search = ask.list.search.as_deref().unwrap_or_default();
+        let player = self.ground.player(search.trim());
         let view = self.ground.view();
         let worlds = self.worlds(&view);
         let all = worlds.iter().flat_map(|(id, world)| self.spots(id, world));
-        let all = all.filter(|spot| search.finds(spot.region));
-        let found = ask.find_by(all.map(|spot| (spot.name(), spot)), Spot::value);
+        let all = all.map(|spot| (spot.name(), spot));
+        // The name on the page has that of the world in it, which nobody searches for.
+        let found = ask.find_with(all, Spot::value, |_, spot, text| {
+            is_meant(spot.region, text, player)
+        });
         let objects = found.objects.into_iter();
         let mut answer = Found::new(objects.map(|(name, spot)| (name, read(&spot))).collect());
         (answer.next, answer.total) = (found.next, found.total);
@@ -496,8 +578,28 @@ impl<G: Ground> Objects for Regions<G> {
         Err(Refused::new(Reason::Busy, text).into())
     }
 
-    fn saving(&self) -> &Soon {
-        self.ground.saving()
+    fn saving(&self) -> Option<&Soon> {
+        Some(self.ground.saving())
+    }
+
+    fn beside(&self, name: &str) -> Beside {
+        let derived = |spot: &Spot<'_>| {
+            let value = |path: &&str| Some(((*path).to_owned(), spot.value(path)?));
+            DERIVED.iter().filter_map(value).collect()
+        };
+        let derived = self.with(&self.ground.view(), name, derived);
+        Beside {
+            derived: derived.unwrap_or_default(),
+            ..Beside::default()
+        }
+    }
+
+    fn name_new(&self, typed: &str, values: &BTreeMap<String, Data>) -> Option<String> {
+        let typed = typed.trim();
+        let area = soulguard_api::Shape::read(values.get("area")?, Unknown::Skipped).ok()?;
+        let world = area.world()?;
+        let region = typed.strip_prefix(world).map_or(typed, str::trim_start);
+        Some(format!("{world} {region}"))
     }
 
     fn may_see(&self, who: &Asker) -> bool {
@@ -541,25 +643,14 @@ impl<G: Ground> Objects for Regions<G> {
     }
 }
 
-/// What somebody looks for among the regions.
-struct Search {
-    text: String,
-    /// The player who is called that.
-    player: Option<u128>,
-}
-
-impl Search {
-    /// By its name, or by the name of somebody who belongs to it.
-    fn finds(&self, region: &Region) -> bool {
-        let has = |text: &str| text.to_ascii_lowercase().contains(&self.text);
-        let is_in = |people: &People| {
-            self.player.is_some_and(|player| people.has_player(player))
-                || people.names().iter().any(|name| has(name))
-                || people.groups().iter().any(|group| has(group))
-        };
-        self.text.is_empty()
-            || has(region.id.as_str())
-            || is_in(&region.owners)
-            || is_in(&region.members)
-    }
+/// Whether somebody looks for this region: by its name, or by the name of somebody who belongs to it.
+/// `player` is the one who is called that.
+fn is_meant(region: &Region, text: &str, player: Option<u128>) -> bool {
+    let has = |name: &str| name.to_ascii_lowercase().contains(text);
+    let is_in = |people: &People| {
+        player.is_some_and(|player| people.has_player(player))
+            || people.names().iter().any(|name| has(name))
+            || people.groups().iter().any(|group| has(group))
+    };
+    has(region.id.as_str()) || is_in(&region.owners) || is_in(&region.members)
 }

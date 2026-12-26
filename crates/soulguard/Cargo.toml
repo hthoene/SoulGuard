@@ -24,6 +24,7 @@ soulkit-protect-server.workspace = true
 soulkit-server.workspace = true
 
 [dev-dependencies]
+soulkit = { workspace = true, features = ["testing"] }
 soulkit-api = { workspace = true, features = ["testing"] }
 
 [lints]

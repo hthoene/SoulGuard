@@ -616,7 +616,9 @@ plugins/soulguard/
 
 **Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. For an extra world among the dimensions of the default world Soulshale gives the path to it since beta.38 (`world/dimensions/minecraft/extra`); it is called by the last part of its dimension key, `extra`, which has no capital letters. A dimension of a data pack or of a plugin's own namespace that belongs to the default world is called `<folder>_<namespace>_<path>`. What earlier versions have saved in a folder named after the path (`worlds/world_dimensions_minecraft_extra/`), or an admin has brought along in one with capital letters, moves to the folder with the usual name before anything is read. Nothing is written over; if both have regions, those in the folder with the usual name count and the console names the others. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]** `<time>` is `YYYYMMDD-HHMMSS` in UTC.
 
-**Another world under the same name** (`store::belongs`): before the regions of a world are read, `identity.txt` is compared with the identity the server gives. If they differ, the files of the old world move into a folder of their own and those of the new one, if there are any, back out of theirs. `identity.txt` first says which folder is filled and which is emptied; after a crash in the middle the next start finishes it. `/rg takeback` goes the same way with a folder of another identity.
+**Another world under the same name** (`store::belongs`): before the regions of a world are read, `identity.txt` is compared with the identity the server gives. If they differ, the regions stay and the new identity is noted, with `told: yes` as soon as the console has said so, which a real exchange takes away again. With `regions.new-world-starts-empty` the files of the old world move into a folder of their own and those of the new one, if there are any, back out of theirs. `identity.txt` first says which folder is filled and which is emptied; after a crash in the middle the next start finishes it, or takes it back if the setting was switched off meanwhile. `/rg takeback` goes the same way with a folder of another identity.
+
+**What SoulWorlds does with worlds** (`worlds/followed.rs`): the event `soulworlds:world-fields` tells it, and a queue in the background follows it in this order. `store::part` puts aside what is still that of the world that has gone: the files are its own, or `before:` in `identity.txt` names it, which stands there when another world has kept them by the name. That matters because the next world may be open some ticks before the event comes. `store::bring` moves a folder of `other-worlds/` to the new name of a restored world, `store::copy` gives a clone the same `regions.yml`. All three do nothing if it is so already, because SoulWorlds may tell something twice after a crash: `news.wait` and `news.done` keep its work open until the files are written. The records of the event are SoulGuard's own, by its name: a shared crate would tie the releases of both plugins together.
 
 ### 6.2 Reading
 
@@ -1161,7 +1163,9 @@ API `soulguard`, version 1.2. `flags.test` and the events with fields came with 
 
 Without versions the difference is that of an optional field that is read and one that is not sent. With them a version takes about 8,000, of which a checksum is a third where the processor has no instructions for it, as under valgrind. So a long list with versions belongs on a thread of the caller's own or behind `only`, not into a tick.
 
-**Later, each as an addition:** the reason of a decision (`/soulguard why`), the settings of a world, reading regions near a player for maps while they walk.
+**For AI agents** there is an interface of its own, `soulguard:tools`, by [SoulKit's agreement](https://github.com/hthoene/SoulKit/blob/main/docs/tools.md): `place`, `may` and `flags`. `may` is `Protection::explain`, as behind `/soulguard why`, so there is no second way to decide. They only read.
+
+**Later, each as an addition:** the settings of a world, reading regions near a player for maps while they walk.
 
 ### 14.3 Flags of other plugins
 
@@ -1205,6 +1209,7 @@ A listener costs this only where regions change under a player or refuse a fight
 | `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
 | `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
 | `soulguard/src/foreign/` | the functions: `ask.rs` places, `list.rs` regions, `change.rs` changes from text to `RegionChange` and back to a refusal; without a server but for `mod.rs`; `flags.rs` takes in the flags of others |
+| `soulguard/src/foreign/agents/` | the functions for AI agents |
 | `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…`; whether flags permit something, for `flags.test` |
 | `soulguard-core/src/set/page.rs` | the next regions behind a name, for the parts of a list |
 | `soulguard/src/worlds.rs` | `learn`: gives the regions of all open worlds the values of new flags |

@@ -643,7 +643,7 @@ Without `-w` the player's world, from the console all worlds [RN 5.9]. Both work
 
 > **`/rg takeback [folder] [-w]`** · `soulguard.region.takeback` · rare · any
 
-Brings back regions that were put aside because another world came under the same name (16.1): those put aside last, or those in the named folder of `other-worlds`. The present ones are put aside in exchange. Our own addition.
+Brings back regions that were put aside because another world came under the same name with `new-world-starts-empty` (16.1): those put aside last, or those in the named folder of `other-worlds`. The present ones are put aside in exchange. Our own addition.
 
 > **`/rg migrateheights [-w]`** · `soulguard.region.migrateheights` · rare · world
 
@@ -841,6 +841,7 @@ All false: `disable-mushroom-spread`, `-ice-melting`, `-snow-melting`, `-snow-fo
 | `edits-only-inside-regions` | off | `member`, `owner`: SoulEdit and other editing tools change blocks only in regions the player belongs to or owns. Section 18. | rare |
 | `location-flags-only-inside-regions` | false | Section 7.7. | rare |
 | `titles-always-use-default-times` | true | Section 8.2. | rare |
+| `new-world-starts-empty` | false | Another world under a known name begins without regions. Section 16.1. Our own addition. | rare |
 | `uuid-migration.perform-on-next-start` **S** | false | As `/rg migrateuuid`, once at the next start. | rare |
 | `uuid-migration.keep-names-that-lack-uuids` **S** | true | Section 9.5. | rare |
 
@@ -972,7 +973,8 @@ With `build-permission-nodes.enable`, everything needs a permission, independent
 - Changes are saved in the background shortly after they happen (after 10 seconds at the latest **[A]**), on `/rg save` and on stopping. Several changes are one write.
 - **Written safely:** first a new file next to it, then swapped. A crash leaves the old or the new file, never half of one. The five last versions stay as backups, at most one per hour.
 - A file that cannot be read stays untouched (2.7).
-- **Regions belong to the identity of a world** (its UUID), which `identity.txt` holds, not to its name. If a world with another identity is loaded under the name, `regions.yml`, `regions.conflict.yml` and the backups go to `other-worlds/<time>-<uuid>/`, and those of this identity come back if there are any. The settings of the world and its blacklist stay with the name. Nothing is deleted. Without `identity.txt`, or with a damaged one, the regions count for the world that is there (difference, section 20).
+- **Regions go by the name of a world,** as in the original. `identity.txt` holds the identity (UUID) of the world they belong to. If a world with another one is loaded under the name, it keeps the regions, its identity is noted, and the console says so once for a name. With `regions.new-world-starts-empty`, which a single world can have, too, `regions.yml`, `regions.conflict.yml` and the backups go to `other-worlds/<time>-<uuid>/` instead, and those of this identity come back if there are any. The settings of the world and its blacklist stay with the name in any case. Nothing is deleted, and switching the setting changes nothing for the world that is there. Without `identity.txt`, or with a damaged one, the regions count for the world that is there (addition, section 20).
+- **What SoulWorlds does on purpose is followed whatever that setting says** (addition): the regions of a deleted world go aside, those of a restored one come back, also under another name, a copy gets copies, and a world that takes the place of another one has its own. The event `soulworlds:world-fields` tells it. New ground for the same world, or an earlier state of it, changes no region: they protect places, not what is built there.
 - What SoulGuard does not know in the file (flags, keys) is kept and written back. If the group of a flag is unknown, `deny` holds for everybody and any other value for nobody.
 - If somebody edits the file while the server runs and SoulGuard wants to save, it notices, saves its state as `regions.conflict.yml` and says so, instead of overwriting the edit (difference, section 20). `/rg load -f` then takes the edited file over.
 
@@ -1096,7 +1098,7 @@ Everything not listed here follows the original. What is only missing so far is 
 | **Settings in TOML** instead of YAML, with the same sections and keys. The import converts. | All our plugins share one way to read settings; TOML names the wrong line. Regions and blacklist keep their format, because people have much data in them. |
 | **No MySQL**, neither for regions nor for the log of the blacklist; no `/rg migratedb`. | The original itself advises against it because of major issues and will remove it; loss of data. |
 | **A damaged region file is never written over**, five backups, an edit from outside is noticed. The original's file header warns that a mistake resets the contents. | Loss of data. |
-| **A new world under an old name begins without regions**, and the old world gets its own back (16.1). In the original regions go by the name of the world. | Regions of a deleted world would forbid or permit things in a new one; giving them away for good would be loss of data. |
+| **A new world under an old name can begin without regions** (`regions.new-world-starts-empty`, off; 16.1), and the old world gets its own back. By default regions go by the name of the world as in the original, but the console says once that it is another world. | Regions of a deleted world forbid or permit things in a new one, and nobody notices. On by default it would leave a world unprotected whose identity was lost on a move. |
 | **`/rg load` asks first** if changes are not yet saved. | Loss of data. |
 | **The earlier game mode is stored on disk.** | A crash would leave players in creative mode and thus lead to duplicated items. |
 | **Handlers only run while something needs them.** Setting `high-frequency-flags` and similar switches keep their meaning, but cost nothing when no region uses the flags. | Speed. |

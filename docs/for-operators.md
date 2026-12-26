@@ -2,6 +2,7 @@
 
 - [Settings and files](#settings-and-files)
 - [A new world under an old name](#a-new-world-under-an-old-name)
+- [AI agents](#ai-agents)
 - [The WASM build](#the-wasm-build)
 - [What it costs](#what-it-costs)
 
@@ -25,13 +26,46 @@ What the original leaves open and how to close it is on a page of its own: [stri
 
 ## A new world under an old name
 
-Regions belong to a world, not to its name. Each world has an identity, a UUID in its folder that the server makes. If another world is loaded under a known name, SoulGuard puts the regions of the old one with their backups into a folder in `worlds/<world>/other-worlds/`, named after the time and the old identity, and begins without regions. Once the old world is there again, such as from a backup, it gets its regions back by itself. Nothing is deleted. `config.toml` and `blacklist.txt` of the world stay with the name.
+Regions go by the name of their world. If you delete a world and make another one with the same name, it has the regions of the old one. The same holds for a world you have moved, and for a map that is copied afresh from a template: they stay protected.
 
-- **When the identity changes although it is the same world:** some ways of copying a world leave its identity out (`data/paper/metadata.dat`, in older worlds `uid.dat`). Then the regions are put aside, too, and **the world is not protected until you bring them back**. The console says so and names the command: `/rg takeback -w <world>`. After moving worlds by hand, look at the console at the first start.
-- **`/rg takeback [folder] [-w <world>]`** takes the regions that were put aside last, or those in the folder you name. What the world has now is put aside in exchange, so you can go back. It needs the permission `soulguard.region.takeback`.
-- **After the update** the regions so far belong to the worlds that are there at the first start.
+Each world also has an identity, a UUID in its folder that the server makes. SoulGuard notes it, and says on the console when another world has come under a known name and keeps the regions: once for each name, not again for each copy.
+
+**To let new worlds begin empty,** set `new-world-starts-empty = true` in `[regions]`, in `config.toml` for all worlds or in `worlds/<world>/config.toml` for one. If another world is loaded under a known name then, SoulGuard puts the regions of the old one with their backups into a folder in `worlds/<world>/other-worlds/`, named after the time and the old identity, and begins without regions. Once the old world is there again, such as from a backup, it gets its regions back by itself. Nothing is deleted. `config.toml` and `blacklist.txt` of the world stay with the name.
+
+- **When the identity changes although it is the same world:** some ways of copying a world leave its identity out (`data/paper/metadata.dat`, in older worlds `uid.dat`). With the setting on the regions are put aside then, too, and **the world is not protected until you bring them back**. The console says so and names the command: `/rg takeback -w <world>`. After moving worlds by hand, look at the console at the first start.
+- **`/rg takeback [folder] [-w <world>]`** takes the regions that were put aside last, or those in the folder you name. What the world has now is put aside in exchange, so you can go back. It works whatever the setting says, and needs the permission `soulguard.region.takeback`.
+- **Switching the setting on or off** moves nothing by itself: it counts from the next other world on. What was put aside stays there until you bring it back.
 - **If `identity.txt` is damaged** the regions count for the world that is there, and the console says so.
+- **With [SoulWorlds](https://github.com/hthoene/SoulWorlds) nobody has to guess,** so this holds whatever the setting says: `/worlds delete` puts the regions aside with the world and `/worlds restore` brings both back, also under another name. A clone gets copies of the regions, unless it has some already. If a restored world takes the place of another one, each has its own regions; new ground for a world, and an earlier state of the same world, leave its regions as they are. The settings of a world and its blacklist stay with the name.
 - **A renamed world** begins without regions: SoulGuard looks for them only under the name. Rename the folder in `worlds/` along with it.
+
+## In a browser
+
+**This is a draft** and can still change. With [SoulPanel](https://github.com/hthoene/SoulPanel) SoulGuard has three pages there. Without it nothing runs.
+
+| Page | What it does |
+|---|---|
+| Regions | all regions of all worlds, with search by name, owner and member and filters by world, people and flags; makes, changes and removes them |
+| Settings | everything in `config.toml` |
+| Settings of worlds | what differs in single worlds, `worlds/<world>/config.toml`. Everything else is shown as it comes from the server |
+
+- **Who may change regions:** whoever may do it with commands. A player needs the same permissions as for `/rg define`, `/rg flag` and the others, and has to be in the game, since the server knows their permissions only then. The console may do everything. For AI agents the plugin that lets them in decides.
+- **Who may change settings:** SoulPanel decides that by how much power a setting gives. No command changes settings, so there is no permission of SoulGuard for it. Whoever may change settings can switch regions off.
+- **A change of a setting counts at once,** as after `/soulguard reload`. Only `op-permissions` waits for the next start, and the page says so.
+- **Files edited by hand are not written over.** What you have written into `config.toml` or the file of a world stays there, and the page shows it next to what is in force until `/soulguard reload`. A `regions.yml` that was edited is left alone, and the page says that a change is not saved.
+- **Only in the file:** `api.commands-from-sandbox`, since a plugin in the sandbox could otherwise allow itself to run commands. The addresses in `host-keys` can be exchanged, but are never shown.
+- **Removing a region that others have as their parent** asks first. They stay, without a parent.
+- **Removing the settings of a world** keeps its file as `config.toml.removed`.
+- **Not there:** `blacklist.txt`, the texts, worlds that are not loaded, regions that were put aside, and the backups.
+- **To switch it off:** `denied-plugins = ["soulpanel"]` in the section `[api]` of `config.toml`.
+
+## AI agents
+
+A plugin that lets AI agents onto the server, such as [SoulMCP](https://github.com/hthoene/SoulMCP), finds functions of SoulGuard with which they look things up: which regions are at a place and whose they are, which flag counts there and why, whether a player may do something, and what flags mean. They change nothing. Without such a plugin nothing runs.
+
+- **Who may:** that plugin decides which agents may ask.
+- **For a player** an agent learns only what the player could: whether they themselves may do something, and regions they may look at with `/rg info`.
+- **To switch it off:** `denied-plugins = ["soulmcp"]` in the section `[api]` of `config.toml`. The other functions of SoulGuard are closed to that plugin then as well.
 
 ## The WASM build
 

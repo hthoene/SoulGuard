@@ -426,6 +426,16 @@ Fields:
 | `saved` | `true` or `false` | not allowed | Whether the regions are on the disk, as they were a moment ago. |
 | `text` | a text |  | Why not. |
 
+## For AI agents
+
+The interface `soulguard:tools` has functions for AI agents, by the agreement `tools.md` of SoulKit: a plugin that lets agents onto the server finds them there with their descriptions and schemas. They only read, so agents change regions by no way that is not in the sections above.
+
+- **`place`** names the regions at a block with owners, members and priority, and for each flag that holds there the region whose value counts, why, and which regions set it in vain.
+- **`may`** says whether a player may do something at a block, such as breaking, opening a chest or entering, and which region and flag decide it. It asks what the protection itself asks, but not the lists about single kinds of blocks, such as `allow-block-place`.
+- **`flags`** says what flags mean, which values they take and what holds without them.
+- **For a player** (`_by.player`) they tell only what that player could find out with `/rg info`: other players cannot be asked about, and a region they may not look at is not named.
+- **`place` and `may` name people,** so they refuse with `not-allowed` if no agent is named in `_by.agent`. For a plugin in the sandbox there is `region.get`.
+
 ---
 
 Written with `UPDATE_REFERENCE=1 cargo test --package=soulguard-api reference`.

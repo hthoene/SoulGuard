@@ -9,6 +9,6 @@ api_settings! {
         /// Whether plugins in the sandbox (WASM) may give regions the flags that run commands, such as
         /// console-command-on-entry. Allowed to change regions, they could type anything on the console
         /// that way.
-        commands_from_sandbox: bool = false => soulkit::config::Switch,
+        commands_from_sandbox: bool = false => soulkit::config::Switch; mark(locked),
     }
 }

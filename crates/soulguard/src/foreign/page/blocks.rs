@@ -1,5 +1,7 @@
 //! What the page of a region shows.
 
+use std::sync::Arc;
+
 use soulguard_commands::value::offered;
 use soulguard_core::flag::{self, Default, Entries, Flag, FlagSet, Group, Kind, MAX_ENTRIES, Note};
 use soulguard_core::region::MAX_PEOPLE;
@@ -9,7 +11,7 @@ use soulkit_server::sdk::calls::Data;
 /// Every panel takes so many blocks of a page.
 const MOST_BLOCKS: usize = 400;
 /// So many of them are none of flags, at most.
-const OTHERS: usize = 20;
+const OTHERS: usize = 21;
 
 /// Those that change more for a player than a place where something is allowed or not.
 const CAREFUL: FlagSet = FlagSet::of(&[
@@ -24,11 +26,16 @@ const WITHOUT_GROUP: FlagSet =
     FlagSet::of(&[flag::NONPLAYER_PROTECTION_DOMAINS, flag::CHUNK_UNLOAD]);
 
 /// The whole page.
-pub fn all() -> Vec<Block> {
+/// `worlds` are those with regions, their ids and names.
+pub fn all(worlds: &[(String, Arc<str>)]) -> Vec<Block> {
     let flags: Vec<_> = Flag::all().map(value).collect();
     let room = MOST_BLOCKS.saturating_sub(OTHERS + flags.len());
     let groups = Flag::all().filter(|flag| !flag.is_nature() && !WITHOUT_GROUP.has(*flag));
     let groups: Vec<_> = groups.take(room).map(group).collect();
+    let worlds = worlds.iter();
+    let worlds = worlds.map(|(id, name)| Choice::new(&**id).title(&**name));
+    let names = Shape::word(Flag::all().map(|flag| Choice::new(flag.name())));
+    let names = Shape::list(names, Flag::all().len());
     vec![
         Block::flags("flags", "Flags", Noun::new("flag", "flags"), flags),
         Block::section(
@@ -74,7 +81,7 @@ pub fn all() -> Vec<Block> {
             "place",
             "Place",
             [
-                Block::field("world", "World", Shape::world()).mark(Mark::Locked),
+                Block::field("world", "World", Shape::word(worlds)).mark(Mark::Locked),
                 Block::field("area", "Area", Shape::area())
                     .help("What is protected, in the world of the region. Without it, nothing is.")
                     .optional()
@@ -84,6 +91,7 @@ pub fn all() -> Vec<Block> {
                     .optional()
                     .mark(Mark::Locked),
                 Block::field("flag-count", "Flags", Shape::whole(0, i64::MAX)).mark(Mark::Locked),
+                Block::field("set-flags", "Flags that are set", names).mark(Mark::Locked),
             ],
         ),
     ]

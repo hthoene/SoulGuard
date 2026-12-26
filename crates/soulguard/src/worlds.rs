@@ -4,17 +4,18 @@
 //! world whose regions are not read yet, or cannot be read, is closed: everything regions could
 //! forbid is refused there.
 
-use std::collections::BTreeMap;
-use std::convert::Infallible;
+mod followed;
+mod in_force;
+
+use std::collections::{BTreeMap, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use soulguard_api as api;
-use soulguard_commands::seen::{Edit, Renewed};
+use soulguard_commands::seen::Edit;
 use soulguard_commands::{Running, Worlds as Which};
-use soulguard_core::blacklist::{self, Blacklist, Section};
 use soulguard_core::flag::{Flag, FlagSet};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
@@ -25,15 +26,14 @@ use soulguard_core::store::{
 use soulguard_core::types;
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::command::Sender;
+use soulkit::config::Current;
 use soulkit::files::{self, Problem};
 use soulkit::message::{Message, Tone};
 use soulkit_protect::State;
 use soulkit_protect_server::Contract;
 use soulkit_server::api::Tell;
 use soulkit_server::panel::Asker;
-use soulkit_server::sdk::{
-    self, Ctx, Result, World as ServerWorld, WorldHandle, error, raw, scheduler,
-};
+use soulkit_server::sdk::{Ctx, Result, World as ServerWorld, WorldHandle, error, scheduler};
 use soulkit_server::{Reply, Soon, Texts, Wait, trouble, worlds};
 
 use crate::changers::{Changer, Changers};
@@ -43,7 +43,9 @@ use crate::handler::weather;
 use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
-use crate::source::Server;
+
+use followed::Followed;
+pub use followed::listen as listen_to_soulworlds;
 
 /// Below the plugin's folder.
 const FOLDER: &str = "worlds";
@@ -74,8 +76,8 @@ pub struct Worlds {
 struct Shared {
     /// The plugin's.
     folder: PathBuf,
-    /// The settings of the server as they were at the start.
-    start: Settings,
+    /// The settings of the server, with their file.
+    current: Arc<Current<Settings>>,
     /// The flags that are new since the last start.
     begun: FlagSet,
     /// The blocks the settings of the server name; known as soon as there is a world.
@@ -83,6 +85,8 @@ struct Shared {
     /// Locked as long as somebody reads settings and puts them into force, so never by whoever
     /// owns a world.
     reading: Mutex<()>,
+    /// What the console was told of the settings last.
+    noted: Mutex<Vec<Problem>>,
     state: State<View>,
     /// Follow every change of the state.
     handlers: Handlers,
@@ -100,19 +104,15 @@ struct Shared {
     files: Mutex<BTreeMap<Arc<str>, Arc<Files>>>,
     /// What the folder of an extra world was called by earlier versions, by its name.
     former: Mutex<BTreeMap<Arc<str>, String>>,
+    /// What SoulWorlds has done and regions have not followed yet, the oldest first.
+    followed: Mutex<VecDeque<Followed>>,
+    /// Locked as long as they follow one of these.
+    following: Mutex<()>,
     texts: OnceLock<Arc<Texts>>,
     /// Knows which types lists name.
     known: Known,
     /// Loading and saving, for whoever wants to know.
     running: Running,
-}
-
-/// Settings and the blocks they name, and the blacklist of a world.
-#[derive(Clone)]
-struct Read {
-    settings: Arc<Settings>,
-    blocks: Arc<Blocks>,
-    blacklist: Option<Arc<Blacklist>>,
 }
 
 #[derive(Debug)]
@@ -162,41 +162,6 @@ enum Done {
     Beside(String),
     /// There is nothing to save.
     Nothing,
-}
-
-impl Read {
-    fn put(&self, world: &mut World) {
-        world.settings = Arc::clone(&self.settings);
-        world.blocks = Arc::clone(&self.blocks);
-        world.blacklist.clone_from(&self.blacklist);
-    }
-}
-
-/// Worlds whose settings want regions now, or none any more.
-#[derive(Default)]
-struct Switched {
-    on: Vec<Arc<str>>,
-    /// With what still has to be saved.
-    off: Vec<(Arc<str>, RegionSet)>,
-}
-
-impl Switched {
-    /// Before a world gets other settings: closes it if its regions have to be read first, and
-    /// takes them out if there are to be none.
-    fn note(&mut self, world: &mut World, new: &Settings) {
-        let is_on = new.regions.enable;
-        if world.settings.regions.enable == is_on {
-            return;
-        }
-        let name = Arc::clone(&world.name);
-        let regions = std::mem::take(&mut world.regions);
-        if is_on {
-            self.on.push(name);
-        } else if world.is_open {
-            self.off.push((name, regions));
-        }
-        world.is_open = !is_on;
-    }
 }
 
 /// Other regions for a world.
@@ -263,7 +228,7 @@ impl Worlds {
     /// No worlds yet, with the settings of the server.
     pub fn new(
         folder: PathBuf,
-        settings: Settings,
+        settings: Current<Settings>,
         begun: FlagSet,
         handlers: Handlers,
         (events, saved): (Events, Tell<api::Saved>),
@@ -271,13 +236,14 @@ impl Worlds {
         known: Known,
     ) -> Self {
         let mut view = View::default();
-        view.settings = Arc::new(settings.clone());
+        view.settings = settings.get();
         let shared = Arc::new(Shared {
             folder,
-            start: settings,
+            current: Arc::new(settings),
             begun,
             blocks: Mutex::default(),
             reading: Mutex::default(),
+            noted: Mutex::default(),
             state: State::new(view),
             handlers,
             events,
@@ -287,6 +253,8 @@ impl Worlds {
             identities: Mutex::default(),
             files: Mutex::default(),
             former: Mutex::default(),
+            followed: Mutex::default(),
+            following: Mutex::default(),
             texts: OnceLock::new(),
             known,
             running,
@@ -337,19 +305,6 @@ impl Worlds {
     /// The plugin's folder.
     pub fn folder(&self) -> &Path {
         &self.shared.folder
-    }
-
-    /// Reads the settings of the server and of all worlds again and puts them into force at once,
-    /// unless a file has a mistake: then all stay as they are. Touches files.
-    pub fn renew_settings(&self) -> Renewed {
-        let renewed = self.shared.renew_settings();
-        if renewed.problems.is_empty() {
-            for world in self.view().worlds() {
-                weather::settle(self, handle(world.key));
-            }
-        }
-        self.saving.ask();
-        renewed
     }
 
     /// Reads the regions of all worlds that want some again, and answers how it went. What is not
@@ -761,29 +716,6 @@ impl Shared {
         Some(name)
     }
 
-    /// The blocks these settings name. Adds which of them, and of the effects, the server does not
-    /// have, and which settings do nothing yet.
-    fn find_blocks(settings: &Settings, file: &str, notes: &mut Vec<Problem>) -> Arc<Blocks> {
-        let states = (0..).map_while(|state| raw::blocks::state_text(state).ok());
-        let (blocks, unknown) = Blocks::find(settings, states);
-        let effects = &settings.gameplay.block_potions;
-        let known = if effects.is_empty() {
-            Vec::new()
-        } else {
-            sdk::registry_entries("minecraft:mob_effect").unwrap_or_default()
-        };
-        let effects = effects.iter().filter(|name| !known.contains(name));
-        let problem = |key, name| Problem::of(file, Message::new(key).arg(name));
-        let blocks_missing = unknown
-            .into_iter()
-            .map(|name| problem("store.unknown-block", name));
-        let effects_missing = effects.map(|name| problem("store.unknown-effect", name.clone()));
-        let waiting =
-            settings::waiting(settings).map(|name| problem("store.waits", name.to_owned()));
-        notes.extend(blocks_missing.chain(effects_missing).chain(waiting));
-        Arc::new(blocks)
-    }
-
     /// Lets go of a world. Answers whether something is left to save.
     fn leave(&self, key: WorldKey) -> bool {
         let world = self.state.change(&self.handlers, |view| {
@@ -804,146 +736,11 @@ impl Shared {
         true
     }
 
-    /// The blocks the settings of the server name.
-    fn blocks(&self) -> Arc<Blocks> {
-        if let Some(blocks) = &*lock(&self.blocks) {
-            return Arc::clone(blocks);
-        }
-        // Asks the server, so without the lock.
-        let mut notes = Vec::new();
-        let settings = Arc::clone(&self.state.read().settings);
-        let blocks = Self::find_blocks(&settings, settings::FILE, &mut notes);
-        self.log(&notes);
-        Arc::clone(lock(&self.blocks).get_or_insert(blocks))
-    }
-
-    /// Settings with their blocks, which are those of the server if nothing differs from it.
-    fn find(server: &Read, settings: Settings, shown: &str, notes: &mut Vec<Problem>) -> Read {
-        if settings == *server.settings {
-            return server.clone();
-        }
-        let file = format!("{shown}/{}", settings::FILE);
-        let blocks = Self::find_blocks(&settings, &file, notes);
-        Read {
-            settings: Arc::new(settings),
-            blocks,
-            blacklist: None,
-        }
-    }
-
-    /// The blacklist of a world with these settings, from the sections of its file.
-    fn find_blacklist(
-        settings: &Settings,
-        sections: Option<Vec<Section>>,
-        shown: &str,
-        notes: &mut Vec<Problem>,
-    ) -> Option<Arc<Blacklist>> {
-        let is_whitelist = settings.blacklist.use_as_whitelist;
-        let sections = sections.unwrap_or_default();
-        if sections.is_empty() {
-            if is_whitelist {
-                // Otherwise nobody could do anything, not even an admin.
-                let what = Message::new("listed.empty-whitelist");
-                notes.push(Problem::of(format!("{shown}/{}", blacklist::FILE), what));
-            }
-            return None;
-        }
-        let (list, unknown) = Blacklist::new(sections, is_whitelist, &Server, shown);
-        notes.extend(unknown);
-        Some(Arc::new(list))
-    }
-
-    fn renew_settings(&self) -> Renewed {
-        let _reading = lock(&self.reading);
-        let mut renewed = Renewed::default();
-        let (mut server, mut problems) = settings::load_again(&self.folder);
-        renewed.at_start = server.keep_from_start(&self.start);
-        let mut worlds = Vec::new();
-        for name in self.named(&Which::All) {
-            let (folder, shown) = self.folder_of(&name);
-            let (settings, wrong) = settings::load_world(&server, &folder, &shown);
-            problems.extend(wrong);
-            let (blacklist, wrong) = blacklist::load(&folder, &shown);
-            problems.extend(wrong);
-            worlds.push((name, settings, blacklist, shown));
-        }
-        if !problems.iter().all(Problem::is_notice) {
-            renewed.problems = problems;
-            return renewed;
-        }
-        renewed.notes = problems;
-        let notes = &mut renewed.notes;
-        let blocks = Self::find_blocks(&server, settings::FILE, notes);
-        let server = Read {
-            settings: Arc::new(server),
-            blocks,
-            blacklist: None,
-        };
-        let worlds: Vec<_> = worlds
-            .into_iter()
-            .map(|(name, settings, blacklist, shown)| {
-                let mut read = Self::find(&server, settings, &shown, notes);
-                read.blacklist = Self::find_blacklist(&read.settings, blacklist, &shown, notes);
-                (name, read)
-            })
-            .collect();
-        *lock(&self.blocks) = Some(Arc::clone(&server.blocks));
-        let Ok(switched) = self.state.change(&self.handlers, |view| {
-            let mut next = view.clone();
-            next.settings = Arc::clone(&server.settings);
-            let mut switched = Switched::default();
-            for (name, read) in &worlds {
-                let key = next.find(name).map(|world| world.key);
-                if let Some(world) = key.and_then(|key| next.world_mut(key)) {
-                    switched.note(world, &read.settings);
-                    read.put(world);
-                }
-            }
-            Ok::<_, Infallible>((next, switched))
-        });
-        for (name, regions) in switched.off {
-            if let Some(world) = self.state.read().find(&name) {
-                self.events.read(world.key);
-            }
-            *lock(&self.files(&name).left) = Some(regions);
-        }
-        for name in &switched.on {
-            self.read_regions(name);
-        }
-        if let Some(texts) = self.texts.get() {
-            texts.use_palette(server.settings.colors.palette());
-            texts.use_name(&server.settings.messages.prefix);
-        }
-        renewed
-    }
-
-    /// Reads the settings of a world that has come and puts them into force. Says what is wrong.
-    fn set_up(&self, name: &Arc<str>) {
-        let _reading = lock(&self.reading);
-        let (folder, shown) = self.folder_of(name);
-        let server = Read {
-            settings: Arc::clone(&self.state.read().settings),
-            blocks: self.blocks(),
-            blacklist: None,
-        };
-        let (settings, mut problems) = settings::load_world(&server.settings, &folder, &shown);
-        let (blacklist, wrong) = blacklist::load(&folder, &shown);
-        problems.extend(wrong);
-        let mut read = Self::find(&server, settings, &shown, &mut problems);
-        read.blacklist = Self::find_blacklist(&read.settings, blacklist, &shown, &mut problems);
-        self.log(&problems);
-        // Without the world there is nothing to set.
-        let _ = self.edit(name, |world| {
-            read.put(world);
-            Ok(())
-        });
-    }
-
     /// Before a world that has come reads anything: gets its files from a former folder. What goes
     /// wrong is told, and keeps the world closed, when its regions are read.
     fn begin(&self, name: &Arc<str>) {
         let files = self.files(name);
-        let mut disk = lock(&files.disk);
+        let _disk = lock(&files.disk);
         let from = self.take_over(name).map(|taken| taken.from);
         let (_, shown) = self.folder_of(name);
         let problems: Vec<_> = from
@@ -955,7 +752,6 @@ impl Shared {
             })
             .collect();
         self.log(&problems);
-        let _ = self.settle(name, &files, &mut disk);
     }
 
     /// Sees to it that the files are those of the world that has the name now, and tells what was
@@ -966,7 +762,12 @@ impl Shared {
             return Ok(());
         };
         let (folder, shown) = self.folder_of(name);
-        let settled = settle(&folder, identity, SystemTime::now())?;
+        let starts_empty = {
+            let state = self.state.read();
+            let world = state.find(name);
+            world.is_some_and(|world| world.settings.regions.new_world_starts_empty)
+        };
+        let settled = settle(&folder, identity, starts_empty, SystemTime::now())?;
         if settled.aside.is_some() || settled.back.is_some() {
             Self::forget(files, disk, folder, &shown);
         }
@@ -978,10 +779,19 @@ impl Shared {
             let what = Message::new("store.same-world").arg(format!("{shown}/{OTHERS}/{back}"));
             Problem::of(shown.as_str(), what.tone(Tone::Quiet))
         });
+        let kept = settled.is_kept.then(|| {
+            let what = Message::new("store.keeps-regions").tone(Tone::Quiet);
+            Problem::of(shown.as_str(), what)
+        });
         let whose = settled
             .was_damaged
             .then(|| Problem::of(format!("{shown}/{IDENTITY}"), Message::new("store.whose")));
-        let told: Vec<_> = other.into_iter().chain(same).chain(whose).collect();
+        let told: Vec<_> = other
+            .into_iter()
+            .chain(same)
+            .chain(kept)
+            .chain(whose)
+            .collect();
         self.log(&told);
         Ok(())
     }
@@ -997,6 +807,11 @@ impl Shared {
         let is_first = !lock(&self.files).contains_key(name);
         self.begin(name);
         self.set_up(name);
+        {
+            // Also where the settings want no regions. What goes wrong is told as above.
+            let files = self.files(name);
+            let _ = self.settle(name, &files, &mut lock(&files.disk));
+        }
         self.read_regions(name);
         if is_first {
             self.tell_begun(name);

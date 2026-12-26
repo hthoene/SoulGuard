@@ -137,6 +137,15 @@ pub fn may_by(
 }
 
 impl<'a> On<'a> {
+    /// A region that is to be made.
+    pub fn new(world: &'a World, id: RegionId) -> Self {
+        Self {
+            world,
+            region: Cow::Owned(Region::new(id, Shape::Nowhere)),
+            number: None,
+        }
+    }
+
     /// The region with this name.
     pub fn find(world: &'a World, id: &RegionId) -> Option<Self> {
         let number = world.regions.find(id);

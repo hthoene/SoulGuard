@@ -1,21 +1,27 @@
-use std::sync::Mutex;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use soulguard_core::decide::Nobody;
 use soulguard_core::flag::{self, Entries, Kind};
 use soulguard_core::region::Person;
+use soulguard_core::settings::{ONLY_SERVER, Settings};
 use soulguard_core::view::WorldKey;
+use soulkit::config::Own;
 use soulkit::pos::{BlockBox, BlockPos};
 use soulkit_api::Fault;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
-    Apply, Asked, Change, Changed, End, List, Order, Outcome, Owner as _, Person as Who, Reader,
-    Sort,
+    Apply, Asked, Change, Changed, Counts, End, List, Order, Origin, Outcome, Owner as _,
+    Person as Who, Reader, Sort,
 };
 use soulkit_server::Wait;
 use soulkit_server::api::version;
+use soulkit_server::panel::{Pages, Panel};
 use soulkit_server::sdk::Uuid;
 
+use super::settings::{Home, Homes, WORLDS_PAGE};
 use super::*;
 
 const ID: &str = "minecraft:overworld";
@@ -132,6 +138,10 @@ fn town(count: i32, nodes: &[&'static str]) -> Arc<Town> {
     })
 }
 
+fn pages(town: Arc<Town>) -> Pages {
+    Panel::new("soulguard").table(regions(town)).pages()
+}
+
 /// Somebody at a panel.
 fn reader(pages: &Pages, who: Who) -> Reader<'_> {
     let ask = |function: &str, request: Data| Ok(pages.answer(function, &request));
@@ -221,7 +231,11 @@ fn every_flag_can_be_set_and_is_as_the_answer_says() {
 fn whoever_changes_regions_needs_the_permissions_of_the_commands() {
     let town = town(
         3,
-        &[TO_SEE[0], TO_SEE[1], "soulguard.region.setpriority.own.r0"],
+        &[
+            TO_SEE[0],
+            TO_SEE[1],
+            concat!("soulguard.region.", "setpriority.own.r0"),
+        ],
     );
     let pages = pages(Arc::clone(&town));
     let kim = reader(&pages, kim());
@@ -285,7 +299,11 @@ fn whoever_was_slower_sees_the_conflict() {
 fn a_region_gets_another_place() {
     let town = town(
         2,
-        &[TO_SEE[0], TO_SEE[1], "soulguard.region.redefine.own.r0"],
+        &[
+            TO_SEE[0],
+            TO_SEE[1],
+            concat!("soulguard.region.", "redefine.own.r0"),
+        ],
     );
     let pages = pages(Arc::clone(&town));
     let (kim, console) = (
@@ -371,6 +389,182 @@ fn regions_are_found_by_their_people() {
     // The region of the whole world is always there.
     assert_eq!((find(""), find("R3"), find("kim")), (6, 1, 3));
     assert_eq!(find("minecraft"), 0);
+}
+
+#[test]
+fn regions_are_made_and_removed_with_the_permissions_of_the_commands() {
+    let nodes = [TO_SEE[0], TO_SEE[1], "soulguard.region.define"];
+    let town = town(2, &nodes);
+    let pages = pages(Arc::clone(&town));
+    let console = reader(&pages, Who::new(Asks::Console));
+    let kim = reader(&pages, kim());
+    let area = |x: i32| format!("cuboid {ID} {x},0,0 {x},9,9");
+    let make = |who: &Reader<'_>, id: &str, name: &str, values: &[(&str, Data)]| {
+        let values = values
+            .iter()
+            .map(|(path, value)| ((*path).to_owned(), value.clone()));
+        let mut change = Change::on(REGIONS_PAGE, Some(name));
+        change.make = Some(values.collect());
+        who.apply(Apply::new(id, vec![change]))
+    };
+    let owners: Data = vec!["g:staff".to_owned()].into_data();
+    let place = |x| ("area", area(x).into());
+    let done = make(&kim, "1", "Town", &[place(1), ("owners", owners)]);
+    let Ok(Outcome::Done { done, .. }) = done else {
+        panic!("{done:?}")
+    };
+    assert_eq!(done[0].object.as_deref(), Some(&*format!("{ID} Town")));
+    // A flag needs the permission for flags, and /rg define alone does not give it.
+    let flag = ("flags.pvp", "deny".into());
+    let refused = refusal(make(&kim, "2", "inn", &[place(2), flag.clone()]));
+    assert_eq!(refused.places()[0].path.as_deref(), Some("flags.pvp"));
+    let parent = ("parent", "town".into());
+    let child = make(&console, "3", "inn", &[place(2), flag, parent]);
+    assert!(matches!(child, Ok(Outcome::Done { .. })), "{child:?}");
+    for (id, name, reason) in [
+        ("4", "town", Reason::Invalid),
+        ("5", &*format!("{ID} TOWN"), Reason::Exists),
+        ("6", &*format!("{ID} __global__"), Reason::Exists),
+        ("7", &*format!("{ID} a b"), Reason::Invalid),
+        ("8", "minecraft:the_moon town", Reason::Invalid),
+    ] {
+        let refused = refusal(make(&console, id, name, &[]));
+        assert_eq!(refused.reason, reason, "{name}: {refused}");
+    }
+
+    let object = format!("{ID} Town");
+    let version = console
+        .read_all(REGIONS_PAGE, Some(&object))
+        .unwrap()
+        .version;
+    let mut remove = on("Town");
+    remove.remove = version;
+    let refused = refusal(kim.apply(Apply::new("9", vec![remove.clone()])));
+    assert_eq!(refused.reason, Reason::NotAllowed);
+    let mut apply = Apply::new("10", vec![remove]);
+    let asked = console.apply(apply.clone());
+    let Ok(Outcome::Ask(text)) = &asked else {
+        panic!("{asked:?}")
+    };
+    assert!(text.starts_with("Town is the parent of inn."), "{text}");
+    (apply.id, apply.asked) = ("11".to_owned(), true);
+    let done = console.apply(apply);
+    assert!(matches!(done, Ok(Outcome::Done { .. })), "{done:?}");
+    let inn = console
+        .read_all(REGIONS_PAGE, Some(&format!("{ID} inn")))
+        .unwrap();
+    assert_eq!(inn.values["parent"].value, None);
+    assert_eq!(
+        inn.values["set-flags"].value,
+        Some(Data::List(vec!["pvp".into()]))
+    );
+}
+
+/// Worlds with files and without a server.
+struct Folder {
+    path: PathBuf,
+    server: Settings,
+    own: Mutex<BTreeMap<Arc<str>, Option<Own>>>,
+    reading: Mutex<()>,
+}
+
+impl Homes for Arc<Folder> {
+    fn homes(&self) -> Vec<Home> {
+        let own = self.own.lock().unwrap();
+        let home = |(name, own): (&Arc<str>, &Option<Own>)| Home {
+            id: format!("minecraft:{name}"),
+            name: Arc::clone(name),
+            own: own.clone().map(Arc::new),
+        };
+        own.iter().map(home).collect()
+    }
+
+    fn server(&self) -> Arc<Settings> {
+        Arc::new(self.server.clone())
+    }
+
+    fn file(&self, name: &str) -> (PathBuf, String) {
+        let path = self.path.join(name).join("config.toml");
+        (path, format!("worlds/{name}"))
+    }
+
+    fn hold(&self) -> MutexGuard<'_, ()> {
+        self.reading.lock().unwrap()
+    }
+
+    fn put(&self, all: Vec<(Arc<str>, Option<Own>)>) {
+        self.own.lock().unwrap().extend(all);
+    }
+
+    fn say(&self, message: &Message) -> String {
+        message.render(&|key| Some(key.to_owned()))
+    }
+}
+
+#[test]
+fn settings_of_a_world_are_in_its_file_and_the_rest_is_as_the_server() {
+    let folder = soulkit::testing::folder("page-worlds");
+    let nether = folder.join("nether");
+    fs::create_dir_all(&nether).unwrap();
+    let text = "# Mine.\nfire.disable-all-fire-spread = true\n";
+    fs::write(nether.join("config.toml"), text).unwrap();
+    let mut server = Settings::default();
+    server.regions.max_claim_volume = 77;
+    let homes = Arc::new(Folder {
+        path: folder,
+        server,
+        own: Mutex::default(),
+        reading: Mutex::default(),
+    });
+    let of_nether = || Own::load(&homes.server, &nether.join("config.toml"), "", ONLY_SERVER).1;
+    homes.put(vec![("nether".into(), of_nether()), ("end".into(), None)]);
+    let table = settings::worlds(Arc::clone(&homes));
+    let pages = Panel::new("soulguard").table(table).pages();
+    let example = [("regions.wand".to_owned(), "minecraft:stick".into())];
+    let tried = Trial::new(&pages)
+        .example(WORLDS_PAGE, "end", example.into())
+        .run();
+    assert_eq!((tried.pages, tried.objects), (1, 1));
+    assert_eq!(
+        fs::read_to_string(nether.join("config.toml")).unwrap(),
+        text
+    );
+
+    let console = reader(&pages, Who::new(Asks::Console));
+    let world = Some("minecraft:nether");
+    let seen = console.read_all(WORLDS_PAGE, world).unwrap().values;
+    let above = &seen["regions.max-claim-volume"];
+    assert_eq!(
+        (&above.value, &above.from),
+        (&Some(77.into()), &Some(Origin::Above))
+    );
+    // Edited by hand meanwhile: that stays, and waits for a reload.
+    let edited = format!("{text}mobs.block-other-explosions = true\n");
+    fs::write(nether.join("config.toml"), &edited).unwrap();
+    let set =
+        Change::on(WORLDS_PAGE, world).set("regions.max-claim-volume", 5, above.version.clone());
+    let done = console.apply(Apply::new("1", vec![set]));
+    assert!(
+        matches!(done, Ok(Outcome::Done { saved: true, .. })),
+        "{done:?}"
+    );
+    let text = fs::read_to_string(nether.join("config.toml")).unwrap();
+    assert!(
+        text.starts_with(&edited) && text.ends_with("max-claim-volume = 5\n"),
+        "{text}"
+    );
+    let own = homes.homes().remove(1).own.unwrap();
+    let keys: Vec<_> = own.iter().map(|(key, _)| key).collect();
+    assert_eq!(
+        keys,
+        ["fire.disable-all-fire-spread", "regions.max-claim-volume"]
+    );
+    let now = console.read_all(WORLDS_PAGE, world).unwrap().values;
+    assert_eq!(
+        now["mobs.block-other-explosions"].counts,
+        Some(Counts::Reload)
+    );
+    assert_eq!(now["count"].value, Some(3.into()));
 }
 
 /// How long the page takes for many regions: `cargo test --profile trial -p soulguard --lib costs

@@ -14,7 +14,7 @@ use soulkit_api::panel::News;
 use soulkit_server::api::{self, by};
 use soulkit_server::panel::{Asker, Pages};
 
-use crate::foreign::{Field, REGIONS_PAGE};
+use crate::foreign::{Field, REGIONS_PAGE, SETTINGS_PAGE, WORLDS_PAGE};
 
 /// So many regions of one change are looked at.
 const MOST: usize = 1000;
@@ -187,6 +187,15 @@ impl Changers {
         name: impl Fn(WorldKey, &RegionId) -> Option<String> + Send + Sync + 'static,
     ) {
         self.page.get_or_init(|| Page(pages, Box::new(name)));
+    }
+
+    /// The settings were read from their files again.
+    pub fn settings_read(&self) {
+        if let Some(Page(pages, _)) = self.watched() {
+            for page in [SETTINGS_PAGE, WORLDS_PAGE] {
+                pages.changed(News::new(page));
+            }
+        }
     }
 
     /// Those pages, if anybody looks at them.

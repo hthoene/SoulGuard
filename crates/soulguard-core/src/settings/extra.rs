@@ -13,40 +13,40 @@ settings! {
     pub struct ExtraFlags {
         /// These flags do nothing. They can still be set, and regions keep them. Any of the extra flags
         /// may stand here, also one that this version does not have yet.
-        switched_off: SwitchedOff = SwitchedOff::default() => Names,
+        switched_off: SwitchedOff = SwitchedOff::default() => Names; mark(careful),
         /// Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to
         /// life elsewhere where they are.
-        teleport_on_exit_ignores_teleports: bool = true => Switch,
+        teleport_on_exit_ignores_teleports: bool = true => Switch; mark(normal),
         /// What counts for a block that both allow-block-place and deny-block-place name, or both
         /// allow-block-break and deny-block-break: "allow-first" permits it, "deny-first" refuses it.
         check_order: Order = Order::AllowFirst => Choice(&[
             ("allow-first", Order::AllowFirst),
             ("deny-first", Order::DenyFirst),
-        ]),
+        ]); mark(normal),
         /// Whether allow-block-place helps only owners and members of the region.
-        allow_block_place_needs_membership: bool = false => Switch,
+        allow_block_place_needs_membership: bool = false => Switch; mark(normal),
         /// Whether allow-block-break helps only owners and members of the region.
-        allow_block_break_needs_membership: bool = false => Switch,
+        allow_block_break_needs_membership: bool = false => Switch; mark(normal),
         /// Which name these four flags look for where a block stands in water or takes it in from a
         /// bucket: "host" (the block), "liquid" (water) or "both" (one of them is enough).
         waterlogged_check: Soaked = Soaked::Both => Choice(&[
             ("host", Soaked::Host),
             ("liquid", Soaked::Liquid),
             ("both", Soaked::Both),
-        ]),
+        ]); mark(normal),
         /// Whether the workstations permit-workbenches forbids cannot be placed there either.
-        permit_workbenches_also_placing: bool = false => Switch,
+        permit_workbenches_also_placing: bool = false => Switch; mark(normal),
         /// Whether ALL in permit-workbenches means ender chests as well.
-        permit_all_includes_enderchest: bool = false => Switch,
+        permit_all_includes_enderchest: bool = false => Switch; mark(normal),
         /// Whether nobody and nothing goes through nether portals either where nether-portals is deny.
         /// Otherwise that only stops new ones.
-        nether_portals_also_using: bool = false => Switch,
+        nether_portals_also_using: bool = false => Switch; mark(normal),
         /// How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that
         /// would go beyond that is not kept at all; those with the highest priority come first. 0: no
         /// limit but the memory of the server, up to 1000000.
-        max_kept_chunks: u32 = 1024 => Whole(0, kept::MOST),
+        max_kept_chunks: u32 = 1024 => Whole(0, kept::MOST); mark(careful) unit "chunks",
         /// Whether somebody who had god mode gets it back on leaving regions where godmode is deny.
-        godmode_returns: bool = false => Switch,
+        godmode_returns: bool = false => Switch; mark(careful),
     }
 }
 

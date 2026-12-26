@@ -64,7 +64,7 @@ impl Server {
     }
 
     fn settings(&self) -> Settings {
-        settings::load(&self.own).0
+        Settings::clone(&settings::load(&self.own).0.get())
     }
 }
 
@@ -276,7 +276,7 @@ fn worlds_get_only_what_differs_there_and_what_an_admin_has_set_stays() {
     let settings = server.settings();
     assert!(settings.mobs.disable_snowman_trails && settings.ignition.block_lighter);
     assert_eq!(settings.regions.max_claim_volume, 5);
-    let (world, problems) = settings::load_world(&settings, &here, "");
+    let (world, _, problems) = settings::load_world(&settings, &here, "");
     assert_eq!(problems, []);
     assert!(!world.ignition.block_lighter && world.mobs.disable_snowman_trails);
     assert!(world.protection.use_max_priority_association);
