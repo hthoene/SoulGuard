@@ -71,9 +71,11 @@ codegen-units = 1
 panic = "unwind"
 strip = "debuginfo"
 
-# The packages of scripts/check.sh, never for a release: a fat LTO takes several times as long.
+# The packages of scripts/check.sh, never for a release: nobody runs them, they show that the code of a
+# release compiles, links and packs. Optimizing it takes three times as long and shows nothing more.
 [profile.checks]
 inherits = "release"
+opt-level = 0
 lto = "thin"
 
 # The packages wait for it at the end.
