@@ -5,6 +5,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 ## Unreleased
 
 - **Needs a Soulshale newer than 0.1.0-beta.39.** On beta.39 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.4, too.
+- **German:** players whose game is set to German read SoulGuard in German. The new setting `messages.default-language` says what players read whose own language has no texts. [How to add a language](https://github.com/hthoene/SoulKit/blob/main/docs/translating.md)
 - **`entry` and `exit` hold for riders** of horses, camels, pigs, striders, nautiluses and happy ghasts as well, and for everybody in a boat, not only for whoever steers it. Greetings, healing, game mode and the like begin while riding. Who may not go on gets off, but not over more than three blocks of air: there the mount just stops.
 - The push of explosions, wind charges and maces no longer moves players and animals whoever caused it may not hurt.
 - **Spears** no longer push anybody or throw them off their mount where the player may not hurt them, and `disable-completely` refuses the jab of a spear as well, with the leap of its enchantment.

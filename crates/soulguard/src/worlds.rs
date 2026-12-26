@@ -813,6 +813,7 @@ impl Shared {
         if let Some(texts) = self.texts.get() {
             texts.use_palette(server.settings.colors.palette());
             texts.use_name(&server.settings.messages.prefix);
+            texts.use_default_language(&server.settings.messages.default_language);
         }
         renewed
     }
