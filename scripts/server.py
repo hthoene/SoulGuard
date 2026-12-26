@@ -434,6 +434,7 @@ def test_players(server, worlds, ask, check):
     tries(ben, 203, False, ours)
     tries(anna, 211, True)
     tries(ben, 213, False, "No, Ben: {}!")
+    speaks_to_each(server, worlds, anna, ben, check)
     tries(ben, 233, True)
 
     # The upper half of a door lies in the region, the lower one does not.
@@ -473,6 +474,33 @@ def test_players(server, worlds, ask, check):
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
+
+
+def speaks_to_each(server, worlds, anna, ben, check):
+    """What was refused, in a text of an admin: in the language of the reader."""
+    config = worlds.parent / "config.toml"
+    settings = config.read_text()
+    default = '\ndefault-language = "{}"\n'.format
+    check(default("en_us") in settings, "players read English unless an admin wants something else")
+    english, german = "break blocks", "Blöcke abbauen"
+    server.ask("rg removemember -w world yard Anna", "yard")
+    for player in (anna, ben):
+        player.go(213.5, -60, 203.5)
+    for language, words in (("en_us", (english, german, english)), ("de", (english, german, german))):
+        config.write_text(settings.replace(default("en_us"), default(language)))
+        server.ask("soulguard reload", "Settings and texts are up to date")
+        for player, locale, wanted in zip((anna, ben, ben), ("en_us", "de_at", "fr_fr"), words):
+            player.do(f"speak {locale}")
+            told = player.told("break 1 -1 0")
+            check(told == [f"No, {player.name}: {wanted}!"], f"{locale}, otherwise {language}: {told}")
+    ben.do("speak de_de")
+    ben.go(203.5, -60, 203.5)
+    told = ben.told("break 1 -1 0")
+    check(told == ["SoulGuard » Du darfst hier keine Blöcke abbauen."], f"our own sentence: {told}")
+    ben.do("speak en_us")
+    config.write_text(settings)
+    server.ask("soulguard reload", "Settings and texts are up to date")
+    server.ask("rg addmember -w world yard Anna", "yard")
 
 
 def test_fights(server, worlds, ask, check):

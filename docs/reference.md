@@ -558,7 +558,7 @@ regions.
 | `item-pickup` | `allow`, `deny` | `allow` | Picking items up. |
 | `item-drop` | `allow`, `deny` | `allow` | Dropping items. |
 | `exp-drops` | `allow`, `deny` | `allow` | Experience from anything. With `deny` a grindstone still takes the enchantment, without experience for it. |
-| `deny-message` | a text | SoulGuard's text | What is said when something is refused. |
+| `deny-message` | a text | SoulGuard's text | What is said when something is refused. `%what%` in it is what, in the reader's language. |
 | `invincible` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
 | `fall-damage` | `allow`, `deny` | `allow` | Damage by falling. |
 | `game-mode` | a game mode | none | The game mode while inside. |

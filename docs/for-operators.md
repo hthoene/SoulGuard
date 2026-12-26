@@ -20,6 +20,8 @@ What the original leaves open and how to close it is on a page of its own: [stri
 | `worlds/<world>/other-worlds/` | [regions of other worlds that had this name](#a-new-world-under-an-old-name), with their backups |
 | `lang/<language>.json` | texts you have changed, and languages you have added |
 
+**In a `deny-message` of your own `%what%` is what was refused,** such as "break blocks", in the language of the player who reads it. The rest stays as you have written it, so a sentence works best that suits every language: `&cNot here: %what%!`. You can change these words in `lang/<language>.json`: their keys begin with `soulguard.refused.what.` and end in `.alone`.
+
 `/soulguard reload` reads settings and texts again. After you have edited regions by hand, type `/rg load`.
 
 **A damaged file of regions is never written over.** Everything regions could forbid is refused in its world until the file is repaired and loaded.

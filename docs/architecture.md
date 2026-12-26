@@ -446,7 +446,7 @@ What strips, waxes and scrapes is not listed at all: Minecraft's names tell it (
 
 A rule permits, or refuses with the region and the flag (`Why`, two numbers). The shared `refuse` turns that into cancelling, giving back and sending again, and calls SoulGuard for message and particles as often as `tells` permits (R2): by default at most once every half second per player, for silent actions never. The text of a refusal is only put together when it is sent.
 
-SoulGuard's text comes from the first place that refuses: its `deny-message`, or our own, a bold red word and the rest grey. `refusals.show` puts it above the hotbar or switches it off, `refusals.repeat-after-ms` is the interval, `use-particle-effects` the smoke; each can differ in one world. `%what%` in a `deny-message` is in the server's language, because the text around it has only one.
+SoulGuard's text comes from the first place that refuses: its `deny-message`, or our own, a bold red word and the rest grey. `refusals.show` puts it above the hotbar or switches it off, `refusals.repeat-after-ms` is the interval, `use-particle-effects` the smoke; each can differ in one world. `%what%` in a `deny-message` is in the player's language, although the text around it has only one. It has words of its own, the keys that end in `.alone`: in German those of our sentences contain the "not". They are only looked up when such a text is sent.
 
 Groups are asked only where a region names one, and remembered per player until the group service reports a change. Without such a service nothing is remembered, because one that comes later need not report itself.
 

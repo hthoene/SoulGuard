@@ -94,7 +94,7 @@ Commands look like this:
 - The messages of `entry` and `exit` come at most every 2 seconds while somebody keeps walking against the border [T]; `refusals.repeat-entry-after-ms` changes that.
 - Messages follow the [chat design](https://github.com/hthoene/SoulKit/blob/main/docs/chat-design.md) all our plugins share, not the original's colours (20): the name in front, grey text with white values, gold for what can be clicked or typed, one red sentence for a refusal and the way out behind it in grey. Further lines of an answer are indented, titles have no lines beside them. What people have written, such as greetings and `deny-message`, stays as it is and has no name in front. Name and colours are settings (12.13).
 - Whoever points at something clickable reads what a click does: names of regions and flags, UUIDs, the arrows of pages, commands a message offers. A click runs only what shows something; everything else it puts into the chat field.
-- `deny-message` of the region replaces the text; `%what%` in it names the refused action **[A]**. An empty text means silence.
+- `deny-message` of the region replaces the text; `%what%` in it names the refused action in the player's language **[A]**. An empty text means silence.
 - Texts in flags accept the colour codes the original documents (`&a`, `` `r ``), `\n`, and `%name%`, `%world%`, `%online%`, `%id%`, `%health%` [F]. They also accept placeholders of other plugins through Soulshale's placeholder service.
 
 ### 2.7 When something fails

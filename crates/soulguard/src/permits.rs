@@ -255,7 +255,7 @@ impl Permits {
         let message = if text.is_empty() {
             messages::ours(Message::new(refusal(deed)).arg(thing))
         } else {
-            Message::markup(told.fill(text, Some(&Message::text(thing))))
+            Message::markup(told.fill(text, Some(messages::What::Thing(&thing))))
         };
         told.show(world.settings.refusals.show, &message);
     }

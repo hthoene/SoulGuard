@@ -12,7 +12,7 @@ flags! {
     /// Experience from anything. With `deny` a grindstone still takes the enchantment, without
     /// experience for it.
     EXP_DROPS = About::allow("exp-drops");
-    /// What is said when something is refused.
+    /// What is said when something is refused. `%what%` in it is what, in the reader's language.
     DENY_MESSAGE = About::new("deny-message", Kind::Text, Default::OurText);
     /// Allow: no damage of any kind. Deny: takes `/god` away.
     INVINCIBLE = About::new("invincible", Kind::State, Default::Nothing);
