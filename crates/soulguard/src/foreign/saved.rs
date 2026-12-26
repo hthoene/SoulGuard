@@ -16,7 +16,9 @@ pub fn are_saved(now: Values<'_>, written: Written, asked: &[Seen]) -> Result<Ke
         let text = format!("one call is about at most {MOST_CHANGES} regions");
         return Err(limit(MOST_CHANGES, text).into());
     }
-    let Written { regions, problem } = written;
+    let Written {
+        regions, problem, ..
+    } = written;
     let in_file = Values {
         regions: &regions,
         ..now

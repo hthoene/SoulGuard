@@ -7,6 +7,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Needs a Soulshale newer than 0.1.0-beta.40.** On beta.40 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.5.
 - `strict.jukeboxes` keeps a jukebox outside from swapping discs with a chest inside. It could be set before, but did nothing.
 - **RCON clients read the answers of all commands,** also of those that work in the background such as `/rg save`, `/rg load` and `/soulguard reload`, and what `/stopfire`, `/allowfire` and `/stoplag` tell everybody.
+- The pages in the browser answer in the language of the website, English or German: titles, explanations, refusals and questions. The configuration file stays English.
 
 ## 0.4.0
 

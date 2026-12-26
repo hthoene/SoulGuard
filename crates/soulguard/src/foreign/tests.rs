@@ -711,6 +711,7 @@ fn versions_say_what_is_on_the_disk() {
         let written = Written {
             regions: in_file.clone(),
             problem: problem.map(Into::into),
+            why: None,
         };
         let seen = |name: &str, versions: &Versions| Seen {
             name: name.to_owned(),
