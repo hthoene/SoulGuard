@@ -472,7 +472,7 @@
   "soulguard.pages.whether-a-copper-golem-carries-items-e11d": "Whether a copper golem carries items like a hopper that stands where the golem was built.",
   "soulguard.pages.whether-a-dragon-egg-somebody-has-f8bf": "Whether a dragon egg somebody has touched jumps only to where the place it lay at may place blocks.",
   "soulguard.pages.whether-a-hopper-that-may-not-move-an-38db": "Whether a hopper that may not move an item breaks and drops what it holds. Otherwise it goes on trying, 2.5 times a second.",
-  "soulguard.pages.whether-a-jukebox-changes-its-disc-like-1193": "Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing yet: Soulshale does not tell when it does.",
+  "soulguard.pages.whether-a-jukebox-swaps-its-disc-with-1830": "Whether a jukebox swaps its disc with the chest above it only where the place it stands at may open containers.",
   "soulguard.pages.whether-a-mob-that-attacks-somebody-who-444c": "Whether a mob that attacks somebody who cannot be hurt because of the flag invincible disappears.",
   "soulguard.pages.whether-a-player-sees-a-little-smoke-at-9520": "Whether a player sees a little smoke at the block or being that was refused to them.",
   "soulguard.pages.whether-a-spawn-egg-aimed-at-water-or-d343": "Whether a spawn egg aimed at water or lava needs the right to build there, as elsewhere.",

@@ -472,7 +472,7 @@
   "soulguard.pages.whether-a-copper-golem-carries-items-e11d": "Ob ein Kupfergolem Gegenstände trägt wie ein Trichter, der dort steht, wo der Golem gebaut wurde.",
   "soulguard.pages.whether-a-dragon-egg-somebody-has-f8bf": "Ob ein Drachenei, das jemand berührt hat, nur dorthin springt, wohin sein bisheriger Ort Blöcke setzen darf.",
   "soulguard.pages.whether-a-hopper-that-may-not-move-an-38db": "Ob ein Trichter zerbricht und seinen Inhalt fallen lässt, wenn er einen Gegenstand nicht bewegen darf. Sonst versucht er es weiter, 2,5-mal in der Sekunde.",
-  "soulguard.pages.whether-a-jukebox-changes-its-disc-like-1193": "Ob ein Plattenspieler seine Platte wechselt wie ein Trichter unter der Truhe darüber. Bewirkt noch nichts: Soulshale sagt nicht, wann das passiert.",
+  "soulguard.pages.whether-a-jukebox-swaps-its-disc-with-1830": "Ob ein Plattenspieler seine Schallplatte nur dann mit der Truhe darüber tauscht, wenn an der Stelle, an der er steht, Behälter geöffnet werden dürfen.",
   "soulguard.pages.whether-a-mob-that-attacks-somebody-who-444c": "Ob ein Wesen verschwindet, das jemanden angreift, der wegen der Flag invincible unverwundbar ist.",
   "soulguard.pages.whether-a-player-sees-a-little-smoke-at-9520": "Ob ein Spieler etwas Rauch an dem Block oder Wesen sieht, das nicht ging.",
   "soulguard.pages.whether-a-spawn-egg-aimed-at-water-or-d343": "Ob ein Spawn-Ei auf Wasser oder Lava die Erlaubnis zum Bauen dort braucht, wie sonst auch.",
