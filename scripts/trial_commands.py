@@ -97,7 +97,7 @@ class Trial:
         self.check("Regions: 1" in told, "but the regions are read")
         own.write_text("player-damage.disable-lava-damage = true\n")
         self.config.write_text(settings.replace("\nop-permissions = true\n", "\nop-permissions = false\n"))
-        self.says("soulguard reload", r"These take effect after a restart: op-permissions")
+        self.says("soulguard reload", r"These count after the next start of the server: op-permissions")
         self.check(self.hurt("KimA", "lava") == 0, "lava does not hurt any more")
         own.write_text("regions.enable = false\n")
         self.config.write_text(settings)
