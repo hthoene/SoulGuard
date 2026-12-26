@@ -357,9 +357,10 @@ mod tests {
         let texts: BTreeMap<String, String> = serde_json::from_str(file).unwrap();
         let keys = texts
             .keys()
-            .filter_map(|key| key.strip_prefix("soulguard."));
-        for key in keys.filter(|key| key.contains(".what.") && !key.ends_with(".alone")) {
-            assert_eq!(alone(key), format!("{key}.alone"));
+            .filter_map(|key| key.strip_prefix("soulguard.refused.what."));
+        for what in keys.filter(|what| !what.contains('.')) {
+            let key = format!("refused.what.{what}");
+            assert_eq!(alone(&key), format!("{key}.alone"));
         }
     }
 
