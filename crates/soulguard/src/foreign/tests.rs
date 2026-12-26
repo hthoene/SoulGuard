@@ -1,6 +1,8 @@
+use std::sync::Mutex;
+
 use soulguard_api::{
-    At, Change, Children, Flag, Flags, IfExists, List, NewFlags, Part, Person, Region, Shape,
-    State, Which,
+    At, Change, Children, Flag, Flags, IfExists, List, NewFlags, Otherwise, Part, Person, Region,
+    Seen, Shape, Standing, State, Stored, Test, Version, Versions, Which,
 };
 use soulguard_core::decide::Nobody;
 use soulguard_core::view::{View, World, WorldKey};
@@ -8,8 +10,10 @@ use soulkit::message::Message;
 use soulkit_api::{Fault, Refused};
 use soulkit_server::sdk::{BlockPos, Uuid};
 
-use super::change::{Reader, Stopped, make, refused};
-use super::{ask, flags, list};
+use super::change::{Reader, Stopped, conflict, make, refused};
+use super::values::Values;
+use super::{ask, flags, list, saved};
+use crate::worlds::Written;
 
 const ID: &str = "minecraft:overworld";
 
@@ -50,19 +54,23 @@ impl Town {
             runs_commands: self.runs_commands,
             say: &say,
         };
-        let changes = reader.read(changes)?;
+        let wish = reader.read(changes)?;
         let key = self.world().key;
         let regions = &mut self.view.world_mut(key).unwrap().regions;
-        match make(regions, &changes) {
+        match make(regions, &wish, ("world", ID)) {
             Ok(changed) => Ok(changed),
             Err(Stopped::Same) => Ok(0),
-            Err(Stopped::Failed(failed)) => Err(refused(failed, &changes).into()),
+            Err(Stopped::Failed(failed)) => Err(refused(failed, &wish.changes).into()),
+            Err(Stopped::Seen(now)) => {
+                let now = Values::of(&now, "world", ID);
+                Err(conflict(&now, &wish.expected, |_, _| None).into())
+            }
         }
     }
 
     fn region(&self, name: &str) -> Region {
-        let (world, name) = (ID.to_owned(), name.to_owned());
-        list::one(self.world(), &Which { world, name }).unwrap()
+        let which = Which::of(ID, name).with_versions();
+        list::one(self.world(), &which).unwrap()
     }
 
     fn list(&self, wanted: &List) -> Vec<String> {
@@ -240,6 +248,33 @@ fn a_refusal_says_why() {
     );
     check(crowded, "limit", "", None);
 
+    let everybody = (0..soulguard_core::region::MAX_PEOPLE).map(|who| who as u128 + 1);
+    let mut full = Change::set("room");
+    let everybody = everybody.map(|who| Person::Player(Uuid::from_u128(who)));
+    full.members = Some(everybody.collect());
+    let mut global = Change::set("room").parent("__global__");
+    for (change, field) in [
+        (Change::make("inn"), "name"),
+        (Change::set("nobody"), "name"),
+        (Change::remove("inn"), "children"),
+        (Change::set("inn").parent("room"), "parent"),
+        (Change::set("inn").parent("away"), "parent"),
+        (std::mem::replace(&mut global, full), "parent"),
+        (Change::make("__global__"), "name"),
+        (Change::set("__global__").area(area(0, 1)), "area"),
+        (Change::set("inn").no_flag("no-such"), "flags.no-such"),
+        (Change::set("inn").group("no-such", "all"), "groups.no-such"),
+        (global.add_member(Uuid::from_u128(0)), "add-members"),
+    ] {
+        let refusal = no(town.change(vec![Change::set("inn"), change]));
+        let (_, index, named) = reason(&refusal, "field");
+        assert_eq!(
+            (index, named.as_deref()),
+            (Some(1), Some(field)),
+            "{refusal}"
+        );
+    }
+
     let gone = Change::remove("inn").children(Children::Keep);
     assert_eq!(town.change(vec![gone]).unwrap(), 2);
     assert!(town.region("room").parent.is_none());
@@ -333,6 +368,76 @@ fn a_place_has_regions_and_flags() {
         no(flags(&["pvpp"], None)).get::<String>("what").unwrap(),
         "flag pvpp"
     );
+}
+
+#[test]
+fn flags_are_tested_for_somebody() {
+    let mut town = Town::new();
+    let chest = |region: Change| region.flag("chest-access", "allow");
+    let shop = chest(Change::make("shop").area(area(0, 9)));
+    let shop = shop.group("chest-access", "members");
+    let shop = shop.add_member(Uuid::from_u128(1)).flag("tnt", "deny");
+    town.change(vec![shop]).unwrap();
+
+    let test = |flag: &str| Test {
+        flags: vec![flag.to_owned()],
+        world: ID.to_owned(),
+        at: None,
+        places: Some(vec![block(5), block(50)]),
+        player: None,
+        standing: None,
+        from: None,
+        otherwise: None,
+    };
+    let answer = |asked: &Test| ask::flags_test(town.world(), &Nobody, asked);
+    let places = |asked: Test| answer(&asked).unwrap().places.unwrap();
+    let chest = || test("chest-access");
+    assert_eq!(places(chest()), [false, true]);
+    for (player, inside) in [(1, true), (2, false)] {
+        let player = Some(Uuid::from_u128(player));
+        assert_eq!(places(Test { player, ..chest() }), [inside, true]);
+    }
+    let standing = Some(Standing::Member);
+    assert_eq!(
+        places(Test {
+            standing,
+            ..chest()
+        }),
+        [true, true]
+    );
+    for (from, inside) in [(6, true), (51, false)] {
+        let from = Some(block(from));
+        assert_eq!(places(Test { from, ..chest() }), [inside, true]);
+    }
+    assert_eq!(places(test("tnt")), [false, true]);
+    let otherwise = Some(Otherwise::Deny);
+    assert_eq!(
+        places(Test {
+            otherwise,
+            ..test("tnt")
+        }),
+        [false, false]
+    );
+    let one = Test {
+        at: Some(block(5)),
+        places: None,
+        ..chest()
+    };
+    assert_eq!(answer(&one).unwrap().allowed, Some(false));
+
+    assert_eq!(reason(&no(answer(&test("pvpp"))), "limit").0, "not-found");
+    let many = Test {
+        places: Some(vec![block(0); 1001]),
+        ..chest()
+    };
+    assert_eq!(reason(&no(answer(&many)), "limit").0, "limit");
+    is_wrong(answer(&test("greeting")), "flags[0]");
+    let two = Test {
+        player: Some(Uuid::from_u128(1)),
+        from: Some(block(1)),
+        ..chest()
+    };
+    is_wrong(answer(&two), "from");
 }
 
 #[test]
@@ -488,10 +593,14 @@ fn a_place_is_told_as_it_is_read() {
     assert_eq!(town.change(vec![again]).unwrap(), 0);
 }
 
+/// All tests share the flags. Whoever adds some while others look at all of them holds this.
+pub static ADDS_FLAGS: Mutex<()> = Mutex::new(());
+
 #[test]
 fn flags_of_two_plugins_come_and_come_back() {
     const TAX: Flag<i32> = Flag::new("town-tax", "What one pays here.").default("5");
     const DUEL: Flag<State> = Flag::new("town-duel", "Whether one may fight for money.");
+    let _alone = ADDS_FLAGS.lock();
     let taxes = NewFlags {
         flags: vec![TAX.describe(), DUEL.describe()],
     };
@@ -530,4 +639,99 @@ fn flags_of_two_plugins_come_and_come_back() {
     // The plugin was loaded anew.
     let (new, refused) = flags::take_in("taxes", &taxes);
     assert!(new.is_empty() && refused.is_empty());
+}
+
+#[test]
+fn nobody_overwrites_what_they_have_not_seen() {
+    let mut town = Town::new();
+    let inn = Change::make("inn").area(area(0, 9)).flag("pvp", "allow");
+    town.change(vec![inn, Change::make("mall")]).unwrap();
+    // Two callers read the region, and both change the same flag.
+    let seen = town.region("inn");
+    let set = |value: &str| Change::set("inn").flag("pvp", value);
+    let pvp = || seen.version("flags.pvp");
+    town.change(vec![set("deny").expect("flags.pvp", pvp())])
+        .unwrap();
+    let late = Change::set("mall").priority(4);
+    let refusal = no(town.change(vec![late, set("allow").expect("flags.pvp", pvp())]));
+    assert_eq!(refusal.reason.word(), "conflict");
+    let (_, index, field) = reason(&refusal, "field");
+    assert_eq!((index, field.as_deref()), (Some(1), Some("flags.pvp")));
+    let [conflict] = &refusal.conflicts()[..] else {
+        panic!("{refusal:?}");
+    };
+    assert_eq!(conflict.value, Some("deny".into()));
+    assert_eq!(conflict.version, town.region("inn").version("flags.pvp"));
+    // Nothing of the call counts.
+    assert_eq!(town.region("mall").priority, 0);
+
+    // Another flag of the same region is no conflict, also one that was not there.
+    let other = Change::set("inn").flag("tnt", "deny");
+    let other = other.expect("flags.tnt", seen.version("flags.tnt"));
+    assert_eq!(town.change(vec![other]).unwrap(), 1);
+    // Whoever removes the region has not seen that flag.
+    let gone = |seen: &Region| {
+        let mut gone = Change::remove("inn");
+        gone.expects.clone_from(&seen.versions);
+        gone
+    };
+    let refusal = no(town.change(vec![gone(&seen)]));
+    let names: Vec<_> = refusal
+        .conflicts()
+        .into_iter()
+        .map(|one| one.field)
+        .collect();
+    assert_eq!(names, ["flags", "flags.pvp"]);
+    assert_eq!(town.change(vec![gone(&town.region("inn"))]).unwrap(), 1);
+
+    // It is gone, which is a conflict as well and not a mistake.
+    let refusal = no(town.change(vec![
+        set("deny").expect("priority", seen.version("priority")),
+    ]));
+    let conflict = &refusal.conflicts()[0];
+    assert_eq!(
+        (&conflict.value, &conflict.version),
+        (&None, &Version::none())
+    );
+    let wrong = Change::set("mall").expect("colour", Version::none());
+    is_wrong(town.change(vec![wrong]), "changes[0].expects.colour");
+}
+
+#[test]
+fn versions_say_what_is_on_the_disk() {
+    let mut town = Town::new();
+    town.change(vec![Change::make("inn").flag("pvp", "allow")])
+        .unwrap();
+    let in_file = town.world().regions.clone();
+    let first = town.region("inn").versions;
+    town.change(vec![Change::set("inn").flag("pvp", "deny")])
+        .unwrap();
+    let second = town.region("inn").versions;
+    let ask = |town: &Town, versions: &Versions, problem: Option<&str>| {
+        let written = Written {
+            regions: in_file.clone(),
+            problem: problem.map(Into::into),
+        };
+        let seen = |name: &str, versions: &Versions| Seen {
+            name: name.to_owned(),
+            versions: versions.clone(),
+        };
+        let gone = Versions::from([("priority".to_owned(), Version::none())]);
+        let asked = [seen("inn", versions), seen("gone", &gone)];
+        let kept = saved::are_saved(list::values(town.world(), ID), written, &asked).unwrap();
+        assert_eq!(kept.regions[1], Stored::Saved);
+        (kept.all, kept.text, kept.regions[0].clone())
+    };
+    assert_eq!(ask(&town, &second, None), (false, None, Stored::Waiting));
+    let full = Some("the disk is full");
+    assert_eq!(
+        ask(&town, &second, full),
+        (false, full.map(str::to_owned), Stored::Failed)
+    );
+    assert_eq!(ask(&town, &first, None).2, Stored::Different);
+    // The server was killed before it could write, and has read the file again.
+    let key = town.world().key;
+    town.view.world_mut(key).unwrap().regions = in_file.clone();
+    assert_eq!(ask(&town, &second, None), (true, None, Stored::Different));
+    assert_eq!(ask(&town, &first, None).2, Stored::Saved);
 }

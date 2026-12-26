@@ -1,12 +1,16 @@
 //! What other plugins can do with `SoulGuard`: the functions that `soulguard-api` describes, which
 //! rest until one of them is called, and flags of their own.
 
+mod agents;
 mod ask;
 mod change;
 mod flags;
 mod list;
+mod page;
+mod saved;
 #[cfg(test)]
 mod tests;
+mod values;
 
 use std::sync::Arc;
 
@@ -17,21 +21,30 @@ use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 use soulkit_api::{Fault, Reason, Refused};
 use soulkit_server::api::{Extensions, Gate, offer};
+use soulkit_server::panel::Panel;
 use soulkit_server::sdk::Concurrent;
 use soulkit_server::sdk::calls::PluginKind;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::worlds;
 
+use crate::bypass::Bypass;
+use crate::changers::Changer;
 use crate::plugin::SoulGuard;
 use crate::worlds::{Unchanged, Worlds, key};
 use change::{Reader, Stopped};
+pub use page::REGIONS_PAGE;
+use page::Server;
+pub use page::settings::{SETTINGS_PAGE, WORLDS_PAGE};
+pub use values::Field;
+use values::Values;
 
 /// Offers the functions and listens for plugins that add flags, which are the answer. Belongs into
-/// `load`.
+/// `load`. `who` knows the worlds and what players may do.
 pub fn register(
     load: &mut Load<SoulGuard, Concurrent>,
-    worlds: &Worlds,
+    who: &Bypass,
 ) -> Result<Extensions<api::NewFlags>> {
+    let worlds = &who.worlds;
     let asked = worlds.clone();
     let gate = Gate::new(
         move || asked.settings(),
@@ -46,12 +59,18 @@ pub fn register(
             let seen = Seen::of(&plugin.worlds, &asked.world)?;
             ask::flags_at(seen.world()?, &plugin.known, &asked)
         })
+        .function(&api::FLAGS_TEST, |plugin, _, _, asked| {
+            let seen = Seen::of(&plugin.worlds, &asked.world)?;
+            ask::flags_test(seen.world()?, &plugin.known, &asked)
+        })
         .function(&api::BYPASS, |plugin, _, _, asked| bypass(plugin, &asked))
         .function(&api::GET, |plugin, _, _, which| {
+            follow(&plugin.worlds, which.versions);
             let seen = Seen::of(&plugin.worlds, &which.world)?;
             list::one(seen.world()?, &which)
         })
         .function(&api::LIST, |plugin, _, _, list| {
+            follow(&plugin.worlds, list.versions);
             let seen = Seen::of(&plugin.worlds, &list.world)?;
             list::some(seen.world()?, &plugin.known, &list)
         })
@@ -59,8 +78,48 @@ pub fn register(
             let is_sandboxed = call.caller_kind() == PluginKind::Sandboxed;
             change(plugin, (call.caller(), is_sandboxed), asked)
         })
+        .function(&api::ARE_SAVED, |plugin, _, _, asked| {
+            let seen = Seen::of(&plugin.worlds, &asked.world)?;
+            let world = seen.world()?;
+            if !world.settings.regions.enable {
+                return Err(off(&world.name).into());
+            }
+            let now = list::values(world, &asked.world);
+            saved::are_saved(now, plugin.worlds.written(&world.name), &asked.regions)
+        })
         .register()?;
-    flags::listen(load, worlds, &gate)
+    let flags = flags::listen(load, worlds, &gate)?;
+    let (changed, new_flags) = (worlds.clone(), flags.clone());
+    let said = worlds.clone();
+    let pages = Panel::new("soulguard")
+        .table(page::regions(Server(who.clone())))
+        .settings(page::settings::server(worlds))
+        .table(page::settings::worlds(worlds.clone()))
+        .words(move |message| {
+            said.texts()
+                .map_or_else(String::new, |texts| texts.plain(message))
+        })
+        .then(move || {
+            changed.follow_settings();
+            // The operator may let other plugins in now.
+            new_flags.look_soon();
+        })
+        .pages();
+    pages.offer(load, &gate)?;
+    let named = worlds.clone();
+    worlds.changers().show_with(pages, move |world, region| {
+        let id = named.with(world, |world| named.id(&world.name)).flatten()?;
+        Some(page::name(&id, region))
+    });
+    agents::register(load, &gate)?;
+    Ok(flags)
+}
+
+/// Remembers from now on who changes what, if somebody gets versions. Before the regions are read.
+fn follow(worlds: &Worlds, has_versions: bool) {
+    if has_versions {
+        worlds.changers().follow();
+    }
 }
 
 /// The regions of a world at one moment.
@@ -136,6 +195,7 @@ fn change(
     let SoulGuard {
         worlds, known, kit, ..
     } = plugin;
+    follow(worlds, asked.versions);
     let seen = Seen::of(worlds, &asked.world)?;
     let say = |message: &Message| kit.texts().plain(message);
     let reader = Reader {
@@ -146,16 +206,29 @@ fn change(
         runs_commands: !is_sandboxed || worlds.settings().api.commands_from_sandbox,
         say: &say,
     };
-    let changes = reader.read(asked.changes)?;
-    let mut changed = 0;
-    let done = worlds.change_by(Some(by), seen.key, |regions| {
-        changed = change::make(regions, &changes)?;
+    let (name, id) = (&*reader.world.name, asked.world.as_str());
+    let wish = reader.read(asked.changes)?;
+    let (mut changed, mut after) = (0, None);
+    let done = worlds.change_by(Changer::Plugin(by), seen.key, |regions| {
+        let made = change::make(regions, &wish, (name, id));
+        if asked.versions {
+            after = Some(regions.clone());
+        }
+        changed = made?;
         Ok(())
     });
     match done {
-        Ok(()) | Err(Unchanged::Refused(Stopped::Same)) => Ok(api::Changed::new(changed)),
+        Ok(()) | Err(Unchanged::Refused(Stopped::Same)) => {
+            let mut answer = api::Changed::new(changed);
+            answer.regions = after.map(|after| change::seen(&Values::of(&after, name, id), &wish));
+            Ok(answer)
+        }
         Err(Unchanged::Refused(Stopped::Failed(failed))) => {
-            Err(change::refused(failed, &changes).into())
+            Err(change::refused(failed, &wish.changes).into())
+        }
+        Err(Unchanged::Refused(Stopped::Seen(now))) => {
+            let last = |id: &_, field| worlds.changers().last(seen.key, id, field);
+            Err(change::conflict(&Values::of(&now, name, id), &wish.expected, last).into())
         }
         Err(Unchanged::Gone) => Err(not_loaded(&asked.world).into()),
         Err(Unchanged::Off(name)) => Err(off(&name).into()),

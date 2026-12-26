@@ -1,5 +1,6 @@
 //! The data of SoulGuard's own events: lines of `key=value`. Where a value can have several
-//! lines, `\n` stands for the end of one, and `\\` for `\`.
+//! lines, `\n` stands for the end of one, and `\\` for `\`. The crate for other plugins names the
+//! events and reads these lines, and the events with fields are made that way.
 
 use std::fmt::{Display, Write as _};
 
@@ -9,15 +10,6 @@ use crate::region::{People, RegionId};
 use crate::rule::movement::At;
 use crate::set::{Change, RegionNo, RegionSet};
 use crate::store::uuid;
-
-/// Regions have changed.
-pub const REGION: &str = "soulguard:region";
-/// A player is about to come into a region or out of one. Whoever cancels it keeps them back.
-pub const CROSS: &str = "soulguard:cross";
-/// A player has come into a region or out of one.
-pub const CROSSED: &str = "soulguard:crossed";
-/// A player may not hit another one here. Whoever cancels it lets the hit happen.
-pub const PVP: &str = "soulguard:pvp";
 
 /// The lines of one event.
 struct Lines(String);

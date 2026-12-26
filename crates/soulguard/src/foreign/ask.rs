@@ -2,14 +2,15 @@
 
 use std::collections::BTreeMap;
 
-use soulguard_api::{At, Flags, MOST_PLACES, Names, Values, Worth};
+use soulguard_api::{self as api, At, Flags, MOST_PLACES, Names, Tested, Values, Worth};
 use soulguard_commands::value;
-use soulguard_core::decide::Identity;
-use soulguard_core::flag::Flag;
+use soulguard_core::decide::{Acting, Identity};
+use soulguard_core::flag::{Flag, Kind, Standing};
 use soulguard_core::rule::movement;
 use soulguard_core::{outside, view::World};
 use soulkit::pos::BlockPos;
 use soulkit_api::{Fault, Refused, Value, Wrong};
+use soulkit_protect::Subject;
 use soulkit_server::sdk;
 
 use super::limit;
@@ -36,11 +37,7 @@ pub fn regions_at(world: &World, asked: &At) -> Result<Names, Fault> {
 /// What flags come to at a place, or at each of many.
 pub fn flags_at(world: &World, identity: &dyn Identity, asked: &Flags) -> Result<Worth, Fault> {
     let flags = asked.flags.iter();
-    let flags = flags.map(|name| {
-        let flag = Flag::find(name).or_else(|| Flag::renamed(name));
-        let flag = flag.ok_or_else(|| Refused::not_found(&format!("flag {name}")))?;
-        Ok::<_, Refused>((name, flag))
-    });
+    let flags = flags.map(|name| Ok::<_, Refused>((name, find(name)?)));
     // Each once, however often it is named.
     let flags: BTreeMap<_, _> = flags.collect::<Result<_, _>>()?;
     let player = asked.player.map(sdk::Uuid::to_u128);
@@ -58,6 +55,62 @@ pub fn flags_at(world: &World, identity: &dyn Identity, asked: &Flags) -> Result
         Answer::One(flags) => Worth::at(flags),
         Answer::Many(places) => Worth::of_places(places),
     })
+}
+
+pub fn find(name: &str) -> Result<Flag, Refused> {
+    let flag = Flag::find(name).or_else(|| Flag::renamed(name));
+    flag.ok_or_else(|| Refused::not_found(&format!("flag {name}")))
+}
+
+/// Whether flags permit something at a place, or at each of many.
+pub fn flags_test(
+    world: &World,
+    identity: &dyn Identity,
+    asked: &api::Test,
+) -> Result<Tested, Fault> {
+    let flags = asked.flags.iter().enumerate();
+    let flags = flags.map(|(index, name)| match find(name)? {
+        flag if flag.kind() == Kind::State => Ok(flag),
+        _ => {
+            let wrong = Wrong::new("this flag does not say allow or deny");
+            Err(Fault::from(wrong.at(index).within("flags")))
+        }
+    });
+    let otherwise = asked.otherwise.as_ref().map(|otherwise| match otherwise {
+        api::Otherwise::Allow => outside::Otherwise::Allow,
+        api::Otherwise::Deny => outside::Otherwise::Deny,
+        // There is no other: a request with an unknown word is refused.
+        _ => outside::Otherwise::Build,
+    });
+    let test = outside::Test::new(flags.collect::<Result<_, _>>()?, otherwise);
+    let acting = match (asked.player, &asked.standing, asked.from) {
+        (None, None, None) => Acting::nature(),
+        (Some(player), None, None) => Acting::player(player.to_u128(), identity),
+        (None, Some(standing), None) => Acting::everywhere(match standing {
+            api::Standing::Owner => Standing::Owner,
+            api::Standing::Member => Standing::Member,
+            _ => Standing::Stranger,
+        }),
+        (None, None, Some(at)) => {
+            let place = Subject::Place(BlockPos::new(at.x, at.y, at.z));
+            Acting::new(place, world, identity)
+        }
+        (_, Some(_), _) => return Err(one_only("standing")),
+        _ => return Err(one_only("from")),
+    };
+    let is_allowed = |block| {
+        let here = movement::At { world, block }.here();
+        test.is_permitted(&here, &acting)
+    };
+    each((asked.at, asked.places.as_deref()), is_allowed).map(|answer| match answer {
+        Answer::One(allowed) => Tested::at(allowed),
+        Answer::Many(places) => Tested::of_places(places),
+    })
+}
+
+fn one_only(field: &str) -> Fault {
+    let wrong = Wrong::new("only one of `player`, `standing` and `from` is possible");
+    wrong.within(field).into()
 }
 
 /// What is said of a place, or of each of many.

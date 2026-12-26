@@ -51,11 +51,10 @@ class Trial:
 
     def summon(self, player, what):
         """Its number, as the player sees it come."""
-        # Until then others can come into view.
-        time.sleep(0.4)
-        start = len(player.heard)
-        self.server.say(f"summon {what}")
-        return player.wait_for("being", start).split()[0]
+        # Slimes come into view at any time, so it is known by its UUID.
+        command = f"summon {what}"
+        self.server.ask(command, "Summoned")
+        return player.sees(f"positioned {' '.join(what.split()[1:4])}", [command])
 
     def mode(self, player):
         answer = self.server.ask(f"data get entity {player.name} playerGameType", "entity data:|No entity")
@@ -78,7 +77,7 @@ def said(heard):
 
 
 def test_movement(server, worlds, check, join):
-    """Answers the server, which is another one afterwards: the first one is killed."""
+    """On foot, by teleport and in vehicles. At its end the server is killed and starts again."""
     trial = Trial(server, worlds, check, join)
     server.ask("forceload add 230 300 339 309", "force loaded")
     while "failed" in server.ask("execute if loaded 339 0 309", r"Test (passed|failed)"):
@@ -96,7 +95,7 @@ def test_movement(server, worlds, check, join):
     effects(trial, ben)
     chat(trial, anna, ben)
     respawn(trial, ben)
-    return leaving(trial, anna, ben)
+    leaving(trial, anna, ben)
 
 
 def on_foot(trial, anna, ben):
@@ -141,7 +140,9 @@ def by_vehicle(trial, ben):
     ben.go(236.5, Y, Z)
     boat = trial.summon(ben, "oak_boat 238.5 -60 303.5")
     ben.do(f"touch main {boat}")
-    check("passed" in server.ask("execute as Ben on vehicle if entity @s[type=oak_boat]", r"Test (passed|failed)"), "Ben is in a boat")
+    # Without a vehicle the server would answer nothing.
+    server.say("execute as Ben on vehicle run tag @s add ridden")
+    check("passed" in server.ask("execute if entity @e[type=oak_boat,tag=ridden]", r"Test (passed|failed)"), "Ben is in a boat")
     start = len(ben.heard)
     for step in range(12):
         ben.do(f"drive {238.5 + step * 0.25} -60 303.5")
@@ -324,7 +325,7 @@ def leaving(trial, anna, ben):
     server.process.wait()
     for player in (anna, ben):
         player.process.kill()
-    server = trial.server = type(server)(server.wasm, again=True)
+    server = trial.server = type(server)(server.wasm, again=True, trial=server.trial)
     ben = trial.join(server, "Ben")
     time.sleep(0.5)
     check(trial.mode(ben) == 2, "after a crash Ben is where they were")
@@ -332,5 +333,4 @@ def leaving(trial, anna, ben):
     time.sleep(0.3)
     check(trial.mode(ben) == 1, f"and gets the game mode back outside: {trial.mode(ben)}")
     ben.leave()
-    server.ask("forceload remove all", "force loaded")
-    return server
+    server.stop()

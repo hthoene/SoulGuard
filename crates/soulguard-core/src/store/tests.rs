@@ -729,3 +729,200 @@ fn folders_with_a_former_name_are_taken_over_once() {
     assert!(!names(&worlds).contains(&"Plots".to_owned()));
     assert_eq!(take("plots").unwrap(), TakenOver::default());
 }
+
+/// A folder of a world whose regions are only a word, which is enough to tell them apart.
+struct Home(std::path::PathBuf);
+
+impl Home {
+    fn new(name: &str) -> Self {
+        Self(folder(name))
+    }
+
+    fn put(&self, regions: &str) {
+        fs::write(self.0.join(REGIONS), regions).unwrap();
+    }
+
+    fn has(&self) -> String {
+        fs::read_to_string(self.0.join(REGIONS)).unwrap_or_default()
+    }
+
+    /// A world with this identity comes and begins empty if it is another one.
+    fn settle(&self, world: u128) -> Settled {
+        settle(&self.0, world, true, UNIX_EPOCH).unwrap()
+    }
+
+    /// The same if regions go by the name.
+    fn keep(&self, world: u128) -> Settled {
+        settle(&self.0, world, false, UNIX_EPOCH).unwrap()
+    }
+}
+
+#[test]
+fn regions_follow_the_identity_of_their_world() {
+    let place = Home::new("regions-of-an-identity");
+    place.put("old");
+    fs::create_dir(place.0.join("backups")).unwrap();
+    fs::write(place.0.join("config.toml"), "").unwrap();
+    // As it is after an update: they belong to the world that is there.
+    assert_eq!(place.settle(1), Settled::default());
+    assert_eq!(place.settle(1), Settled::default());
+    assert_eq!(place.has(), "old");
+
+    let new = place.settle(2);
+    assert!(new.aside.is_some() && new.back.is_none());
+    assert_eq!(place.has(), "");
+    assert!(!place.0.join("backups").exists());
+    assert!(place.0.join("config.toml").exists());
+    place.put("new");
+
+    let back = place.settle(1);
+    assert_eq!((back.back, place.has()), (new.aside, "old".to_owned()));
+    assert!(place.0.join("backups").exists());
+    assert!(place.settle(2).back.is_some());
+    assert_eq!(place.has(), "new");
+}
+
+#[test]
+fn regions_stay_with_the_name_unless_a_world_starts_empty() {
+    let place = Home::new("regions-of-a-name");
+    assert_eq!(place.keep(1), Settled::default());
+    assert_eq!(place.keep(2), Settled::default(), "nothing to keep");
+    place.put("old");
+    let kept = Settled {
+        is_kept: true,
+        ..Settled::default()
+    };
+    assert_eq!(place.keep(3), kept);
+    // A map that is copied afresh each time.
+    for world in [3, 4, 5] {
+        assert_eq!(place.keep(world), Settled::default());
+    }
+    assert_eq!(place.has(), "old");
+
+    // The setting changes nothing about the world that is there.
+    assert_eq!(place.settle(5), Settled::default());
+    let aside = place.settle(6).aside;
+    assert!(aside.is_some() && place.has().is_empty());
+    place.put("new");
+    // Without it nothing comes back by itself, and nothing is lost.
+    assert_eq!(place.keep(5), kept);
+    assert_eq!(place.has(), "new");
+    let taken = take_back(&place.0, 5, None, UNIX_EPOCH).unwrap().unwrap();
+    assert_eq!((taken.back, place.has()), (aside, "old".to_owned()));
+}
+
+#[test]
+fn regions_go_and_come_back_with_a_world_that_was_deleted_on_purpose() {
+    let place = Home::new("regions-of-a-deleted-world");
+    let part = |gone, next| part(&place.0, gone, next, UNIX_EPOCH).unwrap();
+    place.put("first");
+    place.keep(1);
+    let gone = part(1, None).aside;
+    assert!(gone.is_some() && place.has().is_empty());
+    // Told once more after a crash.
+    assert_eq!(part(1, None), Settled::default());
+    // A new world of the name begins empty, and the old one gets its own again.
+    assert_eq!(place.keep(2), Settled::default());
+    place.put("second");
+    assert_eq!(place.keep(2), Settled::default());
+    // The next one was there before the news were: it has kept them already.
+    assert!(place.keep(3).is_kept);
+    let settled = part(2, Some(1));
+    assert_eq!((settled.back, place.has()), (gone, "first".to_owned()));
+    assert_eq!(place.keep(1), Settled::default());
+    assert_eq!(part(2, Some(1)), Settled::default());
+    assert_eq!(place.has(), "first");
+
+    // Where a new world starts empty, that has happened before the news.
+    let aside = place.settle(2);
+    assert!(aside.aside.is_some() && place.has() == "second");
+    assert_eq!(part(1, Some(2)), Settled::default());
+    // Restored under another name.
+    let other = Home::new("regions-of-another-name");
+    assert!(bring(&place.0, &other.0, 1).unwrap());
+    assert!(!bring(&place.0, &other.0, 1).unwrap());
+    other.keep(1);
+    assert_eq!(
+        (other.has(), place.has()),
+        ("first".to_owned(), "second".to_owned())
+    );
+
+    // A copy gets the same ones, and keeps its own if it has some.
+    let twin = Home::new("regions-of-a-copy");
+    twin.keep(9);
+    assert!(copy(&other.0, &twin.0, Some(1)).unwrap());
+    assert!(!copy(&place.0, &twin.0, None).unwrap());
+    let third = Home::new("regions-of-a-later-copy");
+    other.settle(4);
+    assert!(!copy(&other.0, &third.0, Some(7)).unwrap());
+    assert!(copy(&other.0, &third.0, Some(1)).unwrap() && third.has() == "first");
+    assert_eq!(
+        (twin.keep(9), twin.has()),
+        (Settled::default(), "first".to_owned())
+    );
+}
+
+#[test]
+fn regions_put_aside_come_back_for_whoever_asks() {
+    let place = Home::new("regions-taken-back");
+    place.put("moved");
+    place.settle(1);
+    let take = |which: Option<&str>| take_back(&place.0, 2, which, UNIX_EPOCH).unwrap();
+    let aside = place.settle(2).aside.unwrap();
+    assert_eq!(take(Some("../x")), None);
+    place.put("begun");
+    let taken = take(None).unwrap();
+    assert_eq!(
+        (taken.back.as_ref(), place.has()),
+        (Some(&aside), "moved".to_owned())
+    );
+    // It belongs to the world now, and once more changes both again.
+    assert_eq!(place.settle(2), Settled::default());
+    assert_eq!(take(None).unwrap().back, taken.aside);
+    assert_eq!(place.has(), "begun");
+}
+
+#[test]
+fn regions_of_two_worlds_never_mix_however_an_exchange_ends() {
+    let name = format!("19700101-000000-{}", soulkit::uuid::write(1));
+    let begun = |text: &str| {
+        let place = Home::new("regions-half-exchanged");
+        fs::create_dir_all(place.0.join(OTHERS).join(&name).join("backups")).unwrap();
+        let world = soulkit::uuid::write(1);
+        fs::write(
+            place.0.join(IDENTITY),
+            format!("world: {world}\n{text}: {name}\n"),
+        )
+        .unwrap();
+        place.put("old");
+        place
+    };
+    for text in ["aside", "back"] {
+        let place = begun(text);
+        place.settle(1);
+        assert_eq!(place.has(), "old", "{text}");
+        assert!(place.0.join("backups").exists(), "{text}");
+        let place = begun(text);
+        assert!(place.settle(2).aside.is_some(), "{text}");
+        assert_eq!(place.has(), "", "{text}");
+        place.settle(1);
+        assert_eq!(place.has(), "old", "{text}");
+        assert!(place.0.join("backups").exists(), "{text}");
+        let place = begun(text);
+        assert!(place.keep(2).is_kept, "{text}");
+        assert_eq!(place.has(), "old", "{text}");
+        assert!(place.0.join("backups").exists(), "{text}");
+    }
+}
+
+#[test]
+fn a_damaged_identity_empties_nothing() {
+    let place = Home::new("regions-of-nobody-knows-whom");
+    place.put("some");
+    for text in ["", "world: x", "world"] {
+        fs::write(place.0.join(IDENTITY), text).unwrap();
+        assert!(place.settle(1).was_damaged, "{text:?}");
+        assert_eq!(place.has(), "some");
+        assert_eq!(place.settle(1), Settled::default());
+    }
+}

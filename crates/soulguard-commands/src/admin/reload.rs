@@ -13,10 +13,6 @@ pub const COMMAND: Command = Command::new(&["reload"], "soulguard.reload", |_, c
         let server = &caller.own().server;
         let renewed = server.renew_settings();
         let mut lines = reloaded(&renewed.problems, &caller.reload_texts());
-        if !renewed.at_start.is_empty() {
-            let names = renewed.at_start.join(", ");
-            lines.push(look::hint(Message::new("admin.restart").arg(names)));
-        }
         lines.extend(renewed.notes.iter().map(Problem::message).map(look::hint));
         lines.extend(server.renew_regions());
         Ok(lines.into())
@@ -70,11 +66,6 @@ mod tests {
             assert_eq!(told[1..3], [noted.to_owned(), format!("worlds/world/{noted}")]);
             assert!(block_tnt());
         }
-        fs::write(world.join("config.toml"), "").unwrap();
         assert!(!lines("/soulguard running", &town.console())[0].contains("reload"));
-
-        fs::write(own.join("config.toml"), "op-permissions = false").unwrap();
-        assert_eq!(reload()[1], "These take effect after a restart: op-permissions");
-        assert!(!block_tnt());
     }
 }

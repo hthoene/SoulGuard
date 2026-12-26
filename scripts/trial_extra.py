@@ -360,11 +360,11 @@ class Ways(Trial):
         self.check(done == (nothing, nothing), f"but not with bypass: {done}")
         self.server.ask("deop Ben", "operator")
 
-    def rides(self):
+    def is_in_boat(self):
         # Without a vehicle the server would answer nothing.
         self.server.say("tag @e remove ridden")
         self.server.say("execute as Ben on vehicle run tag @s add ridden")
-        return self.is_so("if entity @e[tag=ridden]")
+        return self.is_so("if entity @e[type=oak_boat,tag=ridden]")
 
     def circle(self):
         start = len(self.ben.heard)
@@ -375,11 +375,11 @@ class Ways(Trial):
         self.out(HERE - 3.5)
         boat = self.summon(f"oak_boat {HERE - 1.5} {Y} 5.5")
         self.ben.do(f"touch main {boat}")
-        did_ride = self.rides()
+        did_ride = self.is_in_boat()
         for step in range(1, 8):
             self.ben.do(f"drive {HERE - 1.5 + step * 0.4} {Y} 5.5")
         is_there = self.arrives(HERE + 5.5)
-        self.check(did_ride and is_there and not self.rides(), f"riders get off first: {did_ride}, {self.x()}")
+        self.check(did_ride and is_there and not self.is_in_boat(), f"riders get off first: {did_ride}, {self.x()}")
         self.server.say("kill @e[type=oak_boat]")
 
     def jail(self):
@@ -590,10 +590,8 @@ class Doors(Ways):
     def rides(self, x):
         """Whether Ben gets in with a boat."""
         self.out(x - 3.5)
-        summon = f"summon oak_boat {x - 1.5} {Y} 5.5"
-        self.server.ask(summon, "Summoned")
-        self.ben.do(f"touch main {self.ben.sees(f'positioned {x - 1.5} {Y} 5.5', [summon])}")
-        does_ride = self.is_so("as Ben on vehicle if entity @s[type=oak_boat]")
+        self.ben.do(f"touch main {self.summon(f'oak_boat {x - 1.5} {Y} 5.5')}")
+        does_ride = self.is_in_boat()
         for step in range(1, 11):
             self.ben.do(f"drive {x - 1.5 + step * 0.4} {Y} 5.5")
         is_inside = self.x() > x

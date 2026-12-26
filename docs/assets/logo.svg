@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 200 200" role="img" aria-label="SoulGuard">
+ <title>SoulGuard</title>
+ <defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200">
+  <rect width="200" height="200" fill="#fff"/>
+  <circle cx="100" cy="84" r="19" fill="#000"/>
+  <polygon points="100,84 114,132 86,132" fill="#000"/>
+ </mask></defs>
+ <g mask="url(#cut)">
+  <polygon points="100,18 31,42 31,100 42,132 66,160 100,182" fill="#e3b85c"/>
+  <polygon points="100,18 169,42 169,100 158,132 134,160 100,182" fill="#c08a2e"/>
+  <polygon points="169,42 169,100 158,132 134,160 100,182 100,160 120,146 139,122 147,96 147,57" fill="#8f6018"/>
+ </g>
+</svg>

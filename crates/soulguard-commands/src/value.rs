@@ -85,7 +85,7 @@ pub fn given<'t>(
 }
 
 /// The world in front of a place, and the place: only an extra flag can lead to another world.
-fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
+pub fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
     if flag.kind() != Kind::Place || !flag.is_extra() {
         return None;
     }
@@ -97,7 +97,7 @@ fn elsewhere(flag: Flag, text: &str) -> Option<(&str, &str)> {
 }
 
 /// What a kind of values looks like.
-fn expected(flag: Flag, kind: Kind) -> Message {
+pub fn expected(flag: Flag, kind: Kind) -> Message {
     let key = match kind {
         Kind::State | Kind::Switch | Kind::GameMode | Kind::Weather | Kind::Glide => {
             return Message::new("common.kind.choice").arg(offered(kind).join(", "));

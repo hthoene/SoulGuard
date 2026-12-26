@@ -12,6 +12,7 @@ use soulguard_core::settings::{self, Settings};
 use soulguard_core::view::{View, World, WorldKey};
 use soulkit::command::caller::OnlinePlayer;
 use soulkit::command::spec::all;
+use soulkit::config;
 use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit::pos::{BlockBox, BlockPos};
@@ -371,10 +372,11 @@ impl Server for Town {
 
     fn renew_settings(&self) -> Renewed {
         let mut state = self.state();
-        let (mut server, mut problems) = settings::load_again(&state.folder);
-        let at_start = server.keep_from_start(&Settings::default());
+        let file = state.folder.join(settings::FILE);
+        let none = Settings::default();
+        let (server, mut problems) = config::load_part(&none, &file, settings::FILE, &[]);
         let folder = state.folder.join("worlds/world");
-        let (world, wrong) = settings::load_world(&server, &folder, "worlds/world");
+        let (world, _, wrong) = settings::load_world(&server, &folder, "worlds/world");
         problems.extend(wrong);
         let mut notes = Vec::new();
         if problems.iter().all(Problem::is_notice) {
@@ -382,11 +384,7 @@ impl Server for Town {
             state.view.world_mut(WORLD).unwrap().settings = Arc::new(world);
             notes = std::mem::take(&mut problems);
         }
-        Renewed {
-            problems,
-            notes,
-            at_start,
-        }
+        Renewed { problems, notes }
     }
 
     fn renew_regions(&self) -> Vec<Message> {

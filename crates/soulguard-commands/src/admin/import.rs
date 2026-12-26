@@ -135,7 +135,8 @@ fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
     lines.extend(plan.settings.iter().map(settings_line));
     lines.extend(plan.blacklists.iter().map(blacklist_line));
     let at_start: Vec<_> = plan.settings.iter().flat_map(NewSettings::at_start).collect();
-    if !at_start.is_empty() {
+    // Otherwise the settings that were read again have said so.
+    if input.only_shows && !at_start.is_empty() {
         lines.push(look::hint(
             Message::new("admin.restart").arg(at_start.join(", ")),
         ));

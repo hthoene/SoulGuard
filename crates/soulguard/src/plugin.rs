@@ -3,16 +3,19 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use soulguard_commands::{COMMANDS, Effect, Running, Seen, Server, migrate_uuids};
+use soulguard_api::SAVED;
+use soulguard_commands::{COMMANDS, Effect, Running, Seen, migrate_uuids};
 use soulguard_core::flag::FlagSet;
 use soulguard_core::settings::Settings;
 use soulguard_core::{settings, store};
 use soulkit::command::{Caller, Sender};
+use soulkit::config::Current;
 use soulkit::files::Problem;
 use soulkit::message::Message;
 use soulkit_protect_server::movement::Walks;
 use soulkit_protect_server::{Wake, handler, movement};
 use soulkit_server::Kit;
+use soulkit_server::api::Tell;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir, scheduler};
 use soulkit_server::texts::Markup;
@@ -31,7 +34,7 @@ use crate::needs::Handlers;
 use crate::passing::Passing;
 use crate::permits::{self, Gate, Permits};
 use crate::wand;
-use crate::worlds::Worlds;
+use crate::worlds::{Worlds, listen_to_soulworlds};
 use crate::{compass, deeds, foreign, nodes, why};
 
 /// Below the plugin's folder: the earlier game modes of players a region has given another one.
@@ -74,13 +77,16 @@ impl ConcurrentPlugin for SoulGuard {
         let events = Events::new()?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let running = Running::default();
-        let (palette, messages) = (settings.colors.palette(), settings.messages.clone());
+        let (palette, messages) = {
+            let settings = settings.get();
+            (settings.colors.palette(), settings.messages.clone())
+        };
         let worlds = Worlds::new(
             folder,
             settings,
             begun,
             Handlers::new(wake, (permits_wake, gate.clone())),
-            events,
+            (events, Tell::while_heard(SAVED)?),
             running.clone(),
             known.clone(),
         );
@@ -93,19 +99,23 @@ impl ConcurrentPlugin for SoulGuard {
             worlds: worlds.clone(),
             known: known.clone(),
             bypass: bypass.clone(),
-            flags: foreign::register(load, &worlds)?,
+            flags: foreign::register(load, &bypass)?,
+            sender: Sender::Console,
         };
         let permits = Permits::new(worlds.clone(), known.clone(), gate);
         let explains = permits.clone();
-        let server: Arc<dyn Server> = Arc::new(around.clone());
+        let server = around.clone();
         let asked = around.clone();
         let select = load.event_kind(around::SELECT)?;
         let kit = Kit::with(
             "soulguard",
             COMMANDS,
-            move |_| Seen {
+            move |sender| Seen {
                 view: own.view(),
-                server: Arc::clone(&server),
+                server: Arc::new(Around {
+                    sender,
+                    ..server.clone()
+                }),
                 running: running.clone(),
             },
             move |effect, ask| {
@@ -114,6 +124,9 @@ impl ConcurrentPlugin for SoulGuard {
                         performing.load(worlds, force, ask.later())?;
                     }
                     Effect::Save(worlds) => performing.save(worlds, ask.later())?,
+                    Effect::TakeBack { world, which } => {
+                        performing.take_back(world, which, ask.later())?;
+                    }
                     Effect::AtSpawn { world, area, lines } => {
                         around::tell_of_spawn(world, area, lines, ask.later())?;
                     }
@@ -176,6 +189,7 @@ impl ConcurrentPlugin for SoulGuard {
         placeholders::register(bypass.clone())?;
         let journal = Journal::new(data_dir()?, Arc::clone(kit.texts()), bypass.clone());
         listen(load)?;
+        listen_to_soulworlds(load)?;
         Ok(Self {
             kit,
             worlds,
@@ -206,7 +220,7 @@ impl ConcurrentPlugin for SoulGuard {
 
     fn disable(&self, ctx: &Ctx<'_>) -> Result<()> {
         movement::disable(&self.movement, ctx);
-        self.worlds.disable();
+        self.worlds.disable(ctx);
         self.journal.finish();
         Ok(())
     }
@@ -257,7 +271,7 @@ fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
 }
 
 /// The settings, the flags that are new since the last start, and what is wrong with the files.
-fn read(folder: &Path) -> (Settings, FlagSet, Vec<Problem>) {
+fn read(folder: &Path) -> (Current<Settings>, FlagSet, Vec<Problem>) {
     let (settings, mut problems) = settings::load(folder);
     let (begun, problem) = store::begun(folder);
     problems.extend(problem);
@@ -275,12 +289,10 @@ impl SoulGuard {
             server: Arc::new(self.around.clone()),
             running: Running::default(),
         };
-        let folder = data_dir()?;
         scheduler::run_async(move || {
             let done = migrate_uuids(&seen);
             // Whoever Mojang did not answer for gets another try at the next start.
-            let still_set =
-                done.is_complete && !settings::end_uuid_migration(&folder).unwrap_or(false);
+            let still_set = done.is_complete && !settings::end_uuid_migration(worlds.current());
             texts.send(Sender::Console, done.lines);
             if still_set {
                 worlds.warn(Message::new("region.migrateuuid.still-set"));

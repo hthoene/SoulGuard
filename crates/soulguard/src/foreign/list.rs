@@ -1,18 +1,15 @@
 //! Regions with everything they have.
 
-use soulguard_api::{List, Page, Part, Person, Region, Which};
-use soulguard_commands::value;
+use soulguard_api::{List, Page, Part, Region, Which};
 use soulguard_core::decide::{Acting, Identity};
 use soulguard_core::flag::Standing;
-use soulguard_core::region::{self, People, RegionId, Shape};
+use soulguard_core::region::{self, RegionId, Shape};
 use soulguard_core::set::RegionNo;
 use soulguard_core::view::World;
-use soulkit::selection::Selection;
 use soulkit_api::{Fault, Refused, Wrong};
-use soulkit_server::api;
-use soulkit_server::sdk::Uuid;
 
 use super::change::shape;
+use super::values::{Values, groups, people};
 
 /// How many regions a part has at most.
 const MOST: u32 = 1000;
@@ -21,7 +18,8 @@ const MOST: u32 = 1000;
 pub fn one(world: &World, which: &Which) -> Result<Region, Fault> {
     let id = RegionId::parse(&which.name).ok();
     let number = id.and_then(|id| world.regions.find(&id));
-    let told = number.and_then(|number| tell((world, &which.world), number, |_| true));
+    let told =
+        number.and_then(|number| tell((world, &which.world), number, |_| true, which.versions));
     told.ok_or_else(|| no_region(&which.name).into())
 }
 
@@ -62,7 +60,8 @@ pub fn some(world: &World, identity: &dyn Identity, list: &List) -> Result<Page<
         only.is_none_or(|only| only.contains(&part))
     };
     let regions = numbers.into_iter();
-    let regions = regions.filter_map(|number| tell((world, &list.world), number, has));
+    let regions =
+        regions.filter_map(|number| tell((world, &list.world), number, has, list.versions));
     Ok(Page::fill(regions, count, |region| region.name.clone()))
 }
 
@@ -70,26 +69,24 @@ pub fn no_region(name: &str) -> Refused {
     Refused::not_found(&format!("region {name}"))
 }
 
-/// A region with those of its parts that somebody wants. `id` is that of the world.
+/// A region with those of its parts that somebody wants, and with their versions.
 fn tell(
     (world, id): (&World, &str),
     number: RegionNo,
     wants: impl Fn(Part) -> bool,
+    has_versions: bool,
 ) -> Option<Region> {
-    let set = &world.regions;
-    let region = set.get(number)?;
+    let values = values(world, id);
+    let region = world.regions.get(number)?;
     let mut told = Region::new(region.id.as_str().to_owned());
-    if wants(Part::Area)
-        && let Some(Selection::Area { area, .. }) = region.shape.selection(id)
-    {
-        told.area = Some(api::shape(id, &area));
+    if wants(Part::Area) {
+        told.area = values.area(region);
     }
     if wants(Part::Priority) {
         told.priority = region.priority;
     }
     if wants(Part::Parent) {
-        let parent = set.parent(number).and_then(|parent| set.get(parent));
-        told.parent = parent.map(|parent| parent.id.as_str().to_owned());
+        told.parent = values.parent(number);
     }
     if wants(Part::Owners) {
         told.owners = people(&region.owners);
@@ -98,29 +95,16 @@ fn tell(
         told.members = people(&region.members);
     }
     if wants(Part::Flags) {
-        let flags = &region.flags;
-        let name = |flag: soulguard_core::flag::Flag| flag.name().to_owned();
-        let values = flags.all().iter();
-        let values = values.filter_map(|flag| {
-            let value = flags.get(flag)?;
-            Some((name(flag), value::text(&value, &world.name)))
-        });
-        told.flags = values.collect();
-        let groups = flags.told().iter();
-        let groups = groups.filter_map(|flag| {
-            let group = flags.own_group(flag)?;
-            Some((name(flag), group.name().to_owned()))
-        });
-        told.groups = groups.collect();
+        told.flags = values.flags(region);
+        told.groups = groups(region);
+    }
+    if has_versions {
+        told.versions = values.versions(Some(number), wants);
     }
     Some(told)
 }
 
-fn people(people: &People) -> Vec<Person> {
-    let each = people.iter().map(|person| match person {
-        region::Person::Player(player) => Person::Player(Uuid::from_u128(player)),
-        region::Person::Name(name) => Person::Name(name.to_string()),
-        region::Person::Group(group) => Person::Group(group.to_string()),
-    });
-    each.collect()
+/// The values of the regions of a world, which has this id.
+pub fn values<'a>(world: &'a World, id: &'a str) -> Values<'a> {
+    Values::of(&world.regions, &world.name, id)
 }

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use soulkit_api::sdk::Ctx;
-use soulkit_api::{Fault, Function, Shape, record, words};
+use soulkit_api::{Fault, Function, Shape, Stored, Version, Versions, record, words};
 
 use crate::SOULGUARD;
 use crate::region::Person;
@@ -82,6 +82,10 @@ record! {
         /// With `remove`: what happens to its children. Missing: a region with children is not removed,
         /// and the call is refused with `has-children`.
         children: Option<Children>,
+        /// What the caller has seen: versions of values of this region, by their names, as `region.get`
+        /// gives them; `none` for what was not there. If one is another by now, the whole call is refused
+        /// with `conflict`. Values that are not named here are not compared.
+        expects: Versions = Versions::new(),
     }
 }
 
@@ -103,6 +107,7 @@ impl Change {
             remove_members: Vec::new(),
             add_members: Vec::new(),
             children: None,
+            expects: Versions::new(),
         }
     }
 
@@ -210,6 +215,13 @@ impl Change {
         let children = Some(children);
         Self { children, ..self }
     }
+
+    /// Only if this value, `flags.pvp`, still has the version the caller has seen.
+    #[must_use]
+    pub fn expect(mut self, field: impl Into<String>, version: Version) -> Self {
+        self.expects.insert(field.into(), version);
+        self
+    }
 }
 
 record! {
@@ -219,6 +231,38 @@ record! {
         world: String,
         /// Up to 1000, made one after the other. Only parents count at the end.
         changes: Vec<Change>,
+        /// Whether the answer has the versions of what was changed.
+        versions: bool = false,
+    }
+}
+
+impl Changes {
+    /// These changes.
+    pub fn of(world: impl Into<String>, changes: Vec<Change>) -> Self {
+        Self {
+            world: world.into(),
+            changes,
+            versions: false,
+        }
+    }
+
+    /// With the new versions in the answer.
+    #[must_use]
+    pub fn with_versions(self) -> Self {
+        Self {
+            versions: true,
+            ..self
+        }
+    }
+}
+
+record! {
+    /// A region as somebody has seen it.
+    pub struct Seen {
+        /// The name of the region.
+        name: String,
+        /// Versions of its values, by their names, `flags.pvp`.
+        versions: Versions,
     }
 }
 
@@ -228,13 +272,20 @@ record! {
     pub struct Changed {
         /// How many regions are new, different or gone. With 0 everything was so already.
         changed: u32,
+        /// If versions were asked for: for each change, in the same order, its region with the versions
+        /// of what the change names, as they are after the call. Of a region that was made or removed
+        /// all of them. If they are more than about 512 KiB, the last ones are missing.
+        regions: Option<Vec<Seen>>,
     }
 }
 
 impl Changed {
     /// So many regions.
     pub const fn new(changed: u32) -> Self {
-        Self { changed }
+        Self {
+            changed,
+            regions: None,
+        }
     }
 }
 
@@ -242,12 +293,50 @@ impl Changed {
 pub const CHANGE: Function<Changes, Changed> = Function::change(
     "regions.change",
     "Makes, changes and removes regions, all or nothing. It counts at once, and the file follows \
-     some seconds later. A refusal says in `index` which change it is about, from 0 on.",
+     some seconds later. A refusal says in `index` which change it is about, from 0 on, and in `field` \
+     which of its fields.",
+);
+
+record! {
+    /// Regions of which somebody wants to know whether they are on the disk.
+    pub struct Unsure {
+        /// The id of the world.
+        world: String,
+        /// Up to 1000, each with the versions that are meant, as `regions.change` has answered them. Empty for
+        /// the whole world alone.
+        regions: Vec<Seen>,
+    }
+}
+
+record! {
+    /// What is on the disk.
+    #[non_exhaustive]
+    pub struct Kept {
+        /// Whether everything in this world is on the disk.
+        all: bool,
+        /// Why the last attempt to write the file has failed. Missing: it has not.
+        text: Option<String>,
+        /// For each of the regions, in the same order, what has become of those versions.
+        regions: Vec<Stored> = Vec::new(),
+    }
+}
+
+impl Kept {
+    /// For a world whose file has everything, or not.
+    pub const fn new(all: bool, text: Option<String>, regions: Vec<Stored>) -> Self {
+        Self { all, text, regions }
+    }
+}
+
+/// Whether changes are on the disk; [`SAVED`](crate::SAVED) tells when it is worth asking.
+pub const ARE_SAVED: Function<Unsure, Kept> = Function::restricted(
+    "regions.saved",
+    "Whether values are on the disk, by their versions. It waits for nothing, and knows it after \
+     SoulGuard was loaded anew or the server has crashed as well.",
 );
 
 /// Changes regions of a world, all or nothing, and answers how many are different now.
 pub fn change(ctx: &Ctx<'_>, world: &str, changes: Vec<Change>) -> Result<u32, Fault> {
-    let world = world.to_owned();
-    let changed = SOULGUARD.call(ctx, &CHANGE, Changes { world, changes })?;
+    let changed = SOULGUARD.call(ctx, &CHANGE, Changes::of(world, changes))?;
     Ok(changed.changed)
 }

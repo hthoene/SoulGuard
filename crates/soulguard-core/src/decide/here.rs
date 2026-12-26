@@ -142,9 +142,26 @@ impl<'a> Here<'a> {
         self.ranked.may_build(acting, &mut silent).is_ok()
     }
 
+    /// Whether one of these state flags permits it, as one [`Question`] asks them; `None` if none of
+    /// them has a value here.
+    pub fn answer(&self, flags: &[Flag], acting: &Acting<'_>) -> Option<bool> {
+        match self.ranked.is_allowed(flags, acting, &mut silent) {
+            Ok(is_allowed) => is_allowed.then_some(true),
+            Err(_) => Some(false),
+        }
+    }
+
     /// Whether the flag permits it, and why not. For flags whose default is allow.
     pub fn permits(&self, flag: Flag, acting: &Acting<'_>) -> Result<(), Why> {
         self.ranked.permits(flag, acting)
+    }
+
+    /// The value of a state flag with the region that was asked and the one that has it, maybe a parent
+    /// of the other.
+    pub fn state_source(&self, flag: Flag, acting: &Acting<'_>) -> Option<(State, [RegionNo; 2])> {
+        let is_used = self.ranked.used.has(flag);
+        let (state, holder) = is_used.then(|| self.ranked.find_state(flag, acting))??;
+        Some((state, [holder.region, holder.from]))
     }
 
     /// The value of a flag that is neither a state nor a list. Of several regions with the same
@@ -287,32 +304,45 @@ impl<'a> Ranked<'a> {
         acting: &Acting<'_>,
         note: &mut impl FnMut(Step),
     ) -> Result<(), Why> {
-        // Whoever is behind it, a flag for nature does not hold for some people only.
-        let nobody = Acting::nature();
         for question in questions {
-            let mut is_allowed = false;
-            for &flag in question.flags {
-                let found = if self.used.has(flag) {
-                    let acting = if flag.is_nature() { &nobody } else { acting };
-                    self.find_state(flag, acting)
-                } else {
-                    None
-                };
-                let Some((state, holder)) = found else {
-                    note(Step::Unset(flag));
-                    continue;
-                };
-                note(holder.step(flag, state));
-                if state == State::Deny {
-                    return Err(holder.why(flag));
-                }
-                is_allowed = true;
-            }
+            let is_allowed = self.is_allowed(question.flags, acting, note)?;
             if !is_allowed && question.otherwise == Otherwise::Build {
                 self.may_build(acting, note)?;
             }
         }
         Ok(())
+    }
+
+    /// Whether one of these flags permits it; an error if one of them refuses, `false` if none has
+    /// a value.
+    #[inline]
+    fn is_allowed(
+        &self,
+        flags: &[Flag],
+        acting: &Acting<'_>,
+        note: &mut impl FnMut(Step),
+    ) -> Result<bool, Why> {
+        // Whoever is behind it, a flag for nature does not hold for some people only.
+        let nobody = Acting::nature();
+        let mut is_allowed = false;
+        for &flag in flags {
+            let found = if self.used.has(flag) {
+                let acting = if flag.is_nature() { &nobody } else { acting };
+                self.find_state(flag, acting)
+            } else {
+                None
+            };
+            let Some((state, holder)) = found else {
+                note(Step::Unset(flag));
+                continue;
+            };
+            note(holder.step(flag, state));
+            if state == State::Deny {
+                return Err(holder.why(flag));
+            }
+            is_allowed = true;
+        }
+        Ok(is_allowed)
     }
 
     /// What this list flag says if it names something: `state`, with the reason for a deny. `is_it`

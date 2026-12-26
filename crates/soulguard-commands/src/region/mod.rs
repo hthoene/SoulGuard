@@ -10,6 +10,7 @@ use crate::{Command, Group, SoulGuard};
 mod area;
 pub(crate) mod kind;
 mod people;
+pub mod rights;
 mod wand;
 
 soulkit::area! {
@@ -19,7 +20,7 @@ soulkit::area! {
     flag, flags, info, list,
     setpriority, setparent,
     select, teleport, bypass,
-    load, save, migrateheights, migrateuuid,
+    load, save, takeback, migrateheights, migrateuuid,
 }
 
 pub use bypass::{bypass_node, bypass_status, may_bypass};

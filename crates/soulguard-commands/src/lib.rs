@@ -29,8 +29,9 @@ use soulkit::command::{self, App, Caller, Outcome, run};
 use soulkit::message::Message;
 use soulkit::pos::BlockBox;
 
-pub use admin::{Asked, Decided, Found, Question, Sight, cleared, explain, may_any};
+pub use admin::{Asked, Decided, Found, Question, Sight, cleared, explain, may_any, reason};
 pub use player::{Deed, Pile, join};
+pub use region::rights;
 pub use region::{
     Migrated, Worlds, ask_block, bypass_node, bypass_status, may_bypass, migrate_uuids, not_kept,
 };
@@ -73,6 +74,13 @@ pub enum Effect {
     },
     /// Writes regions to their files.
     Save(Worlds),
+    /// Gives a world the regions that were put aside for another one of its name.
+    TakeBack {
+        /// Its name.
+        world: Arc<str>,
+        /// The folder they are in; the last one without.
+        which: Option<String>,
+    },
     /// Tells about a region that was made or moved, and adds a word if the game itself protects
     /// the spawn there.
     AtSpawn {

@@ -5,7 +5,9 @@ use std::fmt::{self, Display};
 
 use soulkit_api::sdk::calls::Data;
 use soulkit_api::sdk::{Ctx, Uuid};
-use soulkit_api::{Fault, Form, Function, Page, Shape, Unknown, Value, Wrong, record, words};
+use soulkit_api::{
+    Fault, Form, Function, Page, Shape, Unknown, Value, Version, Versions, Wrong, record, words,
+};
 
 use crate::SOULGUARD;
 
@@ -117,6 +119,10 @@ record! {
         /// For whom flags hold, where that is not as usual for the flag: `all`, `members`, `owners`,
         /// `nonmembers` or `nonowners`.
         groups: BTreeMap<String, String> = BTreeMap::new(),
+        /// Only in answers, if they were asked for: the versions of the parts above, by their names, and
+        /// of each flag and group that is set, `flags.pvp`. `flags` stands for all flags together, and
+        /// `groups` for all groups. What is not in it is not there: its version is `none`.
+        versions: Versions = Versions::new(),
     }
 }
 
@@ -132,7 +138,14 @@ impl Region {
             members: Vec::new(),
             flags: BTreeMap::new(),
             groups: BTreeMap::new(),
+            versions: Versions::new(),
         }
+    }
+
+    /// The version of one of its values, `flags.pvp`, if versions were asked for.
+    pub fn version(&self, field: &str) -> Version {
+        let version = self.versions.get(field).cloned();
+        version.unwrap_or_else(Version::none)
     }
 }
 
@@ -143,6 +156,28 @@ record! {
         world: String,
         /// The name of the region.
         name: String,
+        /// Whether the answer has the versions of all values.
+        versions: bool = false,
+    }
+}
+
+impl Which {
+    /// The region with this name.
+    pub fn of(world: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            world: world.into(),
+            name: name.into(),
+            versions: false,
+        }
+    }
+
+    /// With the versions of its values.
+    #[must_use]
+    pub fn with_versions(self) -> Self {
+        Self {
+            versions: true,
+            ..self
+        }
     }
 }
 
@@ -184,6 +219,8 @@ record! {
         /// Only these parts of each region, and its name, which saves time. What is left out looks as
         /// if the region had none. Missing: everything.
         only: Option<Vec<Part>>,
+        /// Whether each region has the versions of these parts.
+        versions: bool = false,
     }
 }
 
@@ -198,6 +235,7 @@ impl List {
             after: None,
             count: 100,
             only: None,
+            versions: false,
         }
     }
 }
@@ -217,8 +255,7 @@ pub const LIST: Function<List, Page<Region>> = Function::restricted(
 
 /// The region with this name.
 pub fn region(ctx: &Ctx<'_>, world: &str, name: &str) -> Result<Region, Fault> {
-    let (world, name) = (world.to_owned(), name.to_owned());
-    SOULGUARD.call(ctx, &GET, Which { world, name })
+    SOULGUARD.call(ctx, &GET, Which::of(world, name))
 }
 
 /// All regions a list asks for, one part after another.

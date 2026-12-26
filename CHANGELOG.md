@@ -25,6 +25,23 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **Tags of data packs follow `/reload`,** in lists of flags and in blacklists, without `/soulguard reload` or a restart. The console names a tag that is gone once.
 - Fire charges from a dispenser outside no longer hit what is inside.
 - The WASM build fills in placeholders without a player as well, such as `%soulguard_players_in_region_<region>%`.
+- **SoulGuard in a browser,** with [SoulPanel](https://github.com/hthoene/SoulPanel), as a draft: a page with all regions, one with the settings, and one with what differs in single worlds. Regions can be made there, changed and removed, with the permissions of the commands. Changed settings count at once, as after `/soulguard reload`. If somebody else was faster, both values are shown, and a file that was edited by hand is not written over. Without SoulPanel nothing changes. [What each page does](docs/for-operators.md#in-a-browser).
+- **A new world under an old name can begin without regions.** With `regions.new-world-starts-empty = true`, for all worlds or for one, another world that is loaded under a known name no longer has the regions of the old one, such as after deleting a world and making it anew. They are put aside in `worlds/<world>/other-worlds/` and are back once the old world is. Nothing is deleted. By default regions stay with the name of the world, as before; the console says once that it is another world.
+- **`/rg takeback`** brings back regions that were put aside, such as when it was the same world after all. It needs the permission `soulguard.region.takeback`.
+- **AI agents can ask why something is protected.** With a plugin that lets agents onto the server, such as SoulMCP, they find out which regions are at a place, which flag counts there and why, and whether a player may do something. They only read. Nothing runs without such a plugin.
+- **Regions follow what [SoulWorlds](https://github.com/hthoene/SoulWorlds) does with a world.** A copy gets copies of the regions. A world that is deleted takes its regions with it, whatever `regions.new-world-starts-empty` says, and has them again once it is restored, also under another name.
+- Nothing has to be converted.
+
+For authors of plugins. What other plugins use already stays as it is.
+
+- **Events with fields:** `soulguard:region-fields`, `soulguard:cross-fields`, `soulguard:crossed-fields` and `soulguard:pvp-fields` say the same as the events without `-fields`, which have lines of text. Plugins in Java hear only these: the library they use passes on no events with lines.
+- **The function `flags.test`** says whether flags permit something, for a player, for strangers, members or owners in general, or for a block that acts, such as a piston, at up to 1,000 places in one call. SoulGuard decides it exactly as it does for its own protection.
+- `examples/rent/java` is a plugin in Java that hears the events, permits a fight, keeps players out of a region and calls the functions. The interface `soulguard` has version 1.2.
+- **Two plugins that change the same region no longer overwrite each other unnoticed.** `region.get` and `regions.list` give each value a version if asked, and `regions.change` takes them back in `expects`. If one of them is another by now, nothing changes, and the refusal `conflict` names each value, what it is now, its version and who has changed it: a plugin, a player, the console or somebody who has edited the file. Another flag of the same region is no conflict.
+- **Whether a change is on the disk:** the event `soulguard:saved` tells when the file of a world was written or could not be, and the function `regions.saved` says it of single values, also after SoulGuard was loaded anew or the server has crashed.
+- **Functions for AI agents** in the interface `soulguard:tools`: `place`, `may` and `flags`. [The interface](docs/api.md#for-ai-agents) describes them.
+- A refusal of `regions.change` names the field in `field`, not only the change in `index`.
+- In Rust `Which`, `List` and `Changes` have the new field `versions`; `Which::of` and `Changes::of` make them without it.
 
 ## 0.3.0
 

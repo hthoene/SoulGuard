@@ -4,6 +4,7 @@
 
 mod around;
 mod bypass;
+mod changers;
 mod compass;
 mod contract;
 #[cfg(test)]

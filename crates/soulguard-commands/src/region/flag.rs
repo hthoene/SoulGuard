@@ -25,7 +25,7 @@ pub const REGIONS: &str = "soulguard.region.flag.regions";
 /// One flag, if [`REGIONS`] permits the region; the names of flag and value stand behind it.
 const FLAGS: &str = "soulguard.region.flag.flags";
 /// Places outside of the region.
-const OUTSIDE: &str = "soulguard.region.locationoverride";
+pub const OUTSIDE: &str = "soulguard.region.locationoverride";
 
 /// Characters of a value in a permission.
 const NODE_VALUE: usize = 100;
@@ -69,7 +69,7 @@ pub const COMMAND: Command = Command::new(&["flag", "f"], NODE, |given, call| {
         (None, Some(_)) => present.as_ref(),
         (None, None) => None,
     };
-    if !may_set(call, &on, flag, after) {
+    if !may_set(&|node| on.may(call.caller(), node), flag, after) {
         return Err(Message::new("region.flag.no-permission")
             .arg(flag.name())
             .arg(id.as_str())
@@ -159,11 +159,8 @@ fn wanted(
         let value = value::given(flag, text, &on.world.name, (view, &**server));
         value.map_err(|(part, what)| access::at(call, part, what))?
     };
-    // The extra flags usually lead somewhere else.
     if let Value::Place(place) = &value
-        && !flag.is_extra()
-        && on.world.settings.regions.location_flags_only_inside_regions
-        && !on.region.shape.contains(block(place))
+        && is_outside(on, flag, place)
         && !on.may(call.caller(), OUTSIDE)
     {
         return Err(Message::new("region.flag.outside")
@@ -171,6 +168,14 @@ fn wanted(
             .into());
     }
     Ok(Some(value))
+}
+
+/// Whether a flag shall not lead there without a permission for that.
+pub fn is_outside(on: &On<'_>, flag: Flag, place: &Place) -> bool {
+    // The extra flags usually lead somewhere else.
+    !flag.is_extra()
+        && on.world.settings.regions.location_flags_only_inside_regions
+        && !on.region.shape.contains(block(place))
 }
 
 /// Said if somebody wants an empty value where there is none.
@@ -211,20 +216,20 @@ fn here<'a>(call: &Call<'a>, mut world: &'a Around, anywhere: bool) -> Result<Va
     })))
 }
 
-/// Whether the sender may give the flag this value there; `None` takes it away. A flag that runs
+/// Whether somebody may give a flag of a region this value; `None` takes it away. `may` says what
+/// they may do on that region. A flag that runs
 /// commands needs its own permission besides, or whoever may set flags could do anything with it.
-fn may_set(call: &Call<'_>, on: &On<'_>, flag: Flag, value: Option<&Value>) -> bool {
-    let caller = call.caller();
+pub fn may_set(may: &dyn Fn(&str) -> bool, flag: Flag, value: Option<&Value>) -> bool {
     let runs = flag.runs_commands() && value.is_some();
-    let may_all = on.may(caller, NODE);
+    let may_all = may(NODE);
     if may_all && !runs {
         return true;
     }
-    if !may_all && !on.may(caller, REGIONS) {
+    if !may_all && !may(REGIONS) {
         return false;
     }
     // Nobody writes whole commands into a permission.
-    if runs && on.may(caller, &format!("{FLAGS}.{flag}")) {
+    if runs && may(&format!("{FLAGS}.{flag}")) {
         return true;
     }
     let value = value.map_or_else(|| "unset".to_owned(), ToString::to_string);
@@ -234,7 +239,7 @@ fn may_set(call: &Call<'_>, on: &On<'_>, flag: Flag, value: Option<&Value>) -> b
         .filter(|c| !c.is_whitespace() && !matches!(c, '.' | ','))
         .take(NODE_VALUE)
         .collect::<String>();
-    on.may(caller, &format!("{FLAGS}.{flag}.{word}"))
+    may(&format!("{FLAGS}.{flag}.{word}"))
 }
 
 /// What is often meant otherwise.

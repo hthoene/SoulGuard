@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::decide::{Acting, Here, Identity};
-use crate::flag::{Default, Flag, Kind, List, State, Value};
+use crate::flag::{BUILD, Default, Flag, Kind, List, State, Value};
 use crate::rule::movement::At;
 
 /// Asks for flags at one place. The regions there are looked up once.
@@ -63,5 +63,59 @@ impl<'a> Worth<'a> {
     /// Whether they may build here.
     pub fn may_build(&self) -> bool {
         self.is_open && self.here.may_build(&self.acting)
+    }
+}
+
+/// What decides a [`Test`] where none of its flags has a value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Otherwise {
+    /// Whether they may build there, as for breaking, placing and using.
+    Build,
+    /// It is permitted.
+    Allow,
+    /// It is refused.
+    Deny,
+}
+
+/// Whether state flags permit something, as one [`Question`](crate::rule::Question) of an action
+/// decides it: one deny refuses, otherwise one allow permits.
+#[derive(Clone, Debug)]
+pub struct Test {
+    flags: Vec<Flag>,
+    otherwise: Otherwise,
+}
+
+impl Test {
+    /// Without `otherwise` the defaults of the flags say what decides. `build` among the flags means
+    /// the right to build, which regions grant by membership too, so it decides last.
+    pub fn new(mut flags: Vec<Flag>, otherwise: Option<Otherwise>) -> Self {
+        let all = flags.len();
+        flags.retain(|flag| *flag != BUILD);
+        let has = |default| flags.iter().any(|flag| flag.default() == default);
+        let by_default = || {
+            if flags.is_empty() || has(Default::Build) {
+                Otherwise::Build
+            } else if has(Default::State(State::Allow)) && !has(Default::State(State::Deny)) {
+                Otherwise::Allow
+            } else {
+                Otherwise::Deny
+            }
+        };
+        let otherwise = if flags.len() < all {
+            Otherwise::Build
+        } else {
+            otherwise.unwrap_or_else(by_default)
+        };
+        Self { flags, otherwise }
+    }
+
+    /// Whether the subject may do it at this place, in a world whose regions are known.
+    pub fn is_permitted(&self, here: &Here<'_>, acting: &Acting<'_>) -> bool {
+        let answer = here.answer(&self.flags, acting);
+        answer.unwrap_or_else(|| match self.otherwise {
+            Otherwise::Build => here.may_build(acting),
+            Otherwise::Allow => true,
+            Otherwise::Deny => false,
+        })
     }
 }

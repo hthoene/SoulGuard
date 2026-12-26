@@ -195,5 +195,5 @@ similar_names = "allow"
 - **Hot paths**, whose changes state numbers before and after: the search and the decision of the core, SoulGuard's handlers; also a new version of SoulKit, which has the positions and the shared protection.
 - **Commands** return an `Outcome` and never call the server.
 - **The specification** (`docs/specification.md`) decides on behaviour. Whoever deviates changes it in the same commit.
-- **Checks of our own:** `scripts/server.py test` tries both builds on a real server, `scripts/interface.py` the functions for other plugins between native and WASM builds.
+- **Checks of our own:** `scripts/server.py test` tries both builds on real servers and `scripts/server.py tricks` the cases of `docs/known-tricks.md`, which `scripts/side_by_side.py` shares out in any order, so none may count on another one. `scripts/interface.py` tries the functions for other plugins between native and WASM builds.
 - **Releases:** `scripts/release.sh` builds the packages for all systems, licences, checksums and notes into `dist/release/`; `--publish` makes the GitHub release of the version in `Cargo.toml`, whose section `CHANGELOG.md` must have. It and `scripts/release.py` are the same in all repositories, and SoulKit has the originals.

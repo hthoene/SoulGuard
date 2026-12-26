@@ -41,6 +41,23 @@ Y = -60
 HOME = f"""regions:
   home: {{type: cuboid, min: {{x: 40, y: -64, z: 0}}, max: {{x: 49, y: 99, z: 9}}}}
 """
+# Rain and thunder come and go within 100 ticks.
+SKY_TICKS = 120
+SKIES = {"clear": (False, False), "rain": (True, False), "thunder": (True, True)}
+# Rain begins or ends, or it or thunder becomes stronger or weaker.
+SKY_EVENTS = ("event 1 ", "event 2 ", "event 7 ", "event 8 ")
+
+
+def weather_pack(folder):
+    """A data pack with a predicate for each weather. Soulshale ignores true and false in those
+    that stand in a command."""
+    predicates = folder / "data/trial/predicate"
+    predicates.mkdir(parents=True)
+    meta = {"description": "Trial", "min_format": 100, "max_format": 9999}
+    (folder / "pack.mcmeta").write_text(json.dumps({"pack": meta}))
+    for sky, (rains, thunders) in SKIES.items():
+        predicate = {"type": "minecraft:weather_check", "raining": rains, "thundering": thunders}
+        (predicates / f"{sky}.json").write_text(json.dumps(predicate))
 
 
 class Trial:
@@ -60,6 +77,7 @@ class Trial:
         plugins = self.server.folder / "plugins"
         config = next(plugins.rglob("config.toml"))
         self.server.stop()
+        weather_pack(self.server.folder / "world/datapacks/weather")
 
         nether = config.parent / "worlds/world_nether"
         for name in ("world", "world_nether"):
@@ -313,7 +331,9 @@ class Trial:
         self.server.say("kill @e[type=!player]")
         for x in (20, 21):
             self.server.say(f"summon cow {x}.5 -60 40.5 {{InLove:600,Tags:[old]}}")
-        is_born = self.comes("if entity @e[type=cow,tag=!old]", 20)
+        # Cows come by themselves too, but only these two are no longer in love once they have a calf.
+        calf = "if entity @e[type=cow,tag=!old,x=21,y=-60,z=40.5,distance=..5]"
+        is_born = self.comes("if entity @e[tag=old,nbt={InLove:0}]", 20) and self.is_so(calf)
         has_orb = self.is_so("if entity @e[type=experience_orb]")
         no = "" if is_on else "without settings: "
         self.check(is_born and has_orb != is_on, f"{no}breeding gives no experience: {is_born}, {has_orb}")
@@ -351,16 +371,29 @@ class Trial:
             self.server.say("setblock 22 -60 40 air")
         self.server.say("clear Ben")
 
+    def sprint(self, ticks):
+        start = len(self.server.lines)
+        self.server.say(f"tick sprint {ticks}")
+        self.server.wait_for("Sprint completed", 60, start)
+
+    def skies(self):
+        """Which weather it is: one, unless the question itself is wrong."""
+        return [sky for sky in SKIES if self.is_so(f"if predicate trial:{sky}")]
+
     def weather(self, is_on):
         server, no = self.server, "" if is_on else "without settings: "
-        is_sky = 'if predicate {{type:"weather_check",raining:{},thundering:{}}}'.format
-        rain, clear, thunder = is_sky("true", "false"), is_sky("false", "false"), is_sky("true", "true")
         if is_on:
-            self.check(self.comes(rain, 10), "it rains from the start on")
-        for line, wanted in (("clear", clear), ("thunder", thunder), ("rain", rain)):
-            server.say(f"weather {line}")
-            time.sleep(0.3)
-            self.check(self.comes(rain if is_on else wanted, 10), f"{no}after /weather {line}")
+            self.check(self.until(lambda: self.skies() == ["rain"]), "it rains from the start on")
+            self.sprint(SKY_TICKS)
+        for line in ("clear", "thunder", "rain"):
+            start = len(self.ben.heard)
+            server.ask(f"weather {line}", "[Ww]eather")
+            self.sprint(SKY_TICKS)
+            self.ben.settle()
+            skies, wanted = self.skies(), "rain" if is_on else line
+            self.check(skies == [wanted], f"{no}{wanted} after /weather {line}: {skies}")
+            changes = [text for text in self.ben.heard[start:] if text.startswith(SKY_EVENTS)]
+            self.check(bool(changes) != is_on, f"{no}and players see {'no ' if is_on else 'the '}change: {changes[:3]}")
         server.say("weather clear")
         self.ben.go(30.5, Y, 20.5)
         for being, other in (("pig", "zombified_piglin"), ("villager", "witch")):

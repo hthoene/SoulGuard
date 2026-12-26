@@ -26,9 +26,12 @@ arguments! {
     }
 }
 
+/// The permission.
+pub const NODE: &str = "soulguard.region.define";
+
 pub const COMMAND: Command = Command::new(
     &["define", "create", "def", "d"],
-    "soulguard.region.define",
+    NODE,
     |given, call| {
         let input = Input::read(given)?;
         let world = access::world(call, input.world.as_ref())?;

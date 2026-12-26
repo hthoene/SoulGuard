@@ -10,15 +10,19 @@
 //! | `build <rooms>` | makes the hotel and its rooms, all in one call |
 //! | `let <room> to=<player>` | the player becomes a member of the room and may open its chests |
 //! | `end <room>` | nobody is a member any more |
-//! | `change <region>` | any single change; the fields are those of [`Change`]: `do=make priority=3 flag.pvp=deny` |
-//! | `show <region>` | tells what a region has |
+//! | `change <region>` | any single change; the fields are those of [`Change`]: `do=make priority=3 flag.pvp=deny`. With `seen.flags.pvp=<version>` only if the value is still that one |
+//! | `show <region>` | tells what a region has, with `versions=true` also the versions |
+//! | `saved <region>` | tells whether values with these versions are on the disk: `seen.flags.pvp=<version>` |
 //! | `list` | tells which regions there are: `owner=Kim after=hotel count=5` |
 //! | `at <x,y,z>` | tells which regions are there and what `flag=pvp` comes to, also `player=Kim` |
+//! | `may <x,y,z>` | tells whether somebody may do there what asks `flag=chest-access`, or build without it: `player=Kim`, `standing=member`, `from=<x,y,z>` |
 //! | `shut <room>`, `open <room>` | nobody comes into the room while it is cleaned, whatever its region says |
 //! | `price <x,y,z>` | tells what a night costs there and whether the room may be let, which admins say with the flags of this plugin: `/rg flag room-001 rent-price 25` |
 //! | `many <places>` | asks for that many places at once |
 //! | `pass <player>` | tells whether regions hold somebody up |
 //! | `cost <calls>` | how long a call takes |
+//!
+//! `java/` is a plugin in Java that uses SoulGuard, too.
 
 #![deny(unsafe_code)]
 
@@ -27,9 +31,10 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use soulguard_api::{
-    Act as Do, At, BYPASS, CROSS, CROSSED, Change, Children, FLAGS_AT, Fault, Flag, Flags,
-    IfExists, LIST, List, Part, Passing, Person, REGION, REGIONS_AT, SOULGUARD, Shape, State,
-    add_flags, change, flag_at, region, regions, regions_at,
+    ARE_SAVED, Act as Do, At, BYPASS, CHANGE, CROSS, CROSSED, Change, Changes, Children, FLAGS_AT,
+    FLAGS_TEST, Fault, Flag, Flags, GET, IfExists, LIST, List, Otherwise, PVP, Part, Passing,
+    Person, REGION, REGIONS_AT, SAVED, SOULGUARD, Seen, Shape, Standing, State, Stored, Test,
+    Unsure, Versions, Which, Wrong, add_flags, change, flag_at, region, regions, regions_at,
 };
 use soulkit::arguments;
 use soulkit::command::kind::{Choice, Word, Words};
@@ -70,8 +75,10 @@ enum Deed {
     End,
     Change,
     Show,
+    Saved,
     List,
     At,
+    May,
     Shut,
     Open,
     Price,
@@ -86,8 +93,10 @@ const DEEDS: Choice<Deed> = Choice(&[
     (&["end"], Deed::End),
     (&["change"], Deed::Change),
     (&["show"], Deed::Show),
+    (&["saved"], Deed::Saved),
     (&["list"], Deed::List),
     (&["at"], Deed::At),
+    (&["may"], Deed::May),
     (&["shut"], Deed::Shut),
     (&["open"], Deed::Open),
     (&["price"], Deed::Price),
@@ -117,8 +126,17 @@ const COMMANDS: Commands<Rent> = &[&[&Command::new(&["rent"], "rent.use", |given
             Err(Fault::Refused(no)) => {
                 let index = no.get::<u32>("index");
                 let index = index.map_or(String::new(), |index| format!(" (change {index})"));
+                let conflicts = no.conflicts().into_iter().map(|conflict| {
+                    let by = conflict.by.map_or("nobody knows".to_owned(), |by| {
+                        format!("{} {}", by.kind.word(), by.id.unwrap_or_default())
+                    });
+                    let (field, version) = (conflict.field, conflict.version);
+                    let value = conflict.value;
+                    format!("; {field} is {value:?}, version {version}, by {by}")
+                });
+                let conflicts: String = conflicts.collect();
                 format!(
-                    "SoulGuard refuses, {}{index}: {}",
+                    "SoulGuard refuses, {}{index}: {}{conflicts}",
                     no.reason.word(),
                     no.text
                 )
@@ -156,6 +174,15 @@ impl<'a> Fields<'a> {
         self.get("world").unwrap_or(WORLD)
     }
 
+    /// The versions somebody has seen, `seen.flags.pvp=<version>`.
+    fn seen(&self) -> Result<Versions, Fault> {
+        let seen = self.all.iter().filter_map(|(field, version)| {
+            let field = field.strip_prefix("seen.")?;
+            Some(version.parse().map(|version| (field.to_owned(), version)))
+        });
+        Ok(seen.collect::<Result<_, Wrong>>()?)
+    }
+
     fn player(&self, name: &str) -> Result<Option<Uuid>, Fault> {
         self.get(name).map(player).transpose()
     }
@@ -187,7 +214,34 @@ fn run(ctx: &Ctx<'_>, deed: Deed, text: &str, fields: &Fields<'_>) -> Result<Str
         }
         Deed::Change => {
             let one = one_change(text, fields)?;
-            Ok(format!("{} changed", change(ctx, world, vec![one])?))
+            if one.expects.is_empty() {
+                return Ok(format!("{} changed", change(ctx, world, vec![one])?));
+            }
+            let wanted = Changes::of(world, vec![one]).with_versions();
+            let changed = SOULGUARD.call(ctx, &CHANGE, wanted)?;
+            let now = changed.regions.unwrap_or_default().pop();
+            let now = now.map_or(String::new(), |now| versions(&now.versions));
+            Ok(format!("{} changed, now {now}", changed.changed))
+        }
+        Deed::Saved => {
+            let seen = Seen {
+                name: text.to_owned(),
+                versions: fields.seen()?,
+            };
+            let world = world.to_owned();
+            let regions = vec![seen];
+            let kept = SOULGUARD.call(ctx, &ARE_SAVED, Unsure { world, regions })?;
+            let states: Vec<_> = kept.regions.iter().map(Stored::word).collect();
+            let why = kept.text.unwrap_or_default();
+            Ok(format!(
+                "{}, everything: {}. {why}",
+                states.join(", "),
+                kept.all
+            ))
+        }
+        Deed::Show if fields.get("versions").is_some() => {
+            let which = Which::of(world, text).with_versions();
+            Ok(versions(&SOULGUARD.call(ctx, &GET, which)?.versions))
         }
         Deed::Show => {
             let region = region(ctx, world, text)?;
@@ -218,6 +272,21 @@ fn run(ctx: &Ctx<'_>, deed: Deed, text: &str, fields: &Fields<'_>) -> Result<Str
             let names = regions_at(ctx, world, at)?.join(", ");
             let value = value.unwrap_or_else(|| "nothing".to_owned());
             Ok(format!("[{names}], {flag} is {value}"))
+        }
+        Deed::May => {
+            let flags = fields.get("flag").map(str::to_owned);
+            let test = Test {
+                flags: flags.into_iter().collect(),
+                world: world.to_owned(),
+                at: Some(block(text)?),
+                places: None,
+                player: fields.player("player")?,
+                standing: fields.get("standing").map(Standing::from),
+                from: fields.get("from").map(block).transpose()?,
+                otherwise: fields.get("otherwise").map(Otherwise::from),
+            };
+            let tested = SOULGUARD.call(ctx, &FLAGS_TEST, test)?;
+            Ok(format!("{}", tested.allowed.unwrap_or_default()))
         }
         Deed::Shut => {
             let is_new = shut().insert(text.to_owned());
@@ -269,10 +338,12 @@ fn build(ctx: &Ctx<'_>, rooms: u32) -> Result<String, Fault> {
 
 /// A change out of typed fields.
 fn one_change(name: &str, fields: &Fields<'_>) -> Result<Change, Fault> {
+    let mut change = Change::set(name);
+    change.expects = fields.seen()?;
     fields
         .all
         .iter()
-        .try_fold(Change::set(name), |mut change, &(field, value)| {
+        .try_fold(change, |mut change, &(field, value)| {
             let person = || match value.split_once(':') {
                 Some(("n", name)) => Ok(Person::Name(name.to_owned())),
                 Some(("g", group)) => Ok(Person::Group(group.to_owned())),
@@ -292,6 +363,7 @@ fn one_change(name: &str, fields: &Fields<'_>) -> Result<Change, Fault> {
             }
             Ok(match field {
                 "world" => change,
+                seen if seen.starts_with("seen.") => change,
                 "do" => {
                     change.r#do = Do::from(value);
                     change
@@ -414,6 +486,13 @@ fn block(text: &str) -> Result<BlockPos, Fault> {
     }
 }
 
+fn versions(versions: &Versions) -> String {
+    let each = versions
+        .iter()
+        .map(|(field, version)| format!("{field}={version}"));
+    each.collect::<Vec<_>>().join(" ")
+}
+
 fn names(people: &[Person]) -> Vec<String> {
     people.iter().map(ToString::to_string).collect()
 }
@@ -428,6 +507,11 @@ impl Plugin for RentPlugin {
             let by = told.by.as_deref().unwrap_or("nobody else");
             let region = told.region.as_ref().map_or("all", |region| &region.name);
             info!("rent hears: {} {region}, by {by}", told.change.word());
+            Ok(())
+        })?;
+        SAVED.listen(load, |_, _, told| {
+            let why = told.text.as_deref().unwrap_or_default();
+            info!("rent hears: {} is saved: {} {why}", told.world, told.saved);
             Ok(())
         })?;
         CROSS.listen(load, |_, _, step| {
@@ -449,6 +533,15 @@ impl Plugin for RentPlugin {
             );
             Ok(())
         })?;
+        // The crate reads the lines SoulGuard tells. This hears the same event with fields, as plugins in
+        // other languages do; the server lets only SoulGuard publish it.
+        if let Some(pvp) = PVP.with_fields() {
+            pvp.listen(load, |_, _, fight| {
+                let region = fight.region.as_deref().unwrap_or("no region");
+                info!("rent hears: a fight at {}, refused by {region}", fight.at.x);
+                Ok(())
+            })?;
+        }
         Ok(Self)
     }
 }

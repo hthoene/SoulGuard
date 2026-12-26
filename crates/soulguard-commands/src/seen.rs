@@ -118,10 +118,9 @@ pub trait Server: Identity + Send + Sync {
 pub struct Renewed {
     /// The mistakes. If there are any, all settings stay as they were.
     pub problems: Vec<Problem>,
-    /// What does not work although it is no mistake, such as blocks this server does not have.
+    /// What does not work although it is no mistake, such as blocks this server does not have, and
+    /// what counts only from the next start on.
     pub notes: Vec<Problem>,
-    /// The settings that count only from the next start on.
-    pub at_start: Vec<&'static str>,
 }
 
 /// Where a player is.

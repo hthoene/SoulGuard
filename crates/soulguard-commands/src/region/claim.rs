@@ -20,7 +20,7 @@ use crate::seen::refused;
 use crate::{Command, Effect, SoulGuard, access};
 
 /// Claims of any size and number.
-pub(super) const UNLIMITED: &str = "soulguard.region.unlimited";
+pub const UNLIMITED: &str = "soulguard.region.unlimited";
 
 arguments! {
     struct Input for SoulGuard {

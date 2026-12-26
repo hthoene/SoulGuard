@@ -15,8 +15,8 @@ settings! {
     /// Only here, not for single worlds.
     pub struct Security {
         /// Whether everybody who joins loses the rights of an operator.
-        deop_everyone_on_join: bool = false => Switch,
+        deop_everyone_on_join: bool = false => Switch; mark(power),
         /// Whether players cannot make anybody an operator with /op. The console still can.
-        block_in_game_op_command: bool = false => Switch,
+        block_in_game_op_command: bool = false => Switch; mark(power),
     }
 }

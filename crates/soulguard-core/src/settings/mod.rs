@@ -18,10 +18,9 @@ mod weather;
 
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::{fs, io};
 
-use soulkit::config::{self, Choice, Former, Id, Section as _, Switch, Table, Text, Whole};
-use soulkit::files::{self, Problem};
+use soulkit::config::{Choice, Current, Former, Id, Own, Switch, Table, Text, Whole};
+use soulkit::files::Problem;
 use soulkit::{color_settings, message_settings, settings};
 
 use crate::flag::Standing;
@@ -86,31 +85,31 @@ settings! {
     /// this folder, under the same names; everything that is not there stays as it is here.
     pub struct Settings {
         /// Whether operators have all permissions of SoulGuard as long as a plugin for permissions says
-        /// nothing about them. Only here, not for single worlds. Takes effect after a restart.
-        op_permissions: bool = true => Switch,
+        /// nothing about them. Only here, not for single worlds.
+        op_permissions: bool = true => Switch; mark(power) restart,
         /// Whether a player sees a little smoke at the block or being that was refused to them.
-        use_particle_effects: bool = true => Switch,
+        use_particle_effects: bool = true => Switch; mark(normal),
         /// Only here, not for single worlds. Whether everybody with the permission
         /// soulguard.auto-invincible has god mode from joining on.
-        auto_invincible: bool = false => Switch,
+        auto_invincible: bool = false => Switch; mark(power),
         /// Only here, not for single worlds. The same for everybody in the group wg-invincible.
-        auto_invincible_group: bool = false => Switch,
+        auto_invincible_group: bool = false => Switch; mark(power),
         /// Whether SoulGuard follows players at all. false: no entry and exit, no greetings, titles, game
         /// modes, healing, time or weather of regions. Only here, not for single worlds.
-        use_player_move_event: bool = true => Switch,
+        use_player_move_event: bool = true => Switch; mark(careful),
         /// Whether the flags entry and exit, and those for ender pearls and chorus fruits, also hold for
         /// teleports to this world.
-        use_player_teleports: bool = true => Switch,
+        use_player_teleports: bool = true => Switch; mark(careful),
         /// Whether everybody in the group wg-amphibious breathes under water. Only here, not for single
         /// worlds.
-        auto_no_drowning_group: bool = false => Switch,
+        auto_no_drowning_group: bool = false => Switch; mark(normal),
         /// Which address somebody has to join with, by name or UUID; from any other one they are sent away.
         /// For admins, so that nobody gets far with a stolen account:
         /// host-keys = { "069a79f4-44e9-4726-a5be-fca90e38aaf5" = "secret.example.com" }
         /// UUIDs are safer, since names change hands. The port does not count. Behind a proxy it is the
         /// address the proxy passes on, with an SRV record the one it leads to. Only here, not for single
         /// worlds.
-        host_keys: HostKeys = HostKeys::default() => access::HOST_KEYS,
+        host_keys: HostKeys = HostKeys::default() => access::HOST_KEYS; mark(power) secret,
         security: Security,
         refusals: Refusals,
         protection: Protection,
@@ -164,24 +163,24 @@ settings! {
             ("chat", Show::Chat),
             ("action-bar", Show::ActionBar),
             ("nowhere", Show::Nowhere),
-        ]),
+        ]); mark(normal),
         /// After how many thousandths of a second a player is told again at the earliest. 0: every time.
-        repeat_after_ms: u32 = 500 => Whole(0, 600_000),
+        repeat_after_ms: u32 = 500 => Whole(0, 600_000); mark(normal) unit "ms",
         /// The same for whoever keeps walking against a region they may not enter or leave.
-        repeat_entry_after_ms: u32 = 2000 => Whole(0, 600_000),
+        repeat_entry_after_ms: u32 = 2000 => Whole(0, 600_000); mark(normal) unit "ms",
     }
 }
 
 settings! {
     pub struct Protection {
         /// Whether tools, weapons and armour of players wear out.
-        item_durability: bool = true => Switch,
+        item_durability: bool = true => Switch; mark(normal),
         /// Whether nothing gives experience any more: no being, block, furnace, grindstone, bottle,
         /// catch, breeding or trade. A grindstone takes the enchantment all the same.
-        disable_xp_orb_drops: bool = false => Switch,
+        disable_xp_orb_drops: bool = false => Switch; mark(normal),
         /// Where regions overlap, only those with the highest priority there say who is a member.
         /// Advisable for plots in a town, whose people shall not count as members of the plots.
-        use_max_priority_association: bool = false => Switch,
+        use_max_priority_association: bool = false => Switch; mark(normal),
     }
 }
 
@@ -190,41 +189,41 @@ settings! {
     pub struct Strict {
         /// Whether a chest beside one in a region is asked there as well, since both become a double
         /// chest. Whoever breaks the half outside takes what is in it. The same for breaking a half.
-        double_chests: bool = false => Switch,
+        double_chests: bool = false => Switch; mark(normal),
         /// Whether a spawn egg aimed at water or lava needs the right to build there, as elsewhere.
-        spawn_eggs_on_fluids: bool = false => Switch,
+        spawn_eggs_on_fluids: bool = false => Switch; mark(normal),
         /// Whether trading with villagers asks the flag interact.
-        trading: bool = false => Switch,
+        trading: bool = false => Switch; mark(normal),
         /// Whether a sponge soaks up water only where the place it lies at may break blocks. What it
         /// may not take stays.
-        sponges: bool = false => Switch,
+        sponges: bool = false => Switch; mark(normal),
         /// Whether hoppers and hopper minecarts take up items lying around only where the place they
         /// stand at may open containers.
-        hoppers_taking_items: bool = false => Switch,
+        hoppers_taking_items: bool = false => Switch; mark(normal),
         /// Whether a copper golem carries items like a hopper that stands where the golem was built.
-        copper_golems: bool = false => Switch,
+        copper_golems: bool = false => Switch; mark(normal),
         /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
         /// yet: Soulshale does not tell when it does.
-        jukeboxes: bool = false => Switch,
+        jukeboxes: bool = false => Switch; mark(normal),
         /// Whether a dragon egg somebody has touched jumps only to where the place it lay at may place
         /// blocks.
-        dragon_eggs: bool = false => Switch,
+        dragon_eggs: bool = false => Switch; mark(normal),
         /// Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a
         /// border: a region takes only what comes from a place that belongs to it.
-        spreading: bool = false => Switch,
+        spreading: bool = false => Switch; mark(normal),
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
-        lighting_creepers: bool = false => Switch,
+        lighting_creepers: bool = false => Switch; mark(normal),
         /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
         /// interact and ride.
-        pushing_vehicles: bool = false => Switch,
+        pushing_vehicles: bool = false => Switch; mark(normal),
         /// Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from
         /// hurting and pushing anybody, and the flags of other explosions from pushing players in
         /// creative mode. Otherwise they are about blocks alone. Also whether the wind of breezes and
         /// the gust of a mace open doors and pull levers only for those who may use them.
-        explosions: bool = false => Switch,
+        explosions: bool = false => Switch; mark(normal),
         /// Whether /rg addowner refuses players who own as many regions as they could claim with
         /// regions.max-region-count-per-player. Otherwise others can give them any number.
-        limit_added_owners: bool = false => Switch,
+        limit_added_owners: bool = false => Switch; mark(normal),
     }
 }
 
@@ -232,34 +231,34 @@ settings! {
     pub struct Regions {
         /// Whether there are regions. false: none are read and everything they could forbid is permitted.
         /// The files stay as they are.
-        enable: bool = true => Switch,
+        enable: bool = true => Switch; mark(careful),
         /// The item with which a right click on a block tells which regions are there. It needs the
         /// permission soulguard.region.wand. "air": none.
-        wand: String = "minecraft:leather".to_owned() => Id,
+        wand: String = "minecraft:leather".to_owned() => Id; mark(normal),
         /// Whether regions also hold up those who have the permission to pass them, such as operators,
         /// until they type /rg bypass. Only here, not for single worlds.
-        disable_bypass_by_default: bool = false => Switch,
+        disable_bypass_by_default: bool = false => Switch; mark(careful),
         /// Whether those who may pass regions are told on joining if regions hold them up. Only here,
         /// not for single worlds.
-        announce_bypass_status: bool = false => Switch,
+        announce_bypass_status: bool = false => Switch; mark(normal),
         /// Whether the flags fire-spread, lava-fire, water-flow and lava-flow work. Asking for them
         /// at each step of fire and fluids costs time as soon as a region has one of them.
-        high_frequency_flags: bool = false => Switch,
+        high_frequency_flags: bool = false => Switch; mark(careful),
         /// Whether water and lava flow into a region only from places that belong to it, as with
         /// pistons. Works only together with high-frequency-flags.
-        protect_against_liquid_flow: bool = false => Switch,
+        protect_against_liquid_flow: bool = false => Switch; mark(normal),
         /// Whether the flag of an explosion also protects beings and things, such as minecarts and
         /// armour stands, where it is deny.
-        explosion_flags_block_entity_damage: bool = true => Switch,
+        explosion_flags_block_entity_damage: bool = true => Switch; mark(normal),
         /// Whether a mob that attacks somebody who cannot be hurt because of the flag invincible
         /// disappears.
-        invincibility_removes_mobs: bool = false => Switch,
+        invincibility_removes_mobs: bool = false => Switch; mark(normal),
         /// Whether mobs belong to the regions of the place where they came into the world. Otherwise
         /// it is the place where they are, so one that walks into a region counts as a member.
-        use_entity_origin: bool = false => Switch,
+        use_entity_origin: bool = false => Switch; mark(normal),
         /// Whether nobody comes through a nether portal who would make a new one where they may not
         /// build.
-        nether_portal_protection: bool = true => Switch,
+        nether_portal_protection: bool = true => Switch; mark(normal),
         /// Whether players change blocks with SoulEdit and other editing tools only inside regions:
         /// "off" (also where no region is), "member" (only in regions they are a member or an owner
         /// of) or "owner" (only in their own). What they do by hand stays as it is.
@@ -267,28 +266,32 @@ settings! {
             ("off", None),
             ("member", Some(Standing::Member)),
             ("owner", Some(Standing::Owner)),
-        ]),
+        ]); mark(careful),
         /// Whether the places of the flags spawn and teleport must lie in their region. Whoever has
         /// soulguard.region.locationoverride may set others all the same.
-        location_flags_only_inside_regions: bool = false => Switch,
+        location_flags_only_inside_regions: bool = false => Switch; mark(normal),
         /// Whether a chat message that nobody is left to receive, because of the flag receive-chat, is
         /// not sent at all. Otherwise the console and other plugins still get it.
-        cancel_chat_without_recipients: bool = true => Switch,
+        cancel_chat_without_recipients: bool = true => Switch; mark(normal),
         /// Whether the titles of regions stay as long as the game shows titles by itself. Otherwise they
         /// keep the times another plugin has set last.
-        titles_always_use_default_times: bool = true => Switch,
+        titles_always_use_default_times: bool = true => Switch; mark(normal),
         /// How many blocks a region can have that a player makes with /rg claim. Whoever has
         /// soulguard.region.unlimited needs to heed neither this nor the number of regions.
-        max_claim_volume: u32 = 30_000 => Whole(0, u32::MAX),
+        max_claim_volume: u32 = 30_000 => Whole(0, u32::MAX); mark(careful) unit "blocks",
         /// Whether /rg claim works only where it touches a region the player owns already.
-        claim_only_inside_existing_regions: bool = false => Switch,
+        claim_only_inside_existing_regions: bool = false => Switch; mark(normal),
         /// How many regions a player can own in a world and still claim another one, by permission
         /// group. Of several groups the largest number counts, "default" for those in none of them.
         max_region_count_per_player: BTreeMap<String, u32> = default_counts()
-            => Table(Whole(0, u32::MAX), 1000),
+            => Table(Whole(0, u32::MAX), 1000); mark(careful),
         /// The region that becomes the parent of each claimed one, "" for none. If it does not exist,
         /// nobody can claim.
-        set_parent_on_claim: String = String::new() => Text,
+        set_parent_on_claim: String = String::new() => Text; mark(careful),
+        /// Whether another world that is loaded under a known name begins without regions, such as one
+        /// that was deleted and made anew. Those of the old one are put aside then, and are back once it
+        /// is; /rg takeback brings them back, too. Otherwise regions go by the name of the world.
+        new_world_starts_empty: bool = false => Switch; mark(careful),
         uuid_migration: UuidMigration,
     }
     gone {
@@ -324,9 +327,9 @@ settings! {
     pub struct UuidMigration {
         /// Whether the next start replaces the names by UUIDs, as /rg migrateuuid does. Is false again
         /// afterwards.
-        perform_on_next_start: bool = false => Switch,
+        perform_on_next_start: bool = false => Switch; mark(careful),
         /// Whether names stay that no player has. Otherwise they are removed.
-        keep_names_that_lack_uuids: bool = true => Switch,
+        keep_names_that_lack_uuids: bool = true => Switch; mark(careful),
     }
 }
 
@@ -361,31 +364,10 @@ const COLORS_BEFORE: &[Former] = &[
 /// only then.
 pub const AT_START: &[&str] = &["op-permissions"];
 
-impl Settings {
-    /// Puts back what [`AT_START`] names to how it was at the start, and answers what somebody
-    /// has changed of it.
-    pub fn keep_from_start(&mut self, start: &Self) -> Vec<&'static str> {
-        let permissions = std::mem::replace(&mut self.op_permissions, start.op_permissions);
-        let changed = [permissions != start.op_permissions]
-            .into_iter()
-            .zip(AT_START);
-        changed
-            .filter(|(is_changed, _)| *is_changed)
-            .map(|(_, name)| *name)
-            .collect()
-    }
-}
-
-/// The settings of the whole server as the file has them now. Unlike [`load`] it leaves the file
-/// alone, because somebody may be editing it. Touches files.
-pub fn load_again(folder: &Path) -> (Settings, Vec<Problem>) {
-    config::load_part(&Settings::default(), &folder.join(FILE), FILE, &[])
-}
-
 /// The settings of the whole server from the plugin's folder; writes the file if there is none.
 /// Touches files.
-pub fn load(folder: &Path) -> (Settings, Vec<Problem>) {
-    config::load(&folder.join(FILE), FILE)
+pub fn load(folder: &Path) -> (Current<Settings>, Vec<Problem>) {
+    Current::open(folder.join(FILE))
 }
 
 /// The settings that are switched on and do nothing yet, because the server does not tell what
@@ -398,46 +380,31 @@ pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
         .map(|(_, name)| name)
 }
 
-/// The settings of a world from its folder. What its file does not name is as in `server`, also
-/// without a file. `name` is the folder as problems name it. Touches files.
-pub fn load_world(server: &Settings, folder: &Path, name: &str) -> (Settings, Vec<Problem>) {
+/// The settings of a world from its folder, and what its file says itself, `None` without one. What
+/// that does not name is as in `server`. `name` is the folder as problems name it. Touches files.
+pub fn load_world(
+    server: &Settings,
+    folder: &Path,
+    name: &str,
+) -> (Settings, Option<Own>, Vec<Problem>) {
     let name = format!("{name}/{FILE}");
-    config::load_part(server, &folder.join(FILE), &name, ONLY_SERVER)
+    Own::load(server, &folder.join(FILE), &name, ONLY_SERVER)
 }
 
-/// Sets `perform-on-next-start` to false in the file, since it has been performed. Answers
-/// whether it is false now: a file that writes it in an unusual way is left alone. Touches files.
-pub fn end_uuid_migration(folder: &Path) -> io::Result<bool> {
-    const NAME: &str = "perform-on-next-start";
-    let path = folder.join(FILE);
-    let text = fs::read_to_string(&path)?;
-    let mut new = String::with_capacity(text.len() + 1);
-    for line in text.split_inclusive('\n') {
-        match line.split_once('=') {
-            Some((key, value))
-                if key.trim_end().ends_with(NAME) && value.trim_start().starts_with("true") =>
-            {
-                new.extend([key, "=", &value.replacen("true", "false", 1)]);
-            }
-            _ => new.push_str(line),
-        }
-    }
-    let performs = |text: &str| {
-        let (settings, _) = Settings::parse(FILE, text);
-        settings.regions.uuid_migration.perform_on_next_start
+/// Sets `perform-on-next-start` to false, since it has been performed. Answers whether the file says
+/// so now: one that writes it in an unusual way is left alone. Touches files.
+pub fn end_uuid_migration(settings: &Current<Settings>) -> bool {
+    let set = |settings: &mut Settings| {
+        settings.regions.uuid_migration.perform_on_next_start = false;
     };
-    if performs(&new) {
-        return Ok(false);
-    }
-    if new != text {
-        // Otherwise a link would be replaced instead of the file it leads to.
-        files::write(&fs::canonicalize(&path)?, new.as_bytes())?;
-    }
-    Ok(true)
+    settings.change(set).is_empty()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use soulkit::config::{Counts, Section as _};
     use soulkit::palette::Style;
     use soulkit::testing::{check_settings, folder};
 
@@ -463,15 +430,15 @@ mod tests {
     }
 
     #[test]
-    fn what_is_read_at_the_start_waits_for_the_next_one() {
-        let start = Settings::default();
-        let mut new = start.clone();
-        new.regions.high_frequency_flags = true;
-        let expected = new.clone();
-        assert_eq!(new.keep_from_start(&start), [""; 0]);
-        new.op_permissions = false;
-        assert_eq!(new.keep_from_start(&start), ["op-permissions"]);
-        assert_eq!(new, expected);
+    fn every_setting_says_how_much_power_it_gives_and_when_it_counts() {
+        for part in Settings::default().parts("") {
+            for entry in &part.entries {
+                let key = part.key(entry);
+                assert!(entry.marks.mark.is_some(), "{key} has no mark");
+                let waits = entry.marks.counts == Counts::Restart;
+                assert_eq!(waits, AT_START.contains(&&*key), "{key}");
+            }
+        }
     }
 
     #[test]
@@ -495,19 +462,21 @@ mod tests {
         let folder = folder("settings-migration");
         let (_, problems) = load(&folder);
         assert_eq!(problems, []);
+        let end = || end_uuid_migration(&load(&folder).0);
         let path = folder.join(FILE);
         let text = fs::read_to_string(&path).unwrap();
         let on = text.replace("next-start = false", "next-start = true # soon");
         assert_ne!(on, text);
         fs::write(&path, &on).unwrap();
-        assert!(end_uuid_migration(&folder).unwrap());
+        assert!(end());
         let off = fs::read_to_string(&path).unwrap();
         assert_eq!(off, on.replace("true # soon", "false # soon"));
 
         let unusual = "regions = { uuid-migration = { perform-on-next-start = true } }";
         fs::write(&path, unusual).unwrap();
-        assert!(!end_uuid_migration(&folder).unwrap());
-        assert_eq!(fs::read_to_string(&path).unwrap(), unusual);
+        // It gets the settings it lacks, and that is all.
+        assert!(!end());
+        assert!(fs::read_to_string(&path).unwrap().starts_with(unusual));
     }
 
     #[test]
@@ -524,10 +493,13 @@ mod tests {
             fs::create_dir_all(&world).unwrap();
             fs::write(world.join(FILE), &line).unwrap();
 
-            let (server, at_start) = load(&folder);
-            let (again, at_reload) = load_again(&folder);
-            let (_, in_world) = load_world(&server, &world, "worlds/world");
-            assert_eq!((&server, &at_start), (&again, &at_reload));
+            let (current, at_start) = load(&folder);
+            let server = current.get();
+            assert_eq!(
+                (current.reload(), current.get()),
+                (at_start.clone(), server.clone())
+            );
+            let (_, _, in_world) = load_world(&server, &world, "worlds/world");
             assert_eq!(server.regions.wand, "minecraft:stick");
             for problems in [at_start, in_world] {
                 assert_eq!(problems.len(), 1, "{problems:?}");
@@ -545,7 +517,7 @@ mod tests {
         let old = format!("{text}\n[commands]\nfamiliar-names = false\n");
         fs::write(folder.join(FILE), &old).unwrap();
         let (server, problems) = load(&folder);
-        assert_eq!((server, problems.len()), (Settings::default(), 1));
+        assert_eq!((&*server.get(), problems.len()), (&Settings::default(), 1));
         assert!(problems[0].is_notice() && problems[0].line.is_some());
         assert_eq!(problems[0].key, "commands.familiar-names");
         assert_eq!(fs::read_to_string(folder.join(FILE)).unwrap(), old);
@@ -567,8 +539,9 @@ mod tests {
         assert!(problems.iter().all(Problem::is_notice), "{problems:?}");
         let mut expected = Settings::default();
         expected.colors.value = "aqua".parse().map(Style::of).unwrap();
-        assert_eq!(settings, expected);
-        assert_eq!(load(&folder), (settings, vec![]));
+        assert_eq!(*settings.get(), expected);
+        let (again, problems) = load(&folder);
+        assert_eq!((again.get(), problems), (settings.get(), vec![]));
     }
 
     #[test]
@@ -576,15 +549,21 @@ mod tests {
         let folder = folder("settings-world");
         fs::write(folder.join(FILE), "op-permissions = false").unwrap();
         let (server, problems) = load(&folder);
+        let server = server.get();
         // The setting the file lacks is added, which is no mistake.
         assert!(problems.iter().all(Problem::is_notice) && !server.op_permissions);
         let world = folder.join("worlds/world");
-        assert_eq!(load_world(&server, &world, ""), (server.clone(), vec![]));
+        assert_eq!(
+            load_world(&server, &world, ""),
+            (Settings::clone(&server), None, vec![])
+        );
 
         fs::create_dir_all(&world).unwrap();
         let text = "protection.use-max-priority-association = true\nop-permissions = true";
         fs::write(world.join(FILE), text).unwrap();
-        let (here, problems) = load_world(&server, &world, "worlds/world");
+        let (here, own, problems) = load_world(&server, &world, "worlds/world");
+        // What stands there although it holds for all worlds is not said.
+        assert_eq!(own.unwrap().iter().len(), 1);
         assert!(here.protection.use_max_priority_association && !here.op_permissions);
         assert_eq!(problems.len(), 1);
         assert_eq!(

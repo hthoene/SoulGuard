@@ -9,10 +9,16 @@ use soulkit_server::sdk::{ErrorCode, OfflinePlayer, Player, Uuid};
 /// Of a profile: only what the server knows already.
 const CACHED: u32 = 2;
 
+/// The UUID behind a name the server has seen. Does not wait.
+pub fn seen(name: &str) -> Option<u128> {
+    let (player, _) = OfflinePlayer::find(name).ok()?;
+    Some(player.uuid.to_u128())
+}
+
 /// The UUID behind a name. Waits, if the server has never seen the player.
 pub fn find(name: &str) -> Result<u128, NoPlayer> {
-    if let Ok((player, _)) = OfflinePlayer::find(name) {
-        return Ok(player.uuid.to_u128());
+    if let Some(player) = seen(name) {
+        return Ok(player);
     }
     match OfflinePlayer::lookup(name, 0) {
         Ok(profile) => id_of(&profile).ok_or(NoPlayer::Unknown),

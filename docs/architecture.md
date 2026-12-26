@@ -95,7 +95,7 @@ The conventions shared by all plugins (`docs/CONVENTIONS.md`, part 1, kept in So
 | `kept` | which chunks stay loaded because of the flag `chunk-unload`, and which regions are too much |
 | `settings` | the list of all settings and their values per world |
 | `outside` | what other plugins read: the placeholders and the data of our own events, as texts |
-| `store` | reading and writing `regions.yml`, backups, conflicts |
+| `store` | reading and writing `regions.yml`, backups, conflicts; `belongs`: whose the regions are |
 | `import` | data of the original |
 
 | `soulguard-commands` | Holds |
@@ -611,10 +611,16 @@ plugins/soulguard/
     regions.yml                   the format of the original
     backups/regions-<time>.yml    the last five
     regions.conflict.yml          only after a conflict
+    identity.txt                  the UUID of the world, and what is under way
+    other-worlds/<time>-<uuid>/   regions.yml, regions.conflict.yml and backups of another world
   players/<uuid>.toml             only while a region has changed the game mode, flight, speeds or effects
 ```
 
 **Names of worlds:** Soulshale gives the default world's three dimensions the same folder name. SoulGuard calls them as servers know them: `world`, `world_nether`, `world_the_end`; others by their folder. For an extra world among the dimensions of the default world Soulshale gives the path to it since beta.38 (`world/dimensions/minecraft/extra`); it is called by the last part of its dimension key, `extra`, which has no capital letters. A dimension of a data pack or of a plugin's own namespace that belongs to the default world is called `<folder>_<namespace>_<path>`. What earlier versions have saved in a folder named after the path (`worlds/world_dimensions_minecraft_extra/`), or an admin has brought along in one with capital letters, moves to the folder with the usual name before anything is read. Nothing is written over; if both have regions, those in the folder with the usual name count and the console names the others. The same names are used for `-w`, permissions and the import. Two worlds that would get the same name: the second uses its dimension key and the console says so. **[A]** `<time>` is `YYYYMMDD-HHMMSS` in UTC.
+
+**Another world under the same name** (`store::belongs`): before the regions of a world are read, `identity.txt` is compared with the identity the server gives. If they differ, the regions stay and the new identity is noted, with `told: yes` as soon as the console has said so, which a real exchange takes away again. With `regions.new-world-starts-empty` the files of the old world move into a folder of their own and those of the new one, if there are any, back out of theirs. `identity.txt` first says which folder is filled and which is emptied; after a crash in the middle the next start finishes it, or takes it back if the setting was switched off meanwhile. `/rg takeback` goes the same way with a folder of another identity.
+
+**What SoulWorlds does with worlds** (`worlds/followed.rs`): the event `soulworlds:world-fields` tells it, and a queue in the background follows it in this order. `store::part` puts aside what is still that of the world that has gone: the files are its own, or `before:` in `identity.txt` names it, which stands there when another world has kept them by the name. That matters because the next world may be open some ticks before the event comes. `store::bring` moves a folder of `other-worlds/` to the new name of a restored world, `store::copy` gives a clone the same `regions.yml`. All three do nothing if it is so already, because SoulWorlds may tell something twice after a crash: `news.wait` and `news.done` keep its work open until the files are written. The records of the event are SoulGuard's own, by its name: a shared crate would tie the releases of both plugins together.
 
 ### 6.2 Reading
 
@@ -1114,18 +1120,22 @@ From WorldGuard's public [documentation for programmers](https://worldguard.engi
 
 ### 14.2 Functions
 
-API `soulguard`, version 1.0.
+API `soulguard`, version 1.2. `flags.test` and the events with fields came with 1.1; versions, `regions.saved` and `soulguard:saved` with 1.2.
 
 | Function | Request | Answer |
 |---|---|---|
 | `regions.at` (open) | `world`, `at`, or `places`: up to 1,000 | names, highest priority first; for `places` a list of them |
 | **`flags.at`** (open) | `flags`: names; `world`, `at` or `places`; `player` | the value of each flag as text, `null` where it has none |
+| **`flags.test`** (open, 1.1) | `flags`: names of flags of the kind `state`, or none for the right to build; `world`, `at` or `places`; one of `player`, `standing` (`stranger`, `member`, `owner`) and `from`, a block; `otherwise`: `build`, `allow` or `deny` | `allowed`, or for `places` a list of `true` and `false` |
 | `region.get` | `world`, `name` | everything the event `soulguard:region` has, as fields |
 | `regions.list` | `world`; `area`, `owner`, `member`; `after`, `count`, `only`: which fields | a page of regions |
-| **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index`: which change |
+| **`regions.change`** | `world`, `changes`: up to 1,000 | `changed`, or a refusal with `index` and `field`: which change, and which of its fields |
+| **`regions.saved`** (1.2) | `world`, `regions`: names with versions | for each one `saved`, `waiting`, `failed` or `different`; `all` and `text` for the file |
 | `player.bypass` | `player`, `world` | `true` or `false` |
 
 **`flags.at`** decides exactly as a handler does: priority, parents, region groups, the default. Without `player` the question is about a stranger. The bypass is not part of it, as in the original; `player.bypass` answers that.
+
+**`flags.test`** is the decision of our own handlers (`Ranked::is_allowed`), asked from outside: one flag that denies refuses, otherwise one that allows permits, and otherwise the right to build decides, or what `otherwise` says. Without `otherwise` the defaults of the flags say which: a flag that stands for a kind of building asks for the right to build, one that is allowed by default permits. `standing` is somebody who is a stranger, a member or an owner in every region there, for whoever draws a map or explains a region without a player at hand. `from` is a block that acts, such as a piston or a dispenser: it belongs to the regions it lies in.
 
 **`regions.change`**, each change with `name` and `do`:
 
@@ -1143,7 +1153,26 @@ API `soulguard`, version 1.0.
 - **`soulguard:region` tells of these changes** like of all others, with a new key `by`: the id of the plugin.
 - **A world whose file has a mistake** answers `closed`. The original has a special set of regions for this case, which plugins forget.
 
-**Later, each as an addition:** the reason of a decision (`/soulguard why`), the settings of a world, reading regions near a player for maps while they walk.
+**Versions** (1.2) have the form of [SoulKit, 13.17](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#1317-versions-and-whether-a-change-is-saved), which also says why they are made of the content and why saving is asked with them.
+
+- **`foreign/values.rs`** is the only place that says what a value of a region is and how it looks: answers, versions and conflicts come from it.
+- **Compared in `change::make`,** which runs under the lock of `Worlds::change_by`, before the first change is made. A mismatch takes the state along (a copy of a few pointers); what the refusal says is put together afterwards, without the lock.
+- **`changers.rs`** notes for each change which values of which region are different and who it was, for at most 1,000 regions in one change. It rests until a call asks for versions. After `/rg load` it compares by name, since the numbers of regions are others then.
+- **`Files::written`** holds the regions as the file has them and why the last attempt has failed. Whoever writes the file locks it only to put the new state in, so `regions.saved` can ask it on any thread. The memory is shared with the regions in force.
+- **After an edit by hand that was not read,** `regions.yml` stays and the regions go into `regions.conflict.yml`, as before. For other plugins that is `failed`, with the name of that file in `text`.
+
+**What it costs,** in instructions of one call without the server around it (trial build, a region with ten flags among 900):
+
+| Call | Before 1.2 | Without versions | With them |
+|---|---|---|---|
+| `regions.change`, one flag | 88,600 | 87,800 | 144,800: comparing one version, two new ones in the answer |
+| `region.get` | 41,500 | 42,200 | 190,300: 19 versions |
+
+Without versions the difference is that of an optional field that is read and one that is not sent. With them a version takes about 8,000, of which a checksum is a third where the processor has no instructions for it, as under valgrind. So a long list with versions belongs on a thread of the caller's own or behind `only`, not into a tick.
+
+**For AI agents** there is an interface of its own, `soulguard:tools`, by [SoulKit's agreement](https://github.com/hthoene/SoulKit/blob/main/docs/tools.md): `place`, `may` and `flags`. `may` is `Protection::explain`, as behind `/soulguard why`, so there is no second way to decide. They only read.
+
+**Later, each as an addition:** the settings of a world, reading regions near a player for maps while they walk.
 
 ### 14.3 Flags of other plugins
 
@@ -1163,9 +1192,20 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 ### 14.4 Events
 
 - **`soulguard:cross` and `soulguard:crossed` follow whoever listens** (`has_handlers`, `HandlersChanged`). Done; the setting `region-events` is gone (a file that still has it gets a note and is read as before), since nothing is left for it to decide: without a listener nobody is followed, and with one the listener wants it.
-- **Published with `events.publish`,** which lets only SoulGuard use its names. `LineEvent` of SoulKit does it, for SoulPlots as well. The crate `soulguard-api` hears genuine ones only: it looks at the plugin the server names as the source.
+- **Two names for each,** `soulguard:cross` with lines and `soulguard:cross-fields` with fields (1.1), after [SoulKit, 13.5](https://github.com/hthoene/SoulKit/blob/main/docs/architecture.md#135-encoding). `BothForms` makes the fields of the lines, so there is one place that says what an event tells. `soulguard:cross` and `soulguard:pvp` ask the listeners with lines first; if one of them cancels, that is decided.
+- **Published with `events.publish`,** which lets only SoulGuard use its names. `BothForms` of SoulKit does it, for SoulPlots as well. The crate `soulguard-api` hears genuine ones only: it looks at the plugin the server names as the source.
 - **Without a listener nothing is prepared:** no text, no comparison of old and new regions. `soulguard:region` and `soulguard:pvp` ask `has_handlers` as well now.
 - **A region with more than 1 MiB of text,** which the server lets nobody publish, is told as `change=all`.
+- **What it costs, measured** (native release package, Soulshale 0.1.0-beta.39). Without a listener a step costs what it did: 467 instructions in the handler of `PlayerMove` with 20 players among 50,000 regions, 468 to 469 before. The time of one event, from before SoulGuard's handler to after it, middle and best tenth of 500, on a machine with other work (load 93 on 32 processors, so only the comparison counts):
+
+| Who listens | Step across a border, `cross` | Refused hit, `pvp` |
+|---|---|---|
+| nobody | 0.3 µs, 0.2 µs | 22 to 26 µs, 17 to 19 µs |
+| a native plugin, lines | 31 to 45 µs, 26 to 28 µs | 47 to 70 µs, 33 to 35 µs |
+| a native plugin, fields | 35 to 53 µs, 29 to 31 µs | 58 to 83 µs, 38 to 42 µs |
+| a plugin in Java, fields | 49 to 84 µs, 31 to 50 µs | 92 µs, 45 to 53 µs |
+
+A listener costs this only where regions change under a player or refuse a fight, not at each step.
 
 ### 14.5 The way through the code
 
@@ -1176,10 +1216,12 @@ An extension `my-jobs:soulguard`, version 1.0, with one function: `describe` ans
 | `soulguard-core/src/flag/foreign.rs` | `Flag::add` takes the fields of `describe` as text and checks them. The names stand behind our own list, in a table that is only ever appended to. `Flag::name`, `kind` and `default` look there for numbers from `Flag::COUNT` on; the text of a name is kept for the life of the server, at most 111 of them |
 | `soulguard-core/src/store/read.rs` | `read_again`: the values of new flags that were text until then, as one new state |
 | `soulguard/src/foreign/` | the functions: `ask.rs` places, `list.rs` regions, `change.rs` changes from text to `RegionChange` and back to a refusal; without a server but for `mod.rs`; `flags.rs` takes in the flags of others |
-| `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…` |
+| `soulguard/src/foreign/agents/` | the functions for AI agents |
+| `soulguard-core/src/outside/worth.rs` | what a flag comes to for somebody at a place, for `flags.at` and the placeholder `flag_…`; whether flags permit something, for `flags.test` |
 | `soulguard-core/src/set/page.rs` | the next regions behind a name, for the parts of a list |
 | `soulguard/src/worlds.rs` | `learn`: gives the regions of all open worlds the values of new flags |
-| `scripts/interface.py` | tries functions and flags with `examples/rent`, native and WASM, on real servers; `scripts/tester` is the second plugin with the same flags |
+| `soulguard/src/foreign/values.rs`, `saved.rs`, `soulguard/src/changers.rs` | the values of a region and their versions; whether they are on the disk; who has changed them |
+| `scripts/interface.py` | tries functions and flags with `examples/rent`, native and WASM, and `examples/rent/java`, on real servers; `scripts/tester` is the second plugin with the same flags |
 
 **What SG3 has to connect.**
 

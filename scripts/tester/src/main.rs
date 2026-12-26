@@ -24,10 +24,14 @@
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
 //! - `ride <y> <dx> <dz> <steps>`: the same as `walk` with this vehicle, at this height
 //! - `pick <slot>`: a left click on a slot of the open menu, -999 for outside of it
+//! - `speak <locale>`: the player's language is this one from now on, such as `en_gb`
 //! - `close`: closes the menu; the next one is the player's own
 //! - `copy <slot>`: puts the item the server gave last into a slot, as the creative inventory does
 //! - `say <text>`, `respawn`
 //! - `settle`: says `settled` once the server has dealt with everything before
+//!
+//! Of the items in a menu that opens it prints `name <slot> <JSON>` and `lore <slot> <JSON>`, a line of
+//! the lore each, and `items` behind the last one.
 
 use std::io::{BufRead as _, ErrorKind};
 use std::net::TcpStream;
@@ -39,8 +43,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use soulshale_protocol::chat::LastSeenUpdate;
 use soulshale_protocol::client::{ClientError, TestClient};
 use soulshale_protocol::codec::{Decode as _, DecodeLimited as _, Reader};
+use soulshale_protocol::components::{TYPE_COUNT, ids};
 use soulshale_protocol::ids::play::clientbound;
-use soulshale_protocol::item::ItemStack;
+use soulshale_protocol::item::{ItemStack, registry_entry_name};
+use soulshale_protocol::packets::common::ClientInfo;
 use soulshale_protocol::packets::handshake::Intent;
 use soulshale_protocol::packets::play::serverbound::{
     self as to, DigAction, Hand, MoveFlags, PlayerAction,
@@ -88,6 +94,29 @@ fn say(what: &str) {
     }
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     println!("{} {what}", now.as_micros());
+}
+
+/// The texts on an item of a menu, as the client gets them.
+fn show(slot: usize, item: &ItemStack) {
+    let text = |kind: &str, from: &mut Reader<'_>| {
+        let text = Component::decode_limited(from, 1 << 21).unwrap();
+        say(&format!("{kind} {slot} {}", text.to_json_string()));
+    };
+    if let Some(name) = item.component(ids::CUSTOM_NAME) {
+        text("name", &mut Reader::new(name));
+    }
+    let is_lore = |id: &u16| {
+        registry_entry_name("minecraft:data_component_type", (*id).into()).as_deref()
+            == Some("minecraft:lore")
+    };
+    // The protocol has no constant for it.
+    let lore = (0..).take(TYPE_COUNT).find(is_lore).unwrap();
+    if let Some(lore) = item.component(lore) {
+        let mut lines = Reader::new(lore);
+        for _ in 0..lines.varint().unwrap() {
+            text("lore", &mut lines);
+        }
+    }
 }
 
 fn number<T: FromStr>(word: &str) -> T {
@@ -318,6 +347,10 @@ impl Player {
                 changed: Vec::new(),
                 carried: to::HashedStack { item: None },
             }),
+            ["speak", language] => self.client.send(&to::ClientInformation(ClientInfo {
+                language: language.into(),
+                ..ClientInfo::default()
+            })),
             ["say", ..] => self.client.send(&to::Chat {
                 message: line["say ".len()..].into(),
                 timestamp: 0,
@@ -429,6 +462,12 @@ impl Player {
             Ok(From::BlockChangedAck(_)) => say("done"),
             Ok(From::AwardStats(_)) => say("settled"),
             Ok(From::ContainerSetSlot(new)) => self.given = new.item,
+            Ok(From::ContainerSetContent(new)) if new.container_id != 0 => {
+                for (slot, item) in new.items.iter().enumerate() {
+                    show(slot, item);
+                }
+                say("items");
+            }
             Ok(From::SetPlayerInventory(new)) => self.given = new.item,
             Ok(From::Login(login)) => self.id = login.entity_id,
             Ok(From::SetEntityMotion(one)) if one.entity_id == self.id && moves(one.movement) => {

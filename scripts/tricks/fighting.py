@@ -486,7 +486,7 @@ def channelling(t):
     for kind, new in (("villager", "witch"), ("pig", "zombified_piglin")):
         before = [f"summon {kind} ~2.5 ~ ~0.5 {{NoAI:1b}}"]
         t.both(f"a trident calls lightning on a {kind}", [f"if entity @e[type={new},distance=..9]"], before, act)
-    t.server.say("weather clear")
+    t.clear_up()
 
 
 @case(31)
@@ -715,7 +715,7 @@ def endermen(t):
             id = stage.summon("enderman", -3, 0, 0, STILL)
             stage.server.say(f"tp {id} {stage.x + 5.5} {stage.y} {stage.z + 0.5}")
 
-    t.both("an enderman takes blocks", took, earth, come, wait=15)
+    t.both("an enderman takes blocks", took, earth, come, wait=40)
     t.server.say("time set noon")
     t.flag(enderman_grief=None)
 

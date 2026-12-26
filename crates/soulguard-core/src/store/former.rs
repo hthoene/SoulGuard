@@ -67,7 +67,7 @@ pub fn take_over(worlds: &Path, name: &str, former: &str) -> io::Result<TakenOve
 
 /// What is in a folder, in the order of the names; nothing without the folder. No version has
 /// written names that are not Unicode.
-fn names(folder: &Path) -> io::Result<Vec<String>> {
+pub(super) fn names(folder: &Path) -> io::Result<Vec<String>> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
