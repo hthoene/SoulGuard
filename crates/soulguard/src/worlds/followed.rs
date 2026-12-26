@@ -12,7 +12,7 @@ use std::time::SystemTime;
 use soulguard_core::store::{OTHERS, bring, copy, part};
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
-use soulkit_api::{Event, record};
+use soulkit_api::{Api, Event, Function, record};
 use soulkit_server::sdk::{Concurrent, Load, Result, Uuid, scheduler};
 use soulkit_server::worlds;
 
@@ -42,14 +42,33 @@ record! {
         from: Option<Named>,
         /// The one that had to go for it.
         left: Option<Named>,
+        /// The number under which SoulWorlds waits. An older one does not.
+        news: Option<u64>,
     }
 }
+
+record! {
+    /// Something SoulWorlds has told.
+    pub struct News {
+        /// Its number.
+        news: u64,
+    }
+}
+
+static SOULWORLDS: Api = Api::new("soulworlds", (1, 0));
+/// SoulWorlds keeps its work written down between the two, so after a crash it tells it again.
+const WAIT: Function<News, ()> = Function::open("news.wait", "");
+const DONE: Function<News, ()> = Function::open("news.done", "");
 
 /// Hears it from SoulWorlds. In `load`.
 pub fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
     let event: Event<Followed> = Event::new("soulworlds:world-fields", "");
-    event.listen(load, |plugin, _, change| {
+    event.listen(load, |plugin, ctx, change| {
         if ["cloned", "deleted", "restored", "exchanged"].contains(&change.change.as_str()) {
+            if let Some(news) = change.news {
+                // Without it only a crash at this moment would do harm.
+                let _ = SOULWORLDS.call(ctx, &WAIT, News { news });
+            }
             plugin.worlds.follow(Followed::clone(change))?;
         }
         Ok(())
@@ -71,6 +90,9 @@ impl Worlds {
             let next = lock(&shared.followed).pop_front();
             if let Some(change) = next {
                 shared.follow(&change);
+                if let Some(news) = change.news {
+                    let _ = SOULWORLDS.call_from_thread(&DONE, News { news });
+                }
             }
         })?;
         Ok(())
