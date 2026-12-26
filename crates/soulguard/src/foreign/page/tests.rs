@@ -165,6 +165,7 @@ fn refusal(answer: Result<Outcome<Vec<Changed>>, Fault>) -> Refused {
 
 #[test]
 fn the_page_keeps_to_the_interface() {
+    let _alone = crate::foreign::tests::ADDS_FLAGS.lock();
     let town = town(3, &[]);
     let pages = pages(Arc::clone(&town));
     let tried = Trial::new(&pages)
