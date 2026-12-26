@@ -486,17 +486,19 @@ def speaks_to_each(server, worlds, anna, ben, check):
     server.ask("rg removemember -w world yard Anna", "yard")
     for player in (anna, ben):
         player.go(213.5, -60, 203.5)
-    for language, words in (("en_us", (english, german, english)), ("de", (english, german, german))):
+    for language, words in (("en_us", (english,) * 3), ("de", (english, english, german))):
         config.write_text(settings.replace(default("en_us"), default(language)))
         server.ask("soulguard reload", "Settings and texts are up to date")
-        for player, locale, wanted in zip((anna, ben, ben), ("en_us", "de_at", "fr_fr"), words):
+        texts = {"de_at": german, **dict(zip(("en_us", "en_gb", "fr_fr"), words))}
+        for player, (locale, wanted) in zip((ben, anna, anna, ben), texts.items()):
             player.do(f"speak {locale}")
             told = player.told("break 1 -1 0")
             check(told == [f"No, {player.name}: {wanted}!"], f"{locale}, otherwise {language}: {told}")
-    ben.do("speak de_de")
-    ben.go(203.5, -60, 203.5)
-    told = ben.told("break 1 -1 0")
-    check(told == ["SoulGuard » Du darfst hier keine Blöcke abbauen."], f"our own sentence: {told}")
+    for locale, wanted in (("de_de", "Du darfst hier keine Blöcke abbauen."), ("en_gb", "You are not allowed to break blocks here.")):
+        ben.do(f"speak {locale}")
+        ben.go(203.5, -60, 203.5)
+        told = ben.told("break 1 -1 0")
+        check(told == [f"SoulGuard » {wanted}"], f"our own sentence, {locale}: {told}")
     ben.do("speak en_us")
     config.write_text(settings)
     server.ask("soulguard reload", "Settings and texts are up to date")
