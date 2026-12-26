@@ -201,19 +201,26 @@ settings! {
         /// stand at may open containers.
         hoppers_taking_items: bool = false => Switch; mark(normal),
         /// Whether a copper golem carries items like a hopper that stands where the golem was built.
-        /// Does nothing yet: Soulshale does not tell when a golem carries something.
         copper_golems: bool = false => Switch; mark(normal),
         /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
         /// yet: Soulshale does not tell when it does.
         jukeboxes: bool = false => Switch; mark(normal),
-        /// Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region
-        /// takes only what comes from a place that belongs to it.
+        /// Whether a dragon egg somebody has touched jumps only to where the place it lay at may place
+        /// blocks.
+        dragon_eggs: bool = false => Switch; mark(normal),
+        /// Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a
+        /// border: a region takes only what comes from a place that belongs to it.
         spreading: bool = false => Switch; mark(normal),
         /// Whether lighting a creeper is asked like lighting a fire: the flag lighter.
         lighting_creepers: bool = false => Switch; mark(normal),
         /// Whether walking into a boat or minecart moves it only if one may ride it: the flags
         /// interact and ride.
         pushing_vehicles: bool = false => Switch; mark(normal),
+        /// Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from
+        /// hurting and pushing anybody, and the flags of other explosions from pushing players in
+        /// creative mode. Otherwise they are about blocks alone. Also whether the wind of breezes and
+        /// the gust of a mace open doors and pull levers only for those who may use them.
+        explosions: bool = false => Switch; mark(normal),
         /// Whether /rg addowner refuses players who own as many regions as they could claim with
         /// regions.max-region-count-per-player. Otherwise others can give them any number.
         limit_added_owners: bool = false => Switch; mark(normal),
@@ -366,13 +373,7 @@ pub fn load(folder: &Path) -> (Current<Settings>, Vec<Problem>) {
 /// The settings that are switched on and do nothing yet, because the server does not tell what
 /// they would need.
 pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
-    let strict = &settings.strict;
-    let conduits = settings.gameplay.disable_conduit_effects;
-    let waiting = [
-        (conduits, "gameplay.disable-conduit-effects"),
-        (strict.copper_golems, "strict.copper-golems"),
-        (strict.jukeboxes, "strict.jukeboxes"),
-    ];
+    let waiting = [(settings.strict.jukeboxes, "strict.jukeboxes")];
     waiting
         .into_iter()
         .filter(|(is_on, _)| *is_on)

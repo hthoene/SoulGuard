@@ -20,6 +20,8 @@ What the original leaves open and how to close it is on a page of its own: [stri
 | `worlds/<world>/other-worlds/` | [regions of other worlds that had this name](#a-new-world-under-an-old-name), with their backups |
 | `lang/<language>.json` | texts you have changed, and languages you have added |
 
+**In a `deny-message` of your own `%what%` is what was refused,** such as "break blocks", in the language of the player who reads it. The rest stays as you have written it, so a sentence works best that suits every language: `&cNot here: %what%!`. You can change these words in `lang/<language>.json`: their keys begin with `soulguard.refused.what.` and end in `.alone`.
+
 `/soulguard reload` reads settings and texts again. After you have edited regions by hand, type `/rg load`.
 
 **A damaged file of regions is never written over.** Everything regions could forbid is refused in its world until the file is repaired and loaded.
@@ -72,7 +74,8 @@ A plugin that lets AI agents onto the server, such as [SoulMCP](https://github.c
 **Take the native build** unless you want the plugin in a sandbox. Both decide the same, but the WASM build
 
 - is slower,
-- needs WebAssembly layer 0.1.4, which Soulshale 0.1.0-beta.39 brings along; layer 0.1.3 does not load it,
+- needs WebAssembly layer 0.1.5 or newer, which Soulshale 0.1.0-beta.40 brings along; layer 0.1.4 does not load it,
+- leaves `/locate` to the game; SoulGuard's is `/soulguard locate` there,
 - is gone for at least 10 seconds after a crash. Breaking, placing, clicking and fighting stay refused until it runs again; everything else is not protected meanwhile.
 
 Some of it works only with a grant, given with `/wasm grant soulguard <grant>`. The console names each one that is needed:

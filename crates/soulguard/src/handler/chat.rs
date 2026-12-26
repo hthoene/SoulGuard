@@ -11,7 +11,7 @@ use soulkit_server::sdk::{Ctx, Location, Player, Result, Uuid};
 use soulkit_server::worlds;
 
 use super::{Handlers, Topic};
-use crate::messages::Told;
+use crate::messages::{Told, What};
 use crate::plugin::SoulGuard;
 use crate::worlds::key;
 
@@ -113,7 +113,6 @@ impl SoulGuard {
         if !is_told(&world.settings) {
             return true;
         }
-        let what = Message::new(what);
         let told = Told {
             texts: self.kit.texts(),
             known: &self.known,
@@ -121,9 +120,14 @@ impl SoulGuard {
             player,
             world: &world.name,
         };
-        let ours = Message::new("refused.here").arg(what.clone());
+        let ours = Message::new("refused.here").arg(Message::new(what));
         let block = worlds::block(at.pos);
-        told.refuse(&At { world, block }, DENY_MESSAGE, ours, Some(&what));
+        told.refuse(
+            &At { world, block },
+            DENY_MESSAGE,
+            ours,
+            Some(What::Deed(what)),
+        );
         true
     }
 }

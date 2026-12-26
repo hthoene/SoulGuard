@@ -32,6 +32,15 @@ def things(t):
     dispense(t, "a dispenser with a boat on water", "oak_boat", [boat], ["fill ~ ~-1 ~-1 ~3 ~-1 ~1 water"])
     cart = "if entity @e[type=minecart,distance=..4]"
     dispense(t, "a dispenser with a minecart", "minecart", [cart], ["setblock ~ ~ ~ rail"])
+    # An item can say itself what a dispenser does with it.
+    def says(item, *steps):
+        steps = ",".join(f"{{type:'minecraft:{step}'}}" for step in steps)
+        return f"{item}',components:{{'minecraft:dispense_behavior':[{steps}]}},x:'"
+
+    dispense(t, "a dispenser with a stone that is placed", says("stone", "place_block"), ["if block ~ ~ ~ stone"])
+    dispense(t, "a dispenser with a stick that is TNT", says("stick", "spawn_tnt"), ["if entity @e[type=tnt,distance=..4]"])
+    wood = ["setblock ~ ~-1 ~ netherrack"]
+    dispense(t, "a dispenser with a stick that lights", says("stick", "ignite"), ["if block ~ ~ ~ fire"], wood)
     dressed = "if data entity @e[type=armor_stand,distance=..4,limit=1] equipment.head"
     stand = ["summon armor_stand ~0.5 ~ ~0.5"]
     dispense(t, "a dispenser with a helmet at an armour stand", "iron_helmet", [dressed], stand, items=True)

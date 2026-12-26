@@ -16,13 +16,14 @@ use soulkit_protect::effect::Wants;
 use soulkit_protect_server::movement::{Cause, Place, Step, Walks, Way};
 use soulkit_protect_server::{Follows, Kept, Told};
 use soulkit_server::Texts;
-use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle, packets};
+use soulkit_server::sdk::{Ctx, Player, Result, Uuid, WorldHandle};
 
 use crate::bypass::Bypass;
 use crate::contract::events::Events;
 use crate::deeds;
 use crate::entering::Entering;
 use crate::handler::gliding;
+use crate::hiding::Hiding;
 use crate::messages::{self, Told as Texted};
 use crate::passing::Passing;
 use crate::plugin::SoulGuard;
@@ -42,6 +43,7 @@ pub struct Movement {
     pub events: Events,
     pub passing: Passing,
     pub entering: Entering,
+    pub hiding: Hiding,
 }
 
 /// A place as the core names it; `None` in a world nobody knows.
@@ -89,8 +91,7 @@ impl Movement {
                 let (fade_in, stay, fade_out) = TITLE;
                 return to.title(&title, &subtitle, fade_in, stay, fade_out);
             }
-            packets::subtitle(&subtitle)?.send(uuid)?;
-            packets::title(&title)?.send(uuid)
+            to.title_keeping_times(&title, &subtitle)
         };
         let all = || -> Result<()> {
             said.farewell.map_or(Ok(()), |line| to.send(text(line)))?;
@@ -300,6 +301,7 @@ impl Follows for Movement {
             self.take_god(player, &at);
         }
         self.keep_gliding(ctx, player, at.as_ref());
+        self.keep_hidden(ctx, player, at.as_ref());
         self.go_on(ctx, player, at.as_ref());
     }
 

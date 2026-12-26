@@ -5,6 +5,7 @@
 mod around;
 mod bypass;
 mod changers;
+mod compass;
 mod contract;
 #[cfg(test)]
 mod crash;
@@ -13,6 +14,7 @@ mod entering;
 mod foreign;
 mod grants;
 mod handler;
+mod hiding;
 mod identity;
 mod journal;
 mod kept;

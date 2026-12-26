@@ -7,7 +7,7 @@
 mod followed;
 mod in_force;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -20,7 +20,7 @@ use soulguard_core::flag::{Flag, FlagSet};
 use soulguard_core::set::RegionSet;
 use soulguard_core::settings::{self, Blocks, Settings};
 use soulguard_core::store::{
-    IDENTITY, OTHERS, REGIONS, RegionFile, Saved, Settled, TakenOver, folder_name,
+    IDENTITY, Loaded, OTHERS, REGIONS, RegionFile, Saved, Settled, TakenOver, folder_name,
     former_folder_name, has_aside, read_again, settle, take_back, take_over,
 };
 use soulguard_core::types;
@@ -43,6 +43,7 @@ use crate::handler::weather;
 use crate::identity::Known;
 use crate::movement::Movement;
 use crate::needs::Handlers;
+use crate::source::Server;
 
 use followed::Followed;
 pub use followed::listen as listen_to_soulworlds;
@@ -219,6 +220,13 @@ fn off(name: &str) -> Message {
     Message::new("region.off").arg(name)
 }
 
+/// Names entries of lists that stand for nothing on this server, if there are any.
+fn unknown_types(file: &str, unknown: BTreeSet<Arc<str>>) -> Option<Problem> {
+    let unknown: Vec<_> = unknown.into_iter().collect();
+    let what = || Message::new("store.unknown-types").arg(unknown.join(", "));
+    (!unknown.is_empty()).then(|| Problem::of(file, what()))
+}
+
 /// What is behind a lock is whole at any time.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -317,6 +325,18 @@ impl Worlds {
             }
         }
         lines
+    }
+
+    /// Gives lists of flags and blacklists what their tags stand for since data packs were
+    /// reloaded, in the background.
+    pub fn read_tags(&self) -> Result<()> {
+        let shared = Arc::clone(&self.shared);
+        scheduler::run_async(move || {
+            for name in shared.named(&Which::All) {
+                shared.read_tags(&name);
+            }
+        })?;
+        Ok(())
     }
 
     /// Reads the values of flags that are known only now, in the background. Regions that are read
@@ -933,11 +953,8 @@ impl Shared {
         }));
         let regions = loaded.regions;
         // Before anybody asks, and not on a thread that ticks.
-        let unknown: Vec<_> = types::prepare(&regions, &self.known).into_iter().collect();
-        if !unknown.is_empty() {
-            let what = Message::new("store.unknown-types").arg(unknown.join(", "));
-            loaded.problems.push(Problem::of(file.name(), what));
-        }
+        let unknown = types::prepare(&regions, &self.known);
+        loaded.problems.extend(unknown_types(file.name(), unknown));
         let taken = self.edit(name, |world| {
             if is_unsaved(world) {
                 return Err(Kept::Unsaved);
@@ -967,6 +984,37 @@ impl Shared {
     /// Reads the values of these flags in the regions of a world, which were texts until now, and
     /// names those that make no sense.
     fn learn(&self, name: &Arc<str>, new: &FlagSet) {
+        self.renew(name, |file, regions| read_again(file, regions, new));
+    }
+
+    /// Gives the lists of a world what their tags stand for now, and names those that are gone.
+    fn read_tags(&self, name: &Arc<str>) {
+        self.renew(name, |file, regions| {
+            let (regions, gone) = types::renewed(regions, &self.known)?;
+            let problems = unknown_types(file, gone).into_iter().collect();
+            Some(Loaded { regions, problems })
+        });
+        // Nobody reads the file of the blacklist meanwhile.
+        let _reading = lock(&self.reading);
+        let old = |world: &World| world.blacklist.clone();
+        let Some(old) = self.state.read().find(name).and_then(old) else {
+            return;
+        };
+        let shown = self.folder_of(name).1;
+        let Some((new, problems)) = old.renewed(&Server, &shown) else {
+            return;
+        };
+        // Without the world there is nothing to set.
+        let _ = self.edit(name, |world| {
+            world.blacklist = Some(Arc::new(new));
+            Ok(())
+        });
+        self.log(&problems);
+    }
+
+    /// Lets the regions of a world count as `read` makes them anew from its file's name and the
+    /// present ones. The file says the same as before.
+    fn renew(&self, name: &Arc<str>, read: impl Fn(&str, &RegionSet) -> Option<Loaded>) {
         let files = self.files(name);
         // Nobody reads or writes the file meanwhile.
         let mut disk = lock(&files.disk);
@@ -975,7 +1023,7 @@ impl Shared {
             let Some(old) = self.state.read().find(name).and_then(regions) else {
                 return;
             };
-            let Some(read) = read_again(disk.file.name(), &old, new) else {
+            let Some(read) = read(disk.file.name(), &old) else {
                 return;
             };
             let next = read.regions;

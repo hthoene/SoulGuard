@@ -26,7 +26,7 @@ flags! {
     SLEEP = About::build("sleep");
     /// Respawn anchors, also where they explode.
     RESPAWN_ANCHORS = About::build("respawn-anchors");
-    /// Lighting TNT, its explosion and damage.
+    /// Lighting TNT and what its explosion breaks.
     TNT = About::build("tnt");
     /// Placing boats and minecarts.
     VEHICLE_PLACE = About::build("vehicle-place");
@@ -46,6 +46,6 @@ flags! {
     USE_ANVIL = About::build("use-anvil");
     /// Tilting big dripleaves.
     USE_DRIPLEAF = About::build("use-dripleaf");
-    /// The burst of a thrown wind charge.
+    /// What the burst of a thrown wind charge moves.
     WIND_CHARGE_BURST = About::build("wind-charge-burst");
 }

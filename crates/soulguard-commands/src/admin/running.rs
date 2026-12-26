@@ -12,7 +12,7 @@ pub const COMMAND: Command = Command::new(&["running", "queue"], "soulguard.runn
     }
     let mut lines = vec![look::heading(Message::new("admin.running.title"))];
     lines.extend(works.into_iter().map(|(what, time)| {
-        let seconds = format!("{:.1}", time.as_secs_f64());
+        let seconds = Message::decimal(time.as_secs_f64(), 1);
         Message::new("admin.running.work").arg(look::hint(what)).arg(seconds)
     }));
     Ok(lines.into())

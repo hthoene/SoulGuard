@@ -123,6 +123,14 @@ pub enum Effect {
     Clear(Vec<Message>),
     /// Puts equal items of this player together, as [`join`] does.
     Stack(u128),
+    /// Points a player's compass to where another one is now, or to the spawn of the world they
+    /// are in. It stays there until they die or change the world.
+    Point {
+        /// Whose compass.
+        who: u128,
+        /// To whom, or to the spawn.
+        to: Option<u128>,
+    },
     /// Explains what would happen, with [`explain`].
     Why(Question),
 }
@@ -163,10 +171,15 @@ pub const COMMANDS: command::Commands<SoulGuard> = &[
 
 #[cfg(test)]
 mod tests {
-    use soulkit::testing::{check_commands, check_random_lines};
+    use soulkit::testing::{check_commands, check_languages, check_random_lines};
 
     use super::*;
     use crate::testing::{anna, english};
+
+    #[test]
+    fn languages_fit() {
+        check_languages(concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang"));
+    }
 
     #[test]
     fn descriptions_and_texts_are_complete() {

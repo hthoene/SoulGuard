@@ -39,9 +39,12 @@ These are our own. All are off; each can be switched on for one world, and costs
 | `pushing-vehicles` | only those push boats and minecarts who may ride them |
 | `trading` | trading with villagers asks the flag `interact` |
 | `lighting-creepers` | lighting a creeper asks the flag `lighter` |
+| `explosions` | the flags `tnt` and `wind-charge-burst` also keep explosions from hurting and pushing, and the flags of other explosions keep players in creative mode from being pushed; the wind of breezes and the gust of a mace open doors and pull levers only for those who may use them |
 | `limit-added-owners` | nobody is made owner of more regions than they could claim |
-| `spreading` | grass, mycelium, vines, mushrooms and sculk do not grow over a border |
-| `copper-golems`, `jukeboxes` | **nothing yet:** they wait for Soulshale |
+| `spreading` | grass, mycelium, vines, mushrooms, sculk, melons and pumpkins do not grow over a border |
+| `copper-golems` | a copper golem from outside neither empties nor fills copper chests inside |
+| `dragon-eggs` | a dragon egg somebody touches does not jump over a border |
+| `jukeboxes` | **nothing yet:** it waits for Soulshale |
 
 ## Soulshale's own switches
 
@@ -61,18 +64,12 @@ invulnerable-end-crystals = false
 
 ## Known gaps
 
-These are open today. Most wait for Soulshale to tell plugins about something; SoulGuard does not guess in the meantime.
+These are open today.
 
 | Gap | What helps until then |
 |---|---|
-| **Riders of horses, camels, pigs, striders and happy ghasts are not followed.** They ride into a region with `entry` deny and out of one with `exit` deny; greetings, healing, game mode and the like begin when they get off | the flag `ride` deny on `__global__`, in a world where nobody needs to ride |
 | **The WASM build is gone for at least 10 seconds after a crash,** after the fourth one until `/wasm reload soulguard`. Breaking, placing, clicking and fighting stay refused for everybody meanwhile; steps, teleports, commands and chat are not checked | the native build |
-| Eating chorus fruit is not reported before the teleport: the flag `chorus-fruit-teleport` does nothing. `entry` takes the player back a moment later | `entry` |
-| Copper golems outside empty copper chests inside | no copper chests near the border |
-| A jukebox outside below a chest inside changes its disc | no chest with discs right at the border |
-| The push of explosions, wind charges and maces moves players and animals inside, without harming them | none |
-| `gameplay.disable-conduit-effects` does nothing | none |
-| A melon or pumpkin grows over the border from a stem beside it, also with `strict.spreading` | the flag `crop-growth` deny |
+| A jukebox outside below a chest inside changes its disc; Soulshale does not tell plugins about it | no chest with discs right at the border |
 
 **Plugins that change blocks directly,** such as many tree cutters, drills and vein miners, are not seen by any protection plugin, unless they ask first. What their authors can do: [for other plugins](for-developers.md#what-regions-protect-by-themselves).
 

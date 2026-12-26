@@ -6,7 +6,7 @@ regions and the handlers rest, then there are 50,000 regions, up to four at each
 machines, whose borders lie across them. The difference is everything: SoulGuard, the calls it
 makes, and what the server does to tell it. CLOCK=1 measures the time of the processor instead,
 without valgrind and in many short turns. The WASM build is always measured that way: under valgrind
-the WebAssembly layer 0.1.4 crashes in the first call that takes long.
+WebAssembly layers up to 0.1.4 crash in the first call that takes long.
 """
 
 import os
@@ -18,6 +18,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
+import trial_neighbour
 from project import TARGET
 
 # The machines stand in this square, on the ground at y -61.
@@ -46,6 +47,9 @@ def regions():
 
 class Machines:
     """Each of them builds itself and works for a while. All stand still outside of a sprint."""
+
+    # What players do is never twice the same, so there only the handlers tell something.
+    HAS_PLAYERS = False
 
     def __init__(self, server):
         self.server = server
@@ -140,33 +144,56 @@ class Explosions(Machines):
             self.run(f"fill {box} air", "kill @e[type=item]")
 
 
+class Pushed(Machines):
+    """Explosions that break nothing, each with 100 cows around it, none of which is harmed."""
+
+    def build(self):
+        self.run("gamerule mob_drops false")
+
+    def work(self):
+        cow = "{Invulnerable:1b,NoAI:1b,NoGravity:1b,Silent:1b}"
+        self.run(*(f"summon cow {x} {Y} {z} {cow}" for x in range(5, 25, 2) for z in range(37, 57, 2)))
+        for _ in range(10):
+            self.run(f"summon creeper 15 {Y + 3} 47 {{NoGravity:1b,NoAI:1b,ignited:1b,Fuse:1s,ExplosionRadius:8b}}")
+            self.sprint(4)
+        self.run("kill @e[type=cow]")
+
+
 class Walkers(Machines):
     """Players who walk to and fro far from the machines, where regions are as common as in the world. They need
     the clock."""
 
     COUNT = 20
+    HAS_PLAYERS = True
+    WALK = "walk"
 
     def work(self):
-        port = str(self.server.port)
-        self.players = subprocess.Popen(
-            [TARGET / "tester/debug/player", port, "P", "localhost", str(self.COUNT)],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-        )
-        self.wait("ready")
+        self.join()
         for one in range(self.COUNT):
             self.run(f"tp P{one} {3000 + one % 8 * 4}.5 {Y} {3000 + one // 8 * 4}.5")
         self.server.ask("tick unfreeze", "running normally|unfrozen|[Tt]ick", 60)
         time.sleep(3)
+        self.get_on()
 
         def act():
             for step in ("0.22", "-0.22"):
-                self.players.stdin.write(f"walk {step} 0 60\n")
+                self.players.stdin.write(f"{self.WALK} {step} 0 60\n")
                 self.players.stdin.flush()
                 self.wait("walked", self.COUNT)
 
         self.counted(act)
         self.players.kill()
         self.server.ask("tick freeze", "frozen|[Tt]ick", 60)
+
+    def join(self):
+        self.players = subprocess.Popen(
+            [TARGET / "tester/debug/player", str(self.server.port), "P", "localhost", str(self.COUNT)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+        )
+        self.wait("ready")
+
+    def get_on(self):
+        pass
 
     def wait(self, word, count=1):
         while count:
@@ -176,7 +203,57 @@ class Walkers(Machines):
             count -= word in line
 
 
-KINDS = {"hoppers": Hoppers, "pistons": Pistons, "fluids": Fluids, "spreading": Spreading, "explosions": Explosions, "walkers": Walkers}
+class Riders(Walkers):
+    """The same on horses."""
+
+    WALK = f"ride {Y}"
+
+    def get_on(self):
+        horse = "{Tags:[ridden],Tame:1b,equipment:{saddle:{id:'minecraft:saddle',count:1}}}"
+        for one in range(self.COUNT):
+            self.run(f"execute at P{one} run summon horse ~ ~ ~ {horse}",
+                     f"execute at P{one} run ride P{one} mount @e[tag=ridden,sort=nearest,limit=1]")
+        time.sleep(1)
+
+
+class Questions(Walkers):
+    """A player for whom another plugin asks whether something may be, at each block of the machines in turn."""
+
+    COUNT, TIMES = 1, 20_000
+    HAS_PLAYERS = False
+    WHAT = "interact"
+
+    def work(self):
+        start = len(self.server.lines)
+        self.join()
+        self.server.wait_for(r"P0\[.* logged in", 60, start)
+        self.ask(100)
+        self.counted(lambda: self.ask(self.TIMES))
+        start = len(self.server.lines)
+        self.players.kill()
+        self.server.wait_for("P0 lost connection", 60, start)
+
+    def ask(self, times):
+        self.server.ask(f"neighbour ask-often P0 {self.WHAT} {times}", "neighbour: .*yes", 300)
+
+
+class Chests(Questions):
+    WHAT = "interact@chest"
+
+
+class Beds(Questions):
+    WHAT = "interact@red_bed"
+
+
+class Cows(Questions):
+    WHAT = "damage:cow"
+
+
+KINDS = {
+    "hoppers": Hoppers, "pistons": Pistons, "fluids": Fluids, "spreading": Spreading, "explosions": Explosions,
+    "pushed": Pushed, "walkers": Walkers, "riders": Riders,
+    "questions": Questions, "chests": Chests, "beds": Beds, "cows": Cows,
+}
 
 
 class Count:
@@ -219,6 +296,8 @@ class Trial:
         (world / "config.toml").write_text(SETTINGS)
         self.file, self.text = world / "regions.yml", regions()
         self.file.write_text("regions: {}\n")
+        if any(issubclass(KINDS[kind], Questions) for kind in kinds):
+            trial_neighbour.install(server.folder / "plugins")
         with open(server.folder / "server.properties", "a") as properties:
             properties.write("max-players=1000\nview-distance=3\nsimulation-distance=3\nmax-tick-time=-1\n")
         self.server = server = new_server(wasm, again=True, trial=trial, under=under)
@@ -233,7 +312,7 @@ class Trial:
         for kind, machines in self.machines.items():
             machines.build()
             # What the first time has left to do shall not count.
-            if kind != "walkers":
+            if not machines.HAS_PLAYERS:
                 machines.work()
 
     def load(self, has_regions):
@@ -256,8 +335,7 @@ def count(wasm, kinds, new_server):
     for has_regions in (False, True, False):
         trial.load(has_regions)
         for kind, machines in trial.machines.items():
-            # What players do is never twice the same, so there only the handlers tell something.
-            if kind == "walkers" and not has_regions:
+            if machines.HAS_PLAYERS and not has_regions:
                 continue
             total = Count()
             counts[kind].append(total)
@@ -277,13 +355,15 @@ def count(wasm, kinds, new_server):
 
 def show(build, counts):
     for kind, found in counts.items():
-        if kind == "walkers":
+        if KINDS[kind].HAS_PLAYERS:
             awake = found[0]
-            print(f"{build} walkers")
+            print(f"{build} {kind}")
         else:
             before, awake, after = found
             more = awake.total - (before.total + after.total) // 2
             print(f"{build} {kind}: {before.total:,} and {after.total:,} at rest, {more:+,} with regions")
+            if issubclass(KINDS[kind], Questions):
+                print(f"    {more // KINDS[kind].TIMES:,} for each question")
         for event, (calls, instructions) in awake.handlers.items():
             print(f"    {event}: {calls:,} events, {instructions // max(calls, 1):,} each in the handler")
 
@@ -291,7 +371,7 @@ def show(build, counts):
 def clock(wasm, kinds, new_server, pairs=6):
     """Milliseconds of the processor for a sprint of each kind, in pairs of rest and regions."""
     build = "wasm" if wasm else "native"
-    kinds = [kind for kind in kinds if kind != "walkers"]
+    kinds = [kind for kind in kinds if not KINDS[kind].HAS_PLAYERS]
     trial, spent = Trial(wasm, kinds, new_server, trial="-clock"), {kind: ([], []) for kind in kinds}
     # The processor clock of the whole process, as Linux numbers it: threads that have ended count as well.
     process = ~trial.server.process.pid << 3 | 2

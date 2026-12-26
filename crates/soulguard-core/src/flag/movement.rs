@@ -1,6 +1,6 @@
 //! Flags of coming and going.
 
-use super::list::{About, Default, Note, flags};
+use super::list::{About, Default, flags};
 use super::{Group, Kind};
 
 flags! {
@@ -32,7 +32,7 @@ flags! {
     /// Ender pearls, asked at both ends.
     ENDERPEARL = About::allow("enderpearl");
     /// Chorus fruit, asked at both ends.
-    CHORUS_FRUIT_TELEPORT = About::allow("chorus-fruit-teleport").note(Note::Waits);
+    CHORUS_FRUIT_TELEPORT = About::allow("chorus-fruit-teleport");
     /// Where `/rg teleport` leads.
     TELEPORT = About::new("teleport", Kind::Place, Default::Nothing);
     /// Where players reappear after dying here.

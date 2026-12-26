@@ -358,7 +358,6 @@ fn regions_come_with_everything_and_their_losses_are_named() {
         [
             "build import.region.flag-value odd",
             "build-group import.region.flag-value odd",
-            "chorus-fruit-teleport import.region.waits inn",
             "command-on-exit import.region.cut-command odd",
             "owners import.region.names Town",
             "parent import.region.no-parent mill",

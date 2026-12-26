@@ -132,6 +132,29 @@ def golems(t):
     t.both("hitting a golem", [f"unless entity {golem}"], act=lambda s: meet(s, smash), items=True)
 
 
+def carrying(t, inside):
+    """A golem that was built outside empties a copper chest inside."""
+    before = ["setblock ~2 ~ ~ copper_chest{Items:[{Slot:0b,id:'minecraft:diamond',count:1}]}", "setblock ~-4 ~ ~ chest"]
+
+    def golem(stage):
+        stage.summon("copper_golem", -2, 0, 2)
+        # It takes its time between two chests.
+        t.sprint(stage, 2400, out)
+
+    out = "if data block ~-4 ~ ~ Items[0]"
+    t.both("a copper golem carries a diamond out", [out], before, golem, inside=inside)
+
+
+@case(36)
+def carrying_open(t):
+    carrying(t, True)
+
+
+@case(36, "strict")
+def carrying_strict(t):
+    carrying(t, False)
+
+
 @case(4, "strict")
 def flowing_strict(t):
     flowing(t, False)

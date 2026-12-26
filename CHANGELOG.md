@@ -2,8 +2,30 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## Unreleased
+## 0.4.0
 
+- **Needs Soulshale 0.1.0-beta.40 or newer.** On beta.39 this version does not start. The WASM build needs WebAssembly layer 0.1.5 or newer, too.
+- **German:** players whose game is set to German read SoulGuard in German. The new setting `messages.default-language` says what players read whose own language has no texts. [How to add a language](https://github.com/hthoene/SoulKit/blob/main/docs/translating.md)
+- **`%what%` in your own `deny-message`** is in the language of the player who reads it. Your text stays as it is. If you have changed one of the words for it, `soulguard.refused.what.…`, change the one that ends in `.alone` as well. [More](docs/for-operators.md#settings-and-files)
+- **`entry` and `exit` hold for riders** of horses, camels, pigs, striders, nautiluses and happy ghasts as well, and for everybody in a boat, not only for whoever steers it. Greetings, healing, game mode and the like begin while riding. Who may not go on gets off, but not over more than three blocks of air: there the mount just stops.
+- The push of explosions, wind charges and maces no longer moves players and animals whoever caused it may not hurt.
+- **Spears** no longer push anybody or throw them off their mount where the player may not hurt them, and `disable-completely` refuses the jab of a spear as well, with the leap of its enchantment.
+- **New extra flag `hide-players`:** nobody else sees whoever is inside, not even in the list of players. It is switched off by default: take it out of `extra-flags.switched-off` first. Whoever another plugin hides, such as an admin who has vanished, stays hidden on leaving the region.
+- **Flags about explosions do what they do in WorldGuard:** where one is deny at the centre of an explosion, no block breaks, but it still hurts and pushes those who stand where nothing forbids it. `tnt` and `wind-charge-burst` are about blocks alone, and players in creative mode are pushed whatever these flags say, except `breeze-charge-explosion`. The new setting `strict.explosions` brings back what SoulGuard did before.
+- **Other plugins get exact answers** if they name the block or the kind of being when they ask whether a player may use or hurt something: `chest-access` holds for chests apart from `use` for doors, `ride` for mounts, and monsters are no animals. [For developers](docs/for-developers.md#asking-whether-something-may-be) shows how.
+- The WASM build has the flags of other plugins right after `/wasm reload soulguard`; `/soulguard reload` is not needed any more.
+- **Wind at doors, levers and buttons does what it does in WorldGuard:** `wind-charge-burst` allow lets the wind of strangers move them, deny keeps them shut also where the charge bursts beside the region. Breezes move them unless `breeze-charge-explosion`, `use` or `interact` is deny, and the gust of a mace unless `other-explosion` or `block-break` is. With `strict.explosions` breezes and maces need the right to use them, as before. `use` and `interact` say nothing about candles that wind blows out.
+- TNT belongs to who lit it, also through other TNT, by arrow or inside a sulfur cube, and a creeper to who lit it, for the blocks it breaks and the animals it hurts. Lightning called with a trident turns nobody into something else in a region of others.
+- The flag `chorus-fruit-teleport` and the setting `gameplay.disable-conduit-effects` work. A chorus fruit no longer leads into a region with `entry deny`, however far it takes the player.
+- `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.
+- `strict.copper-golems` keeps copper golems from outside away from chests inside, `strict.spreading` also holds for melons and pumpkins, and the new `strict.dragon-eggs` keeps dragon eggs from jumping over a border.
+- Items whose data say what a dispenser does with them (`dispense_behavior`) are asked about like any other.
+- **`/locate [player]`** points your compass to where a player is at that moment, and without a name back to the spawn, until you die or change the world. Permission: `soulguard.locate`. The game's own command stays reachable as `/minecraft:locate`. In the WASM build the game keeps `/locate`; type `/soulguard locate` there.
+- `@name` in `/god`, `/ungod`, `/heal` and `/slay` no longer minds upper and lower case, as in WorldGuard.
+- Members put out their own fire in a cauldron of their region.
+- **Tags of data packs follow `/reload`,** in lists of flags and in blacklists, without `/soulguard reload` or a restart. The console names a tag that is gone once.
+- Fire charges from a dispenser outside no longer hit what is inside.
+- The WASM build fills in placeholders without a player as well, such as `%soulguard_players_in_region_<region>%`.
 - **SoulGuard in a browser,** with [SoulPanel](https://github.com/hthoene/SoulPanel), as a draft: a page with all regions, one with the settings, and one with what differs in single worlds. Regions can be made there, changed and removed, with the permissions of the commands. Changed settings count at once, as after `/soulguard reload`. If somebody else was faster, both values are shown, and a file that was edited by hand is not written over. Without SoulPanel nothing changes. [What each page does](docs/for-operators.md#in-a-browser).
 - The page with all regions is there right after the server has started. Before, SoulPanel refused it as long as no world was open.
 - **A new world under an old name can begin without regions.** With `regions.new-world-starts-empty = true`, for all worlds or for one, another world that is loaded under a known name no longer has the regions of the old one, such as after deleting a world and making it anew. They are put aside in `worlds/<world>/other-worlds/` and are back once the old world is. Nothing is deleted. By default regions stay with the name of the world, as before; the console says once that it is another world.

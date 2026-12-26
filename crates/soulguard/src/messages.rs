@@ -1,5 +1,6 @@
 //! What a player reads when something was refused, and how texts of admins are filled in.
 
+use serde_json::Value as Json;
 use soulguard_core::decide::{Acting, Protection, Why};
 use soulguard_core::flag::{Flag, Value};
 use soulguard_core::rule::movement::At;
@@ -17,6 +18,15 @@ use crate::identity::Known;
 use crate::plugin::SoulGuard;
 use crate::worlds::{Worlds, key};
 
+/// What was refused, for `%what%` in an admin's text.
+#[derive(Clone, Copy, Debug)]
+pub enum What<'a> {
+    /// What the player tried: the key of the words our own sentences have for it.
+    Deed(&'static str),
+    /// The name of a block, being or item.
+    Thing(&'a str),
+}
+
 /// Whom a text is for, and what it can name.
 #[derive(Clone, Copy)]
 pub struct Told<'a> {
@@ -30,17 +40,33 @@ pub struct Told<'a> {
 
 impl Told<'_> {
     /// An admin's text with its placeholders filled in; `what` was refused.
-    pub fn fill(&self, text: &str, what: Option<&Message>) -> String {
+    pub fn fill(&self, text: &str, what: Option<What<'_>>) -> String {
         let value = |name: &str| match name {
-            "what" => what.map(|what| self.texts.plain(what)),
+            "what" => what.map(|what| match what {
+                What::Deed(key) => self.words(key),
+                What::Thing(name) => name.to_owned(),
+            }),
             _ => about(self.known, self.ctx, self.player, self.world, name),
         };
         say::fill(text, value)
     }
 
+    /// What was refused, in the language of the player. Not the words of our own sentences: in
+    /// some languages those contain the "not", which an admin's sentence already has.
+    fn words(&self, key: &str) -> String {
+        let words = self
+            .texts
+            .rendered(&Message::new(alone(key)), Uuid::from_u128(self.player));
+        let mut out = String::new();
+        if let Ok(words) = serde_json::from_str(words.as_str()) {
+            read(&words, &mut out);
+        }
+        out
+    }
+
     /// Tells that something was refused at a block: the text of `flag` there, or `ours`. An
     /// empty text means silence.
-    pub fn refuse(&self, at: &At<'_>, flag: Flag, ours: Message, what: Option<&Message>) {
+    pub fn refuse(&self, at: &At<'_>, flag: Flag, ours: Message, what: Option<What<'_>>) {
         let acting = Acting::player(self.player, self.known);
         let message = match at.here().value(flag, &acting) {
             Some(Value::Text(text)) if text.is_empty() => return,
@@ -72,6 +98,21 @@ impl Told<'_> {
     }
 }
 
+/// The words of a finished text without its looks.
+fn read(text: &Json, out: &mut String) {
+    match text {
+        Json::String(words) => out.push_str(words),
+        Json::Array(parts) => parts.iter().for_each(|part| read(part, out)),
+        Json::Object(fields) => {
+            let parts = ["text", "extra"]
+                .into_iter()
+                .filter_map(|at| fields.get(at));
+            parts.for_each(|part| read(part, out));
+        }
+        _ => {}
+    }
+}
+
 /// Tells a player what an admin has written, without our name in front of it.
 pub fn as_written(texts: &Texts, player: u128, text: String) {
     let uuid = Uuid::from_u128(player);
@@ -100,7 +141,8 @@ pub fn refused(
     world: &World,
     refusal: &Refusal<'_, Why>,
 ) -> Option<Message> {
-    let what = Message::new(what(refusal.case.action));
+    let key = what(refusal.case.action);
+    let what = Message::new(key);
     if refusal.why == Why::Closed {
         return Some(ours(Message::new("refused.closed")));
     }
@@ -111,7 +153,7 @@ pub fn refused(
     let Some(text) = protection.deny_message(refusal.case, refusal.places) else {
         return Some(ours(Message::new("refused.here").arg(what)));
     };
-    (!text.is_empty()).then(|| Message::markup(told.fill(text, Some(&what))))
+    (!text.is_empty()).then(|| Message::markup(told.fill(text, Some(What::Deed(key)))))
 }
 
 /// What the staff reads about players who come and go.
@@ -205,11 +247,13 @@ const fn what(action: Action) -> &'static str {
         | Action::PushBlock
         | Action::MoveItem
         | Action::TakeItem
+        | Action::CarryItem
         | Action::SoakUp
         | Action::Land
         | Action::BurstWind
         | Action::FlowWater
         | Action::FlowLava
+        | Action::JumpEgg
         | Action::HardenLava
         | Action::HardenConcrete
         | Action::SpreadFire
@@ -238,6 +282,8 @@ const fn what(action: Action) -> &'static str {
         | Action::MoistenFarmland
         | Action::Explode(_)
         | Action::HurtByBlast(_)
+        | Action::PushByBlast(_)
+        | Action::PushWithMace
         | Action::HurtMonster
         | Action::MobHurtsPlayer
         | Action::Appear(_)
@@ -250,6 +296,7 @@ const fn what(action: Action) -> &'static str {
         | Action::RollVehicle
         | Action::PushVehicle => "refused.what.other",
         Action::HurtPlayer
+        | Action::BlowUpPlayer
         | Action::HurtPlayerFrom
         | Action::HurtAnimal
         | Action::HurtTamed
@@ -262,5 +309,68 @@ const fn what(action: Action) -> &'static str {
         Action::EnterPortal(_) => "refused.what.use-portal",
         Action::Trade => "refused.what.trade",
         Action::OpenEnderChest => "refused.what.ender-chest",
+    }
+}
+
+/// The words for the same thing without a sentence of ours around them.
+fn alone(what: &str) -> &'static str {
+    match what {
+        "refused.what.anchor" => "refused.what.anchor.alone",
+        "refused.what.break" => "refused.what.break.alone",
+        "refused.what.break-thing" => "refused.what.break-thing.alone",
+        "refused.what.change" => "refused.what.change.alone",
+        "refused.what.chat" => "refused.what.chat.alone",
+        "refused.what.command" => "refused.what.command.alone",
+        "refused.what.craft" => "refused.what.craft.alone",
+        "refused.what.drop" => "refused.what.drop.alone",
+        "refused.what.ender-chest" => "refused.what.ender-chest.alone",
+        "refused.what.fertilize" => "refused.what.fertilize.alone",
+        "refused.what.hurt" => "refused.what.hurt.alone",
+        "refused.what.light" => "refused.what.light.alone",
+        "refused.what.mount" => "refused.what.mount.alone",
+        "refused.what.open" => "refused.what.open.alone",
+        "refused.what.place" => "refused.what.place.alone",
+        "refused.what.place-thing" => "refused.what.place-thing.alone",
+        "refused.what.portal" => "refused.what.portal.alone",
+        "refused.what.potion" => "refused.what.potion.alone",
+        "refused.what.sign" => "refused.what.sign.alone",
+        "refused.what.sleep" => "refused.what.sleep.alone",
+        "refused.what.throw" => "refused.what.throw.alone",
+        "refused.what.trade" => "refused.what.trade.alone",
+        "refused.what.turn" => "refused.what.turn.alone",
+        "refused.what.use" => "refused.what.use.alone",
+        "refused.what.use-portal" => "refused.what.use-portal.alone",
+        "refused.what.workbench" => "refused.what.workbench.alone",
+        _ => "refused.what.other.alone",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use super::*;
+
+    #[test]
+    fn everything_that_can_be_refused_has_words_for_the_texts_of_admins() {
+        let file = include_str!("../../../lang/refused/en_us.json");
+        let texts: BTreeMap<String, String> = serde_json::from_str(file).unwrap();
+        let keys = texts
+            .keys()
+            .filter_map(|key| key.strip_prefix("soulguard.refused.what."));
+        for what in keys.filter(|what| !what.contains('.')) {
+            let key = format!("refused.what.{what}");
+            assert_eq!(alone(&key), format!("{key}.alone"));
+        }
+    }
+
+    #[test]
+    fn of_a_finished_text_only_the_words_are_read() {
+        let text = serde_json::json!({
+            "text": "", "italic": false, "extra": ["break ", { "text": "blocks", "color": "red" }],
+        });
+        let mut out = String::new();
+        read(&text, &mut out);
+        assert_eq!(out, "break blocks");
     }
 }

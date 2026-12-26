@@ -2,9 +2,9 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a to L8i (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, and everything that holds for all of them. All other flags are still unknown ones: they stay in `regions.yml` and do nothing.
+**Built so far:** L8a to L8i and all of L8j but `disable-collision` (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, hidden players, and everything that holds for all of them. `disable-collision` is still an unknown flag: it stays in `regions.yml` and does nothing.
 
-"The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. SoulGuard needs beta.39, which has all of it.
+"The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. SoulGuard needs beta.40, which has all of it but what section 7 still names.
 
 **Marks:** **[T]** was observed on the add-on; where its pages say something else, the observation counts. **[A]** is an assumption: the public pages are silent or unclear, and it was not tried. **Waits** means that Soulshale lacks something (section 7). All costs are estimates **[A]** that follow from measurements in section 9 of the plan.
 
@@ -163,7 +163,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | `allow-block-place`, `allow-block-break` | list of blocks | B | These blocks may be placed or broken, even if `build`, `block-place` or `block-break` say no. |
 | `deny-block-place`, `deny-block-break` | list of blocks | B | These may not, for members either. |
 | `deny-item-drops`, `deny-item-pickup` | list of items | B | These cannot be dropped or picked up. Beside them `item-drop` and `item-pickup` count. Tags such as `#minecraft:swords` and old names count, too. |
-| `disable-completely` | list of `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` (all) or a single one such as `IRON_SPEAR` | B | These items do nothing: no use, no hit, no throw, no boost, no saving from death. *The jab of a spear still works (section 7).* |
+| `disable-completely` | list of `MACE`, `FIREWORK_ROCKET`, `WIND_CHARGE`, `TOTEM_OF_UNDYING`, `TRIDENT`, `GOAT_HORN`, `SPEAR` (all) or a single one such as `IRON_SPEAR` | B | These items do nothing: no use, no hit, no throw, no boost, no saving from death. |
 | `disable-throw` | list of `EGG`, `SNOWBALL`, `ENDER_PEARL`, `EXPERIENCE_BOTTLE` | B | These cannot be thrown. The item stays. |
 | `permit-workbenches` | list of `ALL`, `ANVIL`, `CARTOGRAPHY`, `CRAFT`, `ENDER`, `GRINDSTONE`, `LOOM`, `SMITHING`, `STONECUTTER` | B | **Forbids** these, in spite of its name. `ALL` leaves out ender chests, unless `extra-flags.permit-all-includes-enderchest = true`. |
 
@@ -174,7 +174,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **A name the server does not know** is refused when it is typed, and all of them are named. In a file it stays, does nothing, and the console names it at loading. Both also hold for the lists of beings, `deny-spawn` included.
 - **Whom:** players only. A piston moves a block that `deny-block-…` names **[T]**. Water, mobs and explosions go by the flags they always went by, too **[A]**. Editing tools do not count either: their question names no block (specification, section 20).
 - **`permit-workbenches`** also stops the menus when a command opens them. Which menu is meant is decided by its kind, not by the block. `extra-flags.permit-workbenches-also-placing = true` forbids placing those blocks as well. If a block opens the menu, its region counts, otherwise that of the player. Menus other plugins open are theirs.
-- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide neither wears nor launches its owner.
+- **`disable-completely`:** `FIREWORK_ROCKET` stops the rocket itself, not one shot with a crossbow **[T]**. Dispensers are not affected **[A]**. A click that opens or switches a block is about the block, whatever is in the hand. Whoever comes in with a drawn trident or a charged spear stops using it. A refused trident with Riptide neither wears nor launches its owner. A refused jab of a spear hits nobody, the leap of its enchantment stays out, and the spear does not wear; the player still sees their own swing.
 - **Nothing is lost or doubled:** dropping, picking up, throwing and crafting are refused before the game moves an item. Two drops cannot be held back by any plugin: what has no room any more, such as an item at the cursor above a full inventory, falls to the ground; and so does what somebody has on them when they die.
 - **`deny-item-pickup`** says nothing, because it would do so in every tick for whoever stands on the item.
 - `permit-completely`, an old name of `disable-completely`, is read and written back under the new one. Version 4.4.7 does not know it and leaves it in the file unread **[T]**.
@@ -215,10 +215,19 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 
 | Flag | Value | Bypass | What it does |
 |---|---|---|---|
-| `hide-players` | true/false | B | Players inside are invisible to all others, also in the list of players. **Switched off by default; waits** (section 7). |
+| `hide-players` | true/false | B | Players inside are invisible to all others, also in the list of players. **Switched off by default** (section 4). |
 | `disable-collision` | true/false | B | Players inside do not push each other. **Waits** (section 7). |
 
-Both can be set already; `/rg flag` and the console say that they do nothing yet.
+`disable-collision` can be set already; `/rg flag` and the console say that it does nothing yet.
+
+**`hide-players`:**
+
+- **All others** are the players of all worlds: those outside, those who are inside themselves, members and admins **[A]**. Players inside do not see each other either. Everybody goes on seeing themselves.
+- **It follows the player:** entering and leaving by any means, joining, dying and coming back to life, changing worlds. Whoever joins inside is hidden before others in the same world hear of them; players in other worlds are told right after it, so the name could be in their list for a moment.
+- **It counts at once** for those who stand inside when the flag, the region or the setting changes, as in section 1.
+- **Other plugins:** the server keeps apart what each plugin hides. Whoever is hidden by another plugin, such as an admin who has vanished, stays hidden on leaving the region, and is hidden inside even if that plugin shows them again.
+- **Only sight:** messages about joining, leaving and dying, chat, sounds and commands name them as ever.
+- **Without SoulGuard,** such as when it is switched off or reloaded, everybody is seen, until it runs again.
 
 ## 3. What Soulshale has, and what each flag costs
 
@@ -242,23 +251,23 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `item-durability` | `ITEM_DAMAGE`, has a handler | yes | an answer per worn item |
 | `lightning-damage` | `ENTITY_DAMAGE`, has a handler | yes | only for damage by lightning |
 | `chat-prefix`, `-suffix` | `PLAYER_CHAT`, whose whole line is replaced (`CHAT_LINE`) | yes | once per message |
-| `give-effects`, `blocked-effects` | `ENTITY_POTION_EFFECT`, `add_effect`, `remove_effect`; the effects somebody has: their NBT | yes | an answer per change of an effect on a player; 3 to 7 µs once on entering |
+| `give-effects`, `blocked-effects` | `ENTITY_POTION_EFFECT`, `add_effect`, `remove_effect`; the effects somebody has: `effects` | yes | an answer per change of an effect on a player, and one look at the effects on entering |
 | `play-sounds` | `players.sound`, `stop_sound` | yes | on entering |
 | `worldedit` | `may_area` of the protection contract, which may be stricter for tools | yes, since services 1.2 | one more flag per set of regions in a box; asked off the tick |
 | `nether-portals` | `PORTAL_CREATE`; with `nether-portals-also-using` `ENTITY_PORTAL_ENTER` | yes | once per portal lit; with the setting an answer per tick for each being in a portal |
 | `chunk-unload` | `chunks.set_ticket` | yes | nothing per event. After a change of regions one look at all of them, in the background, and at most 256 tickets per tick; the loaded chunks cost what they cost |
 | `villager-trade` | `PLAYER_INTERACT_ENTITY`, as `Action::Trade` | yes | one more flag |
 | `enderchest-access` | `PLAYER_INTERACT`; needs an action of its own in SoulKit, today it is one with crafting tables | yes | an answer per click on one |
-| `inventory-craft` | `INVENTORY_CLICK` on the slot for the result, because the events about crafting do not name the menu | yes | an answer per click there |
+| `inventory-craft` | `CRAFT_ITEM` with the player's own menu, which the event names since beta.40 | yes | an answer per crafting there |
 | `allow-…`, `deny-block-…` | `BLOCK_BREAK`, `BLOCK_PLACE`, `PLAYER_BUCKET`, have handlers | yes | one bit looked up per list and place, some ns |
 | `deny-item-drops`, `-pickup` | `PLAYER_DROP_ITEM`, `ENTITY_PICKUP_ITEM`, `PLAYER_PICKUP_ARROW` with the item, as for the blacklist | yes | one bit per list |
-| `disable-completely` | `PLAYER_INTERACT`, with which every use begins, a boost with a rocket as well; `PLAYER_ATTACK_ENTITY`, `PLAYER_LAUNCH_PROJECTILE`, `ENTITY_RESURRECT`; `ITEM_USE_END` on entering | yes; spear's jab: section 7 | one bit per list, and one look at the player on entering |
+| `disable-completely` | `PLAYER_INTERACT`, with which every use begins, a boost with a rocket as well; `PIERCING_ATTACK` for the whole jab of a spear, `PLAYER_ATTACK_ENTITY`, `PLAYER_LAUNCH_PROJECTILE`, `ENTITY_RESURRECT`; `ITEM_USE_END` on entering | yes | one bit per list, and one look at the player on entering |
 | `disable-throw` | `PLAYER_LAUNCH_PROJECTILE` | yes | per throw |
 | `permit-workbenches` | `INVENTORY_OPEN` with the kind of menu; ender chests as above | yes | per opened menu |
 | `deny-mobspawn` | `PRE_CREATURE_SPAWN`, `ENTITY_SPAWN`, have handlers | yes | one bit per list |
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
 | `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
-| `hide-players` | hiding exists, but only one switch for all plugins | waits | on entering |
+| `hide-players` | `set_entity_hidden` and `clear_entity_hidden`, since players 1.33 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
 | `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's | waits | on entering |
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
@@ -356,12 +365,13 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 
 | | Today | Needed for | Until then |
 |---|---|---|---|
-| **X1 Jab of a spear** | The jab reaches the game without any event that can be refused; only the damage to each being can. The lunge of the enchantment moves the player all the same. | `disable-completely` | Throwing, charging and hits with the other items do not work; the jab does, with its harm and its lunge (L8j). |
+| **X1 Jab of a spear** | Up to beta.39 the jab reached the game without any event that could be refused. | `disable-completely` | Solved since beta.40 with `PIERCING_ATTACK` for the whole jab and `PLAYER_ATTACK_ENTITY` for each target; `scripts/trial_extra.py` tries it. |
 | **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | The flag waits. |
-| **X3 Hiding per plugin** | One switch per pair of players, or per player, that all plugins share. Whoever shows a player again also shows one an admin plugin hides. | `hide-players` | The flag waits, because it would uncover hidden admins. |
-| **X4 Reading the effects of a player** | Only from the NBT of the whole player. | `give-effects`, `blocked-effects` | Works, only slower: some µs on entering. |
+| **X3 Hiding per plugin** | Up to beta.39 one switch per pair of players that all plugins shared: whoever showed a player again also showed one an admin plugin hides. | `hide-players` | Solved since beta.40 with `soulshale.players` 1.30; `scripts/trial_hiding.py` tries it. A server without it does not start this version. |
+| **X4 Reading the effects of a player** | Up to beta.39 only from the NBT of the whole player, 3 to 7 µs on entering. | `give-effects`, `blocked-effects` | Solved since beta.40 with `effects` (`soulshale.entities` 1.34). |
 | **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
 | **X7 Quitting while dead** | Up to beta.38 the file of a player kept what an earlier death chose, and it counted for whoever quit while they were dead and came back. | `keep-inventory`, `keep-exp` | Fixed in beta.39; `scripts/trial_dying.py` tries it. |
+| **X8 Hiding whom another plugin hides from everybody** | Up to beta.39 the server forgot what all plugins had said about a player when one of them changed `VISIBLE_BY_DEFAULT`, and ending our own say could only show the player. | `hide-players` | Solved since beta.40 with `clear_entity_hidden` (`soulshale.players` 1.33); `scripts/trial_hiding.py` tries it. |
 
 None of them blocks a package.
 
@@ -386,13 +396,13 @@ E1 to E13 on 2026-12-24 with the published build 4.4.7 on Paper 26.3, WorldGuard
 | E13 | `respawn-location` together with `spawn` | `spawn` wins for whom it holds, by default members. |
 | E14 | `glide force` on Soulshale | Setting `GLIDING` in the air and refusing `ENTITY_TOGGLE` keeps a player without elytra gliding: the state held for 6 seconds in the air, the client was told that it glides, and nobody was thrown out, while the same way through the air without it ended after 4 seconds with a kick for flying. The refused event comes once per tick. A player who stands on the ground does not glide. Not seen, because the player was a script: how it looks and steers on a real client. |
 
-**Not tried:** what comes through a portal from the nether into a region with `nether-portals deny`; `waterlogged-check` with `host` and `liquid`; the flags of L8h and L8j.
+**Not tried:** what comes through a portal from the nether into a region with `nether-portals deny`; `waterlogged-check` with `host` and `liquid`; the flags of L8h and L8j. So for `hide-players` it is assumed that bypass counts and that no viewer is an exception.
 
 ## 9. Work packages
 
 Each can be built, tested and landed on its own and brings its flags, texts, reference, tests and lines in the import with it. A flag that is not built yet stays an unknown flag and is kept.
 
-**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_dying.py` those for dying and chat, `scripts/trial_chunks.py` this one. "Shared" names what goes to SoulKit.
+**A new flag** is one entry in `flag/extra.rs`, where its name is taken out of the list `LATER`, and its rule: for something that is asked a line in `rule/mod.rs`, for something that holds inside a line in `rule/movement.rs`. `chunk-unload` is about neither; its rule is `kept.rs`. The setting `switched-off`, the word `clear`, the notice about flags that begin to work, the import of `all-flags-control` and the reference follow from the entry. A setting of the add-on that gets its place here moves from the list `OTHERS` in `import/extra.rs` into the code below it. `scripts/trial_extra.py` tries each flag on a server, `scripts/trial_dying.py` those for dying and chat, `scripts/trial_chunks.py` this one, `scripts/trial_hiding.py` `hide-players`. "Shared" names what goes to SoulKit.
 
 | Package | Flags | Goal | Needs |
 |---|---|---|---|
@@ -406,7 +416,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools (done) | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a, a Soulshale with services 1.2 |
-| **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2), the jab of a spear | | L8a, L8g; X1, X2, X3 |
+| **L8j** Seeing and pushing | `hide-players` (done), `disable-collision` (2); the jab of a spear (done) | Hidden from the first moment on, and never shown against the will of another plugin | L8a, L8g; X2 for `disable-collision` |
 
 ```mermaid
 flowchart LR
@@ -422,7 +432,7 @@ flowchart LR
     L1["L1b Blacklist"] --> G["L8g Items"]
     F --> G
     G --> J["L8j Seeing, pushing"]
-    S["Soulshale: X1, X2, X3"] --> J
+    S["Soulshale: X2"] --> J
     M["may_area"] --> I
 ```
 
@@ -463,7 +473,7 @@ flowchart LR
 | Tags in lists of blocks and items | Addition. |
 | `TORCH` in a list also means the torch at a wall, and so with every block that has a form for walls | Whoever forbids torches means both; the item has only the one name. |
 | A list with an unknown name is refused when it is typed | A slip would leave the region open without a word. |
-| `disable-collision`, `hide-players`, the lunge of spears | Wait for Soulshale (section 7). |
+| `disable-collision` | Waits for Soulshale (section 7). |
 
 ## 11. Licence and sources
 

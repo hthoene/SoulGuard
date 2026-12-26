@@ -38,8 +38,6 @@ pub enum Default {
 pub enum Note {
     /// Works only with the setting `high-frequency-flags`.
     HighFrequency,
-    /// Does nothing until the server tells about what it concerns.
-    Waits,
 }
 
 /// One entry of the list. The sections write theirs with the functions below.

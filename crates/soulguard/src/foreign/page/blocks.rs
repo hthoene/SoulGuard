@@ -118,7 +118,6 @@ fn value(flag: Flag) -> Block {
     if let Some(note) = flag.note() {
         help.push_str(match note {
             Note::HighFrequency => " Only with the setting regions.high-frequency-flags.",
-            Note::Waits => " Does nothing yet.",
         });
     }
     help.push_str(match flag.kind() {

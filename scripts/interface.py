@@ -88,17 +88,6 @@ class Trial(Server):
             rf"(?i){plugin}.* (is )?({word})|{'enabled' if on else 'disabled'} {plugin}",
         )
 
-    def finds(self, what, start):
-        """SoulGuard finds the flags of Rent when it is switched on after Rent."""
-        with self.news:
-            line = self.news.wait_for(lambda: next((l for l in self.lines[start:] if re.search("rent adds flags|WrongPhase", l)), None), 10)
-        if line and "WrongPhase" in line:
-            # Until the WebAssembly layer lets a plugin call others in its `enable`.
-            report("WAITS ", f"{self.pair}: for Soulshale: a WASM build asks other plugins in its `enable`")
-            start = len(self.lines)
-            self.say("soulguard reload")
-        self.expect(what, ADDS, start)
-
     def settings(self, section, *changes):
         """Changes settings of SoulGuard and has it read them."""
         file = self.data / "config.toml"
@@ -294,7 +283,7 @@ def versions(server):
     server.turn("soulguard", False)
     start = len(server.lines)
     server.turn("soulguard", True)
-    server.finds("it is back with flags of others", start)
+    server.expect("it is back with flags of others", ADDS, start)
     try_it("after it was loaded anew", f"rent saved room-002 seen.{pvp}={new}", "Saved: saved, everything: true")
     # As the trials behind this one want it.
     server.say("rg flag room-002 -w world pvp allow")
@@ -387,9 +376,8 @@ def flags(server):
     turn("soulguard", False)
     start = len(server.lines)
     turn("soulguard", True)
-    server.finds("SoulGuard is back", start)
-    if not server.ours_wasm:
-        server.expect_not("flags are known before the regions", "Unknown flag", start)
+    server.expect("SoulGuard is back", ADDS, start)
+    server.expect_not("flags are known before the regions", "Unknown flag", start)
     try_it("with the same values", *price)
 
     turn("rent", False)
@@ -434,7 +422,7 @@ def player(server):
     start = len(server.lines)
     guest.go(33, 71, 1)
     # A sandbox lets nobody in twice.
-    there = "soulguard: the plugin is running already" if server.ours_wasm else r"\[room-004\]"
+    there = "soulguard: the plugin is busy with the call this one comes from" if server.ours_wasm else r"\[room-004\]"
     server.expect("a step into a region", rf'rent hears: into \["room-004"\], out of \[\], now in .*{there}', start)
     start = len(server.lines)
     server.try_it("a room is shut", "rent shut room-006", "Shut: nobody comes into room-006")

@@ -236,6 +236,9 @@ def new_things(t):
 
     t.both("sitting on a cushion", None, act=sit)
     t.both("hitting a cushion", [gone("cushion")], act=lambda s: meet(s, "cushion", t.hit))
+    cushion = ["summon cushion ~2.5 ~ ~0.5"]
+    t.both("an arrow at a cushion", [gone("cushion")], cushion, lambda s: shoot(s, y=0.2))
+    t.both("TNT beside a cushion", [gone("cushion")], cushion, lambda s: s.summon("tnt", -1, 0, 0, "fuse:10"))
     t.both("hitting a mannequin", [gone("mannequin")], act=lambda s: meet(s, "mannequin", t.hit, "Health:0.1f", "netherite_sword"))
     statue = ["setblock ~1 ~ ~ copper_golem_statue[copper_golem_pose=standing]"]
 
@@ -271,7 +274,59 @@ def wind(t):
     lever = ["setblock ~ ~ ~ lever[face=floor]"]
     t.both("wind switches a lever", ["if block ~ ~ ~ lever[powered=true]"], lever, burst)
     cow = f"summon cow ~0.6 ~ ~0.5 {{{STILL}}}"
-    pushed(t, "wind pushes a cow", cow, burst, 0.6, inside=True, why="(known gap: Soulshale has no event for the push)")
+    pushed(t, "wind pushes a cow", cow, burst, 0.6)
+
+
+@case(55)
+@case(55, "strict")
+def wind_at_doors(t):
+    """Wind bursts just outside, in the region or beside it; what it moves lies just inside."""
+    is_strict = t.settings == "strict"
+    owner = {name: f",Owner:{as_nbt(offline(name))}" for name in ("Anna", "Ben")}
+    lever = ["setblock ~ ~ ~ lever[face=floor]"]
+    is_on = ["if block ~ ~ ~ lever[powered=true]"]
+
+    def moves(what, may, act, lies=("a lever", is_on, lever), **flags):
+        t.flag(**flags)
+        named = ", ".join(f"{flag} {value}" for flag, value in flags.items())
+        name, then, before = lies
+        t.both(f"{what} at {name} {named}".rstrip(), then, before, act, inside=may)
+        t.flag(**dict.fromkeys(flags))
+
+    def puts_out(what, may, act, **flags):
+        candle = ["if block ~ ~ ~ candle[lit=false]"], ["setblock ~ ~ ~ candle[lit=true]"]
+        moves(what, may, act, ("a candle", *candle), **flags)
+
+    def burst(name=None, x=-1):
+        kind = "wind_charge" if name else "breeze_wind_charge"
+        return lambda s: s.summon(kind, x, 1.2, 0, "Motion:[0d,-1d,0d]" + owner.get(name, ""))
+
+    moves("Anna's wind", True, burst("Anna"))
+    moves("Anna's wind inside", True, burst("Anna", 1))
+    moves("Anna's wind", False, burst("Anna"), wind_charge_burst="deny")
+    moves("Anna's wind", False, burst("Anna"), use="deny")
+    moves("Ben's wind", True, burst("Ben"), wind_charge_burst="allow")
+    moves("Ben's wind", True, burst("Ben"), use="allow")
+    moves("Ben's wind", False, burst("Ben"), wind_charge_burst="deny", use="allow")
+    moves("a breeze", not is_strict, burst())
+    moves("a breeze", False, burst(), breeze_charge_explosion="deny")
+    moves("a breeze", False, burst(), use="deny")
+    puts_out("Anna's wind", True, burst("Anna"), use="deny")
+    puts_out("Ben's wind", False, burst("Ben"), use="allow")
+    puts_out("Ben's wind", True, burst("Ben"), wind_charge_burst="allow", interact="deny")
+    puts_out("a breeze", not is_strict, burst(), use="deny")
+    puts_out("a breeze", False, burst(), breeze_charge_explosion="deny")
+
+    def smash(stage):
+        id = stage.summon("cow", -2, 0, 0, STILL + ",Health:1f")
+        stage.stand(t.ben, -3.5, 0.5)
+        stage.hold(t.ben, "mace[enchantments={wind_burst:1}]")
+        t.ben.do(f"smash 6 {t.seen(t.ben, id)}")
+
+    t.mode(t.ben, "survival")
+    moves("the gust of Ben's mace", not is_strict, smash)
+    moves("the gust of Ben's mace", False, smash, other_explosion="deny")
+    t.mode(t.ben, "creative")
 
 
 def pushed(t, what, being, act, x, **options):
@@ -298,7 +353,9 @@ def rods(t):
     pushed(t, "a snowball pushes a cow", cow, throw, 1.5)
 
     def smash(stage):
-        id = stage.summon("cow", -2, 0, 0, STILL + ",Health:1f")
+        # It does not fly at the other one.
+        heavy = STILL.replace("[{", "[{id:'minecraft:knockback_resistance',base:1d},{")
+        id = stage.summon("cow", -2, 0, 0, heavy + ",Health:1f")
         stage.stand(t.ben, -3.5, 0.5)
         stage.hold(t.ben, "mace")
         number = t.seen(t.ben, id)
@@ -306,9 +363,117 @@ def rods(t):
 
     t.mode(t.ben, "survival")
     near = f"summon cow ~0.5 ~ ~0.5 {{{STILL}}}"
-    pushed(t, "a mace pushes a cow beside the one it hits", near, smash, 0.5, inside=True,
-           why="(known gap: Soulshale has no event for the push)")
+    pushed(t, "a mace pushes a cow beside the one it hits", near, smash, 0.5)
     t.mode(t.ben, "creative")
+
+
+@case(53)
+def spears(t):
+    """It hits everything in a row, and pushes and unseats also whom it does not hurt."""
+    def jab(stage):
+        stage.stand(t.ben, -2.5, 0.5, -90, 20)
+        stage.hold(t.ben, "iron_spear")
+        # It has to be drawn back first.
+        time.sleep(1.5)
+        return len(t.ben.told("jab"))
+
+    def charge(stage, pitch=20):
+        stage.stand(t.ben, -10.5, 0.5, -90, pitch)
+        stage.hold(t.ben, "iron_spear")
+        t.ben.do("use main")
+        # It is lowered, but not for so long that it unseats nobody any more.
+        time.sleep(0.8)
+        t.ben.do("walk 0.8 0 10")
+        time.sleep(1)
+        t.ben.do("release")
+
+    def words(told):
+        t.note("each refused target is told of once", told[t.home] == 1, told[t.open] == 0, True, told[t.home] == 1 and told[t.open] == 0, str(told))
+
+    def empty():
+        """What has been killed stands there for another second and pushes what is new."""
+        for stage in t.stages:
+            stage.clear()
+        time.sleep(1.2)
+
+    unhurt = "positioned ~1 ~ ~0.5 unless entity @e[type=cow,distance=..0.3,nbt={Health:10f}]"
+    cow = f"summon cow ~1 ~ ~0.5 {{{STILL}}}"
+    for name, attack in (("jab", jab), ("charge", charge)):
+        told = {}
+
+        def act(stage):
+            told[stage] = attack(stage)
+
+        empty()
+        t.both(f"the {name} of a spear at a cow", [unhurt], [cow], act)
+        if name == "jab":
+            words(told)
+    wall = "fill ~1 ~ ~-1 ~1 ~2 ~1 stone"
+    for kind, before in (
+        ("armor_stand", ["summon armor_stand ~1 ~ ~0.5"]),
+        ("oak_boat", ["summon oak_boat ~1 ~ ~0.5"]),
+        ("minecart", ["summon minecart ~1 ~ ~0.5"]),
+        ("item_frame", [wall, "summon item_frame ~ ~ ~ {Facing:4b}"]),
+        ("painting", [wall, "summon painting ~ ~ ~ {facing:1b,variant:'minecraft:kebab'}"]),
+        ("cushion", ["summon cushion ~1 ~ ~0.5"]),
+        ("end_crystal", ["summon end_crystal ~1 ~ ~0.5"]),
+    ):
+        told = {}
+
+        def act(stage):
+            told[stage] = jab(stage)
+
+        t.both(f"the jab of a spear at {kind}", [gone(kind)], before, act, items=True)
+        words(told)
+    # One stands before the border, one behind it.
+    heavy = STILL.replace("[{", "[{id:'minecraft:knockback_resistance',base:1d},{")
+    row = [f"summon cow ~-0.45 ~ ~0.5 {{{heavy},Tags:[near]}}", cow]
+    empty()
+    for stage in t.stages:
+        stage.run(*row)
+        jab(stage)
+    hurt = [stage.is_so("unless entity @e[tag=near,distance=..9,nbt={Health:10f}]") for stage in t.stages]
+    inside, is_open = (stage.is_so(unhurt) for stage in t.stages)
+    t.note("one jab at two cows, one of them inside", inside, is_open, False, all(hurt) and is_open and not inside, f"outside: {hurt}")
+    t.mode(t.anna, "survival")
+    told = {}
+
+    def at_anna(stage):
+        t.heal(t.anna)
+        stage.stand(t.anna, 1, 0.5)
+        before = t.health(t.anna)
+        told[stage] = jab(stage)
+        return t.health(t.anna) < before
+
+    t.both("the jab of a spear at a player", None, act=at_anna)
+    words(told)
+
+    def unseats(stage):
+        def sits():
+            t.server.say("tag Anna remove sits")
+            t.server.say(f"execute as {cart} on passengers run tag @s add sits")
+            return stage.is_so("if entity @a[name=Anna,tag=sits]")
+
+        cart = stage.summon("minecart", 1.0, 0, 0.5, "Invulnerable:1b")
+        t.heal(t.anna)
+        stage.stand(t.anna, 1, 1.5)
+        t.server.ask(f"ride Anna mount {cart}", "started riding")
+        before = sits()
+        # Over the rim of the minecart.
+        charge(stage, 8)
+        return before and not sits()
+
+    # She shall live on.
+    t.server.say("effect give Anna resistance 60 4 true")
+    t.flag(pvp="allow")
+    t.both("a charge unseats a player, pvp allowed", None, act=unseats, inside=True)
+    t.flag(invincible="allow")
+    t.both("a charge unseats an invincible player", None, act=unseats)
+    t.flag(pvp=None, invincible=None)
+    t.server.say("ride Anna dismount")
+    t.server.say("effect clear Anna")
+    t.mode(t.anna, "creative")
+    t.home.stand(t.anna, -8.5, 10.5)
 
 
 @case(30)
@@ -317,9 +482,10 @@ def channelling(t):
     # The storm takes a while to gather.
     time.sleep(6)
     trident = "item:{id:'minecraft:trident',count:1,components:{'minecraft:enchantments':{'minecraft:channeling':1}}}"
-    before = ["summon villager ~2.5 ~ ~0.5 {NoAI:1b}"]
     act = lambda s: shoot(s, "trident", trident, y=1)
-    t.both("a trident calls lightning on a villager", ["if entity @e[type=witch,distance=..9]"], before, act)
+    for kind, new in (("villager", "witch"), ("pig", "zombified_piglin")):
+        before = [f"summon {kind} ~2.5 ~ ~0.5 {{NoAI:1b}}"]
+        t.both(f"a trident calls lightning on a {kind}", [f"if entity @e[type={new},distance=..9]"], before, act)
     t.clear_up()
 
 
@@ -396,6 +562,101 @@ def tnt_beside_tnt(t):
     before = ["setblock ~ ~ ~ tnt"]
     blast = lambda s: s.summon("tnt", -2, 0, 0, "fuse:10")
     t.both("TNT outside lights TNT inside", ["unless block ~ ~ ~ tnt"], before, blast)
+
+
+@case("who lit it")
+def lighters(t):
+    """TNT and creepers count as whoever lit them, also what a chain of TNT lights."""
+    # On a floor that stays, or the next one falls into the hole and reaches nothing.
+    floor = "fill ~-9 ~-1 ~-2 ~ ~-1 ~2 bedrock"
+    fuses = [floor, "setblock ~-6 ~ ~ tnt", "setblock ~-3 ~ ~ tnt", "setblock ~ ~ ~ glass"]
+    broken = ["unless block ~ ~ ~ glass"]
+    for player, may in ((t.ben, False), (t.anna, True)):
+        name = player.name
+        first = lambda s: s.summon("tnt", -9, 0, 0, f"fuse:10,owner:{as_nbt(offline(name))}")
+        t.both(f"a chain of TNT that {name} lit", broken, fuses, first, inside=may, wait=9, after=2.5)
+
+        def light(stage):
+            id = stage.summon("creeper", -2, 0, 0, STILL)
+            stage.stand(player, -4.5, 0.5)
+            stage.hold(player, "flint_and_steel")
+            t.touch(player, id)
+
+        t.both(f"a creeper outside that {name} lit", broken, fuses[3:], light, inside=may, wait=4)
+        t.home.stand(t.anna, -8.5, 10.5)
+
+    def bring(stage):
+        id = stage.summon("creeper", -2, 0, 0, STILL)
+        stage.stand(t.ben, -4.5, 0.5)
+        stage.hold(t.ben, "flint_and_steel")
+        t.touch(t.ben, id)
+        stage.server.say(f"tp {id} {stage.x + 3.5} {stage.y} {stage.z + 0.5}")
+
+    t.both("a creeper that Ben lit comes in", [BROKEN], [GLASS], bring, wait=4)
+
+
+@case("pushed by TNT")
+def pushed_by_tnt(t):
+    """What the explosion may not hurt it does not push either."""
+    cow = f"summon cow ~1.5 ~ ~0.5 {{{STILL},active_effects:[{{id:'minecraft:resistance',amplifier:4b,duration:-1}}]}}"
+    for owner, may in (("Ben", False), ("Anna", True)):
+        blast = lambda s: s.summon("tnt", -2, 0, 0, f"fuse:10,owner:{as_nbt(offline(owner))}")
+        pushed(t, f"{owner}'s TNT pushes a cow", cow, blast, 1.5, inside=may)
+
+
+def is_pushed(stage, player, act):
+    """Whether what `act` does pushes this player, who stands 1.5 blocks behind the border."""
+    stage.stand(player, 1.5, 0.5)
+    # What came before, such as from the last explosion, is over.
+    time.sleep(0.3)
+    start = len(player.heard)
+    act(stage)
+    end = time.monotonic() + 1.5
+    while time.monotonic() < end:
+        if "pushed" in player.heard[start:]:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def bang(kind, data=""):
+    """Something explodes two blocks away from the player; `data` may name an owner."""
+    how = {"tnt": "fuse:10", "creeper": "ignited:1b,Fuse:10s," + STILL}.get(kind, "Motion:[0d,-1d,0d]")
+    height = 0 if kind in ("tnt", "creeper") else 1.2
+    return lambda stage: stage.summon(kind, 3, height, 0, how + data)
+
+
+@case("pushed players")
+@case("pushed players", "strict")
+def pushed_players(t):
+    """Whoever may not be hurt is not pushed either, but flags about explosions say little about that."""
+    is_strict = t.settings == "strict"
+    by = {name: f",owner:{as_nbt(offline(name))}" for name in ("Anna", "Ben")}
+    shots = {name: f",Owner:{as_nbt(offline(name))}" for name in ("Anna", "Ben")}
+
+    def push(what, player, act, may, mode="creative", **flags):
+        t.flag(**flags)
+        t.mode(player, mode)
+        t.server.say(f"effect give {player.name} resistance 60 4 true")
+        t.both(f"{what} pushes {player.name} in {mode}", None, act=lambda s: is_pushed(s, player, act), inside=may, items=True)
+        t.server.say(f"effect clear {player.name}")
+        t.mode(player, "creative")
+        t.flag(**dict.fromkeys(flags))
+
+    for mode in ("creative", "survival"):
+        push("Ben's TNT", t.anna, bang("tnt", by["Ben"]), False, mode)
+        push("Ben's TNT", t.ben, bang("tnt", by["Ben"]), True, mode)
+        push("Anna's TNT", t.ben, bang("tnt", by["Anna"]), True, mode)
+        push("a creeper", t.ben, bang("creeper"), True, mode)
+    push("Ben's wind", t.anna, bang("wind_charge", shots["Ben"]), False)
+    push("TNT where it is off", t.anna, bang("tnt"), not is_strict, tnt="deny")
+    push("wind where it is off", t.anna, bang("wind_charge", shots["Anna"]), not is_strict, wind_charge_burst="deny")
+    push("a creeper where it is off", t.ben, bang("creeper"), not is_strict, creeper_explosion="deny")
+    push("a creeper where it is off", t.ben, bang("creeper"), False, "survival", creeper_explosion="deny")
+    push("a breeze where it is off", t.ben, bang("breeze_wind_charge"), False, breeze_charge_explosion="deny")
+    # Out of the way of what flies there next.
+    t.home.stand(t.anna, -8.5, 10.5)
+    t.home.stand(t.ben, -8.5, 9.5)
 
 
 @case(47)

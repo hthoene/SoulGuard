@@ -11,6 +11,7 @@
 //!   3 south, 4 west, 5 east
 //! - `break <dx> <dy> <dz>`: a left click on it
 //! - `touch main|off <id>`, `hit <id>`: a right or left click on a being
+//! - `jab`: a left click with a spear, at whatever is in its reach
 //! - `take <slot>`: a shift click in the menu that was opened last
 //! - `swap <slot> <0-8>`: a number key over a slot of the open menu
 //! - `sneak on|off`
@@ -21,6 +22,7 @@
 //! - `hover <blocks>`: stays so far above the feet; `glide`: opens the elytra there
 //! - `walk <dx> <dz> <steps>`: so far with each step, one per tick
 //! - `drive <x> <y> <z>`: the vehicle the player steers is there now
+//! - `ride <y> <dx> <dz> <steps>`: the same as `walk` with this vehicle, at this height
 //! - `pick <slot>`: a left click on a slot of the open menu, -999 for outside of it
 //! - `speak <locale>`: the player's language is this one from now on, such as `en_gb`
 //! - `close`: closes the menu; the next one is the player's own
@@ -46,7 +48,9 @@ use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::item::{ItemStack, registry_entry_name};
 use soulshale_protocol::packets::common::ClientInfo;
 use soulshale_protocol::packets::handshake::Intent;
-use soulshale_protocol::packets::play::serverbound::{self as to, DigAction, Hand, MoveFlags, PlayerAction};
+use soulshale_protocol::packets::play::serverbound::{
+    self as to, DigAction, Hand, MoveFlags, PlayerAction,
+};
 use soulshale_protocol::sets::ClientboundPlay as From;
 use soulshale_protocol::text::Component;
 use soulshale_protocol::types::{BlockPos, Identifier, LpVec3, Vec3};
@@ -59,6 +63,8 @@ const TICK: Duration = Duration::from_millis(50);
 
 struct Player {
     client: TestClient<TcpStream>,
+    /// The number the player has for the server.
+    id: i32,
     at: [f64; 3],
     look: [f32; 2],
     sequence: i32,
@@ -72,6 +78,8 @@ struct Player {
 
 /// The steps a player still has to take.
 struct Walk {
+    /// The height of the vehicle, for a player who rides.
+    ridden: Option<f64>,
     step: [f64; 2],
     left: u32,
     next: Instant,
@@ -122,6 +130,10 @@ fn hand(word: &str) -> Hand {
         "off" => Hand::OffHand,
         _ => panic!("not a hand: {word}"),
     }
+}
+
+fn moves(LpVec3(Vec3 { x, y, z }): LpVec3) -> bool {
+    [x, y, z].iter().any(|part| part.abs() > 0.0)
 }
 
 /// A right click on the middle of one side of a block.
@@ -206,6 +218,12 @@ impl Player {
             }),
             ["hit", id] => self.client.send(&to::Attack {
                 entity_id: number(id),
+            }),
+            ["jab"] => self.client.send(&to::PlayerActionPacket {
+                action: DigAction::Stab,
+                pos: BlockPos { x: 0, y: 0, z: 0 },
+                direction: 0,
+                sequence,
             }),
             ["take", slot] => self.client.send(&to::ContainerClick {
                 container_id: self.menu,
@@ -303,23 +321,23 @@ impl Player {
             }),
             ["walk", dx, dz, steps] => {
                 self.walk = Walk {
+                    ridden: None,
                     step: [number(dx), number(dz)],
                     left: number(steps),
                     next: Instant::now(),
                 };
                 Ok(())
             }
-            ["drive", x, y, z] => {
-                self.client.send(&to::MoveVehicle {
-                    x: number(x),
-                    y: number(y),
-                    z: number(z),
-                    y_rot,
-                    x_rot,
-                    on_ground: true,
-                })?;
-                self.client.send(&to::ClientTickEnd)
+            ["ride", y, dx, dz, steps] => {
+                self.walk = Walk {
+                    ridden: Some(number(y)),
+                    step: [number(dx), number(dz)],
+                    left: number(steps),
+                    next: Instant::now(),
+                };
+                Ok(())
             }
+            ["drive", x, y, z] => self.drive([number(x), number(y), number(z)]),
             ["pick", slot] => self.client.send(&to::ContainerClick {
                 container_id: self.menu,
                 state_id: 0,
@@ -361,6 +379,19 @@ impl Player {
         }
     }
 
+    fn drive(&mut self, [x, y, z]: [f64; 3]) -> Result<(), ClientError> {
+        let [y_rot, x_rot] = self.look;
+        self.client.send(&to::MoveVehicle {
+            x,
+            y,
+            z,
+            y_rot,
+            x_rot,
+            on_ground: true,
+        })?;
+        self.client.send(&to::ClientTickEnd)
+    }
+
     fn walk_on(&mut self) -> Result<(), ClientError> {
         if self.walk.left == 0 || Instant::now() < self.walk.next {
             return Ok(());
@@ -371,16 +402,20 @@ impl Player {
         self.at[0] += dx;
         self.at[2] += dz;
         let [x, y, z] = self.at;
-        self.client.send(&to::MovePlayerPos {
-            x,
-            y,
-            z,
-            flags: MoveFlags {
-                on_ground: true,
-                horizontal_collision: false,
-            },
-        })?;
-        self.client.send(&to::ClientTickEnd)?;
+        if let Some(y) = self.walk.ridden {
+            self.drive([x, y, z])?;
+        } else {
+            self.client.send(&to::MovePlayerPos {
+                x,
+                y,
+                z,
+                flags: MoveFlags {
+                    on_ground: true,
+                    horizontal_collision: false,
+                },
+            })?;
+            self.client.send(&to::ClientTickEnd)?;
+        }
         if self.walk.left == 0 {
             say("walked");
         }
@@ -420,6 +455,10 @@ impl Player {
                 let BlockPos { x, y, z } = one.pos;
                 say(&format!("block {x} {y} {z} {}", one.state));
             }
+            Ok(From::SetDefaultSpawnPosition(to)) => {
+                let BlockPos { x, y, z } = to.pos.pos;
+                say(&format!("compass {} {x} {y} {z}", to.pos.dimension));
+            }
             Ok(From::BlockChangedAck(_)) => say("done"),
             Ok(From::AwardStats(_)) => say("settled"),
             Ok(From::ContainerSetSlot(new)) => self.given = new.item,
@@ -430,8 +469,28 @@ impl Player {
                 say("items");
             }
             Ok(From::SetPlayerInventory(new)) => self.given = new.item,
+            Ok(From::Login(login)) => self.id = login.entity_id,
+            Ok(From::SetEntityMotion(one)) if one.entity_id == self.id && moves(one.movement) => {
+                say("pushed");
+            }
             Ok(From::AddEntity(being)) => {
                 say(&format!("being {} {:032x}", being.entity_id, being.uuid.0));
+            }
+            Ok(From::RemoveEntities(gone)) => {
+                for id in &gone.ids.0 {
+                    say(&format!("gone {id}"));
+                }
+            }
+            // The list of players.
+            Ok(From::PlayerInfoUpdate(list)) => {
+                for one in list.entries.iter().filter(|one| one.profile.is_some()) {
+                    say(&format!("listed {:032x}", one.id.0));
+                }
+            }
+            Ok(From::PlayerInfoRemove(list)) => {
+                for id in &list.ids {
+                    say(&format!("unlisted {:032x}", id.0));
+                }
             }
             Ok(From::PlayerChat(message)) => {
                 say(&format!("heard {}", message.content));
@@ -473,6 +532,13 @@ impl Player {
                     say(&format!("{kind} {}", text.plain()));
                 };
                 match id {
+                    // By an explosion; one that may not push says zero. Everything else sets the motion.
+                    Ok(clientbound::ADD_ENTITY_MOTION) => {
+                        rest.varint().unwrap();
+                        if moves(LpVec3::decode(&mut rest).unwrap()) {
+                            say("pushed");
+                        }
+                    }
                     Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
                     Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
                     Ok(clientbound::STOP_SOUND) => say("hush"),
@@ -497,11 +563,13 @@ fn join(port: u16, name: &str, address: &str, patience: Duration) -> Player {
     stream.set_read_timeout(Some(patience)).unwrap();
     Player {
         client,
+        id: 0,
         at: [0.0; 3],
         look: [0.0; 2],
         sequence: 0,
         sneaks: false,
         walk: Walk {
+            ridden: None,
             step: [0.0; 2],
             left: 0,
             next: Instant::now(),

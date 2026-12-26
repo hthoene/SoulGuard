@@ -26,6 +26,7 @@ use crate::contract::events::Events;
 use crate::contract::{self, placeholders};
 use crate::entering::Entering;
 use crate::handler::Causes;
+use crate::hiding::Hiding;
 use crate::identity::Known;
 use crate::journal::Journal;
 use crate::movement::Movement;
@@ -34,7 +35,7 @@ use crate::passing::Passing;
 use crate::permits::{self, Gate, Permits};
 use crate::wand;
 use crate::worlds::{Worlds, listen_to_soulworlds};
-use crate::{deeds, foreign, nodes, why};
+use crate::{compass, deeds, foreign, nodes, why};
 
 /// Below the plugin's folder: the earlier game modes of players a region has given another one.
 const PLAYERS: &str = "players";
@@ -76,9 +77,9 @@ impl ConcurrentPlugin for SoulGuard {
         let events = Events::new()?;
         let walks = Walks::new(load, folder.join(PLAYERS))?;
         let running = Running::default();
-        let (palette, name) = {
+        let (palette, messages) = {
             let settings = settings.get();
-            (settings.colors.palette(), settings.messages.prefix.clone())
+            (settings.colors.palette(), settings.messages.clone())
         };
         let worlds = Worlds::new(
             folder,
@@ -151,6 +152,7 @@ impl ConcurrentPlugin for SoulGuard {
                     }
                     Effect::Clear(lines) => asked.clear(lines, ask.later())?,
                     Effect::Stack(player) => deeds::stack(player, ask.later())?,
+                    Effect::Point { who, to } => compass::point(who, to, ask.later())?,
                     Effect::Why(question) => {
                         why::answer((&asked.bypass, &explains), question, ask.later())?;
                     }
@@ -164,7 +166,8 @@ impl ConcurrentPlugin for SoulGuard {
             },
         );
         kit.texts().use_palette(palette);
-        kit.texts().use_name(&name);
+        kit.texts().use_name(&messages.prefix);
+        kit.texts().use_default_language(&messages.default_language);
         kit.log(&problems);
         kit.load(load)?;
         nodes::register(load, &worlds.settings())?;
@@ -179,6 +182,7 @@ impl ConcurrentPlugin for SoulGuard {
             events,
             passing: Passing::default(),
             entering: Entering::default(),
+            hiding: Hiding::default(),
         };
         worlds.follow_with(movement.clone());
         worlds.answer_with(contract::contract(movement.clone()));
@@ -234,6 +238,8 @@ fn listen(load: &mut Load<SoulGuard, Concurrent>) -> Result<()> {
             plugin.worlds.unloaded(event.world());
             Ok(())
         })?;
+    load.on::<event::ResourcesReloaded>()
+        .handle(|plugin, _, _| plugin.worlds.read_tags())?;
     load.on::<event::HandlersChanged>().handle(|plugin, _, _| {
         plugin.worlds.count_listeners();
         Ok(())
@@ -285,9 +291,10 @@ impl SoulGuard {
         };
         scheduler::run_async(move || {
             let done = migrate_uuids(&seen);
-            texts.send(Sender::Console, done.lines);
             // Whoever Mojang did not answer for gets another try at the next start.
-            if done.is_complete && !settings::end_uuid_migration(worlds.current()) {
+            let still_set = done.is_complete && !settings::end_uuid_migration(worlds.current());
+            texts.send(Sender::Console, done.lines);
+            if still_set {
                 worlds.warn(Message::new("region.migrateuuid.still-set"));
             }
         })?;

@@ -255,7 +255,7 @@ impl Permits {
         let message = if text.is_empty() {
             messages::ours(Message::new(refusal(deed)).arg(thing))
         } else {
-            Message::markup(told.fill(text, Some(&Message::text(thing))))
+            Message::markup(told.fill(text, Some(messages::What::Thing(&thing))))
         };
         told.show(world.settings.refusals.show, &message);
     }
@@ -407,7 +407,7 @@ impl Permits {
         if self.kept.catalog().held(item.raw()) != Held::SpawnEgg {
             return None;
         }
-        // No event names the player whose egg a being comes from.
+        // Asked with the click, before the egg is gone.
         let being = Key::of(name(used).strip_suffix(EGG)?).ok()?;
         let hatched = Need {
             deed: Deed::Place,

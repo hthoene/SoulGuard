@@ -20,6 +20,9 @@
 //! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
 //!   regions do, and hands over the earlier one as they do
 //! - `/neighbour create <world>`, `unload <world>`: a flat world beside the others
+//! - `/neighbour hide <viewer> <player>`, `show …`: hides players itself, as vanish plugins do;
+//!   `default <player> <true|false>`: whether those nobody has told otherwise see the player;
+//!   `sees <viewer> <player>` answers `true`
 //! - `/neighbour grant <player> <permission>`, `deny …`; it ends when the player leaves
 
 use std::sync::{Arc, Mutex};
@@ -33,9 +36,10 @@ use soulshale_plugin::abi::{
 };
 use soulshale_plugin::event::{ChatRender, PlayerChat, PlayerTextEvent};
 use soulshale_plugin::prelude::*;
-use soulshale_plugin::services::{self, Action, Contract, ServicePriority};
+use soulshale_plugin::services::{self, Action, Contract, ServicePriority, Subject};
 use soulshale_plugin::{
-    BlockPos, Concurrent, Ctx, Owner, Vec3, World, WorldHandle, data, info, raw, scheduler,
+    BlockPos, BlockState, Concurrent, Ctx, Key, Owner, Vec3, World, WorldHandle, data, info, raw,
+    scheduler,
 };
 
 const EVENTS: [&str; 4] = [
@@ -183,24 +187,60 @@ fn explode(at: BlockPos) -> Result<()> {
     Ok(())
 }
 
-fn may(words: &[&str]) -> Result<String> {
-    let [who, what, x, y, z] = *words else {
-        return Ok("<player> <action> <x> <y> <z>".to_owned());
+/// What an action is done to: `interact@chest` names a block, `damage:cow` a kind of being and
+/// `damage:Anna` a player.
+fn question(what: &str) -> Result<(Action, Subject)> {
+    let mut subject = Subject::new();
+    let mut victim = Uuid::from_u128(1);
+    let action = if let Some((action, state)) = what.split_once('@') {
+        subject = subject.state(BlockState::parse(state)?);
+        action
+    } else if let Some((action, being)) = what.split_once(':') {
+        if let Ok(player) = Player::find(being) {
+            victim = player.uuid();
+        } else {
+            subject = subject.entity_type(Key::of(being)?);
+        }
+        action
+    } else {
+        what
     };
-    let action = match what {
+    let action = match action {
         "place" => Action::Place,
         "break" => Action::Break,
         "interact" => Action::Interact,
         "enter" => Action::Enter,
-        _ => {
-            let victim = what.strip_prefix("damage:").unwrap_or_default();
-            Action::Damage(Player::find(victim)?.uuid())
-        }
+        _ => Action::Damage(victim),
     };
+    Ok((action, subject))
+}
+
+fn may(words: &[&str]) -> Result<String> {
+    let [who, what, x, y, z] = *words else {
+        return Ok("<player> <action> <x> <y> <z>".to_owned());
+    };
+    let (action, subject) = question(what)?;
     let [x, y, z] = [x, y, z].map(|word| word.parse().unwrap_or_default());
     let at = BlockPos { x, y, z };
-    let may = services::may(player(who)?, action, World(overworld()?), at)?;
+    let world = World(overworld()?);
+    let may = services::may_subject(player(who)?, action, subject, world, at)?;
     Ok(may.to_string())
+}
+
+/// Asks the same about one block after the other, and how often the answer is yes.
+fn ask_often(words: &[&str]) -> Result<String> {
+    let [who, what, times] = *words else {
+        return Ok("<player> <action> <times>".to_owned());
+    };
+    let (player, world) = (player(who)?, World(overworld()?));
+    let (action, subject) = question(what)?;
+    let mut yes = 0;
+    for number in 0..times.parse().unwrap_or_default() {
+        let (x, y, z) = (number % 120, -60, number / 120 % 120);
+        let at = BlockPos { x, y, z };
+        yes += i32::from(services::may_subject(player, action, subject, world, at)?);
+    }
+    Ok(format!("{yes} times yes"))
 }
 
 fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
@@ -208,6 +248,7 @@ fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
     let (first, second) = rest.split_once(' ').unwrap_or((rest, ""));
     Ok(match what {
         "may" => may(&rest.split(' ').collect::<Vec<_>>())?,
+        "ask-often" => ask_often(&rest.split(' ').collect::<Vec<_>>())?,
         "providers" => {
             let all = services::providers(Contract::Protection)?;
             let all: Vec<_> = all.into_iter().map(|one| one.plugin).collect();
@@ -268,6 +309,25 @@ fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
         "unload" => {
             World(raw::worlds::find(rest)?).unload(true)?;
             "unloaded".to_owned()
+        }
+        "hide" | "show" => {
+            let (viewer, player) = (Player::find(first)?.uuid(), Player::find(second)?.uuid());
+            let is_hidden = what == "hide";
+            scheduler::run_on(Owner::of_entity(viewer), 0, move |ctx| {
+                raw::players::set_entity_hidden(ctx, viewer, player, is_hidden)
+            })?;
+            rest.to_owned()
+        }
+        "default" => {
+            let (player, is_seen) = (Player::find(first)?.uuid(), second == "true");
+            scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
+                ctx.entity(player).set_visible_by_default(is_seen)
+            })?;
+            rest.to_owned()
+        }
+        "sees" => {
+            let seen = Player::find(second)?.uuid();
+            Player::find(first)?.can_see(seen)?.to_string()
         }
         "grant" | "deny" => {
             let is_granted = what == "grant";

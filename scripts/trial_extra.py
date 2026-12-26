@@ -1247,7 +1247,6 @@ class Items(Trial):
         self.server.say(f"setblock {OFF + 5} {Y} 7 air")
 
     def hits(self):
-        # With a spear one only jabs, which has no event yet.
         for item in ("mace", "stick"):
             done = []
             for x in (OFF, OPEN):
@@ -1260,6 +1259,19 @@ class Items(Trial):
                 self.server.say("kill @e[tag=tried]")
             wanted = ([], False) if item == "stick" else ([refusal("use that")], True)
             self.check(done == [wanted, ([], False)], f"a hit with {item}: {done}")
+        done = []
+        for x in (OFF, OPEN):
+            self.stand(x + 5.5, look="look 0 20")
+            self.holds("iron_spear[enchantments={lunge:3}]")
+            self.summon(f"cow {x + 5.5} {Y} 9", "NoAI:1b,Tags:[tried]")
+            # It has to be drawn back first.
+            time.sleep(1.5)
+            told = self.told("jab")[0]
+            is_unhurt = self.is_so("if entity @e[tag=tried,nbt={Health:10f}]")
+            # The leap wears it, too.
+            done.append((told, is_unhurt, self.is_so("if items entity Ben weapon.mainhand iron_spear[damage=0]")))
+            self.server.say("kill @e[tag=tried]")
+        self.check(done == [([refusal("use that")], True, True), ([], False, False)], f"the jab of a spear: {done}")
 
     def tridents(self):
         def throws(begin, end):

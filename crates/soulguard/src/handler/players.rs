@@ -10,11 +10,12 @@ use soulguard_core::view::World;
 use soulkit::pos::BlockPos;
 use soulkit_protect::Subject;
 use soulkit_protect_server::Protects as _;
+use soulkit_protect_server::handler::is_stab;
 use soulkit_protect_server::movement::{self as way, Place, Step, Way};
 use soulkit_server::sdk::abi::blocks::heightmap;
 use soulkit_server::sdk::event::{
-    CombustEvent, EntityCombust, EntityDamage, EntityDamageEvent, Event as _, PlayerDeath,
-    PlayerJoin,
+    CombustEvent, EntityCombust, EntityDamage, EntityDamageEvent, Event as _, PlayerAttackEntity,
+    PlayerDeath, PlayerJoin,
 };
 use soulkit_server::sdk::{Ctx, Key, Location, Player, Result, Text, Uuid, Vec3, raw};
 use soulkit_server::worlds;
@@ -87,6 +88,12 @@ impl Causes {
 pub(super) fn register(handlers: &mut Handlers<'_>) -> Result<()> {
     handlers.add::<EntityDamage>(Topic::Safety, damage)?;
     handlers.add::<EntityCombust>(Topic::Safety, ignite)?;
+    // It would push them and throw them off their mount all the same.
+    handlers.add::<PlayerAttackEntity>(Topic::Safety, |plugin, ctx, event| {
+        if is_stab(event) && is_safe(plugin, ctx, event.entity()) {
+            event.cancel();
+        }
+    })?;
     handlers.add::<PlayerJoin>(Topic::Joining, |plugin, _, event| {
         join(plugin, event.player());
     })?;
@@ -309,18 +316,23 @@ fn highest(ctx: &Ctx<'_>, place: &Location, at: BlockPos) -> Option<Location> {
 }
 
 fn ignite(plugin: &SoulGuard, ctx: &Ctx<'_>, event: &mut CombustEvent<'_>) {
-    let player = event.entity().to_u128();
-    if !plugin.known.kept().players.is_online(player) {
-        return;
+    if is_safe(plugin, ctx, event.entity()) {
+        event.cancel();
     }
-    let Ok(place) = ctx.entity(event.entity()).location() else {
-        return;
+}
+
+/// Whether this is a player who cannot be hurt where they are.
+fn is_safe(plugin: &SoulGuard, ctx: &Ctx<'_>, being: Uuid) -> bool {
+    let player = being.to_u128();
+    if !plugin.known.kept().players.is_online(player) {
+        return false;
+    }
+    let Ok(place) = ctx.entity(being).location() else {
+        return false;
     };
     let view = plugin.worlds.view();
     let world = view.world(key(place.world));
-    if world.is_some_and(|world| safety(plugin, world, player, worlds::block(place.pos)).is_safe) {
-        event.cancel();
-    }
+    world.is_some_and(|world| safety(plugin, world, player, worlds::block(place.pos)).is_safe)
 }
 
 /// God mode for those who get it by themselves.

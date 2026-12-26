@@ -32,16 +32,19 @@ strict.sponges = true
 strict.spreading = true
 strict.hoppers-taking-items = true
 strict.copper-golems = true
+strict.dragon-eggs = true
 strict.pushing-vehicles = true
 strict.trading = true
 strict.lighting-creepers = true
 strict.limit-added-owners = true
+strict.explosions = true
 """,
     # What holds for a whole world, with or without regions.
     "world": ALWAYS + """fire.lava-spread-blocks = ["stone"]
 dynamics.snow-fall-blocks = ["stone"]
 mobs.block-zombie-door-destruction = true
 mobs.block-above-ground-slimes = true
+mobs.block-enderdragon-portal-creation = true
 """,
     # As SoulGuard writes them, with pauses between refusals.
     "untouched": "",
@@ -308,7 +311,7 @@ class Trial:
         else:
             is_open = self.becomes(self.open, happens, wait)
             if inside:
-                is_inside = self.becomes(self.home, happens, 1)
+                is_inside = self.becomes(self.home, happens, wait)
             else:
                 time.sleep(after)
                 is_inside = any(self.home.is_so(condition) for condition in happens)
@@ -321,6 +324,15 @@ class Trial:
             note += f"inside: {[one for one in happens if self.home.is_so(one)]} "
         self.note(what, is_inside, is_open, inside, is_right, note + why)
         return is_right
+
+    def sprint(self, stage, ticks, condition):
+        """Lets time pass fast until something has happened that depends on chance, a few times at most."""
+        for _ in range(4):
+            start = len(self.server.lines)
+            self.server.ask(f"tick sprint {ticks}", "[Ss]print")
+            self.server.wait_for("Sprint completed", 60, start)
+            if stage.is_so(condition):
+                break
 
     def seen(self, player, id):
         """The number a being has for a player."""

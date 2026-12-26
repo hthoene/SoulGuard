@@ -18,7 +18,7 @@ usage: server.py run [--wasm]                     starts it with its console; `s
 Builds the packages first; SKIP_BUILD=1 uses those in dist/. `test` and `tricks` run several servers side
 by side, fewer on a busy machine and SERVERS=<n> at most. The server is the release of Soulshale
 named below, or the program SERVER names. LAYER names a folder with the WebAssembly layer to use
-instead of the one the server brings along; the WASM build needs 0.1.4.
+instead of the one the server brings along; the WASM build needs 0.1.5 or newer.
 By starting the server you accept Minecraft's EULA (https://aka.ms/MinecraftEULA). `measure` needs
 Linux.
 """
@@ -44,6 +44,7 @@ import trial_commands
 import trial_crash
 import trial_dying
 import trial_halt
+import trial_hiding
 import trial_identity
 import trial_neighbour
 import trial_extra
@@ -57,13 +58,13 @@ from project import ID, ROOT, TARGET, VERSION
 from side_by_side import claimed, compiled_once, free_port, launched, share_out, unpacked_once
 from trial_movement import test_movement
 
-RELEASE = "0.1.0-beta.39"
+RELEASE = "0.1.0-beta.40"
 GAME = "26.4.1"
 BUILDS = {
-    ("Linux", "x86_64"): ("linux-x86_64-gnu", "707b0efe4b9279966cfadf1fce92de9132593a3b30dc22ce1ed2e01c07f987d4"),
-    ("Linux", "aarch64"): ("linux-aarch64-gnu", "21b9d6bf865629d586b512fb4ef2f5088d69dea4534636105a64588a8a8efd02"),
-    ("Darwin", "arm64"): ("macos-aarch64", "ce3de8419a689b6ddeb1e8a738ed69d31c1e0242f2c96eb3e211d862efe16a52"),
-    ("Darwin", "x86_64"): ("macos-x86_64", "ff57383f2ddebff1b2331afbdd420784cc4b03f5a9c05d28a0b80f1cc5d271b7"),
+    ("Linux", "x86_64"): ("linux-x86_64-gnu", "c35786199907934ac91a0741193dbb7cbe5101fe22f11746716e389fdd5b2c8d"),
+    ("Linux", "aarch64"): ("linux-aarch64-gnu", "7b00c8e2348addd9c8d62e3fe0bfbc75bf3963f285d5158c662f020bf8dc4889"),
+    ("Darwin", "arm64"): ("macos-aarch64", "452955fc258ebef066cf558cce38766134028c05fc7909a350773cdfa19b4e6c"),
+    ("Darwin", "x86_64"): ("macos-x86_64", "63bae64f010685294f1f12bc6685eec6f672567ae8512dc1461802a9b4d05bcc"),
 }
 SETTINGS = """online-mode=false
 level-type=minecraft\\:flat
@@ -335,7 +336,7 @@ def test(builds):
         for _, trial in trials:
             trial(kind.startswith("WASM"))
 
-    tried = (test_build, test_moving, test_rights, test_fighting, test_nature, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_worlds, test_identity)
+    tried = (test_build, test_moving, test_rights, test_fighting, test_nature, test_settings, test_neighbour, test_commands, test_blacklist, test_permits, test_extra, test_ways, test_doors, test_felt, test_lists, test_items, test_dying, test_chunks, test_halt, test_hiding, test_worlds, test_identity)
     # Each on servers of its own.
     kinds = {f"{'WASM' if wasm else 'native'} {trial.__name__}": {trial.__name__: trial} for trial in tried for wasm in builds}
     failed = share_out(kinds, one, TARGET / "server/took-test.json")
@@ -433,6 +434,7 @@ def test_players(server, worlds, ask, check):
     tries(ben, 203, False, ours)
     tries(anna, 211, True)
     tries(ben, 213, False, "No, Ben: {}!")
+    speaks_to_each(server, worlds, anna, ben, check)
     tries(ben, 233, True)
 
     # The upper half of a door lies in the region, the lower one does not.
@@ -472,6 +474,35 @@ def test_players(server, worlds, ask, check):
     check(not any("does not know these blocks" in line for line in server.lines), "all blocks are known")
     anna.leave()
     ben.leave()
+
+
+def speaks_to_each(server, worlds, anna, ben, check):
+    """What was refused, in a text of an admin: in the language of the reader."""
+    config = worlds.parent / "config.toml"
+    settings = config.read_text()
+    default = '\ndefault-language = "{}"\n'.format
+    check(default("en_us") in settings, "players read English unless an admin wants something else")
+    english, german = "break blocks", "Blöcke abbauen"
+    server.ask("rg removemember -w world yard Anna", "yard")
+    for player in (anna, ben):
+        player.go(213.5, -60, 203.5)
+    for language, words in (("en_us", (english,) * 3), ("de", (english, english, german))):
+        config.write_text(settings.replace(default("en_us"), default(language)))
+        server.ask("soulguard reload", "Settings and texts are up to date")
+        texts = {"de_at": german, **dict(zip(("en_us", "en_gb", "fr_fr"), words))}
+        for player, (locale, wanted) in zip((ben, anna, anna, ben), texts.items()):
+            player.do(f"speak {locale}")
+            told = player.told("break 1 -1 0")
+            check(told == [f"No, {player.name}: {wanted}!"], f"{locale}, otherwise {language}: {told}")
+    for locale, wanted in (("de_de", "Du darfst hier keine Blöcke abbauen."), ("en_gb", "You are not allowed to break blocks here.")):
+        ben.do(f"speak {locale}")
+        ben.go(203.5, -60, 203.5)
+        told = ben.told("break 1 -1 0")
+        check(told == [f"SoulGuard » {wanted}"], f"our own sentence, {locale}: {told}")
+    ben.do("speak en_us")
+    config.write_text(settings)
+    server.ask("soulguard reload", "Settings and texts are up to date")
+    server.ask("rg addmember -w world yard Anna", "yard")
 
 
 def test_fights(server, worlds, ask, check):
@@ -697,6 +728,7 @@ def test_tricks(server, anna, ben, check):
 
     full = "water_cauldron[level=3]"
     burns(ben, full, full, "Ben does not use up the water of a cauldron")
+    burns(anna, full, "water_cauldron[level=2]", "Anna puts herself out in her own cauldron")
     burns(ben, "powder_snow", "powder_snow", "Ben does not melt powder snow")
     burns(anna, "powder_snow", "air", "Anna does")
     server.say(f"setblock 231 {y} 203 air")
@@ -843,7 +875,7 @@ def test_build(wasm):
     saw(r"world is loaded\. Regions: 3\.")
     saw(r"worlds/world/regions\.yml:2: worth: Unknown flag")
     saw(r"worlds/world/config\.toml:1: commands\.familiar-names: ")
-    saw(r"worlds/world/config\.toml: strict\.copper-golems does nothing yet")
+    saw(r"worlds/world/config\.toml: strict\.jukeboxes does nothing yet")
     saw(r"worlds/world_nether/regions\.yml:\d+: Cannot be read")
     saw(r"worlds/world_nether/regions\.yml: Everything regions can forbid is refused")
 
@@ -948,6 +980,10 @@ def test_chunks(wasm):
 
 def test_halt(wasm):
     trial_halt.Trial(wasm, Server, Player, report).run()
+
+
+def test_hiding(wasm):
+    trial_hiding.Trial(wasm, Server, Player, report).run()
 
 
 def test_neighbour(wasm):

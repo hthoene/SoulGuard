@@ -10,7 +10,6 @@
   "soulguard.import.region.other-parent": "Its parent is another region here than there, so it would get other people and flags.",
   "soulguard.import.region.too-many": "A world cannot have more regions.",
   "soulguard.import.region.unknown-flag": "SoulGuard does not know this flag. It stays in the file.",
-  "soulguard.import.region.waits": "The flag does nothing yet, because Soulshale does not tell about it.",
   "soulguard.import.why.addresses": "Not needed: Soulshale gives the address without what such clients add.",
   "soulguard.import.why.blacklist": "This world has another blacklist already, which stays as it is.",
   "soulguard.import.why.causes": "Not needed: Soulshale always says why something appears.",

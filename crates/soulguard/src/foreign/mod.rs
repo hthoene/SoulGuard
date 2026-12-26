@@ -90,15 +90,20 @@ pub fn register(
         .register()?;
     let flags = flags::listen(load, worlds, &gate)?;
     let (changed, new_flags) = (worlds.clone(), flags.clone());
-    let settings = page::settings::server(worlds, move || {
-        changed.follow_settings();
-        // The operator may let other plugins in now.
-        new_flags.look_soon();
-    });
+    let said = worlds.clone();
     let pages = Panel::new("soulguard")
         .table(page::regions(Server(who.clone())))
-        .settings(settings)
+        .settings(page::settings::server(worlds))
         .table(page::settings::worlds(worlds.clone()))
+        .words(move |message| {
+            said.texts()
+                .map_or_else(String::new, |texts| texts.plain(message))
+        })
+        .then(move || {
+            changed.follow_settings();
+            // The operator may let other plugins in now.
+            new_flags.look_soon();
+        })
         .pages();
     pages.offer(load, &gate)?;
     let named = worlds.clone();

@@ -54,5 +54,5 @@ Several events, actions and names are separated by commas. If several sections n
 - The same deed of the same player is noted once in 3 seconds; the next note counts what came in between (`blacklist.repeat-after-ms`).
 - Log files are named by `blacklist.logging.file.path`. Nobody deletes old ones; a single one that grows beyond `max-size-mb` begins anew, and its content is kept once as `<file>.old`.
 - Edits with SoulEdit are not asked about the blacklist, only about regions.
-- After a change of tags in a data pack type `/soulguard reload`.
+- Tags follow the data packs: after `/reload` a section is about what its tags have now. The console names a tag that is gone once.
 - The WASM build needs the grant `players.kick` for `kick` and `ban`, and `server.access` for `ban`. Times in its log files are UTC.

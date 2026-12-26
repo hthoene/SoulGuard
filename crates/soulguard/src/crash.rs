@@ -64,6 +64,7 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Operator
             | Topic::Respawn
             | Topic::Glide
+            | Topic::Hide
             | Topic::Regenerate
             | Topic::Hunger
             | Topic::Experience
@@ -78,6 +79,8 @@ const fn stays_refused(need: Need) -> bool {
             | Topic::Dying
             | Topic::Deaths
             | Topic::Board
+            // Nobody would come home from the End.
+            | Topic::ExitPortal
             | Topic::Appear
             // Totems would save nobody. Clicks and hits are refused for others.
             | Topic::UseDisabled => false,

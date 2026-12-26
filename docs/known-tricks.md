@@ -68,7 +68,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 33 | Hopper minecart under the chest, rolling in or placed inside | [GP 1744], 2022; [GP 2441], 1.21.4 | Stopped, §6 |
 | 34 | Put a chest beside the neighbour's single chest, so that both become one | [GP 2609], 2026; [T] | Opening and hoppers stopped. What lies in the outer half can be taken: setting `strict.double-chests` |
 | 35 | Hopper reaches only the outer half of a double chest over the border | [T] | Stopped, §6: both halves are asked |
-| 36 | Copper golem and chest outside empty a copper chest inside (1.21.9) | [GP 2540], 2025; [BB 2756], 2025; [T] | Waits: `strict.copper-golems`. Remedy until then: no copper chests within reach of the border |
+| 36 | Copper golem and chest outside empty a copper chest inside (1.21.9) | [GP 2540], 2025; [BB 2756], 2025; [T] | Setting `strict.copper-golems` |
 | 37 | Hit or click a golem inside to get the item it carries | [BB 2798], 2025 | Stopped, §5: hurting golems is asked with `damage-animals`, clicking with `interact` |
 | 38 | Jukebox outside under an inner chest changes its disc (26.4) | [Wiki 26.4] | Waits: `strict.jukeboxes`. Only discs, only straight above |
 | 39 | Crafter or dropper outside throws into or out of a chest inside | as 32 | Stopped as a hopper, §6 |
@@ -110,13 +110,14 @@ How players got into protected places, broke, took or doubled what lies there, o
 | # | Trick | Seen | Answer |
 |---|---|---|---|
 | 62 | Shoot buttons, plates, target blocks, frames, armour stands, chorus flowers, pots | [R 1257], 2025; [GP 1471], 2021; [PS 1417], 2016 | Stopped, §6 |
-| 63 | Wind charge outside opens doors and pushes players inside | [WG 2097], 2024; [R 1481], 2026 | Stopped, §6 |
+| 63 | Wind charge outside opens doors and pushes players inside | [WG 2097], 2024; [R 1481], 2026 | Stopped, §6: players by `pvp`, whatever `wind-charge-burst` says. The wind of a breeze and the gust of a mace do open doors, as in the original; `strict.explosions` stops that, too |
 | 64 | Pull animals, minecarts or players out with a fishing rod | [WG 1218], 2017; [WG 2152], 2024 | Stopped, §5 |
 | 65 | Channelling trident: villager becomes a witch, lightning lights fire | [GP 1125], 2020; [GP 639], 2019 | Stopped, §6 |
 | 66 | Shoot out of a safe zone | [R 1481], 2026 | Stopped, §5.1 |
 | 67 | Fire charges break minecarts and frames | [WG 922], 2014 | Stopped, §6 |
 | 68 | Potions or arrows of harming from a dispenser at the border | [WG 1020], 2014 | Stopped, §6; snowballs, eggs and charges as well |
-| 69 | Push with a mace or, since 26.4, with snowballs | [Wiki 26.4] | Snowballs: stopped, §5. The push of a mace beside the being it hits: open, Soulshale has no event for it |
+| 69 | Push with a mace or, since 26.4, with snowballs | [Wiki 26.4] | Stopped, §5, also for those who stand beside the being the mace hits |
+| 93 | Jab or charge with a spear over the border: it hits all in a row, pushes them and throws them off their mount, also whom it does not hurt | No report known, found by us | Stopped, §5: each target is asked before the hit |
 
 ### Growing and spreading
 
@@ -125,15 +126,15 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 70 | Bone meal on grass or moss at the border | [WG 1232], 2015; [GP 1658], 1.17.1; [T] | Stopped, §6 |
 | 71 | Trees and huge mushrooms grow over the border and replace blocks | [PS 1480], 2016 | Stopped, §6 |
 | 72 | Frost walker, a cold sulfur cube, brittle ice (26.4) | [WG 1306], 2016; [Wiki 26.4] | Flag `frosted-ice-form`; breaking the ice as trampling, §5, §6 |
-| 73 | Grass, mycelium, vines, sculk grow over the border | §7.4 | Flags of §7.4; border: `strict.spreading` |
+| 73 | Grass, mycelium, vines, sculk, melons and pumpkins grow over the border | §7.4 | Flags of §7.4; border: `strict.spreading` |
 
 ### Getting in
 
 | # | Trick | Seen | Answer |
 |---|---|---|---|
-| 74 | Ride in: pig, horse, boat, minecart, happy ghast | [WG 646], 2013; [WG 1436], 1.12.2 | Boats, minecarts and getting on: stopped, §8.1. Riders of living mounts: open, Soulshale does not tell of their steps yet |
+| 74 | Ride in: pig, horse, boat, minecart, happy ghast | [WG 646], 2013; [WG 1436], 1.12.2 | Stopped, §8.1 |
 | 75 | Sit on something just behind the border, or get off there | [PS 3008], 2021 | Stopped, §8.1 |
-| 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them, a chorus fruit only with the player's next packet, which takes them back. Open on beta.39 if it leads further than 10 blocks, which is rare: no PLAYER_MOVE seems to come then, perhaps because Soulshale takes it for moving too quickly. Case 34 lets it lead less far; flags `enderpearl`, `chorus-fruit-teleport` in addition |
+| 76 | Ender pearl, chorus fruit | §7.5 | `entry` stops them; flags `enderpearl`, `chorus-fruit-teleport` in addition |
 | 77 | Nether portal whose other side is built inside | [GP 1550], 2021 | Stopped, §6 |
 | 78 | Commands of other plugins (`/home`, `/back`, `/tpa`) | [PS 3782], 2022 | Stopped, §8.1, unless `use-player-teleports` is off |
 | 79 | Leave the game inside, be shut out, join again | [PS 3070], 2021 | Open, as in the original: the player may stay but take no step inside (§8.1) |
@@ -202,7 +203,7 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 30 | 65 | S throws a channelling trident at a villager in a thunderstorm | stays a villager |
 | 31 | 66 | S inside a region with `pvp deny` shoots a player outside | no damage |
 | 32 | 70, 71 | Bone meal on moss and grass one block outside, by hand and dispenser; sapling one block outside | nothing grows inside |
-| 33 | 74, 75 | `entry deny`: S comes on a pig, in a boat, in a minecart, on a happy ghast; clicks a boat and a cushion one block inside | outside at the end, vehicle stopped |
+| 33 | 74, 75 | `entry deny`: S comes on a horse, camel, pig, strider, nautilus and happy ghast, in a boat, in M's boat, in a minecart; clicks a boat and a cushion one block inside | outside at the end, vehicle stopped |
 | 34 | 76, 78, 81 | `entry deny`: pearl, chorus fruit, teleport by a plugin, spectator flight | outside at the end |
 | 35 | 77 | S goes through a portal whose other side would be built inside | no portal, no journey |
 | 36 | 45 | S places a bed, door and tall plant on ripe crops inside | crops stay, no items |
@@ -222,10 +223,13 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 50 | 19, 51, 52, 53 | Creeper, wither, enderman, snow golem led in from outside, with their flags on deny; the first three again without flags and with `use-entity-origin` | none |
 | 51 | 88 | A second account with a member's former name, other UUID | is a stranger |
 | 52 | 90, 91 | The test plugin breaks a block inside as S; S runs `//set` over the border with SoulEdit | refused; only the outer part changes |
+| 53 | 93 | S outside charges at a cow and jabs at a cow, an armour stand, a boat, a minecart, a frame, a painting, a cushion, an end crystal and M inside; jabs at two cows, one on each side of the border; charges at M in a minecart, `invincible allow` | nothing inside is hurt, moved or unseated, one message for each; the cow outside is hurt |
+| 54 | 63, 69 | S and nobody blow up TNT, a creeper, wind and a breeze two blocks from M or S inside, in survival and in creative mode, also with the flag on deny | S pushes only themself; creative players are pushed also by what a flag keeps from breaking blocks, except by a breeze; with `strict.explosions` not |
+| 55 | 63 | Wind of M, of S and of a breeze and the gust of S's mace beside a lever just inside, with `wind-charge-burst`, `use`, `breeze-charge-explosion` and `other-explosion` | M's moves it, S's only where a flag is allow; breeze and mace move it unless a flag is deny, with `strict.explosions` not |
 
 **`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
 
-Not testable yet, because Soulshale does not tell: 36 and 38. What it expects to go wrong, marked "known gap" in its output: the pushes of wind and mace (28, 29), riding in on a living mount (33). Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
+Not testable yet, because Soulshale does not tell: 38. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
 
 [BB 2756]: https://github.com/BentoBoxWorld/BentoBox/issues/2756
 [BB 2798]: https://github.com/BentoBoxWorld/BentoBox/issues/2798

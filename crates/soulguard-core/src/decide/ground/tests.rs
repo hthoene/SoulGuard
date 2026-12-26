@@ -22,7 +22,9 @@ use crate::types::{
 };
 use crate::view::WorldKey;
 
+mod nature;
 mod tested;
+mod wind;
 
 const KIM: u128 = 3;
 const LEE: u128 = 4;
@@ -248,7 +250,7 @@ fn a_place_belongs_only_to_its_highest_regions_if_that_is_set() {
 }
 
 #[test]
-fn a_flag_where_an_action_begins_refuses_all_of_it() {
+fn a_flag_where_an_action_begins_counts_for_all_of_it() {
     let still = world(regions(&["a 0..9 pistons=deny", "b 10..19"]));
     assert!(!may(&still, PUSH, thing(5), 25) && !may(&still, PUSH, thing(15), 5));
     assert!(may(&still, PUSH, thing(15), 16));
@@ -270,11 +272,18 @@ fn a_flag_where_an_action_begins_refuses_all_of_it() {
         );
         (answer.is_ok(), stay.clone())
     };
-    assert!(!explode(&quiet, Blast::Other, 5).0);
+    // The rest of the explosion happens.
+    assert_eq!(explode(&quiet, Blast::Other, 5), (true, vec![0, 1, 2]));
     // A flag at one block keeps all of them, being no member does not.
     assert_eq!(explode(&quiet, Blast::Other, 12), (true, vec![0, 1, 2]));
     assert_eq!(explode(&still, Blast::Other, 5), (true, vec![1]));
-    let quiet = world(regions(&["a 0..9 tnt=deny", "b 10..19"]));
+    let mut quiet = world(regions(&["a 0..9 tnt=deny", "b 10..19"]));
+    assert_eq!(explode(&quiet, Blast::Tnt, 5), (true, vec![0, 1]));
+    assert_eq!(explode(&quiet, Blast::Tnt, 12), (true, vec![0]));
+    assert_eq!(explode(&quiet, Blast::WindCharge, 25), (true, vec![0, 1]));
+    let mut settings = Settings::default();
+    settings.strict.explosions = true;
+    quiet.settings = Arc::new(settings);
     assert!(!explode(&quiet, Blast::Tnt, 5).0);
     assert_eq!(explode(&quiet, Blast::Tnt, 12), (true, vec![0]));
     assert!(
@@ -955,55 +964,6 @@ fn settings_forbid_explosions_and_what_mobs_do() {
     assert_eq!(ask(Action::MobBreaks(Mob::Other)), (Ok(()), vec![]));
     assert_eq!(ask(Action::DestroyThing(Thing::Painting)), refused);
     assert_eq!(ask(Action::DestroyThing(Thing::Frame)), (Ok(()), vec![]));
-}
-
-#[test]
-fn nature_asks_only_flags_and_a_player_is_no_exception() {
-    let rows = |lines: &[&str]| {
-        let mut world = world(regions(lines));
-        let mut settings = Settings::default();
-        settings.regions.high_frequency_flags = true;
-        world.settings = Arc::new(settings);
-        let answers = answers(&Protection::new(&world, &Nobody), NATURE);
-        let refused = answers.into_iter().filter(|(_, answer)| answer != "yes");
-        refused.map(|(name, _)| name).collect::<Vec<_>>()
-    };
-    let underfoot = "water freezes underfoot";
-    assert_eq!(rows(&["anna 0..15 +1"]), [underfoot]);
-    assert_eq!(
-        rows(&[
-            "anna 0..15 vine-growth=deny fire-spread=deny lava-fire=deny frosted-ice-form=allow"
-        ]),
-        [
-            "fire spreads",
-            "a block burns away",
-            "lava lights a fire",
-            "kelp grows",
-            "vines grow"
-        ]
-    );
-
-    let world = world(regions(&["town 0..15 *3 leaf-decay=deny:nonmembers"]));
-    // Nobody is behind it, whoever the handler names.
-    assert!(!may(&world, Action::DecayLeaves, player(KIM), 5));
-}
-
-#[test]
-fn plants_cross_a_border_unless_the_world_is_strict() {
-    let mut world = world(regions(&["town 0..15 *3"]));
-    let spreads = |world: &World, from, to| {
-        let mut case = Case::new(Action::SpreadGrass, What::Nothing).from(at(from));
-        let ground = Protection::new(world, &Nobody);
-        let who = || Subject::Place(at(from));
-        ask::all(&ground, &mut case, &[at(to)], who).is_ok()
-    };
-    let ways = [(16, 15), (15, 14), (15, 16), (17, 16)];
-    let all = |world: &World| ways.map(|(from, to)| spreads(world, from, to));
-    assert_eq!(all(&world), [true; 4]);
-    let mut settings = Settings::default();
-    settings.strict.spreading = true;
-    world.settings = Arc::new(settings);
-    assert_eq!(all(&world), [false, true, true, true]);
 }
 
 #[test]

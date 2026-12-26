@@ -35,13 +35,26 @@ if services::may(Some(player), Action::Break, world, pos)? {
 }
 ```
 
-This works from any thread. It asks whichever protection plugins there are, and without any the answer is yes. SoulGuard answers in well under a microsecond.
+**Name what it is about,** or nobody can tell a chest from a door, or a monster from a cow:
+
+```rust
+use soulshale_plugin::services::Subject;
+
+let chest = Subject::new().state(state);
+services::may_subject(Some(player), Action::Interact, chest, world, pos)?;
+let cow = Subject::new().entity_type(Key::of("cow")?);
+services::may_subject(Some(player), Action::Damage(uuid), cow, world, pos)?;
+```
+
+SoulGuard believes what is named and does not read the world for it. So it does not know whether an animal is tame or has a saddle on: it counts as wild, and as one to ride.
+
+This works from any thread. It asks whichever protection plugins there are, and without any the answer is yes. With 50,000 regions, four of them at the block, SoulGuard's answer takes about 5,000 instructions, about a microsecond, whatever is named (`scripts/server.py costs questions chests beds cows`).
 
 | Question | Answer |
 |---|---|
-| `Break`, `Place` | as if the player broke or placed a block there: the flags `block-break`, `block-place`, `build` and `passthrough`, members, priority |
-| `Interact` | as if the player used a door or a button there: `interact` and `use`. The question does not name the block, so the answer does not cover what is in a chest (`chest-access`) |
-| `Damage` | as if the player hit this being at this place: `pvp` for a player who is online, `damage-animals` for everything else, because the question does not name its kind. The place of the attacker is not part of the question; ask for it as well if `pvp` is to count there |
+| `Break`, `Place` | as if the player broke or placed a block there: the flags `block-break`, `block-place`, `build` and `passthrough`, members, priority. With the block named also `allow-block-place`, `deny-block-place` and the like, and `strict.double-chests` |
+| `Interact` | with a block named, as if the player used it with an empty hand: `chest-access` for a chest, `use` for a door or a lever, `sleep` for a bed; of doors and beds both halves count. With a being named, as if the player used that: `ride` for a horse or a boat, building for a frame or a minecart with a chest. Without either as for a door |
+| `Damage` | as if the player hit this being at this place: `pvp` for a player who is online; with the kind named `damage-animals` for animals and villagers, nothing for monsters, `vehicle-destroy` for boats and minecarts, building for frames, paintings and armour stands. Everything else counts as an animal. The place of the attacker is not part of the question; ask for it as well if `pvp` is to count there |
 | `Enter` | the flag `entry`, and who may enter by permission, placeholder and number of players ([extra flags](extra-flags.md#29-who-may-enter)). A level of experience is not part of it, because the server tells it only where the player ticks; the step itself asks for it. The question does not say where the player comes from, so `exit` is not part of it |
 
 **For many blocks at once** ask `services::may_area` with a box and `AreaAction::Edit`, also when an edit is small. It is much faster, and only there SoulGuard applies what holds for editing tools and not for hands: the setting `regions.edits-only-inside-regions` and the flag `worldedit`. `may` knows neither.
@@ -130,7 +143,7 @@ match SOULGUARD.call(ctx, &CHANGE, Changes::of(world, vec![change]).with_version
 | `NotFound`, `Disabled` | SoulGuard is not there | go on without it |
 | `InvalidArgument` | a mistake in the request; the text names the field | correct the plugin |
 | `Denied` | the operator has not consented | `/wasm grant <plugin> plugins.call.soulguard` |
-| `WrongPhase` | a WASM plugin has called in its own `enable`, where Soulshale does not let it call others yet | call in the first tick, or when it is needed |
+| `WrongPhase` | the plugin has called in its own `load`, or with a WebAssembly layer up to 0.1.4 in its `enable` | call from `enable` on |
 | `Busy` | SoulGuard's WASM build is in a call already, for example while it tells your plugin of `soulguard:cross`: a sandbox lets nobody in twice | call a tick later. The native build answers |
 
 **Changing regions in a handler of SoulGuard's own events** answers `Busy` with every build, because SoulGuard is still telling you. Use `call_later`, with which it happens a moment later: `SOULGUARD.call_later(Owner::Global, &CHANGE, Changes { world, changes }, |_, done| …)`. Questions are answered there at once by the native build.
@@ -162,7 +175,6 @@ let is_paid = PAY.at(ctx, "minecraft:overworld", at, Some(player))? != Some(Stat
 - **Without your plugin** its flags are texts nobody understands after the next start: the console names them, and they stay in the file for the day it comes back.
 - **All plugins together can add about 110 flags.** One of the kind `text` or `list` can hold what would otherwise be many.
 - **The operator** shuts a plugin out with `denied-plugins` in the section `[api]`; flags it has added already stay until the next start.
-- **With SoulGuard's WASM build** flags are missing after `/wasm reload soulguard` until `/soulguard reload`, because Soulshale does not yet let a WASM plugin call others while it is switched on. At the start of the server they are found a moment after the regions are read.
 
 ## Placeholders
 
@@ -280,4 +292,4 @@ SoulGuard's WASM build answers `services::may` and placeholders only with the gr
 soulguard = ["services.provide", "commands.watch"]
 ```
 
-Without it SoulGuard protects as before, but nobody who asks gets its answer, SoulEdit included, and the console says so. Placeholders without a player are not answered by this build.
+Without it SoulGuard protects as before, but nobody who asks gets its answer, SoulEdit included, and the console says so.

@@ -276,6 +276,14 @@ Puts equal items in your inventory together.
 - Permission: `soulguard.stack`
 - Only for players in the game
 
+### `/locate [player]`
+
+Points your compass to where a player is now, without a name to the spawn.
+
+- `player` – a player: the beginning of a name or @ and the exact name
+- Permission: `soulguard.locate`
+- Only for players in the game
+
 ## Fire
 
 These, too, exist below `/soulguard`.
@@ -417,6 +425,7 @@ and `block.place.fire`, placing a boat `item.use.oak_boat` and `entity.place.oak
 | `soulguard.heal` | operators | `/heal`, `/soulguard heal` |
 | `soulguard.heal.other` | operators | `/heal` for other players. |
 | `soulguard.import` | operators | `/soulguard import` |
+| `soulguard.locate` | operators | `/locate`, `/soulguard locate` |
 | `soulguard.notify` | operators | Hearing who enters and leaves regions with `notify-enter` and `notify-leave`, and what blacklists note with `notify`. |
 | `soulguard.override.lighter` | operators | Lighting fires in spite of `ignition.block-lighter`. |
 | `soulguard.override.potions` | operators | The potions of `gameplay.block-potions`. |
@@ -481,7 +490,7 @@ regions.
 | `pvp` | `allow`, `deny` | members | Hurting players. |
 | `sleep` | `allow`, `deny` | members | Beds, also where they explode. |
 | `respawn-anchors` | `allow`, `deny` | members | Respawn anchors, also where they explode. |
-| `tnt` | `allow`, `deny` | members | Lighting TNT, its explosion and damage. |
+| `tnt` | `allow`, `deny` | members | Lighting TNT and what its explosion breaks. |
 | `vehicle-place` | `allow`, `deny` | members | Placing boats and minecarts. |
 | `vehicle-destroy` | `allow`, `deny` | members | Damaging and breaking boats and minecarts. |
 | `lighter` | `allow`, `deny` | members | Flint and steel, fire charge. |
@@ -491,7 +500,7 @@ regions.
 | `firework-damage` | `allow`, `deny` | members | Damage by fireworks. |
 | `use-anvil` | `allow`, `deny` | members | Anvils. |
 | `use-dripleaf` | `allow`, `deny` | members | Tilting big dripleaves. |
-| `wind-charge-burst` | `allow`, `deny` | members | The burst of a thrown wind charge. |
+| `wind-charge-burst` | `allow`, `deny` | members | What the burst of a thrown wind charge moves. |
 | `creeper-explosion` | `allow`, `deny` | `allow` | Explosions of creepers. |
 | `enderdragon-block-damage` | `allow`, `deny` | `allow` | The dragon breaking blocks. |
 | `ghast-fireball` | `allow`, `deny` | `allow` | Fireballs of ghasts and wither skulls. |
@@ -542,14 +551,14 @@ regions.
 | `greeting-title` | a text | none | Title on entering. |
 | `farewell-title` | a text | none | Title on leaving. |
 | `enderpearl` | `allow`, `deny` | `allow` | Ender pearls, asked at both ends. |
-| `chorus-fruit-teleport` | `allow`, `deny` | `allow` | Chorus fruit, asked at both ends. **Does nothing yet:** Soulshale does not tell plugins about it. |
+| `chorus-fruit-teleport` | `allow`, `deny` | `allow` | Chorus fruit, asked at both ends. |
 | `teleport` | `here`, or `x,y,z` | none | Where `/rg teleport` leads. |
 | `spawn` | `here`, or `x,y,z` | none | Where players reappear after dying here. Holds for `members` unless `-g` says otherwise. |
 | `teleport-message` | a text | SoulGuard's text | What is said after `/rg teleport`. |
 | `item-pickup` | `allow`, `deny` | `allow` | Picking items up. |
 | `item-drop` | `allow`, `deny` | `allow` | Dropping items. |
 | `exp-drops` | `allow`, `deny` | `allow` | Experience from anything. With `deny` a grindstone still takes the enchantment, without experience for it. |
-| `deny-message` | a text | SoulGuard's text | What is said when something is refused. |
+| `deny-message` | a text | SoulGuard's text | What is said when something is refused. `%what%` in it is what, in the reader's language. |
 | `invincible` | `allow`, `deny` | none | Allow: no damage of any kind. Deny: takes `/god` away. |
 | `fall-damage` | `allow`, `deny` | `allow` | Damage by falling. |
 | `game-mode` | a game mode | none | The game mode while inside. |
@@ -618,6 +627,7 @@ regions.
 | `inventory-craft` | `allow`, `deny` | `allow` | Crafting in the inventory. |
 | `chambered-enderpearl` | `allow`, `deny` | `allow` | Deny: ender pearls thrown before entering vanish on entering. |
 | `worldedit` | `allow`, `deny` | `allow` | Deny: SoulEdit and other editing tools change nothing here, for members either. |
+| `hide-players` | `true`, `false` | none | True: nobody else sees whoever is inside, not even in the list of players. |
 
 ## Settings
 
@@ -678,7 +688,7 @@ How a player learns that something was refused. The text itself is in the langua
 |---|---|---|
 | `block-potions` | `[]` | Effects nobody can drink, throw or shoot, such as ["invisibility", "instant_damage"]. Potions and arrows that have one of them do not work. Whoever has soulguard.override.potions may use them all the same. |
 | `block-potions-overly-reliably` | `false` | Whether somebody who holds a potion with such an effect cannot use one of the same kind in the other hand either. |
-| `disable-conduit-effects` | `false` | Whether conduits have no effect. Waits for the server: Soulshale 0.1.0-beta.39 says that a beacon gives it, and beacons are not meant here. |
+| `disable-conduit-effects` | `false` | Whether conduits have no effect. |
 
 ### `[default]`
 
@@ -729,6 +739,7 @@ What mobs do in the whole world. In single regions flags do the same.
 | `block-fireball-explosions` | `false` | Whether the fireballs of ghasts do not explode. |
 | `block-fireball-block-damage` | `false` | Whether they explode without breaking blocks. |
 | `block-enderdragon-block-damage` | `false` | Whether the ender dragon breaks no blocks where it flies. |
+| `block-enderdragon-portal-creation` | `false` | Whether the way out of the End stays closed when the ender dragon dies. |
 | `block-windcharge-explosions` | `false` | Whether wind charges do not burst. |
 | `block-other-explosions` | `false` | Whether nothing else explodes either: beds, respawn anchors, end crystals and what other plugins let explode. |
 | `disable-enderman-griefing` | `false` | Whether endermen neither take blocks nor put them down. |
@@ -908,11 +919,13 @@ What is allowed by default, as admins know it from elsewhere, although it gets a
 | `trading` | `false` | Whether trading with villagers asks the flag interact. |
 | `sponges` | `false` | Whether a sponge soaks up water only where the place it lies at may break blocks. What it may not take stays. |
 | `hoppers-taking-items` | `false` | Whether hoppers and hopper minecarts take up items lying around only where the place they stand at may open containers. |
-| `copper-golems` | `false` | Whether a copper golem carries items like a hopper that stands where the golem was built. Does nothing yet: Soulshale does not tell when a golem carries something. |
+| `copper-golems` | `false` | Whether a copper golem carries items like a hopper that stands where the golem was built. |
 | `jukeboxes` | `false` | Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing yet: Soulshale does not tell when it does. |
-| `spreading` | `false` | Whether grass, mycelium, vines, mushrooms and sculk stay on their side of a border: a region takes only what comes from a place that belongs to it. |
+| `dragon-eggs` | `false` | Whether a dragon egg somebody has touched jumps only to where the place it lay at may place blocks. |
+| `spreading` | `false` | Whether grass, mycelium, vines, mushrooms, sculk, melons and pumpkins stay on their side of a border: a region takes only what comes from a place that belongs to it. |
 | `lighting-creepers` | `false` | Whether lighting a creeper is asked like lighting a fire: the flag lighter. |
 | `pushing-vehicles` | `false` | Whether walking into a boat or minecart moves it only if one may ride it: the flags interact and ride. |
+| `explosions` | `false` | Whether the flags tnt and wind-charge-burst, where they refuse, also keep an explosion from hurting and pushing anybody, and the flags of other explosions from pushing players in creative mode. Otherwise they are about blocks alone. Also whether the wind of breezes and the gust of a mace open doors and pull levers only for those who may use them. |
 | `limit-added-owners` | `false` | Whether /rg addowner refuses players who own as many regions as they could claim with regions.max-region-count-per-player. Otherwise others can give them any number. |
 
 ### `[extra-flags]`
@@ -952,6 +965,7 @@ Only here, not for single worlds.
 | Setting | Default | What it does |
 |---|---|---|
 | `prefix` | `"SoulGuard"` | The name in front of messages to players; its colours are in the section "colors". Or a whole beginning with colours of its own, such as "\<gold>Name\</gold> \<gray>:". "": none. |
+| `default-language` | `"en_us"` | What players read whose own language has no texts, as its file is called: "de". |
 
 ### `[colors]`
 

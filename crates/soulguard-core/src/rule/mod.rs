@@ -41,7 +41,8 @@ pub use forbid::{Forbidden, forbidden};
 pub struct Rule {
     /// Asked at each place. None at all: always permitted.
     pub questions: &'static [Question],
-    /// Asked once where the action comes from; a refusal there refuses all of it.
+    /// Asked once where the action comes from; a refusal there refuses all of it. Of an explosion it
+    /// keeps all blocks, and the rest happens, unless `stops` is set.
     pub source: &'static [Question],
     /// Everything that can matter for one of the questions.
     pub(crate) flags: FlagSet,
@@ -49,6 +50,8 @@ pub struct Rule {
     pub(crate) asks_build: bool,
     /// Whether one place where a question of the source refuses keeps all others as well.
     pub(crate) is_strict: bool,
+    /// Whether there is no explosion at all where the source refuses.
+    pub(crate) stops: bool,
     /// Which lists of types it asks besides.
     pub(crate) lists: Lists,
 }
@@ -60,6 +63,8 @@ pub(crate) enum Lists {
     Nothing,
     /// Each refuses the beings it names, whoever is behind them.
     Beings(&'static [Flag]),
+    /// None, but candles that wind blows out have questions of their own.
+    Candles(&'static [Question]),
     /// They decide about the blocks they name before any question, only for players.
     Blocks {
         /// Permits them.
@@ -70,7 +75,7 @@ pub(crate) enum Lists {
 }
 
 /// One deny among its flags refuses. Otherwise one allow permits.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Question {
     /// Its flags.
     pub flags: &'static [Flag],
@@ -160,7 +165,9 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SplitChest if settings.strict.double_chests => &blocks::BREAK,
         Action::SpawnInFluid if settings.strict.spawn_eggs_on_fluids => &using::ADD,
         Action::TakeItem if settings.strict.hoppers_taking_items => &machines::MOVE_ITEM,
+        Action::CarryItem if settings.strict.copper_golems => &machines::MOVE_ITEM,
         Action::SoakUp if settings.strict.sponges => &blocks::GO,
+        Action::JumpEgg if settings.strict.dragon_eggs => &machines::COME,
         Action::LightCreeper if settings.strict.lighting_creepers => &using::LIGHT,
         Action::PushVehicle if settings.strict.pushing_vehicles => &beings::MOUNT,
         Action::UseWorkstation
@@ -170,7 +177,9 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         | Action::SplitChest
         | Action::SpawnInFluid
         | Action::TakeItem
+        | Action::CarryItem
         | Action::SoakUp
+        | Action::JumpEgg
         | Action::LightCreeper
         | Action::EnterPortal(_)
         | Action::HardenConcrete
@@ -180,7 +189,7 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::SpreadFire | Action::Burn => nature::frequent(settings, &nature::SPREAD_FIRE),
         Action::LightByLava => nature::frequent(settings, &nature::LIGHT_BY_LAVA),
         Action::LightByLightning => &nature::LIGHT_BY_LIGHTNING,
-        Action::GrowCrop => &nature::GROW_CROP,
+        Action::GrowCrop => nature::spread(settings, &nature::GROW_CROP),
         Action::GrowKelp => &nature::GROW_KELP,
         Action::GrowVine => nature::spread(settings, &nature::GROW_VINE),
         Action::GrowRock => &nature::GROW_ROCK,
@@ -200,9 +209,11 @@ pub fn of(action: Action, settings: &Settings) -> &'static Rule {
         Action::DryCoral => &nature::DRY_CORAL,
         Action::DryFarmland => &nature::DRY_FARMLAND,
         Action::MoistenFarmland => &nature::MOISTEN_FARMLAND,
-        Action::Explode(blast) => explosions::explode(blast),
+        Action::Explode(blast) => explosions::explode(blast, settings),
         Action::HurtByBlast(blast) => explosions::hurt(blast, settings),
-        Action::HurtPlayer => &fighting::PLAYER,
+        Action::PushByBlast(blast) => explosions::push(blast, settings),
+        Action::HurtPlayer | Action::BlowUpPlayer => &fighting::PLAYER,
+        Action::PushWithMace => &fighting::SMASH,
         Action::HurtPlayerFrom => &fighting::PLAYER_FROM,
         Action::HurtAnimal | Action::HurtTamed | Action::HurtVillager => &fighting::ANIMAL,
         Action::HurtVehicle => &fighting::VEHICLE,
@@ -303,6 +314,7 @@ impl Rule {
             flags,
             asks_build,
             is_strict: false,
+            stops: false,
             lists: Lists::Nothing,
         }
     }
@@ -310,6 +322,18 @@ impl Rule {
     /// Where a question of the source refuses one place, none of the others is touched either.
     const fn all_or_nothing(mut self) -> Self {
         self.is_strict = true;
+        self
+    }
+
+    /// Where the source refuses, it neither hurts nor pushes anybody.
+    const fn stopping(mut self) -> Self {
+        self.stops = true;
+        self
+    }
+
+    /// The same, but asks this at candles; none of it needs a flag the others do without.
+    const fn at_candles(mut self, questions: &'static [Question]) -> Self {
+        self.lists = Lists::Candles(questions);
         self
     }
 
@@ -435,6 +459,8 @@ mod tests {
         strict.strict.pushing_vehicles = true;
         strict.strict.sponges = true;
         strict.strict.hoppers_taking_items = true;
+        strict.strict.copper_golems = true;
+        strict.strict.dragon_eggs = true;
         for (action, like) in [
             (Action::JoinChest, Action::Place),
             (Action::SplitChest, Action::Break),
@@ -442,6 +468,8 @@ mod tests {
             (Action::LightCreeper, Action::Light),
             (Action::PushVehicle, Action::Mount),
             (Action::TakeItem, Action::MoveItem),
+            (Action::CarryItem, Action::MoveItem),
+            (Action::JumpEgg, Action::Land),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
             assert!(std::ptr::eq(of(action, &strict), of(like, &strict)));
@@ -565,15 +593,23 @@ mod tests {
             ),
             (
                 Action::Explode(Blast::Breeze),
-                "breeze-charge-explosion + interact, use",
+                "breeze-charge-explosion, interact, use",
             ),
-            (Action::Explode(Blast::WindCharge), "interact, use"),
+            (
+                Action::Explode(Blast::WindCharge),
+                "interact, use, wind-charge-burst",
+            ),
+            (Action::Explode(Blast::Gust), "block-break, other-explosion"),
             (
                 Action::Explode(Blast::Crystal),
                 "other-explosion + block-break",
             ),
             (Action::HurtByBlast(Blast::Creeper), "creeper-explosion"),
-            (Action::HurtByBlast(Blast::Tnt), "tnt"),
+            (
+                Action::PushByBlast(Blast::Breeze),
+                "breeze-charge-explosion",
+            ),
+            (Action::BlowUpPlayer, "pvp"),
         ] {
             assert_eq!(written(action), flags, "{action:?}");
         }
@@ -581,7 +617,12 @@ mod tests {
             Action::Fish,
             Action::HurtMonster,
             Action::RollVehicle,
+            Action::HurtByBlast(Blast::Tnt),
             Action::HurtByBlast(Blast::WindCharge),
+            Action::HurtByBlast(Blast::Gust),
+            Action::PushByBlast(Blast::Creeper),
+            Action::PushByBlast(Blast::Tnt),
+            Action::PushByBlast(Blast::WindCharge),
         ] {
             assert!(of(action, &Settings::default()).is_free(), "{action:?}");
         }
@@ -592,6 +633,15 @@ mod tests {
         let mut settings = Settings::default();
         settings.regions.explosion_flags_block_entity_damage = false;
         assert!(of(Action::HurtByBlast(Blast::Creeper), &settings).is_free());
+        settings.strict.explosions = true;
+        assert!(of(Action::HurtByBlast(Blast::Tnt), &settings).is_free());
+        settings.regions.explosion_flags_block_entity_damage = true;
+        for action in [
+            Action::HurtByBlast(Blast::Tnt),
+            Action::PushByBlast(Blast::Tnt),
+        ] {
+            assert!(!of(action, &settings).is_free(), "{action:?}");
+        }
         settings.regions.nether_portal_protection = false;
         assert!(!of(Action::MakePortal, &settings).asks_build);
         settings.extra_flags.nether_portals_also_using = true;
@@ -619,6 +669,7 @@ mod tests {
             assert!(!rule.is_free() && rule.asks_build == is_flow, "{action:?}");
         }
         let spreading = [
+            Action::GrowCrop,
             Action::GrowVine,
             Action::SpreadGrass,
             Action::SpreadMycelium,
@@ -629,7 +680,7 @@ mod tests {
             settings.strict.spreading = is_strict;
             let asks_build = |&action: &Action| of(action, &settings).asks_build;
             let asking = spreading.iter().filter(|action| asks_build(action));
-            assert_eq!(asking.count(), if is_strict { 5 } else { 0 });
+            assert_eq!(asking.count(), if is_strict { 6 } else { 0 });
             assert!(!of(Action::GrowKelp, &settings).asks_build);
         }
         assert!(!of(Action::MoveItem, &settings).is_free());

@@ -30,18 +30,9 @@ const COUNT: &str = "count";
 /// Its id.
 const WORLD: &str = "world";
 
-/// The settings of the server. `then` puts them into force.
-pub fn server(
-    worlds: &Worlds,
-    then: impl Fn() + Send + Sync + 'static,
-) -> panel::Settings<Settings> {
-    let said = worlds.clone();
+/// The settings of the server.
+pub fn server(worlds: &Worlds) -> panel::Settings<Settings> {
     panel::Settings::new(SETTINGS_PAGE, "Settings", worlds.current())
-        .words(move |message| {
-            said.texts()
-                .map_or_else(String::new, |texts| texts.plain(message))
-        })
-        .then(then)
 }
 
 /// A world that is loaded.

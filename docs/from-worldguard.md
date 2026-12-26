@@ -2,10 +2,7 @@
 
 SoulGuard takes over regions, flags, settings and blacklists from WorldGuard's folder. The commands, flags and settings have the names you know; permissions begin with `soulguard` instead of `worldguard`.
 
-**Stay with WorldGuard for now if** you
-
-- have Java plugins that need it, such as ProtectionStones or AreaShop: **they do not find WorldGuard with SoulGuard**, because it is not a Java plugin and does not imitate one. WorldGuard itself goes on running on Soulshale's layer for Java plugins,
-- depend on `/locate`: [not there yet](#not-there-yet).
+**Stay with WorldGuard for now if** you have Java plugins that need it, such as ProtectionStones or AreaShop: **they do not find WorldGuard with SoulGuard**, because it is not a Java plugin and does not imitate one. WorldGuard itself goes on running on Soulshale's layer for Java plugins.
 
 ## Step by step
 
@@ -59,7 +56,7 @@ SoulGuard does not read `worldguard.*`. **Put `soulguard` in place of `worldguar
 | none | `soulguard.import` |
 | `worldguard.build.block.…`, `worldguard.build.entity.…`, `worldguard.build.item.use.…` | `soulguard.build.block.…` and so on, in both orders: [list](reference.md#build-permissions) |
 | `worldguard.halt-activity` | `soulguard.halt-activity` |
-| `worldguard.locate` | not there yet |
+| `worldguard.locate` | `soulguard.locate` |
 | `worldguard.chest-protection.override`, `override.infinite-stack`, `stack.illegitimate`, `report.pastebin`, `profile`, `region.migratedb` | none: what they were for does not exist here |
 
 The groups `wg-invincible` and `wg-amphibious` keep their names. All permissions with what they allow: [reference](reference.md#permissions).
@@ -119,6 +116,5 @@ The [specification](specification.md#20-differences-from-the-original) has all o
 
 | What | State |
 |---|---|
-| `/locate` | waits for Soulshale: a compass for a single player |
-| Some flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode`, `chunk-unload`, `worldedit`, all flags for commands, teleports and sounds, those for flying, speeds, gliding and effects (`fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects`), those for who may enter (`entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit`), the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), and those for items and crafting (`deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl`) are there, and `/soulguard import` reads `config-wgefp.yml` |
-| Some flags and settings that wait for Soulshale | [known gaps](stricter.md#known-gaps). You can set them already; the console and `/rg flag` say that they do nothing yet |
+| Some flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode`, `chunk-unload`, `worldedit`, all flags for commands, teleports and sounds, those for flying, speeds, gliding and effects (`fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects`), those for who may enter (`entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit`), the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), those for items and crafting (`deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl`), and `hide-players` are there, and `/soulguard import` reads `config-wgefp.yml` |
+| What still waits for Soulshale | [known gaps](stricter.md#known-gaps) |

@@ -146,6 +146,14 @@ impl List {
         let found = find(&self.0.entries)?;
         Some(self.0.types.get_or_init(|| found))
     }
+
+    /// The same entries, which name these types from now on.
+    pub(crate) fn with_types(&self, types: Arc<Types>) -> Self {
+        Self(Arc::new(Listed {
+            entries: self.0.entries.clone(),
+            types: types.into(),
+        }))
+    }
 }
 
 impl From<Vec<Arc<str>>> for List {

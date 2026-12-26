@@ -34,6 +34,52 @@ def frost(t):
     t.mode(t.ben, "creative")
 
 
+def melon(t, inside):
+    stem = ["setblock ~-1 ~-1 ~ farmland[moisture=7]", "setblock ~-1 ~ ~ melon_stem[age=7]", "setblock ~-2 ~ ~ stone",
+            "setblock ~-1 ~ ~-1 stone", "setblock ~-1 ~ ~1 stone"]
+    ticks(t, 1000)
+    grown = "if block ~ ~ ~ melon"
+    t.both("a melon grows over the border", [grown], stem, lambda stage: t.sprint(stage, 400, grown), inside=inside)
+    ticks(t, 0)
+
+
+@case("melon")
+def melon_open(t):
+    melon(t, True)
+
+
+@case("melon", "strict")
+def melon_strict(t):
+    melon(t, False)
+
+
+def egg(t, inside):
+    """It jumps up to fifteen blocks away, to either side."""
+
+    def jump(stage):
+        stage.stand(t.ben, -3.5, 0.5)
+        stage.hold(t.ben, "air")
+        for _ in range(12):
+            stage.run("fill ~-20 ~ ~-12 ~-1 ~8 ~12 air replace dragon_egg", "setblock ~-1 ~ ~ dragon_egg")
+            t.ben.do("click main 3 0 0")
+            answer = t.server.ask(f"{stage.around} run fill ~ ~ ~-12 ~15 ~8 ~12 air replace dragon_egg", "filled|No blocks")
+            if "Successfully" in answer:
+                return True
+        return False
+
+    t.both("a dragon egg jumps in", None, act=jump, inside=inside)
+
+
+@case("dragon egg")
+def egg_open(t):
+    egg(t, True)
+
+
+@case("dragon egg", "strict")
+def egg_strict(t):
+    egg(t, False)
+
+
 @case("snow golem")
 def snow_golem(t):
     t.flag(snowman_trails="deny")

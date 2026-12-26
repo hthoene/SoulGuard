@@ -56,6 +56,7 @@ pub const fn deed(action: Action) -> Option<Deed> {
         Action::Place | Action::Light | Action::PlaceThing | Action::PlaceVehicle => Deed::Place,
         Action::Break | Action::BreakHanging | Action::Shoot(Shot::Breaks) => Deed::Remove,
         Action::HurtPlayer
+        | Action::BlowUpPlayer
         | Action::HurtAnimal
         | Action::HurtTamed
         | Action::HurtVillager
@@ -120,6 +121,8 @@ pub const fn deed(action: Action) -> Option<Deed> {
         // Asked as hurting the same being.
         | Action::HurtPlayerFrom
         | Action::HurtByBlast(_)
+        | Action::PushByBlast(_)
+        | Action::PushWithMace
         | Action::HurtByFirework
         // Neither a block nor an item is used.
         | Action::PickUp
@@ -132,10 +135,12 @@ pub const fn deed(action: Action) -> Option<Deed> {
         | Action::PushBlock
         | Action::MoveItem
         | Action::TakeItem
+        | Action::CarryItem
         | Action::SoakUp
         | Action::Land
         | Action::FlowWater
         | Action::FlowLava
+        | Action::JumpEgg
         | Action::HardenLava
         | Action::HardenConcrete
         | Action::SpreadFire

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use soulkit::message::Message;
 
-use crate::flag::{Flag, Level, Note, Place, Value};
+use crate::flag::{Flag, Level, Place, Value};
 use crate::region::{Region, RegionId, Shape};
 use crate::set::{Refused, RegionNo, RegionSet};
 
@@ -227,9 +227,6 @@ fn look_at(all: &RegionSet, number: RegionNo, region: &Region, losses: &mut Loss
             && list.iter().any(|entry| entry.starts_with("/\""))
         {
             losses.add(region, flag.name(), "import.region.cut-command");
-        }
-        if flag.note() == Some(Note::Waits) {
-            losses.add(region, flag.name(), "import.region.waits");
         }
     }
     for (what, people) in [("owners", &region.owners), ("members", &region.members)] {
