@@ -155,6 +155,8 @@ class Server:
             # regions run no commands.
             grants = ["commands.watch", "services.provide", "commands.run", "commands.console", "files.read.WorldGuard"]
             (plugins / "permissions.toml").write_text(f"[grants]\n{ID} = {json.dumps(grants)}\n")
+            # The layer opens it when the plugin starts.
+            (self.folder / "plugins/WorldGuard").mkdir(parents=True, exist_ok=True)
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{rcon}{SETTINGS}")
         self.start(console)
@@ -1019,8 +1021,7 @@ def test_identity(wasm):
 
 def try_import(server, wasm, config, ask, check):
     """Takes over a folder of the plugin admins come from."""
-    # A WASM plugin sees only its own folder.
-    old = (config.parent if wasm else server.folder / "plugins") / "WorldGuard"
+    old = server.folder / "plugins/WorldGuard"
     settings = "ignition:\n    block-lighter: true\nsummary-on-start: false\n"
     # Nothing else here uses barriers.
     listed = "[barrier]\non-place=deny\non-fly=deny\n"

@@ -93,7 +93,7 @@ class Trial:
         if self.wasm:
             self.saw(r"security\.deop-everyone-on-join needs the grant server\.access")
             self.saw(r"security\.block-in-game-op-command needs the grant commands\.watch")
-            self.saw(r"other plugins that ask what is protected.*get no answer")
+            self.saw(r"do not hear what is protected here.*needs the grant.*services\.provide")
             self.server.stop()
             grants = f'[grants]\n{ID} = ["commands.watch", "server.access", "services.provide"]\n'
             (plugins / "wasm/permissions.toml").write_text(grants)
