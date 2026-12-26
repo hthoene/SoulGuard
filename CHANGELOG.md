@@ -2,9 +2,9 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## Unreleased
+## 0.4.0
 
-- **Needs a Soulshale newer than 0.1.0-beta.39.** On beta.39 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.4, too.
+- **Needs Soulshale 0.1.0-beta.40 or newer.** On beta.39 this version does not start. The WASM build needs WebAssembly layer 0.1.5 or newer, too.
 - **German:** players whose game is set to German read SoulGuard in German. The new setting `messages.default-language` says what players read whose own language has no texts. [How to add a language](https://github.com/hthoene/SoulKit/blob/main/docs/translating.md)
 - **`%what%` in your own `deny-message`** is in the language of the player who reads it. Your text stays as it is. If you have changed one of the words for it, `soulguard.refused.what.…`, change the one that ends in `.alone` as well. [More](docs/for-operators.md#settings-and-files)
 - **`entry` and `exit` hold for riders** of horses, camels, pigs, striders, nautiluses and happy ghasts as well, and for everybody in a boat, not only for whoever steers it. Greetings, healing, game mode and the like begin while riding. Who may not go on gets off, but not over more than three blocks of air: there the mount just stops.

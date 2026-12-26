@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/hthoene/SoulGuard/releases"><img src="https://img.shields.io/github/v/release/hthoene/SoulGuard?sort=semver&label=release&color=e2ac3f" alt="Latest release"></a>
-  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-newer%20than%200.1.0--beta.39-e2ac3f" alt="Needs a Soulshale newer than 0.1.0-beta.39"></a>
+  <a href="https://github.com/hthoene/soulshale/releases"><img src="https://img.shields.io/badge/Soulshale-0.1.0--beta.40%20or%20newer-e2ac3f" alt="Needs Soulshale 0.1.0-beta.40 or newer"></a>
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-62b47a" alt="Minecraft 26.4.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache 2.0"></a>
 </p>
@@ -63,7 +63,7 @@ Without a region and with the default settings nothing is forbidden, and SoulGua
 
 ## Install
 
-1. Check that the server is a [Soulshale](https://github.com/hthoene/soulshale/releases) newer than 0.1.0-beta.39. On 0.1.0-beta.39 only SoulGuard 0.2.0 and 0.3.0 start.
+1. Check that the server is [Soulshale](https://github.com/hthoene/soulshale/releases) 0.1.0-beta.40 or newer. On 0.1.0-beta.39 only SoulGuard 0.2.0 and 0.3.0 start.
 2. Download **one** of the two files from the [releases](https://github.com/hthoene/SoulGuard/releases), copy it into its folder and restart the server.
 
 | File | Folder | Good to know |
@@ -109,7 +109,7 @@ Besides `/rg` for regions there are `/soulguard` for the plugin, `/god`, `/heal`
 | [For other plugins](docs/for-developers.md) | Asking regions, changing them, flags of their own, placeholders, events; [every function](docs/api.md) |
 | [Changelog](CHANGELOG.md) | What each version has brought |
 
-These pages describe `main`. The events with fields, which plugins in Java can hear, and the function `flags.test` come after 0.3.0.
+These pages describe `main`.
 
 ## More for your server
 
