@@ -4,7 +4,13 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
-- **Needs a Soulshale newer than 0.1.0-beta.40.** On beta.40 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.4, too.
+- **Needs a Soulshale newer than 0.1.0-beta.40.** On beta.40 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.5.
+- `strict.jukeboxes` keeps a jukebox outside from swapping discs with a chest inside. It could be set before, but did nothing.
+- **RCON clients read the answers of all commands,** also of those that work in the background such as `/rg save`, `/rg load` and `/soulguard reload`, and what `/stopfire`, `/allowfire` and `/stoplag` tell everybody.
+
+## 0.4.0
+
+- **Needs Soulshale 0.1.0-beta.40 or newer.** On beta.39 this version does not start. The WASM build needs WebAssembly layer 0.1.5 or newer, too.
 - **German:** players whose game is set to German read SoulGuard in German. The new setting `messages.default-language` says what players read whose own language has no texts. [How to add a language](https://github.com/hthoene/SoulKit/blob/main/docs/translating.md)
 - **`%what%` in your own `deny-message`** is in the language of the player who reads it. Your text stays as it is. If you have changed one of the words for it, `soulguard.refused.what.…`, change the one that ends in `.alone` as well. [More](docs/for-operators.md#settings-and-files)
 - **`entry` and `exit` hold for riders** of horses, camels, pigs, striders, nautiluses and happy ghasts as well, and for everybody in a boat, not only for whoever steers it. Greetings, healing, game mode and the like begin while riding. Who may not go on gets off, but not over more than three blocks of air: there the mount just stops.
@@ -19,8 +25,6 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - The flag `chorus-fruit-teleport` and the setting `gameplay.disable-conduit-effects` work. A chorus fruit no longer leads into a region with `entry deny`, however far it takes the player.
 - `mobs.block-enderdragon-portal-creation` keeps the way out of the End closed when the dragon dies.
 - `strict.copper-golems` keeps copper golems from outside away from chests inside, `strict.spreading` also holds for melons and pumpkins, and the new `strict.dragon-eggs` keeps dragon eggs from jumping over a border.
-- `strict.jukeboxes` keeps a jukebox outside from swapping discs with a chest inside. It could be set before, but did nothing.
-- **RCON clients read the answers of all commands,** also of those that work in the background such as `/rg save`, `/rg load` and `/soulguard reload`, and what `/stopfire`, `/allowfire` and `/stoplag` tell everybody.
 - Items whose data say what a dispenser does with them (`dispense_behavior`) are asked about like any other.
 - **`/locate [player]`** points your compass to where a player is at that moment, and without a name back to the spawn, until you die or change the world. Permission: `soulguard.locate`. The game's own command stays reachable as `/minecraft:locate`. In the WASM build the game keeps `/locate`; type `/soulguard locate` there.
 - `@name` in `/god`, `/ungod`, `/heal` and `/slay` no longer minds upper and lower case, as in WorldGuard.

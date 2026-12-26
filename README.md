@@ -109,7 +109,7 @@ Besides `/rg` for regions there are `/soulguard` for the plugin, `/god`, `/heal`
 | [For other plugins](docs/for-developers.md) | Asking regions, changing them, flags of their own, placeholders, events; [every function](docs/api.md) |
 | [Changelog](CHANGELOG.md) | What each version has brought |
 
-These pages describe `main`. The events with fields, which plugins in Java can hear, and the function `flags.test` come after 0.3.0.
+These pages describe `main`.
 
 ## More for your server
 

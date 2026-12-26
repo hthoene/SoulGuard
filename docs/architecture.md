@@ -406,7 +406,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Appearing **(own)** | PLAYER_SPAWN_LOCATION; PLAYER_RESPAWN_LOCATION | `join-location`; `spawn`, `respawn-location` | G10 | the first comes before the player is online, so the groups come from the login |
 | Refusing a step | PLAYER_MOVE, PLAYER_TELEPORT, VEHICLE_ENTER, VEHICLE_STEER, PLAYERS_CARRIED, PLAYER_BED_ENTER | `entry`, `exit`; teleports also `enderpearl`, `chorus-fruit-teleport` | G10 | every step inside, too **[O3]**; PLAYERS_CARRIED comes after the step and cannot be refused, VEHICLE_STEER before it |
 | Items, experience, health | ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_DROP_ITEM, ENTITY_DROPS, FURNACE_EXTRACT, BLOCK_EXP, ENTITY_SPAWN, ENTITY_REGAIN_HEALTH, ENTITY_EXHAUSTION | its flag or setting | G10 | BLOCK_EXP names the block for grindstones, broken furnaces and results a number key takes; experience from breeding, trading and blocks broken without a player: the orb is refused at ENTITY_SPAWN by its `XP_ORB_REASON`; without `reward_exp` of PLAYER_TRADE a villager would never reach the next level |
-| Items and workstations of lists **(own)** | PLAYER_DROP_ITEM, ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_INTERACT, PLAYER_ATTACK_ENTITY, GAMEPLAY_ACTION, PLAYER_LAUNCH_PROJECTILE, ENTITY_RESURRECT, INVENTORY_OPEN, CRAFT_ITEM, BLOCK_PLACE | its extra flag; the last one only with `extra-flags.permit-workbenches-also-placing` | G10 | CRAFT_ITEM names the menu, after beta.39; the jab of a spear is refused as a whole with GAMEPLAY_ACTION `PIERCING_ATTACK` |
+| Items and workstations of lists **(own)** | PLAYER_DROP_ITEM, ENTITY_PICKUP_ITEM, PLAYER_PICKUP_ARROW, PLAYER_INTERACT, PLAYER_ATTACK_ENTITY, GAMEPLAY_ACTION, PLAYER_LAUNCH_PROJECTILE, ENTITY_RESURRECT, INVENTORY_OPEN, CRAFT_ITEM, BLOCK_PLACE | its extra flag; the last one only with `extra-flags.permit-workbenches-also-placing` | G10 | CRAFT_ITEM names the menu, since beta.40; the jab of a spear is refused as a whole with GAMEPLAY_ACTION `PIERCING_ATTACK` |
 | Commands and chat | PLAYER_COMMAND, PLAYER_CHAT | its flag; PLAYER_COMMAND also with `block-in-game-op-command` | G10 | |
 | Settings of a world | ITEM_DAMAGE, ENTITY_AIR_CHANGE, ENTITY_POTION_EFFECT, PLAYER_ITEM_CONSUME, PLAYER_INTERACT, ENTITY_SHOOT_BOW, BLOCK_DISPENSE, ENTITY_INTERACT, WEATHER_CHANGE, LIGHTNING_STRIKE, BLOCK_IGNITE, ENTITY_TRANSFORM, CREEPER_POWER | its setting; ITEM_DAMAGE also `item-durability` | G11 | conduits are reported as beacons; trampled turtle eggs have an event since beta.39 |
 | Ladders and portals **(own)** | BLOCK_DESTROY; BLOCK_BREAK for ladders | `vine-like-rope-ladders`, `allow-portal-anywhere` | L9 | not BLOCK_PHYSICS, which comes far more often. The game asks a ladder only when its wall changes, so those below a ladder that goes are looked at once afterwards, from top to bottom; one gone without either event is missed |
@@ -533,7 +533,7 @@ Seen in the trial (9.2) with a plugin that wrote down every event, on Soulshale 
 |---|---|---|---|
 | PLAYER_MOVE | each packet on foot, also turning | last and next | refusing puts the player back |
 | PLAYERS_MOVED | once per tick and world | first and last of the tick | not while riding |
-| PLAYER_TELEPORT | before command, ender pearl, both portals, getting off (`DISMOUNT`) and, after beta.39, chorus fruit (`CONSUMABLE`) | both | refusing works |
+| PLAYER_TELEPORT | before command, ender pearl, both portals, getting off (`DISMOUNT`) and, since beta.40, chorus fruit (`CONSUMABLE`) | both | refusing works |
 | PLAYER_CHANGE_WORLD | after the teleport | new place | death: PLAYER_RESPAWN and no teleport |
 | ENTITY_PORTAL_ENTER → ENTITY_PORTAL_READY → ENTITY_PORTAL → PORTAL_CREATE → PLAYER_TELEPORT | through a portal, the first each tick | portal block; the target from ENTITY_PORTAL on | PORTAL_CREATE names the traveller. A portal lit by hand: BLOCK_IGNITE and BLOCK_PLACE with the player, then PORTAL_CREATE with nobody |
 | VEHICLE_ENTER, VEHICLE_EXIT | getting on, all mounts | mount | refusing to get on works |
@@ -675,7 +675,7 @@ plugins/soulguard/
 | The dispenser whose bone meal grows something | GROWTH_BLOCKS names only the block in front; that one is the subject |
 | Movement of riders | VEHICLE_STEER, PLAYERS_CARRIED (L5) |
 | Items whose data tells a dispenser what to do (`dispense_behavior`, 26.4) | read from the item at BLOCK_DISPENSE, which does not say which of its steps will run, so all of them are asked |
-| Teleport by chorus fruit | PLAYER_TELEPORT with the cause `CONSUMABLE`, after beta.39 |
+| Teleport by chorus fruit | PLAYER_TELEPORT with the cause `CONSUMABLE`, since beta.40 |
 | The container if it is a minecart; the cost of the item | there since events 1.76 and 1.85; not needed, since the place of the container is asked |
 | Experience of breeding turtles, frogs and sniffers | neither ENTITY_BREED nor a reason at the orb (seen in beta.38 and `dev` `7a8447e8f`); `exp-drops` and `disable-xp-orb-drops` do not cover it |
 | Snowballs, eggs and charges from dispensers | PROJECTILE_LAUNCH and `ORIGIN` since beta.39: the dispenser is the subject |
@@ -686,14 +686,14 @@ plugins/soulguard/
 | Beings pushed by an explosion, by wind or by a mace | KNOCKBACK, before the push |
 | Who threw the trident that called a bolt | ENTITY_TRANSFORM names the bolt, whose cause is the player |
 | Where a melon or pumpkin grows from | BLOCK_GROW names the stem |
-| `may` telling containers, doors, animals, monsters and players apart | there (`soulshale.services` 1.3), after beta.39: whoever asks can name the block or the kind of being |
+| `may` telling containers, doors, animals, monsters and players apart | there (`soulshale.services` 1.3), since beta.40: whoever asks can name the block or the kind of being |
 | A copper golem moving items between chests | INVENTORY_MOVE_ITEM with the golem |
 | A jukebox changing its disc with the chest above it (26.4) | INVENTORY_MOVE_ITEM, after beta.40 (`soulshale.events` 1.102): one event for each disc. Nothing in it names the jukebox, so the block is looked at |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
 | Placing a cushion | ENTITY_PLACE |
 | Hitting a cushion | HANGING_BREAK, after ENTITY_DAMAGE, which is asked first |
 | Whose fire a cauldron puts out | CAULDRON_LEVEL_CHANGE with EXTINGUISH names the being |
-| The compass of one player | there (`set_compass_target`, `soulshale.players` 1.31), after beta.39 |
+| The compass of one player | there (`set_compass_target`, `soulshale.players` 1.31), since beta.40 |
 | Playing out an event | missing; rare |
 | Refusing a click on a block but not the item in the hand | there (`refuse_block`, events 1.67) |
 | Resting handlers and asking for listeners in the SDK | there (`Subscription::set_armed`, `has_handlers`) |
@@ -741,7 +741,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.4 (`f1852fd`, for Soulshale `d18f2a9cf`; the SDK of this branch is newer and has no layer yet) |
+| | WASM layer after 0.1.5 (`2303c75a5`, for Soulshale `9cda56bad`) |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -981,11 +981,11 @@ Each of these packages has two halves that land together: the shared handlers wi
 | Package | Waits for |
 |---|---|
 | **L3** `//wea`, `//wer`, `edits-only-inside-regions` (done) | nothing any more: `may_area` is there since beta.39 |
-| **L5** Riders of all mounts (done) | nothing any more; needs the version after beta.39 |
-| **L6** The End's exit portal and the dragon's blocks (done) | nothing any more; the portal needs the version after beta.39 |
+| **L5** Riders of all mounts (done) | nothing any more; needs beta.40 |
+| **L6** The End's exit portal and the dragon's blocks (done) | nothing any more; the portal needs beta.40 |
 | **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | nothing any more, works on beta.39 |
 | **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8j except for `disable-collision`, which waits for Soulshale |
-| **L9** `/locate`, `/stoplag`, `vine-like-rope-ladders`, `allow-portal-anywhere` (done) | nothing any more; `/locate` needs the version after beta.39 |
+| **L9** `/locate`, `/stoplag`, `vine-like-rope-ladders`, `allow-portal-anywhere` (done) | nothing any more; `/locate` needs beta.40 |
 
 ### 10.6 Dependencies
 

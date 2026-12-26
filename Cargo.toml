@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,15 +15,15 @@ soulguard-core = { path = "crates/soulguard-core" }
 soulguard-commands = { path = "crates/soulguard-commands" }
 soulguard-api = { path = "crates/soulguard-api" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "a0468550cb7aab65699daafbac23a6e7412eab1a", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "a0468550cb7aab65699daafbac23a6e7412eab1a" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "c2830be60f395bcf4c2b9e54fcd817ad352ab4c1", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "c2830be60f395bcf4c2b9e54fcd817ad352ab4c1" }
 # What plugins send each other.
-soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "a0468550cb7aab65699daafbac23a6e7412eab1a" }
+soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "c2830be60f395bcf4c2b9e54fcd817ad352ab4c1" }
 # Protecting places, shared with SoulPlots.
-soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "a0468550cb7aab65699daafbac23a6e7412eab1a" }
-soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "a0468550cb7aab65699daafbac23a6e7412eab1a" }
+soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "c2830be60f395bcf4c2b9e54fcd817ad352ab4c1" }
+soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "c2830be60f395bcf4c2b9e54fcd817ad352ab4c1" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "a0468550cb7aab65699daafbac23a6e7412eab1a" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "c2830be60f395bcf4c2b9e54fcd817ad352ab4c1" }
 # The local time in log files.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # Reads the profiles of players.
@@ -31,11 +31,6 @@ serde_json = "1.0.157"
 # Reads YAML piece by piece, each with its line, without a tree of the whole file.
 saphyr-parser = "0.4.1"
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
-
-# Only on a branch ahead of Soulshale: the SDK is newer than any WASM layer, so nothing is built or
-# checked for WASM. `scripts/lint.py` asks for this line to go once the guest fits again.
-[workspace.metadata.soulshale]
-wasm-waits = true
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
