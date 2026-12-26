@@ -283,7 +283,7 @@ def versions(server):
     server.turn("soulguard", False)
     start = len(server.lines)
     server.turn("soulguard", True)
-    server.finds("it is back with flags of others", start)
+    server.expect("it is back with flags of others", ADDS, start)
     try_it("after it was loaded anew", f"rent saved room-002 seen.{pvp}={new}", "Saved: saved, everything: true")
     # As the trials behind this one want it.
     server.say("rg flag room-002 -w world pvp allow")
