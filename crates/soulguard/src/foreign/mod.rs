@@ -97,7 +97,7 @@ pub fn register(
         .table(page::settings::worlds(worlds.clone()))
         .words(move |message| {
             said.texts()
-                .map_or_else(String::new, |texts| texts.plain(message))
+                .map_or_else(String::new, |texts| texts.for_panel(message))
         })
         .then(move || {
             changed.follow_settings();

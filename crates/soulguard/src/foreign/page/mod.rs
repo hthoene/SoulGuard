@@ -17,20 +17,21 @@ use soulguard_commands::rights::{Part, Rights};
 use soulguard_commands::value;
 use soulguard_core::decide::Identity;
 use soulguard_core::flag::{Flag, Group, Value};
-use soulguard_core::region::{People, Region, RegionId, Shape};
+use soulguard_core::region::{MAX_PEOPLE, People, Region, RegionId, Shape};
 use soulguard_core::set::{
-    Act, Children, Failed, IfExists, RegionChange, RegionNo, Wanted, WantedPeople,
+    Act, Children, Failed, IfExists, Refused as RegionRefused, RegionChange, RegionNo, Unfit,
+    Wanted, WantedPeople,
 };
 use soulguard_core::view::{View, World};
 use soulkit::message::Message;
 use soulkit_api::panel::{Asks, Choice, MOST_PATH, Making, Mark, Noun, Options};
-use soulkit_api::{Reason, Refused, Unknown, Value as _, Wrong};
+use soulkit_api::{Reason, Refused, Unknown, Value as _};
 use soulkit_server::Soon;
-use soulkit_server::panel::{Ask, Asker, Beside, Found, No, Objects, Ready, Step, Table};
+use soulkit_server::panel::{Ask, Asker, Beside, Found, No, Objects, Ready, Step, Table, told};
 use soulkit_server::sdk::Uuid;
 use soulkit_server::sdk::calls::{Data, PluginKind};
 
-use super::change::{refused, shape};
+use super::change::shape;
 use crate::worlds::Exchange;
 use object::{DERIVED, Object, Spot, persons, read, text};
 pub use server::Server;
@@ -40,6 +41,9 @@ pub const REGIONS_PAGE: &str = "regions";
 
 /// What somebody needs to see regions, as with `/rg list` and `/rg info`.
 const TO_SEE: [&str; 2] = ["soulguard.region.list", "soulguard.region.info"];
+
+/// How a region without an area is called.
+const EXAMPLE: &str = "minecraft:overworld town";
 
 /// So often it is tried again if somebody else changes regions at the same moment.
 const TRIES: usize = 5;
@@ -58,8 +62,6 @@ pub trait Ground: Send + Sync + 'static {
     fn id(&self, world: &str) -> Option<String>;
     /// Knows players and types.
     fn identity(&self) -> &dyn Identity;
-    /// A message as English text.
-    fn say(&self, message: &Message) -> String;
     /// Whether a player is in the game.
     fn is_online(&self, player: u128) -> bool;
     /// Whether a player in the game has a permission.
@@ -206,24 +208,18 @@ impl<G: Ground> Regions<G> {
         name: &str,
         ask: impl FnOnce(&Spot<'_>) -> R,
     ) -> Result<R, Refused> {
-        let invalid = |text: &str| Refused::new(Reason::Invalid, text);
-        let (id, region) = name.split_once(' ').ok_or_else(|| {
-            invalid(
-                "without an area it does not say in which world it shall be: write its id in front, \
-                 such as minecraft:overworld town",
-            )
-        })?;
+        let invalid = |message| no(Reason::Invalid, &message);
+        let (id, region) = name
+            .split_once(' ')
+            .ok_or_else(|| invalid(Message::new("page.no-place").arg(EXAMPLE)))?;
         let mut worlds = self.worlds(view).into_iter();
         let world = worlds.find(|(known, _)| known == id);
-        let (id, world) =
-            world.ok_or_else(|| invalid(&format!("there is no world {id} with regions")))?;
+        let (id, world) = world.ok_or_else(|| invalid(Message::new("page.no-world").arg(id)))?;
         let region = RegionId::parse(region)
-            .map_err(|_| invalid(&format!("a region cannot be called {region}")))?;
+            .map_err(|_| invalid(Message::new("page.bad-name").arg(region)))?;
         if region.is_global() {
-            return Err(Refused::new(
-                Reason::Exists,
-                format!("{region} is there in each world"),
-            ));
+            let text = Message::new("page.in-each-world").arg(region.as_str());
+            return Err(no(Reason::Exists, &text));
         }
         let region = Region::new(region, Shape::Nowhere);
         Ok(ask(&Spot {
@@ -251,7 +247,8 @@ impl<G: Ground> Regions<G> {
         let mut players: Vec<_> = players.take(PROPOSED - 1).collect();
         if !typed.is_empty() {
             let group = lower.strip_prefix("g:").unwrap_or(&lower);
-            players.push(Choice::new(format!("g:{group}")).title(format!("Group {group}")));
+            let title = told(&Message::new("page.group").arg(group));
+            players.push(Choice::new(format!("g:{group}")).title(title));
         }
         players
     }
@@ -286,16 +283,8 @@ impl<G: Ground> Regions<G> {
             (Asks::Player, Some(player)) if self.ground.is_online(player.to_u128()) => {
                 Ok(Some(player.to_u128()))
             }
-            (Asks::Player, Some(_)) => {
-                let text = "your permissions are only known while you are in the game: join, and \
-                            try it again";
-                Err(Refused::new(Reason::Offline, text))
-            }
-            _ => {
-                let text =
-                    "regions are changed by players in the game, by agents and by the console";
-                Err(Refused::new(Reason::NotAllowed, text))
-            }
+            (Asks::Player, Some(_)) => Err(no(Reason::Offline, &Message::new("page.offline"))),
+            _ => Err(no(Reason::NotAllowed, &Message::new("page.not-you"))),
         }
     }
 
@@ -305,7 +294,7 @@ impl<G: Ground> Regions<G> {
         let changer = self.changer(step.who())?;
         let worlds = self.worlds(view);
         for (index, ready) in step.wanted().iter().enumerate() {
-            let missing = || Refused::not_found("region");
+            let missing = || no(Reason::NotFound, &Message::new("page.region-gone"));
             let change = |spot: &Spot<'_>| {
                 Ok::<_, No>((spot.id.to_owned(), self.change(spot, ready, step)?))
             };
@@ -335,7 +324,7 @@ impl<G: Ground> Regions<G> {
                         Part::Members => "members".to_owned(),
                         Part::Flag(flag) => format!("flags.{flag}"),
                     };
-                    step.forbid(ready, &path, self.ground.say(&no.why))
+                    step.forbid(ready, &path, told(&no.why))
                 })?;
             }
             if ready.after.is_none() {
@@ -419,7 +408,7 @@ impl<G: Ground> Regions<G> {
                 }
                 (_, "area") => {
                     let area = new.map(|new| area(new, spot.id)).transpose();
-                    let area = area.map_err(|wrong| refuse(path, wrong.to_string()))?;
+                    let area = area.map_err(|wrong| refuse(path, told(&wrong)))?;
                     wanted.shape = Some(area.unwrap_or(Shape::Nowhere));
                 }
                 (_, "priority") => {
@@ -428,7 +417,7 @@ impl<G: Ground> Regions<G> {
                 (_, "parent") => {
                     let id = new.map(|new| RegionId::parse(text(new)));
                     let id = id.transpose();
-                    let wrong = |_| refuse(path, "this can be no name of a region".to_owned());
+                    let wrong = |_| refuse(path, told(&Message::new("page.no-name")));
                     wanted.parent = Some(id.map_err(wrong)?);
                 }
                 (_, "owners") => wanted.owners = differing(old, new),
@@ -449,21 +438,21 @@ impl<G: Ground> Regions<G> {
         let view = self.ground.view();
         let is_let = who.kind != PluginKind::Sandboxed || view.settings.api.commands_from_sandbox;
         if flag.runs_commands() && !is_let {
-            let what = "plugins in the sandbox may not set flags that run commands: the setting \
-                        api.commands-from-sandbox allows it";
-            return Err(Bad::Forbidden(what.to_owned()));
+            let what =
+                Message::new("page.sandbox").arg(Message::typed("api.commands-from-sandbox"));
+            return Err(Bad::Forbidden(told(&what)));
         }
         let typed = object::typed(flag, new);
         let seen = (&*view, self.ground.identity());
         let value = value::given(flag, &typed, &spot.world.name, seen);
-        value.map_err(|(_, what)| Bad::Wrong(self.ground.say(&what)))
+        value.map_err(|(_, what)| Bad::Wrong(told(&what)))
     }
 }
 
 /// Asks before a region goes that has children, which lose their parent.
 fn removable(spot: &Spot<'_>, ready: &Ready<Object>, step: &Step<Object>) -> Result<(), No> {
     let Some(number) = spot.number else {
-        let text = "nothing is set for the whole world, so there is nothing to remove";
+        let text = told(&Message::new("page.nothing-set"));
         return Err(step.refuse(ready, "", text).into());
     };
     let regions = &spot.world.regions;
@@ -476,13 +465,13 @@ fn removable(spot: &Spot<'_>, ready: &Ready<Object>, step: &Step<Object>) -> Res
     let names = named.join(", ");
     let more = children.len() - named.len();
     let names = match more {
-        0 => names,
-        more => format!("{names} and {more} more"),
+        0 => Message::text(names),
+        more => Message::new("page.and-more")
+            .arg(names)
+            .arg(Message::count(more)),
     };
-    Err(No::Ask(format!(
-        "{} is the parent of {names}. They stay, without a parent and without what they have from it.",
-        spot.region.id
-    )))
+    let ask = Message::new("page.has-children").arg(spot.region.id.as_str());
+    Err(No::Ask(told(&ask.arg(names))))
 }
 
 /// Why a flag does not get a value.
@@ -493,18 +482,21 @@ enum Bad {
 
 /// A flag whose plugin is gone since the page was asked for.
 fn gone(flag: &str) -> Refused {
-    Refused::not_found(&format!("flag {flag}"))
+    no(Reason::NotFound, &Message::new("page.flag-gone").arg(flag))
+}
+
+fn no(reason: Reason, message: &Message) -> Refused {
+    Refused::new(reason, told(message))
 }
 
 /// The place of a region in the world with this id.
-fn area(text: &Data, id: &str) -> Result<Shape, Wrong> {
-    let area = soulguard_api::Shape::read(text, Unknown::Refused)?;
+fn area(text: &Data, id: &str) -> Result<Shape, Message> {
+    let area = soulguard_api::Shape::read(text, Unknown::Refused);
+    let area = area.map_err(|_| Message::new("page.no-area"))?;
     if area.world().is_some_and(|world| world != id) {
-        return Err(Wrong::new(format!(
-            "the region is in {id}, and stays there"
-        )));
+        return Err(Message::new("page.other-world").arg(id));
     }
-    shape(&area, id)
+    shape(&area, id).map_err(|_| Message::new("page.no-area"))
 }
 
 fn group(word: &Data) -> Option<Group> {
@@ -527,17 +519,44 @@ fn differing(old: Option<&Data>, new: Option<&Data>) -> WantedPeople {
 
 /// Why the regions of a world cannot be so.
 fn unfit(step: &Step<Object>, plan: &Plan<'_>, failed: Failed) -> Refused {
-    let refused = refused(failed, &plan.changes);
-    let path = match refused.get::<String>("field").as_deref() {
-        Some("add-owners") => "owners".to_owned(),
-        Some("add-members") => "members".to_owned(),
-        Some(path) if matches!(path, "area" | "parent") || path.contains('.') => path.to_owned(),
-        _ => String::new(),
+    let Failed { index, why } = failed;
+    let change = plan.changes.get(index);
+    let name = change.map_or("", |change| change.id.as_str());
+    let people = |path: &str| {
+        let text = Message::new("page.many-people").arg(Message::count(MAX_PEOPLE));
+        (path.to_owned(), text)
     };
-    let ready = plan.from.get(failed.index);
+    let (path, text) = match why {
+        Unfit::Region(RegionRefused::Exists) => {
+            let text = Message::new("page.exists").arg(name);
+            let refused = no(Reason::Exists, &text);
+            return refused;
+        }
+        Unfit::Region(RegionRefused::Missing) => {
+            return no(Reason::NotFound, &Message::new("page.region-gone"));
+        }
+        Unfit::Region(RegionRefused::TooMany) => (String::new(), Message::new("page.full")),
+        Unfit::Region(RegionRefused::HasChildren) => (String::new(), Message::new("page.children")),
+        Unfit::Region(RegionRefused::Global) => {
+            let is_area = change.is_some_and(
+                |change| matches!(&change.act, Act::Set(wanted) if wanted.shape.is_some()),
+            );
+            let path = if is_area { "area" } else { "parent" };
+            (path.to_owned(), Message::new("page.global"))
+        }
+        Unfit::Region(RegionRefused::Circle) => {
+            ("parent".to_owned(), Message::new("page.circle").arg(name))
+        }
+        Unfit::NoParent => ("parent".to_owned(), Message::new("page.no-parent")),
+        Unfit::Value(flag) => (format!("flags.{flag}"), Message::new("page.no-value")),
+        Unfit::Group(flag) => (format!("groups.{flag}"), Message::new("page.no-group")),
+        Unfit::Owners => people("owners"),
+        Unfit::Members => people("members"),
+    };
+    let ready = plan.from.get(index);
     match ready.and_then(|index| step.wanted().get(*index)) {
-        Some(ready) => step.refuse(ready, &path, refused.text),
-        None => refused,
+        Some(ready) => step.refuse(ready, &path, told(&text)),
+        None => no(Reason::Invalid, &text),
     }
 }
 
@@ -574,8 +593,7 @@ impl<G: Ground> Objects for Regions<G> {
                 return Ok(());
             }
         }
-        let text = "others are changing regions all the time: try it again in a moment";
-        Err(Refused::new(Reason::Busy, text).into())
+        Err(no(Reason::Busy, &Message::new("page.busy")).into())
     }
 
     fn saving(&self) -> Option<&Soon> {
@@ -625,7 +643,7 @@ impl<G: Ground> Objects for Regions<G> {
     fn title(&self, name: &str, _: &Object) -> Option<String> {
         self.with(&self.ground.view(), name, |spot| {
             if spot.region.id.is_global() {
-                format!("Everywhere in {}", spot.world.name)
+                told(&Message::new("page.everywhere").arg(&*spot.world.name))
             } else {
                 spot.region.id.as_str().to_owned()
             }
@@ -634,11 +652,11 @@ impl<G: Ground> Objects for Regions<G> {
 
     fn help(&self, name: &str, _: &Object) -> Option<String> {
         self.with(&self.ground.view(), name, |spot| {
-            if spot.region.id.is_global() {
-                "What holds in the whole world where no region says anything else.".to_owned()
+            told(&if spot.region.id.is_global() {
+                Message::new("page.whole-world")
             } else {
-                format!("In {}", spot.world.name)
-            }
+                Message::new("page.in").arg(&*spot.world.name)
+            })
         })
     }
 }
