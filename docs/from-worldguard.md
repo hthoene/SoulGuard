@@ -19,7 +19,7 @@ SoulGuard takes over regions, flags, settings and blacklists from WorldGuard's f
 | A world has another name here | `-w old=new`, several with commas; `-w old=` leaves one out |
 | There are regions in SoulGuard already | the import refuses; `-f` adds the missing ones and replaces none |
 | The old folder is somewhere else | name it: `/soulguard import <folder>` |
-| WASM build | it sees only its own folder, so copy the old one into `plugins/soulguard` first |
+| WASM build | type `/wasm grant soulguard files.read.WorldGuard` first, or it does not see the old folder; it only reads there |
 | Regions from the time before UUIDs | they come over with names; `/rg migrateuuid` turns these into UUIDs |
 
 ## What is not taken over

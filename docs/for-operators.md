@@ -78,15 +78,16 @@ A plugin that lets AI agents onto the server, such as [SoulMCP](https://github.c
 - leaves `/locate` to the game; SoulGuard's is `/soulguard locate` there,
 - is gone for at least 10 seconds after a crash. Breaking, placing, clicking and fighting stay refused until it runs again; everything else is not protected meanwhile.
 
-Some of it works only with a grant, given with `/wasm grant soulguard <grant>`. The console names each one that is needed:
+Some of it works only with a grant, given with `/wasm grant soulguard <grant>`. `/wasm info soulguard` lists them, and the console names each one that something needs:
 
 | Grant | Without it |
 |---|---|
-| `services.provide` | other plugins, such as SoulEdit, do not hear what is protected, and there are no placeholders |
+| `services.provide` | other plugins, such as SoulEdit, do not hear what is protected |
 | `commands.watch` | the flags `blocked-cmds` and `allowed-cmds` and the setting `security.block-in-game-op-command` do nothing |
 | `commands.run`, `commands.console` | the flags `command-on-…` and `console-command-…` run nothing |
 | `server.access` | the setting `security.deop-everyone-on-join` and the action `ban` of blacklists do nothing |
 | `players.kick` | the actions `kick` and `ban` of blacklists send nobody away |
+| `files.read.WorldGuard` | `/soulguard import` cannot read `plugins/WorldGuard`, and says so. It only reads there. Take the grant back afterwards |
 
 ## What it costs
 

@@ -143,8 +143,7 @@ class Trial:
         ben.leave()
 
     def imports(self):
-        # A WASM plugin sees only its own folder.
-        old = (self.config.parent if self.wasm else self.server.folder / "plugins") / "WorldGuard"
+        old = self.server.folder / "plugins/WorldGuard"
         for world, region in (("Fields", "farm"), ("castle", "tower")):
             (old / "worlds" / world).mkdir(parents=True)
             (old / "worlds" / world / "regions.yml").write_text(regions(region))

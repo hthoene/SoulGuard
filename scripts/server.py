@@ -153,7 +153,7 @@ class Server:
         if wasm:
             # Without them nobody asks the plugin about commands, other plugins get no answers, and
             # regions run no commands.
-            grants = ["commands.watch", "services.provide", "commands.run", "commands.console"]
+            grants = ["commands.watch", "services.provide", "commands.run", "commands.console", "files.read.WorldGuard"]
             (plugins / "permissions.toml").write_text(f"[grants]\n{ID} = {json.dumps(grants)}\n")
         (self.folder / "eula.txt").write_text("eula=true\n")
         (self.folder / "server.properties").write_text(f"server-port={self.port}\n{rcon}{SETTINGS}")

@@ -55,4 +55,4 @@ Several events, actions and names are separated by commas. If several sections n
 - Log files are named by `blacklist.logging.file.path`. Nobody deletes old ones; a single one that grows beyond `max-size-mb` begins anew, and its content is kept once as `<file>.old`.
 - Edits with SoulEdit are not asked about the blacklist, only about regions.
 - Tags follow the data packs: after `/reload` a section is about what its tags have now. The console names a tag that is gone once.
-- The WASM build needs the grant `players.kick` for `kick` and `ban`, and `server.access` for `ban`. Times in its log files are UTC.
+- The WASM build needs the grant `players.kick` for `kick` and `ban`, and `server.access` for `ban`.

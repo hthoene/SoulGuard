@@ -755,14 +755,16 @@ Both from the same code, the shared protection included; the only difference is 
 | Reading 50,000 regions | 2 seconds of the 10 that `load` may take. A file of 16 MB with owners, members and two flags each needs 58 MiB, 94 MiB after reading it again; 128 MiB are requested. For more regions an admin raises `memory` below `[limits.soulguard]` in `permissions.toml` **[measured, trial build]** |
 | **A crash** | the layer starts the plugin again after 10 seconds, a minute and five minutes, after the fourth crash not at all, and keeps the events in `cancel-on-crash` cancelled until it runs |
 
-**Grants.** The layer does not load a plugin that requests one of these before an admin has granted it, and a plugin cannot ask what it was granted. So the manifest does not request them. `grants.rs` names each on the console as soon as a setting or flag needs it, and what does nothing without it:
+**Grants.** `[optional-permissions]` in `package/wasm-plugin.toml` lists them with what they are for, so the plugin starts without them. `grants.rs` names each that is missing on the console as soon as a setting or flag needs it, and what does nothing without it; a new grant starts the plugin again:
 
 | Grant | For | Why the layer asks the admin |
 |---|---|---|
 | `commands.watch` | `blocked-cmds`, `allowed-cmds`, `security.block-in-game-op-command`; suggestions off the tick | the plugin sees every command, also passwords in them |
 | `commands.run`, `commands.console` | `command-on-entry`, `command-on-exit`; the flags `console-command-…` | the plugin acts with the rights of a player or of the console |
 | `server.access` | `security.deop-everyone-on-join` | the plugin could make operators, too |
-| `services.provide` | the protection contract and placeholders (7.3), so SoulEdit does not see regions without it; the console hears it with the first region. | the plugin answers for the whole server |
+| `services.provide` | the protection contract (7.3), so SoulEdit does not see regions without it; the console hears it at the start. Placeholders need no grant. | the plugin answers for the whole server |
+| `players.kick` | the actions `kick` and `ban` of blacklists | the plugin could send anybody away |
+| `files.read.WorldGuard` | `/soulguard import` | the folder belongs to another plugin |
 
 **What stays refused after a crash.** `cancel-on-crash` in `package/wasm-plugin.toml` follows from all shared and own handlers: `Handlers` takes them in and can list them instead, `crash.rs` says for each topic whether it belongs there, and its test fails if the manifest differs. `scripts/lint_protect.py` reports a handler that does not go through `Handlers`. `server.py crash` tries it on a server.
 

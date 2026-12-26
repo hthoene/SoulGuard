@@ -1,6 +1,5 @@
-//! What an admin has to grant the WASM build. The sandbox cannot ask whether it has a grant, and
-//! a plugin that demands one is not loaded without it. So the console hears of a grant as soon as
-//! something set needs it.
+//! What an admin has to grant the WASM build. The plugin runs without it, and the console hears of a
+//! grant that is missing as soon as something set needs it.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -12,7 +11,7 @@ use soulguard_core::flag::{
 use soulguard_core::settings;
 use soulkit::files::Problem;
 use soulkit::message::{Message, Tone};
-use soulkit_server::Texts;
+use soulkit_server::{Texts, grants};
 
 use crate::handler::Topic;
 
@@ -90,7 +89,7 @@ impl Grants {
     /// Tells the console, once each, what has to be granted for what is needed now.
     pub fn tell(&self, texts: &Texts, is_needed: impl Fn(Cause) -> bool) {
         for (told, (cause, file, what, grant)) in self.told.iter().zip(GRANTS) {
-            if is_needed(cause) && !told.swap(true, Ordering::Relaxed) {
+            if is_needed(cause) && !grants::has(grant) && !told.swap(true, Ordering::Relaxed) {
                 let line = Message::new("admin.needs-grant").arg(what).arg(grant);
                 texts.log(&[Problem::of(file, line.tone(Tone::Quiet))]);
             }

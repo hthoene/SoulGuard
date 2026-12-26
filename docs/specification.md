@@ -56,7 +56,7 @@ Commands look like this:
 
 - Main commands: `/region` and `/rg` for regions, `/soulguard` for the plugin itself. There is no `/worldguard` or `/wg` (section 20).
 - `/god`, `/heal`, `/locate`, `/stack` and the others keep their names. If a plugin that loaded earlier owns one, it keeps it (Soulshale skips the later one). Each of these commands therefore also exists below the main command: `/soulguard god`, `/soulguard heal` and so on.
-- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`. In the WASM build it is `/soulguard:locate`, because Soulshale gives no command of the server to a plugin in the sandbox; `/soulguard locate` works in both builds.
+- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`. In the WASM build it is `/soulguard:locate`, because Soulshale gives the name of a command of the server to no plugin that runs inside another one, as a WASM plugin does inside the WebAssembly layer; `/soulguard locate` works in both builds.
 - `/;` is an alias of `/stack` in the original and of `//sel` in SoulEdit (as in WorldEdit). Whichever plugin loads first gets it. We recommend nobody rely on it.
 
 ### 2.2 Arguments
@@ -994,7 +994,7 @@ With `build-permission-nodes.enable`, everything needs a permission, independent
 What an admin has to do to change over:
 
 1. Install SoulGuard and, best, SoulEdit; remove WorldGuard.
-2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen. The WASM build sees only its own folder, so the old one is copied into that first.
+2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen. The WASM build sees the old folder with the grant `files.read.WorldGuard`.
 3. Give the new permissions (table in the documentation, section 25).
 
 The command
