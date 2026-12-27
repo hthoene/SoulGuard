@@ -320,6 +320,8 @@ def lost(server):
     server.again()
     server.expect("it starts again", r"world is loaded\. Regions: ", 0, 30)
     server.try_it("the change is lost", f"rent saved room-003 seen.flags.pvp={new}", "Saved: different, everything: true")
+    # The flags other plugins add at the start are written, too.
+    wait_saved(server, "room-003", "flags.pvp", now)
     server.try_it("the one before is there", f"rent saved room-003 seen.flags.pvp={now}", "Saved: saved, everything: true")
 
 
