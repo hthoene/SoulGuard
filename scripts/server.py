@@ -497,12 +497,22 @@ def test_players(server, worlds, ask, check):
 
 
 def speaks_to_each(server, worlds, anna, ben, check):
-    """What was refused, in a text of an admin: in the language of the reader."""
+    """What was refused, in a text of an admin: in the language of the reader. The language is one that whoever runs
+    the server has added, and a part of it only."""
     config = worlds.parent / "config.toml"
     settings = config.read_text()
     default = '\ndefault-language = "{}"\n'.format
     check(default("en_us") in settings, "players read English unless an admin wants something else")
     english, german = "break blocks", "Blöcke abbauen"
+    words = {
+        "refused.here": "Du darfst hier %s.",
+        "refused.what.break": "keine Blöcke abbauen",
+        "refused.what.break.alone": german,
+        "common.unknown-flag": "Die Option %s gibt es hier nicht.",
+    }
+    added = worlds.parent / "lang/de.json"
+    added.parent.mkdir(exist_ok=True)
+    added.write_text(json.dumps({f"soulguard.{key}": text for key, text in words.items()}))
     server.ask("rg removemember -w world yard Anna", "yard")
     for player in (anna, ben):
         player.go(213.5, -60, 203.5)
@@ -519,7 +529,17 @@ def speaks_to_each(server, worlds, anna, ben, check):
         ben.go(203.5, -60, 203.5)
         told = ben.told("break 1 -1 0")
         check(told == [f"SoulGuard » {wanted}"], f"our own sentence, {locale}: {told}")
+    server.ask("op Ben", "operator")
+    for locale, wanted in (("de_de", "Die Option -y gibt es hier nicht."), ("en_gb", "There is no flag -y here.")):
+        ben.do(f"speak {locale}")
+        told = ben.told("/rg list -y", answers=True)
+        check(any(line.startswith(f"SoulGuard » {wanted}") for line in told), f"a text of the library, {locale}: {told}")
+    ben.do("speak de_de")
+    told = ben.told("/rg info nowhere", answers=True)
+    check(any("nowhere" in line for line in told) and "»" in told[0], f"English where the language has no text: {told}")
+    server.ask("deop Ben", "operator")
     ben.do("speak en_us")
+    added.unlink()
     config.write_text(settings)
     server.ask("soulguard reload", "Settings and texts are up to date")
     server.ask("rg addmember -w world yard Anna", "yard")
