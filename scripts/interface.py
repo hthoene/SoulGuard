@@ -261,6 +261,8 @@ def versions(server):
     server.expect("the disk is full", "rent hears: minecraft:overworld is saved: false .*regions.yml", start)
     failed = r"Saved: failed, everything: false\. .*regions.yml"
     try_it("which can be asked, too", f"rent saved room-002 seen.{pvp}={new}", failed)
+    # From here on: the news of the save before can come after the change.
+    start = len(server.lines)
     full.unlink(missing_ok=True)
     server.expect("there is room again", "rent hears: minecraft:overworld is saved: true", start, 20)
     try_it("and it is saved", f"rent saved room-002 seen.{pvp}={new}", "Saved: saved, everything: true")
