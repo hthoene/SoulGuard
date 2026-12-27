@@ -89,6 +89,8 @@ Some of it works only with a grant, given with `/wasm grant soulguard <grant>`. 
 | `players.kick` | the actions `kick` and `ban` of blacklists send nobody away |
 | `files.read.WorldGuard` | `/soulguard import` cannot read `plugins/WorldGuard`, and says so. It only reads there. Take the grant back afterwards |
 
+The pages of SoulPanel need none of them.
+
 ## What it costs
 
 Handlers of events nobody needs are at rest, so without regions and with the default settings SoulGuard costs next to nothing.

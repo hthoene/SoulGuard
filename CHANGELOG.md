@@ -4,6 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## Unreleased
 
+- **Pages in SoulPanel** say for each setting and flag that needs a grant in the WASM build which one that is. The pages themselves need none.
 - **Needs a Soulshale newer than 0.1.0-beta.40.** On beta.40 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.5.
 - **`/soulguard import` works in the WASM build with the grant `files.read.WorldGuard`,** without copying the old folder.
 - **The WASM build says at the start that other plugins get no answer** if the grant `services.provide` is missing, and names no grant it has. `/wasm info soulguard` lists all.

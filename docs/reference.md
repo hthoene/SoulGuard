@@ -653,8 +653,8 @@ Only here, not for single worlds.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `deop-everyone-on-join` | `false` | Whether everybody who joins loses the rights of an operator. |
-| `block-in-game-op-command` | `false` | Whether players cannot make anybody an operator with /op. The console still can. |
+| `deop-everyone-on-join` | `false` | Whether everybody who joins loses the rights of an operator. In the WASM build only with /wasm grant soulguard server.access. |
+| `block-in-game-op-command` | `false` | Whether players cannot make anybody an operator with /op. The console still can. In the WASM build only with /wasm grant soulguard commands.watch. |
 
 ### `[refusals]`
 
