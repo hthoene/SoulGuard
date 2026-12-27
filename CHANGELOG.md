@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## Unreleased
+## 0.5.0
 
 - **Pages in SoulPanel** say for each setting and flag that needs a grant in the WASM build which one that is. The pages themselves need none.
 - **Needs a Soulshale newer than 0.1.0-beta.40.** On beta.40 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.5.
@@ -13,7 +13,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 - **RCON clients read the answers of all commands,** also of those that work in the background such as `/rg save`, `/rg load` and `/soulguard reload`, and what `/stopfire`, `/allowfire` and `/stoplag` tell everybody.
 - The pages in the browser can be translated like all other texts: titles, explanations, refusals and questions. They answer in the first language of the browser if there is a file for it in `lang/`. The configuration file stays English.
 
-## 0.4.0
+## 0.4.0 (2026-12-27)
 
 - **Needs Soulshale 0.1.0-beta.40 or newer.** On beta.39 this version does not start. The WASM build needs WebAssembly layer 0.1.5 or newer, too.
 - **Your own languages:** put `<language>.json` into `plugins/soulguard/lang/`, and players whose game is set to it read SoulGuard in it, with numbers and plurals as usual there. SoulGuard itself comes in English. [How to add a language](https://github.com/hthoene/SoulKit/blob/main/docs/translating.md)
