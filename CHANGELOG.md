@@ -2,6 +2,17 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
+## 0.5.0
+
+- **Pages in SoulPanel** say for each setting and flag that needs a grant in the WASM build which one that is. The pages themselves need none.
+- **Needs Soulshale 0.1.0-beta.41 or newer.** On beta.40 this version does not start. The WASM build needs WebAssembly layer 0.1.6 or newer.
+- **`/soulguard import` works in the WASM build with the grant `files.read.WorldGuard`,** without copying the old folder.
+- **The WASM build says at the start that other plugins get no answer** if the grant `services.provide` is missing, and names no grant it has. `/wasm info soulguard` lists all.
+- The WASM build writes the log of a blacklist by the server's clock, not in UTC.
+- `strict.jukeboxes` keeps a jukebox outside from swapping discs with a chest inside. It could be set before, but did nothing.
+- **RCON clients read the answers of all commands,** also of those that work in the background such as `/rg save`, `/rg load` and `/soulguard reload`, and what `/stopfire`, `/allowfire` and `/stoplag` tell everybody.
+- The pages in the browser can be translated like all other texts: titles, explanations, refusals and questions. They answer in the first language of the browser if there is a file for it in `lang/`. The configuration file stays English.
+
 ## 0.4.0 (2026-12-27)
 
 - **Needs Soulshale 0.1.0-beta.40 or newer.** On beta.39 this version does not start. The WASM build needs WebAssembly layer 0.1.5 or newer, too.

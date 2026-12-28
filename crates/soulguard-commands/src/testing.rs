@@ -370,6 +370,14 @@ impl Server for Town {
         self.state().folder.clone()
     }
 
+    fn plugins(&self) -> Option<PathBuf> {
+        self.folder().parent().map(Path::to_owned)
+    }
+
+    fn may_read(&self, _: &str) -> bool {
+        true
+    }
+
     fn renew_settings(&self) -> Renewed {
         let mut state = self.state();
         let file = state.folder.join(settings::FILE);

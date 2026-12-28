@@ -285,11 +285,10 @@ A hit is refused at two places, so permitting it can take two events. A world wh
 
 ## The WASM build
 
-SoulGuard's WASM build answers `services::may` and placeholders only with the grant `services.provide` in `plugins/wasm/permissions.toml`:
+SoulGuard's WASM build answers `services::may` only with a grant of the operator:
 
-```toml
-[grants]
-soulguard = ["services.provide", "commands.watch"]
+```
+/wasm grant soulguard services.provide
 ```
 
-Without it SoulGuard protects as before, but nobody who asks gets its answer, SoulEdit included, and the console says so.
+Without it SoulGuard protects as before, but nobody who asks gets its answer, SoulEdit included, and the console says so at the start. Placeholders need no grant.

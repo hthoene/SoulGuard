@@ -91,12 +91,17 @@ impl Kind<SoulGuard> for Worlds {
 fn import(seen: &Seen, input: &Input) -> Result<Vec<Message>, Message> {
     let own = seen.server.folder();
     let folder = input.folder.as_deref().unwrap_or(FOLDER);
-    // Beside our folder, in it, as the sandbox of the WASM build needs it, or anywhere.
-    let beside = own.parent().map(|plugins| plugins.join(folder));
+    // Beside our folder, in it or anywhere.
+    let beside = seen.server.plugins().map(|plugins| plugins.join(folder));
     let others = [own.join(folder), PathBuf::from(folder)];
     let places = beside.into_iter().chain(others);
     let Some(folder) = find(places) else {
-        return Err(Message::new("admin.import.no-folder").arg(folder));
+        let why = if seen.server.may_read(folder) {
+            "admin.import.no-folder"
+        } else {
+            "admin.import.needs-grant"
+        };
+        return Err(Message::new(why).arg(folder));
     };
     let plan = Old::open(&folder).map_err(Stop::Files);
     let named = input.worlds.as_ref();

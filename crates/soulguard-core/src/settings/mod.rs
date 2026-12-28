@@ -202,8 +202,8 @@ settings! {
         hoppers_taking_items: bool = false => Switch; mark(normal),
         /// Whether a copper golem carries items like a hopper that stands where the golem was built.
         copper_golems: bool = false => Switch; mark(normal),
-        /// Whether a jukebox changes its disc like a hopper below the chest above it. Does nothing
-        /// yet: Soulshale does not tell when it does.
+        /// Whether a jukebox swaps its disc with the chest above it only where the place it stands at
+        /// may open containers.
         jukeboxes: bool = false => Switch; mark(normal),
         /// Whether a dragon egg somebody has touched jumps only to where the place it lay at may place
         /// blocks.
@@ -368,16 +368,6 @@ pub const AT_START: &[&str] = &["op-permissions"];
 /// Touches files.
 pub fn load(folder: &Path) -> (Current<Settings>, Vec<Problem>) {
     Current::open(folder.join(FILE))
-}
-
-/// The settings that are switched on and do nothing yet, because the server does not tell what
-/// they would need.
-pub fn waiting(settings: &Settings) -> impl Iterator<Item = &'static str> {
-    let waiting = [(settings.strict.jukeboxes, "strict.jukeboxes")];
-    waiting
-        .into_iter()
-        .filter(|(is_on, _)| *is_on)
-        .map(|(_, name)| name)
 }
 
 /// The settings of a world from its folder, and what its file says itself, `None` without one. What

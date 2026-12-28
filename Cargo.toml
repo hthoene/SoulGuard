@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,17 +15,15 @@ soulguard-core = { path = "crates/soulguard-core" }
 soulguard-commands = { path = "crates/soulguard-commands" }
 soulguard-api = { path = "crates/soulguard-api" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "40fe0301f291df848d2aeeb379741420da4f36b0", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "40fe0301f291df848d2aeeb379741420da4f36b0" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "9b789f9674cce4b0287d9eab87a001d5c25fd438", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "9b789f9674cce4b0287d9eab87a001d5c25fd438" }
 # What plugins send each other.
-soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "40fe0301f291df848d2aeeb379741420da4f36b0" }
+soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "9b789f9674cce4b0287d9eab87a001d5c25fd438" }
 # Protecting places, shared with SoulPlots.
-soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "40fe0301f291df848d2aeeb379741420da4f36b0" }
-soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "40fe0301f291df848d2aeeb379741420da4f36b0" }
+soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "9b789f9674cce4b0287d9eab87a001d5c25fd438" }
+soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "9b789f9674cce4b0287d9eab87a001d5c25fd438" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "40fe0301f291df848d2aeeb379741420da4f36b0" }
-# The local time in log files.
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "9b789f9674cce4b0287d9eab87a001d5c25fd438" }
 # Reads the profiles of players.
 serde_json = "1.0.157"
 # Reads YAML piece by piece, each with its line, without a tree of the whole file.

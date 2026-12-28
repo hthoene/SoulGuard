@@ -136,6 +136,7 @@ pub const fn deed(action: Action) -> Option<Deed> {
         | Action::MoveItem
         | Action::TakeItem
         | Action::CarryItem
+        | Action::SwapDisc
         | Action::SoakUp
         | Action::Land
         | Action::FlowWater

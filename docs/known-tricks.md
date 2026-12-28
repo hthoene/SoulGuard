@@ -70,7 +70,7 @@ How players got into protected places, broke, took or doubled what lies there, o
 | 35 | Hopper reaches only the outer half of a double chest over the border | [T] | Stopped, §6: both halves are asked |
 | 36 | Copper golem and chest outside empty a copper chest inside (1.21.9) | [GP 2540], 2025; [BB 2756], 2025; [T] | Setting `strict.copper-golems` |
 | 37 | Hit or click a golem inside to get the item it carries | [BB 2798], 2025 | Stopped, §5: hurting golems is asked with `damage-animals`, clicking with `interact` |
-| 38 | Jukebox outside under an inner chest changes its disc (26.4) | [Wiki 26.4] | Waits: `strict.jukeboxes`. Only discs, only straight above |
+| 38 | Jukebox outside under an inner chest changes its disc (26.4) | [Wiki 26.4] | Setting `strict.jukeboxes`. Only discs, only straight above a jukebox and only single chests |
 | 39 | Crafter or dropper outside throws into or out of a chest inside | as 32 | Stopped as a hopper, §6 |
 | 40 | Open the inventory of a chest minecart, chest boat or animal | [WG 755], 2013; [T 2931], 2018 | Stopped, §5 |
 | 41 | Hopper outside collects items lying inside, near the border | [T] | Setting `strict.hoppers-taking-items` |
@@ -226,10 +226,11 @@ One line per trick we claim to stop. **M** is a member, **S** a stranger, both w
 | 53 | 93 | S outside charges at a cow and jabs at a cow, an armour stand, a boat, a minecart, a frame, a painting, a cushion, an end crystal and M inside; jabs at two cows, one on each side of the border; charges at M in a minecart, `invincible allow` | nothing inside is hurt, moved or unseated, one message for each; the cow outside is hurt |
 | 54 | 63, 69 | S and nobody blow up TNT, a creeper, wind and a breeze two blocks from M or S inside, in survival and in creative mode, also with the flag on deny | S pushes only themself; creative players are pushed also by what a flag keeps from breaking blocks, except by a breeze; with `strict.explosions` not |
 | 55 | 63 | Wind of M, of S and of a breeze and the gust of S's mace beside a lever just inside, with `wind-charge-burst`, `use`, `breeze-charge-explosion` and `other-explosion` | M's moves it, S's only where a flag is allow; breeze and mace move it unless a flag is deny, with `strict.explosions` not |
+| 56 | 38 | Jukebox outside under an inner chest, empty and with a disc whose song ends; `strict.jukeboxes` off, then on | off: takes and swaps; on: neither |
 
 **`scripts/server.py tricks`** plays all of them with bots, native and as WASM, in a region and on a stage beside it without one; numbers choose single cases. It compares what both builds decide. The functions are in `scripts/tricks/`, one file for each topic. It takes minutes, so it is not part of the quick check. `//set` in case 52 belongs to `scripts/server.py test`, with `SOULEDIT=<folder with SoulEdit's packages>`.
 
-Not testable yet, because Soulshale does not tell: 38. Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
+Without a case, because we do not claim to stop them: 28, 49, 50, 79, 80, 86, 89.
 
 [BB 2756]: https://github.com/BentoBoxWorld/BentoBox/issues/2756
 [BB 2798]: https://github.com/BentoBoxWorld/BentoBox/issues/2798

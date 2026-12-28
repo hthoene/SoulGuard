@@ -161,9 +161,7 @@ impl Shared {
             .into_iter()
             .map(|name| problem("store.unknown-block", name));
         let effects_missing = effects.map(|name| problem("store.unknown-effect", name.clone()));
-        let waiting =
-            settings::waiting(settings).map(|name| problem("store.waits", name.to_owned()));
-        notes.extend(blocks_missing.chain(effects_missing).chain(waiting));
+        notes.extend(blocks_missing.chain(effects_missing));
         Arc::new(blocks)
     }
 

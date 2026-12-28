@@ -8,8 +8,9 @@ use soulguard_core::flag::{self, Entries, Kind};
 use soulguard_core::region::Person;
 use soulguard_core::settings::{ONLY_SERVER, Settings};
 use soulguard_core::view::WorldKey;
-use soulkit::config::Own;
+use soulkit::config::{Current, Own};
 use soulkit::pos::{BlockBox, BlockPos};
+use soulkit::testing::English;
 use soulkit_api::Fault;
 use soulkit_api::panel::testing::Trial;
 use soulkit_api::panel::{
@@ -18,10 +19,10 @@ use soulkit_api::panel::{
 };
 use soulkit_server::Wait;
 use soulkit_server::api::version;
-use soulkit_server::panel::{Pages, Panel};
+use soulkit_server::panel::{self, Pages, Panel};
 use soulkit_server::sdk::Uuid;
 
-use super::settings::{Home, Homes, WORLDS_PAGE};
+use super::settings::{Home, Homes, SETTINGS_PAGE, WORLDS_PAGE};
 use super::*;
 
 const ID: &str = "minecraft:overworld";
@@ -48,10 +49,6 @@ impl Ground for Arc<Town> {
 
     fn identity(&self) -> &dyn Identity {
         &Nobody
-    }
-
-    fn say(&self, message: &Message) -> String {
-        message.render(&|key| Some(key.to_owned()))
     }
 
     fn is_online(&self, player: u128) -> bool {
@@ -139,7 +136,39 @@ fn town(count: i32, nodes: &[&'static str]) -> Arc<Town> {
 }
 
 fn pages(town: Arc<Town>) -> Pages {
-    Panel::new("soulguard").table(regions(town)).pages()
+    let english = english();
+    Panel::new("soulguard")
+        .table(regions(town))
+        .words(move |message| english.text(message))
+        .pages()
+}
+
+/// The texts as the console shows them.
+fn english() -> English {
+    English::read(
+        "soulguard",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang"),
+    )
+}
+
+/// `UPDATE_PAGES=1` writes what the pages say of themselves into `lang/pages`.
+#[test]
+fn pages_have_their_texts() {
+    let _alone = crate::foreign::tests::ADDS_FLAGS.lock();
+    let homes = Arc::new(Folder {
+        path: PathBuf::new(),
+        server: Settings::default(),
+        own: Mutex::default(),
+        reading: Mutex::default(),
+    });
+    let folder = soulkit::testing::folder("page-texts");
+    let settings = Arc::new(Current::<Settings>::open(folder.join("config.toml")).0);
+    let pages = Panel::new("soulguard")
+        .table(regions(town(0, &[])))
+        .settings(panel::Settings::new(SETTINGS_PAGE, "Settings", &settings))
+        .table(settings::worlds(homes))
+        .pages();
+    pages.check_texts(concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang/pages"));
 }
 
 /// Somebody at a panel.
@@ -501,10 +530,6 @@ impl Homes for Arc<Folder> {
 
     fn put(&self, all: Vec<(Arc<str>, Option<Own>)>) {
         self.own.lock().unwrap().extend(all);
-    }
-
-    fn say(&self, message: &Message) -> String {
-        message.render(&|key| Some(key.to_owned()))
     }
 }
 

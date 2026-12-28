@@ -6,17 +6,16 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use chrono::{DateTime, Datelike as _, Local, Timelike as _};
-use soulguard_core::blacklist::log::{Time, file_name, in_words};
+use soulguard_core::blacklist::log::{file_name, in_words};
 use soulguard_core::blacklist::{Deed, Deeds, On, Recent, Thing};
 use soulguard_core::settings::Settings;
 use soulkit::command::Sender;
 use soulkit::message::{Message, Tone};
 use soulkit::pos::BlockPos;
 use soulkit_server::sdk::{Key, OfflinePlayer, Player, Uuid, raw};
-use soulkit_server::{Soon, Texts, Wait};
+use soulkit_server::{Soon, Texts, Wait, clock};
 
 use crate::bypass::Bypass;
 use crate::messages;
@@ -55,7 +54,7 @@ struct Shared {
 #[derive(Debug, Default)]
 struct Waiting {
     /// With how often it happened, and when.
-    notes: Vec<(Note, u32, DateTime<Local>)>,
+    notes: Vec<(Note, u32, SystemTime)>,
     /// How many did not fit any more.
     missed: usize,
     away: Vec<Away>,
@@ -135,7 +134,7 @@ impl Journal {
         };
         let mut waiting = lock(&self.shared.waiting);
         if waiting.notes.len() < MOST {
-            waiting.notes.push((note, times, Local::now()));
+            waiting.notes.push((note, times, SystemTime::now()));
         } else {
             waiting.missed += 1;
         }
@@ -163,7 +162,7 @@ impl Shared {
             away,
         } = std::mem::take(&mut *lock(&self.waiting));
         for (note, times, at) in &notes {
-            self.tell(note, *times, at);
+            self.tell(note, *times, *at);
         }
         if missed > 0 {
             let line = Message::new("listed.missed").arg(missed);
@@ -176,7 +175,7 @@ impl Shared {
         self.write()
     }
 
-    fn tell(&self, note: &Note, times: u32, at: &DateTime<Local>) {
+    fn tell(&self, note: &Note, times: u32, at: SystemTime) {
         let line = about(note, times);
         if note.deeds.has(Deed::Notify) {
             let line = messages::notice(line.clone());
@@ -191,7 +190,7 @@ impl Shared {
         }
         let logging = &note.settings.blacklist.logging;
         if logging.file.enable {
-            let time = time(at);
+            let time = clock::moment(at);
             let player = note.player.as_ref().map_or("", |(_, name)| name);
             let path = self
                 .folder
@@ -201,7 +200,9 @@ impl Shared {
             lines.most = u64::from(logging.file.max_size_mb) << 20;
             if lines.text.len() < MOST_BYTES {
                 let line = self.texts.plain(&line).replace(['\n', '\r'], " ");
-                lines.text.extend(["[", &time.stamp(), "] ", &line, "\n"]);
+                lines
+                    .text
+                    .extend(["[", &time.to_string(), "] ", &line, "\n"]);
             }
         }
         if logging.console.enable {
@@ -251,18 +252,6 @@ fn append(path: &Path, lines: &Lines) -> io::Result<()> {
     }
     let mut file = OpenOptions::new().create(true).append(true).open(path)?;
     file.write_all(lines.text.as_bytes())
-}
-
-fn time(at: &DateTime<Local>) -> Time {
-    Time {
-        year: at.year(),
-        month: at.month(),
-        day: at.day(),
-        week: (at.ordinal0() + 7 - at.weekday().num_days_from_monday()) / 7,
-        hour: at.hour(),
-        minute: at.minute(),
-        second: at.second(),
-    }
 }
 
 /// The name of a block or item in words.

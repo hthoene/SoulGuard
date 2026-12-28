@@ -126,6 +126,18 @@ fn value(flag: Flag) -> Block {
         Kind::Level => " Written 5 XP or 30 %placeholder%.",
         _ => "",
     });
+    help.push_str(match flag {
+        flag::BLOCKED_CMDS | flag::ALLOWED_CMDS => {
+            " In the WASM build only with /wasm grant soulguard commands.watch."
+        }
+        flag::COMMAND_ON_ENTRY | flag::COMMAND_ON_EXIT => {
+            " In the WASM build only with /wasm grant soulguard commands.run."
+        }
+        _ if flag.runs_commands() => {
+            " In the WASM build only with /wasm grant soulguard commands.console."
+        }
+        _ => "",
+    });
     let default: Option<Data> = match flag.default() {
         Default::State(state) => Some(state.name().into()),
         Default::Switch(on) => Some(on.into()),

@@ -4,9 +4,8 @@ use std::sync::Arc;
 
 use soulguard_core::decide::Identity;
 use soulguard_core::view::View;
-use soulkit::message::Message;
 use soulkit_server::Soon;
-use soulkit_server::panel::Asker;
+use soulkit_server::panel::{Asker, told};
 
 use super::Ground;
 use crate::bypass::Bypass;
@@ -28,11 +27,6 @@ impl Ground for Server {
 
     fn identity(&self) -> &dyn Identity {
         &self.0.known
-    }
-
-    fn say(&self, message: &Message) -> String {
-        let texts = self.0.worlds.texts();
-        texts.map_or_else(String::new, |texts| texts.plain(message))
     }
 
     fn is_online(&self, player: u128) -> bool {
@@ -67,7 +61,6 @@ impl Ground for Server {
         let written = self.0.worlds.written(world);
         let view = self.view();
         let is_other = !written.regions.is_same(&view.find(world)?.regions);
-        let problem = written.problem.filter(|_| is_other)?;
-        Some(problem.to_string())
+        written.why.filter(|_| is_other).as_ref().map(told)
     }
 }

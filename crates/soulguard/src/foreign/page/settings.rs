@@ -15,7 +15,9 @@ use soulkit::message::Message;
 use soulkit_api::panel::{Block, Choice, Making, Mark, Noun, Options, Shape};
 use soulkit_api::{Reason, Refused, Value as _};
 use soulkit_server::Soon;
-use soulkit_server::panel::{self, Ask, Beside, Found, No, Objects, OwnValues, Ready, Step, Table};
+use soulkit_server::panel::{
+    self, Ask, Beside, Found, No, Objects, OwnValues, Ready, Step, Table, told,
+};
 use soulkit_server::sdk::calls::Data;
 
 use crate::worlds::Worlds;
@@ -58,8 +60,6 @@ pub trait Homes: Send + Sync + 'static {
     fn hold(&self) -> MutexGuard<'_, ()>;
     /// Puts what these worlds say themselves into force.
     fn put(&self, all: Vec<(Arc<str>, Option<Own>)>);
-    /// A message as English text.
-    fn say(&self, message: &Message) -> String;
 }
 
 impl Homes for Worlds {
@@ -89,11 +89,6 @@ impl Homes for Worlds {
 
     fn put(&self, all: Vec<(Arc<str>, Option<Own>)>) {
         self.put_own(all);
-    }
-
-    fn say(&self, message: &Message) -> String {
-        self.texts()
-            .map_or_else(String::new, |texts| texts.plain(message))
     }
 }
 
@@ -184,12 +179,13 @@ impl<H: Homes> OfWorlds<H> {
     ) -> Result<Changed, Refused> {
         let (path, shown) = self.0.file(&home.name);
         let failed = |error: &io::Error| {
+            let file = format!("{shown}/config.toml");
             if error.kind() == ErrorKind::ResourceBusy {
-                let text = format!("{shown}/config.toml was edited just now: try it again");
-                return Refused::new(Reason::Busy, text);
+                let text = Message::new("page.file-edited").arg(file);
+                return Refused::new(Reason::Busy, told(&text));
             }
-            let text = format!("{shown}/config.toml cannot be written: {error}");
-            Refused::new(Reason::NotSaved, text)
+            let text = Message::new("page.file-unwritten").arg(file);
+            Refused::new(Reason::NotSaved, told(&text.arg(error.to_string())))
         };
         let old = match fs::read(&path) {
             Ok(old) => Some(old),
@@ -200,7 +196,7 @@ impl<H: Homes> OfWorlds<H> {
         let server = self.0.server();
         let left = Own::change(&path, &*server, ONLY_SERVER, from.as_ref(), to.as_ref());
         if let Some(key) = left.map_err(|error| failed(&error))?.first() {
-            let text = "the file is written in a way that leaves no place for it: change it there";
+            let text = told(&Message::new("page.file-full"));
             return Err(step.refuse(ready, key, text));
         }
         Ok((path, old))
@@ -300,13 +296,13 @@ impl<H: Homes> Objects for OfWorlds<H> {
         let server = self.0.server();
         let mut homes = Vec::new();
         for ready in step.wanted() {
-            let missing = || step.refuse_whole(ready, "no world with this name is loaded");
+            let missing = || step.refuse_whole(ready, told(&Message::new("page.not-loaded")));
             homes.push(self.home(&ready.name).ok_or_else(missing)?);
             let Some(after) = &ready.after else { continue };
             after.own().over(&*server, "").map_err(|wrong| {
-                let (key, text) = wrong.first().map_or_else(Default::default, |wrong| {
-                    (&*wrong.key, self.0.say(&wrong.what))
-                });
+                let (key, text) = wrong
+                    .first()
+                    .map_or_else(Default::default, |wrong| (&*wrong.key, told(&wrong.what)));
                 step.refuse(ready, key, text)
             })?;
         }

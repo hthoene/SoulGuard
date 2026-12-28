@@ -105,6 +105,8 @@ def trial(server):
     grant = "wasm grant rent plugins.call.soulguard"
     granted = "rent may call every function of soulguard"
     server.expect("flags are found at the start", ADDS, 0)
+    if not server.rent_wasm:
+        try_it("the pages of a panel", "rent pages", "rent has tried the pages in .*, 0 faults")
     if server.rent_wasm and server.ours_wasm:
         # The sandbox lets nobody ask one who may do more than they.
         try_it("without the grant", "rent at 1,71,1", "rent At: .*(?i:denied|grant)")

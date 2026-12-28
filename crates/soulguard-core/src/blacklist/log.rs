@@ -2,38 +2,16 @@
 
 use std::fmt::Write as _;
 
-/// A moment on the clock of the server.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Time {
-    /// Such as 2026.
-    pub year: i32,
-    /// From 1.
-    pub month: u32,
-    /// From 1.
-    pub day: u32,
-    /// The week of the year, 0 to 53; the first Monday begins week 1.
-    pub week: u32,
-    /// From 0 to 23.
-    pub hour: u32,
-    /// From 0.
-    pub minute: u32,
-    /// From 0.
-    pub second: u32,
-}
+use soulkit::moment::Moment;
 
-impl Time {
-    /// The moment in front of a line of the log.
-    pub fn stamp(&self) -> String {
-        format!(
-            "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
-            self.year, self.month, self.day, self.hour, self.minute, self.second
-        )
-    }
+/// The week of the year, 0 to 53; the first Monday begins week 1.
+const fn week(time: &Moment) -> u32 {
+    (time.day_of_year + 7 - time.weekday) / 7
 }
 
 /// The name of a log file: `%Y` year, `%m` month, `%d` day, `%W` week, `%H` hour, `%h` hour of
 /// twelve, `%i` minute, `%s` second, `%u` player, `%%` the sign itself. Anything else stays.
-pub fn file_name(pattern: &str, time: &Time, player: &str) -> String {
+pub fn file_name(pattern: &str, time: &Moment, player: &str) -> String {
     let mut name = String::with_capacity(pattern.len() + 16);
     let mut rest = pattern;
     while let Some((before, after)) = rest.split_once('%') {
@@ -56,7 +34,7 @@ pub fn file_name(pattern: &str, time: &Time, player: &str) -> String {
             }
             Some('m') => time.month,
             Some('d') => time.day,
-            Some('W') => time.week,
+            Some('W') => week(time),
             Some('H') => time.hour,
             Some('h') => (time.hour + 11) % 12 + 1,
             Some('i') => time.minute,
@@ -128,26 +106,17 @@ pub fn with_thing(text: &str, thing: &str) -> String {
 mod tests {
     use super::*;
 
-    const TIME: Time = Time {
-        year: 2026,
-        month: 2,
-        day: 3,
-        week: 5,
-        hour: 0,
-        minute: 7,
-        second: 9,
-    };
-
     #[test]
     fn a_log_file_is_named_by_time_and_player() {
-        let name = |pattern, player| file_name(pattern, &TIME, player);
+        // 2026-02-03 00:07:09
+        let time = 20_487 * 86_400 + 429;
+        let name = |pattern, player| file_name(pattern, &Moment::of(time), player);
         assert_eq!(name("logs/%Y-%m-%d.log", "Anna"), "logs/2026-02-03.log");
         assert_eq!(name("%W/%H.%h.%i.%s", ""), "05/00.12.07.09");
         assert_eq!(name("%u 100%% %x é%é %", "Anna"), "Anna 100% %x é%é %");
         assert_eq!(name("logs/%u.log", "../../etc"), "logs/_._.._etc.log");
         assert_eq!(name("%u", ""), "_");
-        assert_eq!(TIME.stamp(), "2026-02-03 00:07:09");
-        let noon = Time { hour: 12, ..TIME };
+        let noon = Moment::of(time + 43_200);
         assert_eq!(file_name("%h", &noon, ""), "12");
     }
 

@@ -47,6 +47,12 @@ pub trait Server: Identity + Send + Sync {
     /// SoulGuard's folder.
     fn folder(&self) -> PathBuf;
 
+    /// The folder with those of all plugins.
+    fn plugins(&self) -> Option<PathBuf>;
+
+    /// Whether the plugin may read the folder of another one. The WASM build needs a grant for each.
+    fn may_read(&self, folder: &str) -> bool;
+
     /// Reads the settings of the server and of all worlds again and puts them into force, unless
     /// a file has a mistake. Touches files.
     fn renew_settings(&self) -> Renewed;

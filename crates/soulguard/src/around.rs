@@ -24,7 +24,8 @@ use soulkit_server::sdk::services::{self, Contract, Groups};
 use soulkit_server::sdk::{
     self, Ctx, Owner, Player, Result, Uuid, Vec3, World, WorldHandle, raw, scheduler,
 };
-use soulkit_server::{Reply, trouble, who, worlds as server_worlds};
+use soulkit_server::target::plugins_folder;
+use soulkit_server::{Reply, grants, trouble, who, worlds as server_worlds};
 
 use crate::bypass::Bypass;
 use crate::identity::Known;
@@ -116,6 +117,14 @@ impl Server for Around {
 
     fn folder(&self) -> PathBuf {
         self.worlds.folder().to_owned()
+    }
+
+    fn plugins(&self) -> Option<PathBuf> {
+        plugins_folder(&self.folder())
+    }
+
+    fn may_read(&self, folder: &str) -> bool {
+        grants::has(&format!("files.read.{folder}"))
     }
 
     fn renew_settings(&self) -> Renewed {

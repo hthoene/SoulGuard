@@ -56,7 +56,7 @@ Commands look like this:
 
 - Main commands: `/region` and `/rg` for regions, `/soulguard` for the plugin itself. There is no `/worldguard` or `/wg` (section 20).
 - `/god`, `/heal`, `/locate`, `/stack` and the others keep their names. If a plugin that loaded earlier owns one, it keeps it (Soulshale skips the later one). Each of these commands therefore also exists below the main command: `/soulguard god`, `/soulguard heal` and so on.
-- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`. In the WASM build it is `/soulguard:locate`, because Soulshale gives no command of the server to a plugin in the sandbox; `/soulguard locate` works in both builds.
+- `/locate` replaces Vanilla's command as the original does; Vanilla's stays reachable as `/minecraft:locate`. In the WASM build it is `/soulguard:locate`, because Soulshale gives the name of a command of the server to no plugin that runs inside another one, as a WASM plugin does inside the WebAssembly layer; `/soulguard locate` works in both builds.
 - `/;` is an alias of `/stack` in the original and of `//sel` in SoulEdit (as in WorldEdit). Whichever plugin loads first gets it. We recommend nobody rely on it.
 
 ### 2.2 Arguments
@@ -895,7 +895,7 @@ By default SoulGuard lets through what the original lets through, also where tha
 | `strict.sponges` | Water a sponge would soak up is asked block by block with `block-break`; the sponge's place is the subject. What is refused stays. | common |
 | `strict.copper-golems` | A copper golem counts like a hopper that stands where it was built: it neither takes from nor fills a container this place may not reach. | common |
 | `strict.dragon-eggs` | A dragon egg somebody touches jumps only to where the place it lay at may place blocks. | rare |
-| `strict.jukeboxes` | A jukebox counts like a hopper for the chest above it. *Waits for an event of Soulshale.* | rare |
+| `strict.jukeboxes` | A jukebox counts like a hopper for the chest above it: where its place may not reach the chest, no disc moves in either direction. It never breaks. | rare |
 | `strict.hoppers-taking-items` | A hopper or hopper minecart takes up items lying around only where its place may open containers. | rare |
 | `strict.spreading` | Grass, mycelium, vines, mushrooms, sculk, melons and pumpkins do not grow over a border: where they grow from counts like a stranger from there. | rare |
 | `strict.pushing-vehicles` | Walking into a boat or minecart moves it only if one may ride it. | rare |
@@ -994,7 +994,7 @@ With `build-permission-nodes.enable`, everything needs a permission, independent
 What an admin has to do to change over:
 
 1. Install SoulGuard and, best, SoulEdit; remove WorldGuard.
-2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen. The WASM build sees only its own folder, so the old one is copied into that first.
+2. With the old folder `plugins/WorldGuard` in place: `/soulguard import`. `-n` only shows what would happen. The WASM build sees the old folder with the grant `files.read.WorldGuard`.
 3. Give the new permissions (table in the documentation, section 25).
 
 The command
@@ -1229,7 +1229,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | Flags of other plugins (17.4) | **there** | As planned in section 14 of the architecture. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there** | Needs `may_area`. |
 | `/locate` | **there, in the version after 0.2.0** | Needs a Soulshale with the calls for the compass of one player (`soulshale.players` 1.31). |
-| `strict.jukeboxes` (12.14) | **later, as soon as Soulshale has the event** | Jukeboxes change discs without any event. It is off by default, so nothing the original offers is missing. |
+| `strict.jukeboxes` (12.14) | there, since beta.41 | It is off by default, as in the original. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |

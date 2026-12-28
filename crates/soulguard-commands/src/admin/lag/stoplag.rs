@@ -7,7 +7,7 @@ use soulkit::command::kind::Choice;
 use soulkit::command::{Optional, Outcome, Sender, Switch};
 use soulkit::message::Message;
 
-use crate::{Answer, Call, Command, Effect, SoulGuard};
+use crate::{Answer, Call, Command, Effect, SoulGuard, reads_only_answers};
 
 const NODE: &str = "soulguard.halt-activity";
 
@@ -53,12 +53,11 @@ fn run(given: &mut Reader<'_, SoulGuard>, call: &Call<'_>) -> Answer {
     };
     let line = Message::new(key).arg(who);
     own.server.halt(!input.ends);
-    let lines = if input.silent {
-        vec![line]
-    } else {
-        own.server.announce_to(NODE, line);
-        Vec::new()
-    };
+    if !input.silent {
+        own.server.announce_to(NODE, line.clone());
+    }
+    let is_answered = input.silent || reads_only_answers(call.caller());
+    let lines: Vec<_> = is_answered.then_some(line).into_iter().collect();
     Ok(if input.ends {
         Outcome::Reply(lines)
     } else {

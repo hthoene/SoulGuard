@@ -12,13 +12,14 @@ use soulkit::command::{Caller, Sender};
 use soulkit::config::Current;
 use soulkit::files::Problem;
 use soulkit::message::Message;
+use soulkit_protect_server::contract::GRANT;
 use soulkit_protect_server::movement::Walks;
 use soulkit_protect_server::{Wake, handler, movement};
-use soulkit_server::Kit;
 use soulkit_server::api::Tell;
 use soulkit_server::sdk::prelude::*;
 use soulkit_server::sdk::{Concurrent, data_dir, scheduler};
 use soulkit_server::texts::Markup;
+use soulkit_server::{Kit, grants};
 
 use crate::around::{self, Around};
 use crate::bypass::Bypass;
@@ -211,6 +212,7 @@ impl ConcurrentPlugin for SoulGuard {
         self.around.flags.look(ctx);
         self.worlds.enable()?;
         self.worlds.count_listeners();
+        grants::tell_missing(&self.movement.texts, [&GRANT]);
         let settings = self.worlds.settings();
         if settings.regions.uuid_migration.perform_on_next_start {
             self.migrate_uuids()?;

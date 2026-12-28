@@ -21,13 +21,16 @@
 //! | `many <places>` | asks for that many places at once |
 //! | `pass <player>` | tells whether regions hold somebody up |
 //! | `cost <calls>` | how long a call takes |
+//! | `pages` | changes values on all pages for a panel and puts them back; the log says what is wrong. Only natively |
 //!
 //! `java/` is a plugin in Java that uses SoulGuard, too.
 
 #![deny(unsafe_code)]
 
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::thread;
 use std::time::Instant;
 
 use soulguard_api::{
@@ -40,6 +43,7 @@ use soulkit::arguments;
 use soulkit::command::kind::{Choice, Word, Words};
 use soulkit::command::{App, Command, Commands, Optional, Required};
 use soulkit::message::Message;
+use soulkit_api::panel::testing::Trial;
 use soulkit_server::sdk::{self, BlockPos, Ctx, info, prelude::*};
 use soulkit_server::{Act, Kit, act};
 
@@ -85,6 +89,7 @@ enum Deed {
     Many,
     Pass,
     Cost,
+    Pages,
 }
 
 const DEEDS: Choice<Deed> = Choice(&[
@@ -103,6 +108,7 @@ const DEEDS: Choice<Deed> = Choice(&[
     (&["many"], Deed::Many),
     (&["pass"], Deed::Pass),
     (&["cost"], Deed::Cost),
+    (&["pages"], Deed::Pages),
 ]);
 
 arguments! {
@@ -307,6 +313,7 @@ fn run(ctx: &Ctx<'_>, deed: Deed, text: &str, fields: &Fields<'_>) -> Result<Str
             Ok(format!("bypass {}", passes.bypass))
         }
         Deed::Cost => cost(ctx, number(text)?),
+        Deed::Pages => pages(),
     }
 }
 
@@ -495,6 +502,28 @@ fn versions(versions: &Versions) -> String {
 
 fn names(people: &[Person]) -> Vec<String> {
     people.iter().map(ToString::to_string).collect()
+}
+
+/// Plays a panel for the pages, on a thread of its own, since it waits for the disk.
+fn pages() -> Result<String, Fault> {
+    let trial = || {
+        let start = Instant::now();
+        let trial = Trial::on_server("soulguard");
+        let faults = trial
+            .example("regions", "minecraft:overworld suite", BTreeMap::new())
+            .example("worlds", "minecraft:the_nether", BTreeMap::new())
+            .faults();
+        for fault in &faults {
+            info!("rent finds on a page: {fault}");
+        }
+        let (count, seconds) = (faults.len(), start.elapsed().as_secs_f32());
+        info!("rent has tried the pages in {seconds:.1} s, {count} faults");
+    };
+    let thread = thread::Builder::new().name("rent-pages".to_owned());
+    thread
+        .spawn(trial)
+        .map_err(|error| Error::msg(error.to_string()))?;
+    Ok("begun".to_owned())
 }
 
 struct RentPlugin;

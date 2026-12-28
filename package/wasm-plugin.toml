@@ -65,3 +65,13 @@ cancel-on-crash = [
     "VEHICLE_ENTITY_COLLISION",
     "VEHICLE_MOVE",
 ]
+
+# The plugin runs without these. The console names each as soon as something set needs it.
+[optional-permissions]
+"services.provide" = "Tells other plugins, such as SoulEdit, what is protected"
+"commands.watch" = "Refuses commands by the flags blocked-cmds and allowed-cmds, and /op in the game"
+"commands.run" = "Runs the commands of the flags command-on-entry and command-on-exit as the player"
+"commands.console" = "Runs the commands of the flags console-command-... as the console"
+"server.access" = "Bans players by a blacklist, and takes operators their rights when they join, if you set that"
+"players.kick" = "Sends players away by a blacklist"
+"files.read.WorldGuard" = "Takes over regions and settings from plugins/WorldGuard with /soulguard import"

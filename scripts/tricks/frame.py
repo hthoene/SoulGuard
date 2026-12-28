@@ -32,6 +32,7 @@ strict.sponges = true
 strict.spreading = true
 strict.hoppers-taking-items = true
 strict.copper-golems = true
+strict.jukeboxes = true
 strict.dragon-eggs = true
 strict.pushing-vehicles = true
 strict.trading = true

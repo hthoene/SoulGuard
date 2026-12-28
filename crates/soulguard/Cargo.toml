@@ -12,7 +12,6 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-chrono.workspace = true
 serde_json.workspace = true
 soulguard-api.workspace = true
 soulguard-commands.workspace = true

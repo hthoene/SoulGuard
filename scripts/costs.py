@@ -50,6 +50,8 @@ class Machines:
 
     # What players do is never twice the same, so there only the handlers tell something.
     HAS_PLAYERS = False
+    # What the world is set to as well as soon as they are among those to measure.
+    SETTINGS = ""
 
     def __init__(self, server):
         self.server = server
@@ -87,6 +89,18 @@ class Hoppers(Machines):
         )
         self.sprint(40)
         self.run(f"fill 1 {Y} 0 62 {Y} 31 air", "kill @e[type=item]")
+
+
+class Jukeboxes(Machines):
+    """Empty ones that take a disc out of the chest above them, with the setting that asks about it."""
+
+    SETTINGS = "strict.jukeboxes = true\n"
+
+    def work(self):
+        disc = "{Items:[{Slot:0b,id:'minecraft:music_disc_cat',count:1}]}"
+        self.run(f"fill 0 {Y} 96 62 {Y} 127 jukebox", f"fill 0 {Y + 1} 96 62 {Y + 1} 127 chest{disc}")
+        self.sprint(10)
+        self.run(f"fill 0 {Y} 96 62 {Y + 1} 127 air", "kill @e[type=item]")
 
 
 class Pistons(Machines):
@@ -250,7 +264,7 @@ class Cows(Questions):
 
 
 KINDS = {
-    "hoppers": Hoppers, "pistons": Pistons, "fluids": Fluids, "spreading": Spreading, "explosions": Explosions,
+    "hoppers": Hoppers, "jukeboxes": Jukeboxes, "pistons": Pistons, "fluids": Fluids, "spreading": Spreading, "explosions": Explosions,
     "pushed": Pushed, "walkers": Walkers, "riders": Riders,
     "questions": Questions, "chests": Chests, "beds": Beds, "cows": Cows,
 }
@@ -293,7 +307,7 @@ class Trial:
         server.stop()
         world = config.parent / "worlds/world"
         world.mkdir(parents=True, exist_ok=True)
-        (world / "config.toml").write_text(SETTINGS)
+        (world / "config.toml").write_text(SETTINGS + "".join(KINDS[kind].SETTINGS for kind in kinds))
         self.file, self.text = world / "regions.yml", regions()
         self.file.write_text("regions: {}\n")
         if any(issubclass(KINDS[kind], Questions) for kind in kinds):

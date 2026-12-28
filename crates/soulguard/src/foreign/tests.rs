@@ -598,8 +598,9 @@ pub static ADDS_FLAGS: Mutex<()> = Mutex::new(());
 
 #[test]
 fn flags_of_two_plugins_come_and_come_back() {
-    const TAX: Flag<i32> = Flag::new("town-tax", "What one pays here.").default("5");
-    const DUEL: Flag<State> = Flag::new("town-duel", "Whether one may fight for money.");
+    // They stay for the tests after this one, so without words, which the pages would have to know.
+    const TAX: Flag<i32> = Flag::new("town-tax", "").default("5");
+    const DUEL: Flag<State> = Flag::new("town-duel", "");
     let _alone = ADDS_FLAGS.lock();
     let taxes = NewFlags {
         flags: vec![TAX.describe(), DUEL.describe()],
@@ -711,6 +712,7 @@ fn versions_say_what_is_on_the_disk() {
         let written = Written {
             regions: in_file.clone(),
             problem: problem.map(Into::into),
+            why: None,
         };
         let seen = |name: &str, versions: &Versions| Seen {
             name: name.to_owned(),
