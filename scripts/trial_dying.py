@@ -230,12 +230,24 @@ class Dying(Trial):
             self.server.say(command)
         self.reads(SHOP, [("[Shop] <", "red"), ("* Ben", "blue"), (f"> {said} ", "red"), ("(open)", "gray")], f"[Shop] <* Ben> {said} (open)", "the name in the format of the team")
         self.server.say("team remove trial")
-        for how, log in (("line", "a line of its own"), ("renderer", "rendered"), ("words", "<Ben> ***")):
+        end = [(" ", "red"), ("(open)", "gray")]
+        for how, line in (("line", "a line of its own"), ("renderer", "rendered"), ("words", "<Ben> ***")):
             self.server.ask(f"neighbour speak {how}", f"neighbour: speaks {how}")
-            done = self.says(SHOP)[1]
-            self.check(done == log, f"another plugin replaces the {how}: {done}")
+            self.reads(SHOP, [("[Shop] ", "red"), (line, None), *end], f"[Shop] {line} (open)", f"another plugin replaces the {how}")
+            self.reads(BEHIND, [(f"{line}!", None)], f"{line}!", f"another plugin replaces the {how}, with a suffix alone")
+        self.server.ask("neighbour speak around", "neighbour: speaks around")
+        self.reads(SHOP, [("[Clan] ", None), (f"[Shop] <Ben> {said}", "red"), (" *", None), *end], f"[Clan] [Shop] <Ben> {said} * (open)", "another plugin adds something, too")
         self.server.ask("neighbour speak", "neighbour: ")
         self.reads(SHOP, shop, f"[Shop] <Ben> {said} (open)", "and stops doing so")
+        self.config.write_text(SETTINGS + "extra-flags.chat-texts-around-lines = false\n")
+        self.server.ask("soulguard reload", "Settings and texts are up to date")
+        done = self.says(SHOP)
+        self.check(done == (None, f"<Ben> {said}"), f"a setting keeps them off the line: {done}")
+        placeholder = self.server.ask("neighbour read Ben %soulguard_flag_chat-prefix%", "neighbour: ")
+        self.check("[Shop]" in placeholder, f"for a plugin with placeholders: {placeholder}")
+        self.config.write_text(SETTINGS)
+        self.server.ask("soulguard reload", "Settings and texts are up to date")
+        self.reads(SHOP, shop, f"[Shop] <Ben> {said} (open)", "and with it again")
         self.server.ask("rg flag -w world shop send-chat deny", "is now")
         self.stand(SHOP + 5.5)
         start = len(self.ben.heard)

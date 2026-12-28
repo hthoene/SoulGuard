@@ -16,21 +16,21 @@
 //! - `/neighbour forge <event> <key=value|key=value…>` fires an event of another plugin
 //! - `/neighbour speak <how>`: from now on it changes what players say in the chat, as plugins for
 //!   that do: `line` replaces the whole line, `renderer` makes one for each reader, `words` replaces
-//!   what was said; without a word nothing any more
+//!   what was said, `around` adds to both sides of the line; without a word nothing any more
 //! - `/neighbour hold <player> <game mode>`, `release <player>`: sets a game mode for a while as
 //!   regions do, and hands over the earlier one as they do
 //! - `/neighbour create <world>`, `unload <world>`: a flat world beside the others
 //! - `/neighbour hide <viewer> <player>`, `show …`: hides players itself, as vanish plugins do;
 //!   `default <player> <true|false>`: whether those nobody has told otherwise see the player;
 //!   `sees <viewer> <player>` answers `true`
+//! - `/neighbour push <player> <true|false>`: whether others push the player; `pushes <player>` writes
+//!   `pushes: server true, client true` to the console
 //! - `/neighbour grant <player> <permission>`, `deny …`; it ends when the player leaves
 
 use std::sync::{Arc, Mutex};
 
 use soulshale_plugin::Action as EntityAction;
 use soulshale_plugin::abi::{
-    self,
-    events::chat_format,
     item_stack,
     worlds::{environment, explode_flag},
 };
@@ -79,13 +79,10 @@ fn speak(neighbour: &Neighbour, ctx: &Ctx<'_>, event: &mut PlayerTextEvent<'_>) 
     match neighbour.speaks.lock().unwrap().as_str() {
         "words" => event.set_text(&Text::plain("***")),
         "renderer" => event.set_renderer(ctx, rendered),
-        "line" => {
-            let line = abi::Str::new(r#"{"text":"a line of its own"}"#);
-            // SAFETY: the server lends its own record for this call.
-            unsafe {
-                let out = event.raw().text_out.as_ref().unwrap();
-                (out.set)(out.state, line, chat_format::CHAT_LINE);
-            }
+        "line" => event.set_line(&Text::plain("a line of its own")),
+        "around" => {
+            event.add_before(ctx, &Text::plain("[Clan] ")).unwrap();
+            event.add_after(ctx, &Text::plain(" *")).unwrap();
         }
         _ => {}
     }
@@ -328,6 +325,24 @@ fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
         "sees" => {
             let seen = Player::find(second)?.uuid();
             Player::find(first)?.can_see(seen)?.to_string()
+        }
+        "pushes" => {
+            let player = Player::find(first)?.uuid();
+            scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
+                let being = ctx.entity(player);
+                let (server, client) = (being.collidable()?, being.pushed_on_client()?);
+                info!("pushes: server {server}, client {client}");
+                Ok(())
+            })?;
+            rest.to_owned()
+        }
+        "push" => {
+            let (player, is_pushed) = (Player::find(first)?.uuid(), second == "true");
+            scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
+                ctx.entity(player).set_collidable(is_pushed)?;
+                ctx.entity(player).set_pushed_on_client(is_pushed)
+            })?;
+            rest.to_owned()
         }
         "grant" | "deny" => {
             let is_granted = what == "grant";

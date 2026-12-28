@@ -174,7 +174,10 @@ fn wants(view: &View, needs: &Needs, need: Need) -> bool {
         }
         Need::Own(topic) => match topic {
             Topic::Chat => has(SEND_CHAT) || has(RECEIVE_CHAT),
-            Topic::ChatLine => has(CHAT_PREFIX) || has(CHAT_SUFFIX),
+            Topic::ChatLine => {
+                (has(CHAT_PREFIX) || has(CHAT_SUFFIX))
+                    && view.settings.extra_flags.chat_texts_around_lines
+            }
             Topic::Command => needs.flags.meets(&chat::COMMANDS),
             Topic::Respawn => has(SPAWN) || has(RESPAWN_LOCATION),
             Topic::Appear => has(JOIN_LOCATION),

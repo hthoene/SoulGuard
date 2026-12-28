@@ -302,6 +302,7 @@ impl Follows for Movement {
         }
         self.keep_gliding(ctx, player, at.as_ref());
         self.keep_hidden(ctx, player, at.as_ref());
+        self.keep_unpushed(ctx, player, at.as_ref());
         self.go_on(ctx, player, at.as_ref());
     }
 

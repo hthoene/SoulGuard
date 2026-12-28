@@ -2,7 +2,7 @@
 
 This document says what SoulGuard does with the 49 flags many servers know from an add-on for WorldGuard, what Soulshale has for them, and in which packages they are built. It belongs to the [behaviour specification](specification.md) ("the specification") and the [architecture plan](architecture.md) ("the plan", package L8).
 
-**Built so far:** L8a to L8i and all of L8j but `disable-collision` (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, hidden players, and everything that holds for all of them. `disable-collision` is still an unknown flag: it stays in `regions.yml` and does nothing.
+**Built so far:** L8a to L8j (section 9), that is `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage` and `godmode`, all commands, teleports and sounds, flying, speeds, gliding and effects, who may enter by level, permission and number of players, the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), items and workstations, chunks that stay loaded, what the dead keep, what stands around chat lines, where editing tools work, hidden players, players who do not push each other, and everything that holds for all of them.
 
 "The add-on" is WorldGuard ExtraFlags Plus 4.4.7 of 2026-12-18; it continues WorldGuard Extra Flags, whose 26 flags it all has. Names, values, defaults and behaviour follow it; every description and text here is our own. Its public pages were read (section 11) and its published build was watched from outside on a test server, with scripted players, on Paper 26.3 with WorldGuard 7.0.22 (section 8); never its source. State of Soulshale: `dev` at `a55b4b5b1`, read only. SoulGuard needs beta.40, which has all of it but what section 7 still names.
 
@@ -126,7 +126,8 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **Colour:** that of the prefix goes on over name and message until another one comes, as in the add-on **[T]**. Whoever does not want that ends the prefix with `&r` or `&f`.
 - **Whose place counts:** the speaker's, not the reader's **[T]**.
 - **The name** in such a line is the one another plugin gives the player, or theirs in the format of their team, as in the server's own line.
-- **Chat texts** take colours and placeholders like every text of a flag, also those of other plugins. They hold where the chat line is the server's own. A chat plugin that writes its own line wins; it gets both texts from the placeholders `%soulguard_flag_chat-prefix%` and `%soulguard_flag_chat-suffix%`. A plugin that only changes the words of a message takes both texts off its line, too (X5). With Soulshale's profile `vanilla` every replaced line reaches the players as a message of the server, because that profile has no type of chat for it.
+- **Chat texts** take colours and placeholders like every text of a flag, also those of other plugins. They stand around the line, whoever writes it, and beside what other plugins add there, sorted by the plugins' names. The placeholders `%soulguard_flag_chat-prefix%` and `%soulguard_flag_chat-suffix%` are there as well, for a chat plugin that puts them elsewhere; then `extra-flags.chat-texts-around-lines` has to be false, or they are there twice. With Soulshale's profile `vanilla` such a line reaches the players as a message of the server, because that profile has no type of chat for it.
+- **Colour beside a chat plugin:** the prefix colours only the server's own line. The line of a chat plugin, and one whose words a plugin has changed, keeps its own colours.
 - **`give-effects`:** milk, a totem and commands do not take the effect away inside. On leaving it ends, and an effect of the same kind the player had before, stronger or weaker, comes back with the time it has left. That time runs on inside; milk and commands end the earlier effect **[T]**.
 - **Typing it:** the pages of the add-on write `strength:1:false`, the add-on takes only spaces **[T]**. We read both. It writes `minecraft:strength 1 false` to the file.
 - **`blocked-effects`:** an effect the player brings along is taken away and comes back on leaving, with the time left; that runs on inside. One that is given inside does not take hold, wherever it comes from, but comes on leaving if there is time left **[T]**. An effect that is both given and blocked is blocked. Milk that is drunk inside does not end a blocked effect, because the game only tells of effects that are there.
@@ -216,9 +217,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 | Flag | Value | Bypass | What it does |
 |---|---|---|---|
 | `hide-players` | true/false | B | Players inside are invisible to all others, also in the list of players. **Switched off by default** (section 4). |
-| `disable-collision` | true/false | B | Players inside do not push each other. **Waits** (section 7). |
-
-`disable-collision` can be set already; `/rg flag` and the console say that it does nothing yet.
+| `disable-collision` | true/false | B | Players inside do not push each other. |
 
 **`hide-players`:**
 
@@ -228,6 +227,14 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **Other plugins:** the server keeps apart what each plugin hides. Whoever is hidden by another plugin, such as an admin who has vanished, stays hidden on leaving the region, and is hidden inside even if that plugin shows them again.
 - **Only sight:** messages about joining, leaving and dying, chat, sounds and commands name them as ever.
 - **Without SoulGuard,** such as when it is switched off or reloaded, everybody is seen, until it runs again.
+
+**`disable-collision`:**
+
+- **Whoever is inside** pushes nobody and is not pushed: not by players, and not by mobs either, as with the rule `never` of a team, which the add-on uses.
+- **Whoever is outside** still moves away from somebody who stands inside, because each client moves its own player. Where everybody inside has the flag, nobody pushes anybody; with a group or bypass only those it holds for are left alone.
+- **It follows the player and counts at once,** as `hide-players` does. It ends on leaving, when the flag or the region goes, and when SoulGuard is switched off.
+- **Teams** stay as they are, with their colours, prefixes and rules (section 6).
+- **Other plugins:** the server has one switch for all of them. Whom another plugin keeps from being pushed already stays so on leaving the region; one that switches pushing on again for somebody inside wins until they come into the next region. The rule of a team that a plugin sends to the client by itself counts there.
 
 ## 3. What Soulshale has, and what each flag costs
 
@@ -250,7 +257,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `keep-inventory`, `keep-exp` | `PLAYER_DEATH`: `keep_inventory`, `level_fate`, `experience` | yes, since events 1.50 | once per death |
 | `item-durability` | `ITEM_DAMAGE`, has a handler | yes | an answer per worn item |
 | `lightning-damage` | `ENTITY_DAMAGE`, has a handler | yes | only for damage by lightning |
-| `chat-prefix`, `-suffix` | `PLAYER_CHAT`, whose whole line is replaced (`CHAT_LINE`) | yes | once per message |
+| `chat-prefix`, `-suffix` | `PLAYER_CHAT` with `add_before` and `add_after` (events 1.105); the server's own line is replaced only where the prefix colours it | no, needs a later Soulshale | once per message |
 | `give-effects`, `blocked-effects` | `ENTITY_POTION_EFFECT`, `add_effect`, `remove_effect`; the effects somebody has: `effects` | yes | an answer per change of an effect on a player, and one look at the effects on entering |
 | `play-sounds` | `players.sound`, `stop_sound` | yes | on entering |
 | `worldedit` | `may_area` of the protection contract, which may be stricter for tools | yes, since services 1.2 | one more flag per set of regions in a box; asked off the tick |
@@ -268,7 +275,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
 | `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
 | `hide-players` | `set_entity_hidden` and `clear_entity_hidden`, since players 1.33 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
-| `disable-collision` | `COLLIDABLE` holds only for the server's part, not for the client's; still so in `9cda56bad` | waits | on entering |
+| `disable-collision` | `COLLIDABLE` for the server's part and `PUSHED_ON_CLIENT` (entities 1.39) for the client's | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering a region that has it two properties are read and set, on leaving two are set; nothing while somebody stays inside |
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
 
@@ -288,6 +295,8 @@ Section `extra-flags` in `config.toml`. All hold for the whole server, as in the
 | `nether-portals-also-using` | false | Ours, section 2.6. |
 | `permit-workbenches-also-placing` | false | Section 2.7. |
 | `permit-all-includes-enderchest` | false | Section 2.7. |
+| `chat-texts-around-lines` | `true` | Whether `chat-prefix` and `chat-suffix` stand around the chat lines by themselves. False for a chat plugin that puts them into its line with the placeholders. |
+| `chat-texts-around-lines` | true | Whether `chat-prefix` and `chat-suffix` stand around the chat lines by themselves. False for a chat plugin that puts them into its line with the placeholders (section 2.5). |
 | `godmode-returns` | false | Section 2.4. |
 | `max-kept-chunks` | 1024 | Ours, section 2.6; 0 for no limit but 1,000,000. |
 
@@ -352,7 +361,7 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 |---|---|
 | Hooks into PacketEvents and ProtocolLib | Soulshale tells plugins about these actions itself. |
 | EssentialsX: ending its god mode and flight | It is a Java plugin with a state of its own that native plugins do not see. `fly deny` takes the flight itself, whoever gave it, and `godmode deny` SoulGuard's own `/god`. |
-| TAB, and the juggling with teams for `disable-collision` | It changes teams that belong to other plugins; the add-on's own page lists the conflicts. We wait for a real switch (section 7). |
+| TAB, and the juggling with teams for `disable-collision` | It changes teams that belong to other plugins; the add-on's own page lists the conflicts. Soulshale has a real switch (X2). |
 | DeluxeCombat: giving items back after quitting in a fight | The same; a matter of that plugin. |
 | Special cases for Folia; `join-location` missing there | Soulshale has one way for all. |
 | `/wgefp reload`, `worldguardextraflagsplus.reload` | `/soulguard reload` does it. |
@@ -366,10 +375,10 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | | Today | Needed for | Until then |
 |---|---|---|---|
 | **X1 Jab of a spear** | Up to beta.39 the jab reached the game without any event that could be refused. | `disable-completely` | Solved since beta.40 with `PIERCING_ATTACK` for the whole jab and `PLAYER_ATTACK_ENTITY` for each target; `scripts/trial_extra.py` tries it. |
-| **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | The flag waits. |
+| **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | Solved with `PUSHED_ON_CLIENT` (`soulshale.entities` 1.39), after beta.41; `scripts/trial_pushing.py` tries it. Neither property has a say of its own for each plugin, as hiding has. |
 | **X3 Hiding per plugin** | Up to beta.39 one switch per pair of players that all plugins shared: whoever showed a player again also showed one an admin plugin hides. | `hide-players` | Solved since beta.40 with `soulshale.players` 1.30; `scripts/trial_hiding.py` tries it. A server without it does not start this version. |
 | **X4 Reading the effects of a player** | Up to beta.39 only from the NBT of the whole player, 3 to 7 µs on entering. | `give-effects`, `blocked-effects` | Solved since beta.40 with `effects` (`soulshale.entities` 1.34). |
-| **X5 Adding to a chat line** | A plugin replaces the whole line or nothing, and the text of a later handler replaces that of an earlier one. The SDK has no safe call for the line. | `chat-prefix`, `chat-suffix` | Works without a chat plugin; with one through placeholders. |
+| **X5 Adding to a chat line** | Up to beta.41 a plugin replaced the whole line or nothing, and the text of a later handler that of an earlier one. | `chat-prefix`, `chat-suffix` | Solved with `add_before` and `add_after` (`soulshale.events` 1.105), after beta.41; `scripts/trial_dying.py` tries it. |
 | **X7 Quitting while dead** | Up to beta.38 the file of a player kept what an earlier death chose, and it counted for whoever quit while they were dead and came back. | `keep-inventory`, `keep-exp` | Fixed in beta.39; `scripts/trial_dying.py` tries it. |
 | **X8 Hiding whom another plugin hides from everybody** | Up to beta.39 the server forgot what all plugins had said about a player when one of them changed `VISIBLE_BY_DEFAULT`, and ending our own say could only show the player. | `hide-players` | Solved since beta.40 with `clear_entity_hidden` (`soulshale.players` 1.33); `scripts/trial_hiding.py` tries it. |
 
@@ -416,7 +425,7 @@ Each can be built, tested and landed on its own and brings its flags, texts, ref
 | **L8g** Items (done) | `deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl` (7) | The item as part of the question, from the blacklist; all ways to use one | L1b, L8f for the lists |
 | **L8h** Chunks that stay loaded (done) | `chunk-unload` (1) | Tickets that follow each change of regions and worlds, with the limit | L8a |
 | **L8i** Editing tools (done) | `worldedit` (1) | One more condition where SoulGuard answers `may_area` | L8a, a Soulshale with services 1.2 |
-| **L8j** Seeing and pushing | `hide-players` (done), `disable-collision` (2); the jab of a spear (done) | Hidden from the first moment on, and never shown against the will of another plugin | L8a, L8g; X2 for `disable-collision` |
+| **L8j** Seeing and pushing | `hide-players`, `disable-collision` (2); the jab of a spear (all done) | Hidden from the first moment on, and never shown against the will of another plugin | L8a, L8g; X2 for `disable-collision` |
 
 ```mermaid
 flowchart LR
@@ -468,12 +477,11 @@ flowchart LR
 | Placeholders in chat texts, `WATER_BUCKET` in lists of blocks, `nether-portals-also-using` | Additions. |
 | Commands repeat with the server's one clock per second | Speed; the times are whole seconds anyway. |
 | What `deny-item-drops` refuses falls if the player has no room for it | Soulshale and Paper delete it otherwise: data loss. |
-| A chat plugin's own line wins over prefix and suffix | Soulshale lets one plugin write the line; ours must not destroy another one's (X5). |
+| Prefix and suffix also stand around the line of a chat plugin, and the prefix does not colour it | Otherwise one of both would be missing; the colours of that line are the other plugin's. |
 | Integrations with other Java plugins are missing | Section 6. |
 | Tags in lists of blocks and items | Addition. |
 | `TORCH` in a list also means the torch at a wall, and so with every block that has a form for walls | Whoever forbids torches means both; the item has only the one name. |
 | A list with an unknown name is refused when it is typed | A slip would leave the region open without a word. |
-| `disable-collision` | Waits for Soulshale (section 7). |
 
 ## 11. Licence and sources
 

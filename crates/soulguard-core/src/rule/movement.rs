@@ -10,12 +10,12 @@ use soulkit_protect::effect::{Given, Status, Steps, Time, Wants};
 use super::{entering, passing};
 use crate::decide::{Acting, Here, Why};
 use crate::flag::{
-    BLOCKED_EFFECTS, CHORUS_FRUIT_TELEPORT, DISABLE_COMPLETELY, ENDERPEARL, ENTRY, EXIT,
-    EXIT_OVERRIDE, EXIT_VIA_TELEPORT, Effect, FAREWELL, FAREWELL_TITLE, FEED_AMOUNT, FEED_DELAY,
-    FEED_MAX_HUNGER, FEED_MIN_HUNGER, FLY, FLY_SPEED, Flag, FlagSet, GAME_MODE, GIVE_EFFECTS,
-    GLIDE, GODMODE, GREETING, GREETING_TITLE, Glide, HEAL_AMOUNT, HEAL_DELAY, HEAL_MAX_HEALTH,
-    HEAL_MIN_HEALTH, HIDE_PLAYERS, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE, PLAYER_COUNT_LIMIT,
-    State, TIME_LOCK, Value, WALK_SPEED, WEATHER_LOCK,
+    BLOCKED_EFFECTS, CHORUS_FRUIT_TELEPORT, DISABLE_COLLISION, DISABLE_COMPLETELY, ENDERPEARL,
+    ENTRY, EXIT, EXIT_OVERRIDE, EXIT_VIA_TELEPORT, Effect, FAREWELL, FAREWELL_TITLE, FEED_AMOUNT,
+    FEED_DELAY, FEED_MAX_HUNGER, FEED_MIN_HUNGER, FLY, FLY_SPEED, Flag, FlagSet, GAME_MODE,
+    GIVE_EFFECTS, GLIDE, GODMODE, GREETING, GREETING_TITLE, Glide, HEAL_AMOUNT, HEAL_DELAY,
+    HEAL_MAX_HEALTH, HEAL_MIN_HEALTH, HIDE_PLAYERS, INVINCIBLE, NOTIFY_ENTER, NOTIFY_LEAVE,
+    PLAYER_COUNT_LIMIT, State, TIME_LOCK, Value, WALK_SPEED, WEATHER_LOCK,
 };
 use crate::region::RegionId;
 use crate::set::RegionNo;
@@ -32,6 +32,7 @@ pub static CHANGES: FlagSet = SAYS
     .union(&passing::ALL)
     .with(PLAYER_COUNT_LIMIT)
     .with(HIDE_PLAYERS)
+    .with(DISABLE_COLLISION)
     // Whoever comes in stops using such an item.
     .with(DISABLE_COMPLETELY);
 
@@ -330,6 +331,12 @@ pub fn glide(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool
 /// Whether nobody else sees a player here. `is_held_up` is asked only where a region says so.
 pub fn hides(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool) -> bool {
     at.uses(HIDE_PLAYERS) && switch(&at.here(), HIDE_PLAYERS, acting) && is_held_up()
+}
+
+/// Whether a player here pushes nobody and is not pushed. `is_held_up` is asked only where a region
+/// says so.
+pub fn passes_through(at: &At<'_>, acting: &Acting<'_>, is_held_up: impl FnOnce() -> bool) -> bool {
+    at.uses(DISABLE_COLLISION) && switch(&at.here(), DISABLE_COLLISION, acting) && is_held_up()
 }
 
 /// Whether anything hurts a player here, by `invincible` and `godmode`: a deny in one of them comes

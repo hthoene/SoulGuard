@@ -12,7 +12,7 @@ settings! {
     /// villager-trade and godmode; docs/extra-flags.md describes them.
     pub struct ExtraFlags {
         /// These flags do nothing. They can still be set, and regions keep them. Any of the extra flags
-        /// may stand here, also one that this version does not have yet.
+        /// may stand here.
         switched_off: SwitchedOff = SwitchedOff::default() => Names; mark(careful),
         /// Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to
         /// life elsewhere where they are.
@@ -45,6 +45,10 @@ settings! {
         /// would go beyond that is not kept at all; those with the highest priority come first. 0: no
         /// limit but the memory of the server, up to 1000000.
         max_kept_chunks: u32 = 1024 => Whole(0, kept::MOST); mark(careful) unit "chunks",
+        /// Whether chat-prefix and chat-suffix stand around the chat lines by themselves. Set it to false
+        /// if your chat plugin puts them into its line with the placeholders
+        /// %soulguard_flag_chat-prefix% and %soulguard_flag_chat-suffix%; they would be there twice.
+        chat_texts_around_lines: bool = true => Switch; mark(normal),
         /// Whether somebody who had god mode gets it back on leaving regions where godmode is deny.
         godmode_returns: bool = false => Switch; mark(careful),
     }

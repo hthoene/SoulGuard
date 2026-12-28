@@ -16,6 +16,7 @@ use crate::bypass::Chosen;
 use crate::entering::Numbers;
 use crate::passing::Passed;
 use crate::plugin::SoulGuard;
+use crate::pushing::Unpushed;
 use crate::source::Server;
 
 /// Knows the players online, and the groups of everybody. Copies share it.
@@ -49,6 +50,8 @@ pub struct Own {
     is_god: AtomicBool,
     /// What regions say about gliding where they are: the place in [`Glide::ALL`] and one more, or 0.
     glides: AtomicU8,
+    /// What keeps others from pushing them.
+    pub unpushed: Unpushed,
 }
 
 impl Own {
