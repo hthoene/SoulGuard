@@ -167,6 +167,22 @@ class Trial(trial_hiding.Trial):
         self.is_(KEPT, "by another plugin, after the region")
         self.neighbour("push Ben true")
         self.is_(FREE, "until that ends it")
+        self.go(IN)
+        self.neighbour("push Ben false")
+        self.go(OUT)
+        self.is_(KEPT, "by another plugin since Ben was inside")
+        self.go(IN)
+        self.neighbour("push Ben true")
+        self.is_(KEPT, "the region still says so when the other plugin has ended it")
+        self.neighbour("push Ben false")
+        self.switch("disable")
+        self.is_(KEPT, "by another plugin, SoulGuard is off")
+        self.neighbour("push Ben true")
+        self.is_(FREE, "nobody says so any more")
+        self.switch("enable")
+        self.is_(KEPT, "SoulGuard is on again, and says so again")
+        self.go(OUT)
+        self.is_(FREE, "and ends it")
 
     def bypass(self):
         self.server.ask("op Ben", "operator")
@@ -177,11 +193,20 @@ class Trial(trial_hiding.Trial):
         self.go(IN)
         self.is_(KEPT, "without it")
 
+    def switch(self, how):
+        done = {"disable": "(turned )?off|disabled", "enable": "(turned )?on|enabled"}[how]
+        self.server.ask(f"soulshale plugins {how} soulguard", f"(?i)soulguard.* (is )?({done})", 30)
+
     def plugin(self):
-        self.server.ask("soulshale plugins disable soulguard", "(?i)soulguard.* (is )?((turned )?off|disabled)")
+        self.switch("disable")
         self.is_(FREE, "SoulGuard is off")
-        self.server.ask("soulshale plugins enable soulguard", "(?i)soulguard.* (is )?((turned )?on|enabled)", 30)
+        self.switch("enable")
         self.is_(KEPT, "SoulGuard is on again")
+        self.server.ask("soulguard reload", "Settings and texts are up to date")
+        self.is_(KEPT, "/soulguard reload")
+        self.go(OUT)
+        self.is_(FREE, "and Ben leaves the region after it")
+        self.go(IN)
 
     def at_rest(self):
         start = len(self.server.lines)

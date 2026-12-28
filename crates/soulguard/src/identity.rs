@@ -16,7 +16,6 @@ use crate::bypass::Chosen;
 use crate::entering::Numbers;
 use crate::passing::Passed;
 use crate::plugin::SoulGuard;
-use crate::pushing::Unpushed;
 use crate::source::Server;
 
 /// Knows the players online, and the groups of everybody. Copies share it.
@@ -50,8 +49,8 @@ pub struct Own {
     is_god: AtomicBool,
     /// What regions say about gliding where they are: the place in [`Glide::ALL`] and one more, or 0.
     glides: AtomicU8,
-    /// What keeps others from pushing them.
-    pub unpushed: Unpushed,
+    /// Whether a region keeps them from being pushed.
+    is_unpushed: AtomicBool,
 }
 
 impl Own {
@@ -80,6 +79,11 @@ impl Own {
         let mut at = at.filter(|(one, _)| Some(*one) == how);
         let at = at.next().map_or(0, |(_, at)| at);
         self.glides.store(at, Ordering::Relaxed);
+    }
+
+    /// Notes down whether a region keeps them from being pushed; what it was before.
+    pub fn set_unpushed(&self, on: bool) -> bool {
+        self.is_unpushed.swap(on, Ordering::Relaxed)
     }
 
     /// Gives or takes god mode.

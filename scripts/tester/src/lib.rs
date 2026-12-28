@@ -23,7 +23,7 @@
 //! - `/neighbour hide <viewer> <player>`, `show …`: hides players itself, as vanish plugins do;
 //!   `default <player> <true|false>`: whether those nobody has told otherwise see the player;
 //!   `sees <viewer> <player>` answers `true`
-//! - `/neighbour push <player> <true|false>`: whether others push the player; `pushes <player>` writes
+//! - `/neighbour push <player> <true|false>`: its own say whether others push the player; `pushes <player>` writes
 //!   `pushes: server true, client true` to the console
 //! - `/neighbour grant <player> <permission>`, `deny …`; it ends when the player leaves
 
@@ -330,7 +330,7 @@ fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
             let player = Player::find(first)?.uuid();
             scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
                 let being = ctx.entity(player);
-                let (server, client) = (being.collidable()?, being.pushed_on_client()?);
+                let (server, client) = (being.pushed_on_server_now()?, being.pushed_on_client_now()?);
                 info!("pushes: server {server}, client {client}");
                 Ok(())
             })?;
@@ -339,7 +339,7 @@ fn answer(neighbour: &Neighbour, ctx: &Ctx<'_>, line: &str) -> Result<String> {
         "push" => {
             let (player, is_pushed) = (Player::find(first)?.uuid(), second == "true");
             scheduler::run_on(Owner::of_entity(player), 0, move |ctx| {
-                ctx.entity(player).set_collidable(is_pushed)?;
+                ctx.entity(player).set_pushed_on_server(is_pushed)?;
                 ctx.entity(player).set_pushed_on_client(is_pushed)
             })?;
             rest.to_owned()

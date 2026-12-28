@@ -234,7 +234,7 @@ A place is `here`, `x,y,z`, `x,y,z,yaw,pitch` or, as the add-on's pages write it
 - **Whoever is outside** still moves away from somebody who stands inside, because each client moves its own player. Where everybody inside has the flag, nobody pushes anybody; with a group or bypass only those it holds for are left alone.
 - **It follows the player and counts at once,** as `hide-players` does. It ends on leaving, when the flag or the region goes, and when SoulGuard is switched off.
 - **Teams** stay as they are, with their colours, prefixes and rules (section 6).
-- **Other plugins:** the server has one switch for all of them. Whom another plugin keeps from being pushed already stays so on leaving the region; one that switches pushing on again for somebody inside wins until they come into the next region. The rule of a team that a plugin sends to the client by itself counts there.
+- **Other plugins:** each has its own say. Whoever is kept from being pushed by another plugin stays so on leaving the region, and inside that plugin cannot switch pushing on again. The rule of a team that a plugin sends to the client by itself counts there.
 
 ## 3. What Soulshale has, and what each flag costs
 
@@ -275,7 +275,7 @@ A handler rests until a region in some world sets one of its flags. An event who
 | `entry-…`, `player-count-limit` | `PLAYER_MOVE`, `PLAYER_TELEPORT`, vehicles, as `entry` | yes | as `entry`; permission 0.07 µs, placeholder some µs, at most once per second and player, counting 200 players about 10 µs and only on coming in |
 | `chambered-enderpearl` | the step onto another block; removing the entity | yes | on entering a region with it one look at the pearls of each world, whose owner is in their NBT; nothing is kept |
 | `hide-players` | `set_entity_hidden` and `clear_entity_hidden`, since players 1.33 with a say of its own for each plugin; `PLAYER_JOIN` | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering, leaving and joining one call per player online, for those in other worlds in a task of their own; nothing while somebody stays inside |
-| `disable-collision` | `COLLIDABLE` for the server's part and `PUSHED_ON_CLIENT` (entities 1.39) for the client's | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering a region that has it two properties are read and set, on leaving two are set; nothing while somebody stays inside |
+| `disable-collision` | `PUSHED_ON_SERVER` for the server's part and `PUSHED_ON_CLIENT` for the client's (both entities 1.39) | no, needs a later Soulshale | the comparison per step that all flags about entering share. On entering and on leaving a region that has it two properties are set; nothing while somebody stays inside |
 
 **Lists** are turned into one bit per block, item or entity type when the state of the regions is made, once for each distinct list: about 150 bytes for a list of blocks. A handler never compares names.
 
@@ -375,7 +375,7 @@ Every flag makes sense on Soulshale. These parts of the add-on do not:
 | | Today | Needed for | Until then |
 |---|---|---|---|
 | **X1 Jab of a spear** | Up to beta.39 the jab reached the game without any event that could be refused. | `disable-completely` | Solved since beta.40 with `PIERCING_ATTACK` for the whole jab and `PLAYER_ATTACK_ENTITY` for each target; `scripts/trial_extra.py` tries it. |
-| **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | Solved with `PUSHED_ON_CLIENT` (`soulshale.entities` 1.39), after beta.41; `scripts/trial_pushing.py` tries it. Neither property has a say of its own for each plugin, as hiding has. |
+| **X2 Players who do not push each other** | `COLLIDABLE` stops only the server's part. Players push each other on their own clients, which go by the collision rule of teams. | `disable-collision` | Solved with `PUSHED_ON_SERVER` and `PUSHED_ON_CLIENT` (`soulshale.entities` 1.39), after beta.41, with a say of its own for each plugin; `scripts/trial_pushing.py` tries it. |
 | **X3 Hiding per plugin** | Up to beta.39 one switch per pair of players that all plugins shared: whoever showed a player again also showed one an admin plugin hides. | `hide-players` | Solved since beta.40 with `soulshale.players` 1.30; `scripts/trial_hiding.py` tries it. A server without it does not start this version. |
 | **X4 Reading the effects of a player** | Up to beta.39 only from the NBT of the whole player, 3 to 7 µs on entering. | `give-effects`, `blocked-effects` | Solved since beta.40 with `effects` (`soulshale.entities` 1.34). |
 | **X5 Adding to a chat line** | Up to beta.41 a plugin replaced the whole line or nothing, and the text of a later handler that of an earlier one. | `chat-prefix`, `chat-suffix` | Solved with `add_before` and `add_after` (`soulshale.events` 1.105), after beta.41; `scripts/trial_dying.py` tries it. |
