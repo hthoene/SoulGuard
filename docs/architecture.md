@@ -688,7 +688,7 @@ plugins/soulguard/
 | Where a melon or pumpkin grows from | BLOCK_GROW names the stem |
 | `may` telling containers, doors, animals, monsters and players apart | there (`soulshale.services` 1.3), since beta.40: whoever asks can name the block or the kind of being |
 | A copper golem moving items between chests | INVENTORY_MOVE_ITEM with the golem |
-| A jukebox changing its disc with the chest above it (26.4) | INVENTORY_MOVE_ITEM, after beta.40 (`soulshale.events` 1.102): one event for each disc. Nothing in it names the jukebox, so the block is looked at |
+| A jukebox changing its disc with the chest above it (26.4) | INVENTORY_MOVE_ITEM, since beta.41 (`soulshale.events` 1.102): one event for each disc. Nothing in it names the jukebox, so the block is looked at |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
 | Placing a cushion | ENTITY_PLACE |
 | Hitting a cushion | HANGING_BREAK, after ENTITY_DAMAGE, which is asked first |
@@ -741,7 +741,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.5 (`2303c75a5`, for Soulshale `9cda56bad`) |
+| | WASM layer since 0.1.6 |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
