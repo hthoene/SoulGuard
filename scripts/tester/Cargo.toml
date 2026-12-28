@@ -21,8 +21,8 @@ path = "src/main.rs"
 
 [dependencies]
 # The commit of the plugin's SDK.
-soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "36f76cca092c0c4fd4e8196841467a23d6d12f23" }
-soulshale-protocol = { git = "https://github.com/hthoene/soulshale", rev = "36f76cca092c0c4fd4e8196841467a23d6d12f23" }
+soulshale-plugin = { git = "https://github.com/hthoene/soulshale", rev = "c620097fbc0120f8792457e9d5307e8f01473136" }
+soulshale-protocol = { git = "https://github.com/hthoene/soulshale", rev = "c620097fbc0120f8792457e9d5307e8f01473136" }
 
 [profile.dev]
 opt-level = 1
