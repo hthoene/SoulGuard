@@ -688,7 +688,7 @@ plugins/soulguard/
 | Where a melon or pumpkin grows from | BLOCK_GROW names the stem |
 | `may` telling containers, doors, animals, monsters and players apart | there (`soulshale.services` 1.3), since beta.40: whoever asks can name the block or the kind of being |
 | A copper golem moving items between chests | INVENTORY_MOVE_ITEM with the golem |
-| A jukebox changing its disc with the chest above it (26.4) | INVENTORY_MOVE_ITEM, after beta.40 (`soulshale.events` 1.102): one event for each disc. Nothing in it names the jukebox, so the block is looked at |
+| A jukebox changing its disc with the chest above it (26.4) | INVENTORY_MOVE_ITEM, since beta.41 (`soulshale.events` 1.102): one event for each disc. Nothing in it names the jukebox, so the block is looked at |
 | Who used a spawn egg aimed at a fluid | ENTITY_SPAWN names no player and the click no place; the handler remembers the player from the click to the spawn, both in one call |
 | Placing a cushion | ENTITY_PLACE |
 | Hitting a cushion | HANGING_BREAK, after ENTITY_DAMAGE, which is asked first |
@@ -741,7 +741,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer after 0.1.5 (`2303c75a5`, for Soulshale `9cda56bad`) |
+| | WASM layer since 0.1.6 |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -896,7 +896,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | One hopper event | 3.5 µs | 19,700 in all, 8,100 of them in the handler and its calls | 7.1 µs |
 | One piston event | 1.5 µs | 5,700 in the handler and its calls | 4.8 µs |
 | Flowing water, 40 ticks | 0.9 ms, within the noise (−2.5 to 8.1) | 2,300 for each BLOCK_FLUID_FLOW in the handler | 10.9 ms (5.0 to 17.9) |
-| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 1,290 for each block in the handler | 1.8 ms, within the noise (0 to 6.2) |
+| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 570 for each block in the handler since the blocks are read in one call, after beta.41; 1,410 on the same server without it | 1.8 ms, within the noise (0 to 6.2) |
 | One step of a player, regions as common as in the rest of the world | | 470 for PLAYER_MOVE, 330 for each player in PLAYERS_MOVED | |
 
 

@@ -1229,7 +1229,7 @@ Paper 26.3 (build 277), WorldGuard 7.0.22, WorldEdit 7.4.6, all with their defau
 | Flags of other plugins (17.4) | **there** | As planned in section 14 of the architecture. |
 | `//wea`, `//wer`, `edits-only-inside-regions` (18) | **there** | Needs `may_area`. |
 | `/locate` | **there, in the version after 0.2.0** | Needs a Soulshale with the calls for the compass of one player (`soulshale.players` 1.31). |
-| `strict.jukeboxes` (12.14) | built, for a Soulshale after beta.40 | It is off by default, as in the original. |
+| `strict.jukeboxes` (12.14) | there, since beta.41 | It is off by default, as in the original. |
 | Popular flags of the add-on WorldGuard Extra Flags Plus (commands on entering, flying, walking speed, keep inventory, effects, teleport on entering …) | **specified in [extra flags](extra-flags.md)**, which says what is built; the rest later | Not part of the original, but widely used: 49 flags. |
 | Chest protection by signs `[Lock]` | **left out, unless users ask** | The original advises against it and will remove it: names instead of UUIDs, no protection against hoppers. |
 | Simulated sponges | **left out** | Obsolete since Minecraft 1.8; the original will remove them. |
