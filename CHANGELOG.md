@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## 0.5.0
+## 0.5.0 (2026-12-28)
 
 - **Pages in SoulPanel** say for each setting and flag that needs a grant in the WASM build which one that is. The pages themselves need none.
 - **Needs Soulshale 0.1.0-beta.41 or newer.** On beta.40 this version does not start. The WASM build needs WebAssembly layer 0.1.6 or newer.
