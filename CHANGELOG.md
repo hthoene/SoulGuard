@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## 0.6.0
+## 0.6.0 (2026-12-31)
 
 - **Needs Soulshale 0.1.0-beta.42 or newer.** On beta.41 this version does not start. The WASM build needs WebAssembly layer 0.1.7 or newer.
 - **New extra flag `disable-collision`:** players in a region with `true` do not push each other, and no mob pushes them. Somebody outside still moves away from whoever stands inside at the border. Teams stay as they are, and whom another plugin keeps from being pushed stays so, too. Where the flag was set already, it begins to work with this version.
