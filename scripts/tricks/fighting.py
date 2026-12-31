@@ -201,7 +201,8 @@ def using_beings(t):
         led = f"if data entity @e[type={kind},distance=..4,limit=1] leash"
         t.both(f"a lead on a {kind}", [led], act=lambda s: use(s, kind, STILL if kind == "cow" else "", "lead"))
     worn = "if data entity @e[type={},distance=..6,limit=1] equipment.body"
-    t.both("a harness on a happy ghast", [worn.format("happy_ghast")], act=lambda s: use(s, "happy_ghast", STILL, "red_harness"))
+    # Its flight knows no attribute, and sometimes takes it out of reach of the condition.
+    t.both("a harness on a happy ghast", [worn.format("happy_ghast")], act=lambda s: use(s, "happy_ghast", "NoAI:1b,Silent:1b", "red_harness"))
     cube = "Size:1," + STILL
     t.both("a block for a sulfur cube", [worn.format("sulfur_cube")], act=lambda s: use(s, "sulfur_cube", cube, "stone"))
     t.both("a sulfur cube into a bucket", [gone("sulfur_cube")], act=lambda s: use(s, "sulfur_cube", "Size:1," + STILL, "bucket"))
