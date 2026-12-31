@@ -114,6 +114,8 @@ flags! {
     WORLDEDIT = About::allow("worldedit");
     /// True: nobody else sees whoever is inside, not even in the list of players.
     HIDE_PLAYERS = About::new("hide-players", Kind::Switch, Default::Nothing);
+    /// True: players inside do not push each other, and nothing else pushes them.
+    DISABLE_COLLISION = About::new("disable-collision", Kind::Switch, Default::Nothing);
 }
 
 const LINES: Kind = Kind::List(Entries::Lines);
@@ -146,10 +148,6 @@ const RUN_COMMANDS: FlagSet = FlagSet::of(&[
     CONSOLE_COMMAND_TIMER,
 ]);
 
-/// Those this version does not have yet. Settings take them already. Whoever adds one above takes
-/// it out here.
-const LATER: &[&str] = &["disable-collision"];
-
 /// Names a flag had before, the old one first. Files with them are written back with the new one.
 const RENAMED: &[(&str, Flag)] = &[("permit-completely", DISABLE_COMPLETELY)];
 
@@ -172,18 +170,18 @@ impl Flag {
         RUN_COMMANDS.has(self)
     }
 
-    /// Whether it is or was the name of one of our flags, or will be.
+    /// Whether it is or was the name of one of our flags.
     pub(super) fn is_ours(name: &str) -> bool {
         // Placeholders take both for the same.
         let name = name.replace('_', "-");
-        let mut names = Self::ours().map(Self::name).chain(LATER.iter().copied());
+        let mut names = Self::ours().map(Self::name);
         names.any(|ours| ours.eq_ignore_ascii_case(&name)) || Self::renamed(&name).is_some()
     }
 
-    /// The names of all extra flags, also of those that come with later versions.
+    /// The names of all extra flags.
     pub fn extra_names() -> impl Iterator<Item = &'static str> {
         let present = Self::ours().filter(|flag| flag.is_extra());
-        present.map(Self::name).chain(LATER.iter().copied())
+        present.map(Self::name)
     }
 }
 
@@ -197,9 +195,6 @@ mod tests {
     fn there_are_as_many_extra_flags_as_the_document_says() {
         let names: BTreeSet<_> = Flag::extra_names().collect();
         assert_eq!((names.len(), Flag::extra_names().count()), (49, 49));
-        for name in LATER {
-            assert_eq!(Flag::find(name), None);
-        }
         assert!(GODMODE.is_extra() && !super::super::POTION_SPLASH.is_extra());
     }
 }

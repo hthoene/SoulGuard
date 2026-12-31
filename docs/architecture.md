@@ -399,7 +399,7 @@ SoulGuard needs about 60 kinds of events, many of them very frequent. Soulshale 
 | Appearing and mobs | PRE_CREATURE_SPAWN, ENTITY_SPAWN, ENTITY_CHANGE_BLOCK; own: LIGHTNING_STRIKE, ENTITY_TRANSFORM, VEHICLE_ENTER of mobs | its flag or setting; ENTITY_CHANGE_BLOCK also a protecting region | G9 | NATURAL and SPAWNER are asked before the being exists, the other reasons at ENTITY_SPAWN |
 | Vehicles | VEHICLE_ENTITY_COLLISION, VEHICLE_MOVE for empty ones | `strict.pushing-vehicles`; never in SoulGuard, whose minecarts may roll | G9 | placing and mounting belong to "Using", hitting to "Fighting" |
 | Portals | PORTAL_CREATE; BLOCK_IGNITE right before it for one lit by hand; ENTITY_PORTAL_ENTER | a protecting region with `nether-portal-protection`, `nether-portals`; the last one only with `extra-flags.nether-portals-also-using` | G9 | PORTAL_CREATE names the traveller, but nobody for a portal lit by hand, so whoever has just lit the fire counts; the End's exit portal is one of the kind `END` with blocks `end_portal`, asked only with `block-enderdragon-portal-creation`; ENTITY_PORTAL_ENTER comes in every tick |
-| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `hide-players`, `disable-completely` and `chambered-enderpearl` | G10 | riders come with PLAYERS_CARRIED |
+| Movement | PLAYERS_MOVED | any flag of the specification's sections 7.5 and 7.6 that acts on entering, and the extra flags for commands, teleports, sounds, flying, speeds, gliding, effects, `hide-players`, `disable-collision`, `disable-completely` and `chambered-enderpearl` | G10 | riders come with PLAYERS_CARRIED |
 | Effects | ENTITY_POTION_EFFECT | `give-effects`, `blocked-effects` | G10 | milk that finds no effect is not told |
 | Gliding **(own)** | ENTITY_TOGGLE, PLAYERS_MOVED | `glide` | G10 | with `force` one event per tick for whoever glides without elytra |
 | Hiding **(own)** | PLAYER_JOIN | `hide-players` | G10 | before others hear of whoever joins; everything else comes with "Movement" |
@@ -741,7 +741,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer since 0.1.6 |
+| | WASM layer since 0.1.7 |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -896,7 +896,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | One hopper event | 3.5 µs | 19,700 in all, 8,100 of them in the handler and its calls | 7.1 µs |
 | One piston event | 1.5 µs | 5,700 in the handler and its calls | 4.8 µs |
 | Flowing water, 40 ticks | 0.9 ms, within the noise (−2.5 to 8.1) | 2,300 for each BLOCK_FLUID_FLOW in the handler | 10.9 ms (5.0 to 17.9) |
-| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 1,290 for each block in the handler | 1.8 ms, within the noise (0 to 6.2) |
+| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 570 for each block in the handler since the blocks are read in one call, since beta.42; 1,410 on the same server without it | 1.8 ms, within the noise (0 to 6.2) |
 | One step of a player, regions as common as in the rest of the world | | 470 for PLAYER_MOVE, 330 for each player in PLAYERS_MOVED | |
 
 
@@ -986,7 +986,7 @@ Each of these packages has two halves that land together: the shared handlers wi
 | **L5** Riders of all mounts (done) | nothing any more; needs beta.40 |
 | **L6** The End's exit portal and the dragon's blocks (done) | nothing any more; the portal needs beta.40 |
 | **L7** Functions and flags for other plugins: section 14, packages SG1 to SG5, all built | nothing any more, works on beta.39 |
-| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. L8a to L8i are done, L8j except for `disable-collision`, which waits for Soulshale |
+| **L8** Popular extra flags | specified in [extra flags](extra-flags.md), with ten packages L8t to L8j in its section 9. All are done |
 | **L9** `/locate`, `/stoplag`, `vine-like-rope-ladders`, `allow-portal-anywhere` (done) | nothing any more; `/locate` needs beta.40 |
 
 ### 10.6 Dependencies

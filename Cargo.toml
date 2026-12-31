@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "examples/*"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.99"
 license = "Apache-2.0"
@@ -15,15 +15,15 @@ soulguard-core = { path = "crates/soulguard-core" }
 soulguard-commands = { path = "crates/soulguard-commands" }
 soulguard-api = { path = "crates/soulguard-api" }
 # What all plugins share. It brings the SDK of Soulshale and the WASM guest along.
-soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "710f2be25d1a9e9c69ff573e20e3dbcd2d12015a", default-features = false }
-soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "710f2be25d1a9e9c69ff573e20e3dbcd2d12015a" }
+soulkit = { git = "https://github.com/hthoene/SoulKit", rev = "ddbe712666f9219568189acbc93d345859281be7", default-features = false }
+soulkit-server = { git = "https://github.com/hthoene/SoulKit", rev = "ddbe712666f9219568189acbc93d345859281be7" }
 # What plugins send each other.
-soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "710f2be25d1a9e9c69ff573e20e3dbcd2d12015a" }
+soulkit-api = { git = "https://github.com/hthoene/SoulKit", rev = "ddbe712666f9219568189acbc93d345859281be7" }
 # Protecting places, shared with SoulPlots.
-soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "710f2be25d1a9e9c69ff573e20e3dbcd2d12015a" }
-soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "710f2be25d1a9e9c69ff573e20e3dbcd2d12015a" }
+soulkit-protect = { git = "https://github.com/hthoene/SoulKit", rev = "ddbe712666f9219568189acbc93d345859281be7" }
+soulkit-protect-server = { git = "https://github.com/hthoene/SoulKit", rev = "ddbe712666f9219568189acbc93d345859281be7" }
 # Counts memory in tests and benchmarks.
-alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "710f2be25d1a9e9c69ff573e20e3dbcd2d12015a" }
+alloc-counter = { git = "https://github.com/hthoene/SoulKit", rev = "ddbe712666f9219568189acbc93d345859281be7" }
 # Reads the profiles of players.
 serde_json = "1.0.157"
 # Reads YAML piece by piece, each with its line, without a tree of the whole file.

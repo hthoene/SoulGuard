@@ -628,6 +628,7 @@ regions.
 | `chambered-enderpearl` | `allow`, `deny` | `allow` | Deny: ender pearls thrown before entering vanish on entering. |
 | `worldedit` | `allow`, `deny` | `allow` | Deny: SoulEdit and other editing tools change nothing here, for members either. |
 | `hide-players` | `true`, `false` | none | True: nobody else sees whoever is inside, not even in the list of players. |
+| `disable-collision` | `true`, `false` | none | True: players inside do not push each other, and nothing else pushes them. |
 
 ## Settings
 
@@ -934,7 +935,7 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 
 | Setting | Default | What it does |
 |---|---|---|
-| `switched-off` | `["hide-players", "console-command-repeat", "console-command-timer"]` | These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here, also one that this version does not have yet. |
+| `switched-off` | `["hide-players", "console-command-repeat", "console-command-timer"]` | These flags do nothing. They can still be set, and regions keep them. Any of the extra flags may stand here. |
 | `teleport-on-exit-ignores-teleports` | `true` | Whether teleport-on-exit leaves whoever is teleported out of the region or comes back to life elsewhere where they are. |
 | `check-order` | `"allow-first"` | What counts for a block that both allow-block-place and deny-block-place name, or both allow-block-break and deny-block-break: "allow-first" permits it, "deny-first" refuses it. |
 | `allow-block-place-needs-membership` | `false` | Whether allow-block-place helps only owners and members of the region. |
@@ -944,6 +945,7 @@ Only here, not for single worlds. The flags many servers know from an add-on, su
 | `permit-all-includes-enderchest` | `false` | Whether ALL in permit-workbenches means ender chests as well. |
 | `nether-portals-also-using` | `false` | Whether nobody and nothing goes through nether portals either where nether-portals is deny. Otherwise that only stops new ones. |
 | `max-kept-chunks` | `1024` | How many chunks of a world regions with chunk-unload deny keep loaded at most. A region that would go beyond that is not kept at all; those with the highest priority come first. 0: no limit but the memory of the server, up to 1000000. Unit: chunks. |
+| `chat-texts-around-lines` | `true` | Whether chat-prefix and chat-suffix stand around the chat lines by themselves. Set it to false if your chat plugin puts them into its line with the placeholders %soulguard_flag_chat-prefix% and %soulguard_flag_chat-suffix%; they would be there twice. |
 | `godmode-returns` | `false` | Whether somebody who had god mode gets it back on leaving regions where godmode is deny. |
 
 ### `[api]`

@@ -112,9 +112,11 @@ Everything else is meant to work as you know it. If something does not, please [
 
 The [specification](specification.md#20-differences-from-the-original) has all of it in detail.
 
+The flags of the add-on Extra Flags are [all there](extra-flags.md), and `/soulguard import` reads its
+`config-wgefp.yml`.
+
 ## Not there yet
 
 | What | State |
 |---|---|
-| Some flags of the add-on Extra Flags | [planned](extra-flags.md); they stay in the file until then. `villager-trade`, `enderchest-access`, `frostwalker`, `nether-portals`, `item-durability`, `lightning-damage`, `godmode`, `chunk-unload`, `worldedit`, all flags for commands, teleports and sounds, those for flying, speeds, gliding and effects (`fly`, `walk-speed`, `fly-speed`, `glide`, `give-effects`, `blocked-effects`), those for who may enter (`entry-min-level`, `entry-max-level`, `entry-permission`, `entry-deny-permission`, `player-count-limit`), the lists of blocks and mobs (`allow-block-place`, `allow-block-break`, `deny-block-place`, `deny-block-break`, `deny-mobspawn`), those for items and crafting (`deny-item-drops`, `deny-item-pickup`, `disable-completely`, `disable-throw`, `permit-workbenches`, `inventory-craft`, `chambered-enderpearl`), and `hide-players` are there, and `/soulguard import` reads `config-wgefp.yml` |
 | What still waits for Soulshale | [known gaps](stricter.md#known-gaps) |

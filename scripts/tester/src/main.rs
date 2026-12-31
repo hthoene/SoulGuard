@@ -48,6 +48,7 @@ use soulshale_protocol::ids::play::clientbound;
 use soulshale_protocol::item::{ItemStack, registry_entry_name};
 use soulshale_protocol::packets::common::ClientInfo;
 use soulshale_protocol::packets::handshake::Intent;
+use soulshale_protocol::packets::play::clientbound::{SetPlayerTeam, TeamAction};
 use soulshale_protocol::packets::play::serverbound::{
     self as to, DigAction, Hand, MoveFlags, PlayerAction,
 };
@@ -494,7 +495,14 @@ impl Player {
             }
             Ok(From::PlayerChat(message)) => {
                 say(&format!("heard {}", message.content));
-                if let Some(line) = message.unsigned_content {
+                let line = message.unsigned_content;
+                // What plugins add stands in the names of the type of chat.
+                if let Some(after) = message.chat_type.target_name {
+                    let line = line.unwrap_or_else(|| Component::text(message.content));
+                    let parts = [message.chat_type.name, line, after];
+                    let parts = parts.map(|part| part.to_json_string()).join(",");
+                    say(&format!(r#"line {{"text":"","extra":[{parts}]}}"#));
+                } else if let Some(line) = line {
                     say(&format!("line {}", line.to_json_string()));
                 }
             }
@@ -542,6 +550,20 @@ impl Player {
                     Ok(clientbound::LEVEL_PARTICLES) => say("particles"),
                     Ok(clientbound::OPEN_SCREEN | clientbound::OPEN_SIGN_EDITOR) => say("screen"),
                     Ok(clientbound::STOP_SOUND) => say("hush"),
+                    // Which players the client has in which team, and its rule about pushing: 1 for never.
+                    Ok(clientbound::SET_PLAYER_TEAM) => {
+                        let team = SetPlayerTeam::decode(&mut rest).unwrap();
+                        let what = match team.action {
+                            TeamAction::Add(rules, who) => {
+                                format!("add {} {}", rules.collision_rule, who.join(" "))
+                            }
+                            TeamAction::Change(rules) => format!("change {}", rules.collision_rule),
+                            TeamAction::Remove => "remove".to_owned(),
+                            TeamAction::Join(who) => format!("join {}", who.join(" ")),
+                            TeamAction::Leave(who) => format!("leave {}", who.join(" ")),
+                        };
+                        say(&format!("team \"{}\" {what}", team.name));
+                    }
                     Ok(clientbound::SET_TITLE_TEXT) => text("title"),
                     Ok(clientbound::SET_SUBTITLE_TEXT) => text("subtitle"),
                     _ => {}
