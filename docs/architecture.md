@@ -741,7 +741,7 @@ SoulEdit is asked when a command needs it, so neither has to be loaded first and
 
 Both from the same code, the shared protection included; the only difference is one file of the library. What Soulshale's WASM layer offers:
 
-| | WASM layer since 0.1.6 |
+| | WASM layer since 0.1.7 |
 |---|---|
 | **Events** | **All event kinds and actions of section 4.1 are there** (compared one by one). The changeable fields we use exist as well (blocks an explosion keeps, target of a move, receivers of a chat message) |
 | Resting handlers | **there** (`events.set_armed`, granted without asking the admin) |
@@ -896,7 +896,7 @@ From section 19 of the specification, for the reference machine. All are goals *
 | One hopper event | 3.5 µs | 19,700 in all, 8,100 of them in the handler and its calls | 7.1 µs |
 | One piston event | 1.5 µs | 5,700 in the handler and its calls | 4.8 µs |
 | Flowing water, 40 ticks | 0.9 ms, within the noise (−2.5 to 8.1) | 2,300 for each BLOCK_FLUID_FLOW in the handler | 10.9 ms (5.0 to 17.9) |
-| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 570 for each block in the handler since the blocks are read in one call, after beta.41; 1,410 on the same server without it | 1.8 ms, within the noise (0 to 6.2) |
+| One explosion of 1,000 blocks | 1.4 ms, within the noise (−1.0 to 4.0) | 570 for each block in the handler since the blocks are read in one call, since beta.42; 1,410 on the same server without it | 1.8 ms, within the noise (0 to 6.2) |
 | One step of a player, regions as common as in the rest of the world | | 470 for PLAYER_MOVE, 330 for each player in PLAYERS_MOVED | |
 
 

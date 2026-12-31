@@ -4,7 +4,7 @@ Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises
 
 ## 0.6.0
 
-- **Needs a Soulshale newer than 0.1.0-beta.41.** On beta.41 this version does not start. The WASM build needs a WebAssembly layer newer than 0.1.6; until there is one, this version has no WASM build.
+- **Needs Soulshale 0.1.0-beta.42 or newer.** On beta.41 this version does not start. The WASM build needs WebAssembly layer 0.1.7 or newer.
 - **New extra flag `disable-collision`:** players in a region with `true` do not push each other, and no mob pushes them. Somebody outside still moves away from whoever stands inside at the border. Teams stay as they are, and whom another plugin keeps from being pushed stays so, too. Where the flag was set already, it begins to work with this version.
 - **`chat-prefix` and `chat-suffix` also stand beside a chat plugin:** they go around its line, together with what other plugins add there. **If your chat plugin puts them into its line with `%soulguard_flag_chat-prefix%` or `%soulguard_flag_chat-suffix%`, they are there twice now:** take the placeholders out, or set the new `extra-flags.chat-texts-around-lines` to false.
 - **Large explosions take less time** where regions are asked about them.
