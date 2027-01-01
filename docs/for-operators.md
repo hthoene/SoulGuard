@@ -43,7 +43,7 @@ Each world also has an identity, a UUID in its folder that the server makes. Sou
 
 ## In a browser
 
-**This is a draft** and can still change. With [SoulPanel](https://github.com/hthoene/SoulPanel) SoulGuard has three pages there. Without it nothing runs.
+With [SoulPanel](https://github.com/hthoene/SoulPanel) SoulGuard has three pages there. Without it nothing runs.
 
 | Page | What it does |
 |---|---|
