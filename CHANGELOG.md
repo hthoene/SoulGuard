@@ -2,7 +2,7 @@
 
 Versions follow [SemVer](https://semver.org); below 1.0 a breaking change raises the middle number.
 
-## 0.7.0
+## 0.7.0 (2027-01-01)
 
 - **The pages in SoulPanel are no longer a draft:** SoulGuard and SoulPanel now talk over version 1.0 of their interface, to which later versions only add. Each can be updated on its own, and SoulPanel 0.1 still shows the pages.
 
