@@ -151,23 +151,37 @@ fn english() -> English {
     )
 }
 
-/// `UPDATE_PAGES=1` writes what the pages say of themselves into `lang/pages`.
-#[test]
-fn pages_have_their_texts() {
-    let _alone = crate::foreign::tests::ADDS_FLAGS.lock();
+/// The regions of this town, the settings, and those of the world `nether`, with their files in this
+/// folder.
+fn all_pages(town: Arc<Town>, folder: &str) -> Pages {
+    let folder = soulkit::testing::folder(folder);
+    let settings = Arc::new(Current::<Settings>::open(folder.join("config.toml")).0);
     let homes = Arc::new(Folder {
-        path: PathBuf::new(),
+        path: folder,
         server: Settings::default(),
         own: Mutex::default(),
         reading: Mutex::default(),
     });
-    let folder = soulkit::testing::folder("page-texts");
-    let settings = Arc::new(Current::<Settings>::open(folder.join("config.toml")).0);
-    let pages = Panel::new("soulguard")
-        .table(regions(town(0, &[])))
+    let nether = homes.path.join("nether");
+    fs::create_dir_all(&nether).unwrap();
+    let file = nether.join("config.toml");
+    fs::write(&file, "regions.max-claim-volume = 5000\n").unwrap();
+    let of_nether = Own::load(&homes.server, &file, "", ONLY_SERVER).1;
+    homes.put(vec![("nether".into(), of_nether), ("end".into(), None)]);
+    let english = english();
+    Panel::new("soulguard")
+        .table(regions(town))
         .settings(panel::Settings::new(SETTINGS_PAGE, "Settings", &settings))
         .table(settings::worlds(homes))
-        .pages();
+        .words(move |message| english.text(message))
+        .pages()
+}
+
+/// `UPDATE_PAGES=1` writes what the pages say of themselves into `lang/pages`.
+#[test]
+fn pages_have_their_texts() {
+    let _alone = crate::foreign::tests::ADDS_FLAGS.lock();
+    let pages = all_pages(town(0, &[]), "page-texts");
     pages.check_texts(concat!(env!("CARGO_MANIFEST_DIR"), "/../../lang/pages"));
 }
 
@@ -198,17 +212,23 @@ fn the_page_can_be_described_before_a_world_is_open() {
     verify_page(&page, &Limits::new()).unwrap();
 }
 
+/// `RECORD_PANEL=<folder>` writes down what is said, for the recorded messages of SoulKit.
 #[test]
-fn the_page_keeps_to_the_interface() {
+fn the_pages_keep_to_the_interface() {
     let _alone = crate::foreign::tests::ADDS_FLAGS.lock();
     let town = town(3, &[]);
-    let pages = pages(Arc::clone(&town));
-    let tried = Trial::new(&pages)
+    let pages = all_pages(Arc::clone(&town), "page-interface");
+    let wand = [("regions.wand".to_owned(), "minecraft:stick".into())];
+    let mut trial = Trial::new(&pages)
         .settled(|| town.saving.finish())
         .value("parent", "r2")
         .value("flags.time-lock", "+300")
-        .run();
-    assert_eq!((tried.pages, tried.values), (1, 1));
+        .example(WORLDS_PAGE, "end", wand.into());
+    if let Some(folder) = std::env::var_os("RECORD_PANEL") {
+        trial = trial.write_down(folder, "soulguard");
+    }
+    let tried = trial.run();
+    assert_eq!((tried.pages, tried.values, tried.objects), (3, 3, 2));
 }
 
 #[test]
